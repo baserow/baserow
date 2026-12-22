@@ -12,6 +12,7 @@ from django.db.models import QuerySet
 from django.utils import timezone
 
 from celery.canvas import Signature, chain, group
+from celery.exceptions import SoftTimeLimitExceeded, TimeLimitExceeded
 from loguru import logger
 from opentelemetry import trace
 
@@ -1004,6 +1005,24 @@ class AutomationNodeHandler:
             error = (
                 f"Error while running workflow {original_workflow.id}. Error: {str(e)}"
             )
+            logger.warning(error)
+            return self._handle_dispatch_failure(
+                node,
+                node_history,
+                workflow_history,
+                simulate_until_node,
+                iteration_path,
+                attempt,
+                error,
+                retryable=False,
+            )
+        except (SoftTimeLimitExceeded, TimeLimitExceeded):
+            original_workflow = node.workflow.get_original()
+            error = (
+                f"Workflow {original_workflow.id} was stopped because this node "
+                "ran out of time."
+            )
+            # No traceback: loguru prints frame values, here the resolved request.
             logger.warning(error)
             return self._handle_dispatch_failure(
                 node,
