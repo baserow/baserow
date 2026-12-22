@@ -6,7 +6,12 @@
       <img
         src="@baserow/modules/core/static/img/logo.svg?url"
         v-bind="$attrs"
-        :class="[$attrs.class]"
+        :class="['logo__image--light', $attrs.class]"
+      />
+      <img
+        src="@baserow/modules/core/static/img/logo-white.svg?url"
+        v-bind="$attrs"
+        :class="['logo__image--dark', $attrs.class]"
       />
     </div>
   </template>

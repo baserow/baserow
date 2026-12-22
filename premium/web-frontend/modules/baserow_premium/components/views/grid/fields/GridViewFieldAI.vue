@@ -39,7 +39,7 @@
         <div
           v-if="slotProps.editing"
           v-tooltip="fieldError"
-          style="background-color: #fff; padding: 8px"
+          style="background-color: var(--palette-neutral-0); padding: 8px"
         >
           <ButtonText
             v-if="!isDeactivated"

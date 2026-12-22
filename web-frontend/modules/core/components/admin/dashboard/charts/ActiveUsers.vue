@@ -1,5 +1,10 @@
 <template>
-  <LineChart :options="chartOptions" :data="chartData" class="active-users" />
+  <LineChart
+    :key="chartThemeKey"
+    :options="chartOptions"
+    :data="chartData"
+    class="active-users"
+  />
 </template>
 
 <script>
@@ -17,6 +22,7 @@ import {
 } from 'chart.js'
 
 import 'chartjs-adapter-moment'
+import { followThemeInCharts } from '@baserow/modules/core/chartTheme'
 
 Chart.register(
   Title,
@@ -40,6 +46,9 @@ export default {
       type: Array,
       required: true,
     },
+  },
+  data() {
+    return { chartThemeKey: 0 }
   },
   computed: {
     chartData() {
@@ -99,6 +108,12 @@ export default {
         },
       }
     },
+  },
+  created() {
+    this.stopChartTheme = followThemeInCharts(() => this.chartThemeKey++)
+  },
+  beforeUnmount() {
+    this.stopChartTheme()
   },
   methods: {
     mapCount(labels, values) {

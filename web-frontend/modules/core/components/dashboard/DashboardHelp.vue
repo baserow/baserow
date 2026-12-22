@@ -9,11 +9,14 @@
   >
     <template #image>
       <img
+        class="dashboard__help-image--light"
         src="@baserow/modules/core/assets/images/dashboard_alert_image.png"
         srcset="
           @baserow/modules/core/assets/images/dashboard_alert_image@2x.png 2x
         "
+        alt=""
       />
+      <img class="dashboard__help-image--dark" :src="helpImageDark" alt="" />
     </template>
 
     <template #title>
@@ -78,6 +81,7 @@
 </template>
 
 <script setup>
+import helpImageDark from '@baserow/modules/core/assets/images/dashboard_alert_image_dark.svg?url'
 import { getCookieName } from '@baserow/modules/core/utils/cookie'
 
 const helpDisplayCookieName = 'baserow_dashboard_alert_closed_v2'

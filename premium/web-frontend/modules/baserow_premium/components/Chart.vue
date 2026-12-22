@@ -4,6 +4,7 @@
       <component
         :is="chartComponent"
         id="chart-id"
+        :key="chartThemeKey"
         ref="chart"
         :options="chartOptions"
         :data="data"
@@ -41,6 +42,7 @@ import {
   Tooltip,
 } from 'chart.js'
 import { convertChartJsType } from '@baserow_premium/utils/chart'
+import { followThemeInCharts } from '@baserow/modules/core/chartTheme'
 
 // Only register what the bar, line, pie and doughnut series need, so that the
 // unused chart.js controllers, scales and plugins can be tree-shaken.
@@ -82,6 +84,7 @@ export default {
       chartResizeObserver: null,
       observedChartContainer: null,
       chartSize: null,
+      chartThemeKey: 0,
     }
   },
   computed: {
@@ -208,6 +211,9 @@ export default {
       this.$nextTick(() => this.observeChartContainer())
     },
   },
+  created() {
+    this.stopChartTheme = followThemeInCharts(() => this.chartThemeKey++)
+  },
   mounted() {
     this.isClientReady = true
     this.emitRendered()
@@ -219,6 +225,7 @@ export default {
     }
   },
   beforeUnmount() {
+    this.stopChartTheme()
     this.chartResizeObserver?.disconnect()
     // vue-chartjs retains this instance in nextTick callbacks. Its unmount
     // hook destroys the canvas before those callbacks run, so cancel further
