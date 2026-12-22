@@ -58,6 +58,10 @@
     color: $palette-neutral-1200;
   }
 
+  &:focus-visible {
+    outline: 2px solid $palette-blue-500;
+  }
+
   i {
     font-size: 16px;
   }
@@ -170,10 +174,6 @@
           outline: 2px solid $palette-blue-300;
           outline-offset: 1px;
         }
-
-        &:disabled {
-          cursor: default;
-        }
       }
 
       > div {
@@ -186,6 +186,23 @@
       }
     }
   }
+
+  // A read-only page can't tick them, like a disabled checkbox.
+  /* stylelint-disable selector-class-pattern */
+  .ProseMirror[contenteditable='false']
+    ul[data-type='taskList']
+    li
+    input[type='checkbox'] {
+    background-color: $palette-neutral-100;
+    box-shadow: none;
+    cursor: not-allowed;
+
+    &:checked {
+      background-color: $palette-neutral-500;
+      border-color: $palette-neutral-500;
+    }
+  }
+  /* stylelint-enable selector-class-pattern */
 
   blockquote {
     @extend %rich-text-editor-content-blockquote;
@@ -262,7 +279,9 @@
 
 .docs-slash-menu {
   min-width: 220px;
-  max-height: 320px;
+
+  // A low window still has room for it above or below the line.
+  max-height: min(320px, 40vh);
   padding: 4px;
   overflow: auto;
   background-color: $white;
@@ -1333,6 +1352,10 @@ $docs-colors: (
 
   &:hover {
     background-color: $palette-neutral-100;
+  }
+
+  &:focus-visible {
+    outline: 2px solid $palette-blue-500;
   }
 }
 

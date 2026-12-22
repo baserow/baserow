@@ -6,6 +6,8 @@
       role="listbox"
       class="docs-slash-menu"
       :aria-label="$t('docsSlashMenu.label')"
+      tabindex="-1"
+      @mousedown.prevent
     >
       <li
         v-for="(item, index) in items"

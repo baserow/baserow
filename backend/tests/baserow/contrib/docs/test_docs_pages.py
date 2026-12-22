@@ -157,6 +157,33 @@ def test_invalid_update_is_rejected_and_content_kept(api_client, data_fixture, u
 
 
 @pytest.mark.django_db
+def test_pasted_nul_character_does_not_stop_the_page_from_saving(
+    api_client, data_fixture
+):
+    user, token = data_fixture.create_user_and_token()
+    docs = data_fixture.create_docs_application(user=user)
+    page = DocsPage.objects.create(docs=docs, order=1)
+    doc = Doc()
+    post_update(api_client, token, page.id, add_mention(doc, user.id))
+
+    response = post_update(
+        api_client, token, page.id, add_paragraph(doc, "Flour\x00 list")
+    )
+
+    assert response.status_code == HTTP_204_NO_CONTENT
+    response = api_client.patch(
+        reverse("api:docs:page", kwargs={"page_id": page.id}),
+        {"title": "Shopping\x00 list"},
+        format="json",
+        HTTP_AUTHORIZATION=f"JWT {token}",
+    )
+    assert response.status_code == HTTP_200_OK
+    page.refresh_from_db()
+    assert page.text == "@Someone\nFlour list"
+    assert page.title == "Shopping list"
+
+
+@pytest.mark.django_db
 def test_update_building_on_missing_edits_is_refused(api_client, data_fixture):
     user, token = data_fixture.create_user_and_token()
     docs = data_fixture.create_docs_application(user=user)
@@ -715,9 +742,12 @@ def test_snapshots_keep_pages_and_comments(data_fixture):
         snapshot_from_application=docs, name="Before launch", created_by=user
     )
 
-    SnapshotHandler().perform_create(snapshot, Progress(total=100))
-    snapshot.refresh_from_db()
-    restored = SnapshotHandler().perform_restore(snapshot, Progress(total=100))
+    # Without the instance flag, as when Docs are enabled per user: snapshots
+    # have no user to check the flag for.
+    with override_settings(FEATURE_FLAGS=[]):
+        SnapshotHandler().perform_create(snapshot, Progress(total=100))
+        snapshot.refresh_from_db()
+        restored = SnapshotHandler().perform_restore(snapshot, Progress(total=100))
 
     restored_page = restored.specific.pages.get()
     assert restored_page.title == "Plan"
@@ -762,9 +792,18 @@ def test_import_keeps_only_mentions_of_members_of_the_workspace(data_fixture):
     add_mention(doc, stays.id)
     add_mention(doc, left_behind.id)
     DocsPage.objects.create(docs=docs, order=1, content=doc.get_update())
+    # Mention ids come from the editor, so they can point at anyone.
+    outsider = data_fixture.create_user()
+    add_mention(doc, outsider.id)
+    DocsPage.objects.filter(docs=docs).update(content=doc.get_update())
     other = data_fixture.create_workspace(members=[user, stays])
     application_type = DocsApplicationType()
     config = ImportExportConfig(include_permission_data=False)
+    [exported_page] = application_type.export_serialized(docs, config)["pages"]
+    assert exported_page["mentions"] == {
+        str(stays.id): stays.email,
+        str(left_behind.id): left_behind.email,
+    }
 
     def copy_to(target, config=config):
         exported = application_type.export_serialized(docs, config)
@@ -781,11 +820,11 @@ def test_import_keeps_only_mentions_of_members_of_the_workspace(data_fixture):
     content = bytes(copy.pages.get().content)
     assert docs_handler.get_mentioned_user_ids(content) == {stays.id}
     # The other mention keeps its name, so the text still reads the same.
-    assert docs_handler.get_page_text(content).count("@Someone") == 2
+    assert docs_handler.get_page_text(content).count("@Someone") == 3
     assert docs_handler.get_mentioned_user_ids(
         bytes(duplicate.pages.get().content)
     ) == {stays.id, left_behind.id}
-    assert (
-        docs_handler.get_mentioned_user_ids(bytes(template.pages.get().content))
-        == set()
-    )
+    # Nor the names of the people mentioned, like mentions in cells.
+    template_content = bytes(template.pages.get().content)
+    assert docs_handler.get_mentioned_user_ids(template_content) == set()
+    assert docs_handler.get_page_text(template_content) == "@user\n@user\n@user"

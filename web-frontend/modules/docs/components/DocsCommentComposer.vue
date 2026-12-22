@@ -32,7 +32,7 @@
 </template>
 
 <script setup>
-import { computed, nextTick, onMounted, ref } from 'vue'
+import { computed, nextTick, onMounted, ref, watchEffect } from 'vue'
 import { useNuxtApp } from '#imports'
 
 import { clone } from '@baserow/modules/core/utils/object'
@@ -53,8 +53,14 @@ const props = defineProps({
 })
 defineEmits(['cancel'])
 
-const { $store } = useNuxtApp()
+const { $store, $i18n } = useNuxtApp()
 const input = ref(null)
+// Screen readers don't read the placeholder, so the box is named after it.
+watchEffect(() => {
+  const label =
+    props.placeholder?.replace(/…$/, '') ?? $i18n.t('docsComments.edit')
+  input.value?.editor?.view.dom.setAttribute('aria-label', label)
+})
 const message = ref(props.initialMessage ? clone(props.initialMessage) : '')
 const empty = computed(() => isEmptyMessage(message.value))
 const members = computed(

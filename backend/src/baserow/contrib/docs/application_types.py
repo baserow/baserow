@@ -28,6 +28,7 @@ from .handler import (
     apply_update,
     get_page_text,
     iter_elements,
+    without_nul,
 )
 from .models import Docs, DocsComment, DocsCommentThread, DocsPage
 
@@ -188,6 +189,18 @@ class DocsApplicationType(ApplicationType):
         with_comments = not (
             import_export_config.is_user_template or import_export_config.only_structure
         )
+        # The import finds mentioned members by e-mail, like comments do. Only
+        # members of the workspace are written, and templates and
+        # structure-only copies leave them out.
+        member_emails = (
+            dict(
+                CoreHandler()
+                .get_workspace_collaborators(docs.workspace, include_identities=True)
+                .values_list("id", "email")
+            )
+            if with_comments
+            else {}
+        )
         pages = docs.pages.all()
         if with_comments:
             comments = DocsComment.objects.select_related("user").prefetch_related(
@@ -201,7 +214,14 @@ class DocsApplicationType(ApplicationType):
             pages = pages.prefetch_related(Prefetch("comment_threads", threads))
         serialized["pages"] = [
             self._export_page(
-                page, files_zip, storage, cache, user_cache, with_comments
+                page,
+                files_zip,
+                storage,
+                cache,
+                user_cache,
+                with_comments,
+                member_emails,
+                import_export_config.is_user_template,
             )
             for page in pages
         ]
@@ -255,10 +275,16 @@ class DocsApplicationType(ApplicationType):
         cache: dict,
         user_cache: dict,
         with_comments: bool,
+        member_emails: dict[int, str],
+        is_user_template: bool,
     ) -> dict:
         """
         Serializes a page, adding the files of its image blocks to the export.
         The import re-creates them and points the blocks at the copies.
+
+        :param member_emails: The e-mail of each member of the workspace by id.
+        :param is_user_template: Templates are public, so mentions lose the
+            names of the people they point at, like mentions in cells do.
         """
 
         content = bytes(page.content)
@@ -272,6 +298,10 @@ class DocsApplicationType(ApplicationType):
             for element in iter_elements(doc):
                 if element.tag == "mention":
                     mentioned.add(_mention_user_id(element))
+                    if is_user_template:
+                        element.attributes["id"] = None
+                        element.attributes["label"] = "user"
+                        changed = True
                 elif element.tag == "docsImage":
                     name = element.attributes.get("userFileName")
                     if isinstance(name, str) and deconstruct_user_file_regex.match(
@@ -300,20 +330,11 @@ class DocsApplicationType(ApplicationType):
                     )
                     for user_file in UserFile.objects.all().name(*names)
                 ]
-        # The import finds the mentioned users by e-mail, like comments do.
-        # Templates and structure-only copies leave the e-mails out, like
-        # comments, so their mentions keep only the names.
-        mentioned.discard(None)
-        mentions = (
-            {
-                str(user.id): user.email
-                for user in get_user_model().objects_and_identities.filter(
-                    id__in=mentioned
-                )
-            }
-            if with_comments and mentioned
-            else {}
-        )
+        mentions = {
+            str(user_id): member_emails[user_id]
+            for user_id in mentioned
+            if user_id in member_emails
+        }
         return {
             "id": page.id,
             "title": page.title,
@@ -341,7 +362,8 @@ class DocsApplicationType(ApplicationType):
             or import_export_config.imported_by
             or import_export_config.restored_by
         )
-        # Snapshots are taken by the system, of docs that already exist.
+        # Snapshots and published templates are made by the system, of docs
+        # that already exist, so there's no user to check Docs is enabled for.
         if user is not None:
             feature_flag_is_enabled(FF_DOCS, user=user, raise_if_disabled=True)
         serialized_pages = serialized_values.pop("pages", [])
@@ -435,7 +457,7 @@ class DocsApplicationType(ApplicationType):
                 DocsCommentThread(
                     page=page,
                     anchor=serialized_thread.get("anchor", ""),
-                    quote=serialized_thread.get("quote", ""),
+                    quote=without_nul(serialized_thread.get("quote", "")),
                     created_by=users.get(serialized_thread.get("created_by")),
                     resolved_on=_parse_date(serialized_thread.get("resolved_on")),
                     resolved_by=users.get(serialized_thread.get("resolved_by")),
@@ -458,7 +480,9 @@ class DocsApplicationType(ApplicationType):
                     thread=thread,
                     user=users.get(serialized_comment.get("user")),
                     message=_import_mentions(
-                        serialized_comment["message"], user_ids, mentioned
+                        without_nul(serialized_comment["message"]),
+                        user_ids,
+                        mentioned,
                     ),
                     edited_on=_parse_date(serialized_comment.get("edited_on")),
                 )

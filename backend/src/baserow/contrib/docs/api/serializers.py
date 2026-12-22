@@ -3,6 +3,7 @@ from django.db import models
 
 from rest_framework import serializers
 
+from baserow.contrib.docs.handler import without_nul
 from baserow.contrib.docs.models import DocsComment, DocsCommentThread, DocsPage
 
 
@@ -25,12 +26,24 @@ class DocsPageSerializer(serializers.ModelSerializer):
         extra_kwargs = {"docs_id": {"read_only": True}}
 
 
+class TextWithoutNulField(serializers.CharField):
+    """
+    Pasted text may hold NUL characters that can't be stored, so they're
+    dropped instead of failing the request.
+    """
+
+    def to_internal_value(self, data):
+        if isinstance(data, str):
+            data = without_nul(data)
+        return super().to_internal_value(data)
+
+
 class CreateDocsPageSerializer(serializers.Serializer):
-    title = serializers.CharField(max_length=255, allow_blank=True, default="")
+    title = TextWithoutNulField(max_length=255, allow_blank=True, default="")
 
 
 class UpdateDocsPageSerializer(serializers.Serializer):
-    title = serializers.CharField(max_length=255, allow_blank=True)
+    title = TextWithoutNulField(max_length=255, allow_blank=True)
 
 
 class OrderDocsPagesSerializer(serializers.Serializer):
@@ -131,7 +144,7 @@ class CreateDocsCommentThreadSerializer(serializers.Serializer):
         help_text="Where the commented text is, as the editor encodes it. Empty "
         "for comments on the whole page.",
     )
-    quote = serializers.CharField(
+    quote = TextWithoutNulField(
         allow_blank=True,
         default="",
         trim_whitespace=False,

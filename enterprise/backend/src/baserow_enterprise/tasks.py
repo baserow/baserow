@@ -52,8 +52,9 @@ def unsubscribe_subject_from_tables_currently_subscribed_to_task(
     workspace_id: int,
 ):
     """
-    Unsubscribes a subject from a table. This can involve unsubscribing one user or
-    multiple users if the subject is a Team for example.
+    Unsubscribes a subject from the tables and the docs pages of a scope they lost
+    access to. This can involve unsubscribing one user or multiple users if the
+    subject is a Team for example.
 
     :param subject_id: The id for the subject we are trying to unsubscribe
     :param subject_type_name: The name of the subject type

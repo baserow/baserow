@@ -11,7 +11,7 @@ from rest_framework.views import APIView
 
 from baserow.api.decorators import map_exceptions, validate_body
 from baserow.api.errors import ERROR_USER_NOT_IN_GROUP
-from baserow.api.schemas import get_error_schema
+from baserow.api.schemas import CLIENT_SESSION_ID_SCHEMA_PARAMETER, get_error_schema
 from baserow.api.trash.errors import ERROR_CANNOT_DELETE_ALREADY_DELETED_ITEM
 from baserow.contrib.docs.actions import (
     CreateDocsPageActionType,
@@ -104,6 +104,7 @@ class DocsPagesView(APIView):
     @extend_schema(
         tags=["Docs"],
         operation_id="create_docs_page",
+        parameters=[CLIENT_SESSION_ID_SCHEMA_PARAMETER],
         description="Adds a page at the end of the docs application.",
         request=CreateDocsPageSerializer,
         responses={200: DocsPageSerializer, **ERROR_RESPONSES},
@@ -124,6 +125,7 @@ class OrderDocsPagesView(APIView):
     @extend_schema(
         tags=["Docs"],
         operation_id="order_docs_pages",
+        parameters=[CLIENT_SESSION_ID_SCHEMA_PARAMETER],
         description="Changes the order of the pages of a docs application.",
         request=OrderDocsPagesSerializer,
         responses={204: None, **ERROR_RESPONSES},
@@ -144,6 +146,7 @@ class DocsPageView(APIView):
     @extend_schema(
         tags=["Docs"],
         operation_id="update_docs_page",
+        parameters=[CLIENT_SESSION_ID_SCHEMA_PARAMETER],
         description="Renames a docs page.",
         request=UpdateDocsPageSerializer,
         responses={200: DocsPageSerializer, **ERROR_RESPONSES},
@@ -160,6 +163,7 @@ class DocsPageView(APIView):
     @extend_schema(
         tags=["Docs"],
         operation_id="delete_docs_page",
+        parameters=[CLIENT_SESSION_ID_SCHEMA_PARAMETER],
         description="Moves a docs page to the trash.",
         responses={204: None, **ERROR_RESPONSES},
     )

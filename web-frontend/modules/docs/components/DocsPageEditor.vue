@@ -78,11 +78,10 @@
             @menu-open="tableMenuOpen = $event"
           />
         </div>
-        <DocsCommentBubble
-          v-if="editor && !editable && canComment"
-          :editor="editor"
-          @comment="startComment"
-        />
+        <!-- Its own wrapper for the same reason, as role changes toggle it. -->
+        <div v-if="editor && !editable && canComment">
+          <DocsCommentBubble :editor="editor" @comment="startComment" />
+        </div>
       </div>
     </div>
     <DocsCommentsPanel
@@ -114,6 +113,7 @@ import { Placeholder } from '@tiptap/extension-placeholder'
 import { Dropcursor } from '@tiptap/extension-dropcursor'
 import { Gapcursor } from '@tiptap/extension-gapcursor'
 import { TrailingNode } from '@tiptap/extensions'
+import { TaskItem } from '@tiptap/extension-task-item'
 import { getSchema } from '@tiptap/core'
 import * as Y from 'yjs'
 import { NodeSelection, Selection } from '@tiptap/pm/state'
@@ -244,16 +244,17 @@ const editable = computed(
   () => !props.readOnly && !saveError.value && !unknownBlocks.value
 )
 const sync = new DocsPageSync($client, props.page.id, props.page.docs_id)
-sync.readOnly = props.readOnly
 // Someone whose role changes while the page is open can edit, or stops
-// editing, right away instead of having every save refused.
+// editing, right away instead of having every save refused. Synchronous, so
+// nothing is sent once unknown blocks are found.
 watch(
-  () => props.readOnly,
+  () => props.readOnly || unknownBlocks.value,
   (readOnly) => {
-    sync.readOnly = readOnly || unknownBlocks.value
-    editor.value?.setEditable(editable.value)
-  }
+    sync.readOnly = readOnly
+  },
+  { immediate: true, flush: 'sync' }
 )
+watch(editable, (value) => editor.value?.setEditable(value), { flush: 'sync' })
 const unsaved = ref(false)
 // Shown once something was typed, so opening a page says nothing.
 const edited = ref(false)
@@ -285,7 +286,6 @@ sync.onError = (error) => {
       ? 'docsPageEditor.saveTooLarge'
       : 'docsPageEditor.saveFailedUnknown'
   )
-  editor.value?.setEditable(false)
 }
 
 // Fetches the saved page again, dropping edits the backend refused.
@@ -341,8 +341,6 @@ function hasUnknownMarks(text, schema) {
 function stopOnUnknownContent() {
   if (unknownBlocks.value) return
   unknownBlocks.value = true
-  sync.readOnly = true
-  editor.value?.setEditable(false)
 }
 
 // Asks before closing the tab while edits are still being saved.
@@ -392,7 +390,11 @@ onMounted(async () => {
     ...createRichTextContentExtensions({
       openLinksOnClick: props.readOnly,
       autolink: true,
-    }).filter((extension) => extension.name !== 'codeBlock'),
+    }).filter(
+      (extension) => !['codeBlock', 'taskItem'].includes(extension.name)
+    ),
+    // Pages hold sub-tasks, so Tab indents a to-do like a bullet.
+    TaskItem.configure({ nested: true }),
     // The same `codeBlock` node, with highlighting and a language picker.
     DocsCodeBlock,
     Callout,

@@ -23,7 +23,7 @@ def is_valid_prosemirror_document(json_doc: Dict[str, Any]) -> bool:
         Node.from_json(schema, json_doc)
         return True
     # Malformed nodes, like a text node without text, fail with lookups instead.
-    except (ValueError, KeyError, TypeError, AttributeError):
+    except (ValueError, KeyError, TypeError, AttributeError, RecursionError):
         return False
 
 

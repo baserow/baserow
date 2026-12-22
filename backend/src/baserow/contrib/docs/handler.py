@@ -204,6 +204,37 @@ def _mention_user_id(element: XmlElement) -> int | None:
         return None
 
 
+def without_nul(value):
+    """
+    PostgreSQL can't store the NUL character in text or JSON, but pasted text
+    may hold one.
+
+    :param value: A string, or JSON such as a ProseMirror document.
+    :return: The value without NUL characters.
+    """
+
+    if isinstance(value, str):
+        return value.replace("\x00", "")
+    if isinstance(value, list):
+        return [without_nul(item) for item in value]
+    if isinstance(value, dict):
+        return {without_nul(key): without_nul(item) for key, item in value.items()}
+    return value
+
+
+def _clean_message(message):
+    """
+    :param message: A comment as the client sent it.
+    :raises InvalidDocsComment: If it's nested too deeply to walk.
+    :return: The message without NUL characters.
+    """
+
+    try:
+        return without_nul(message)
+    except RecursionError:
+        raise InvalidDocsComment
+
+
 def _text_of(element: XmlElement) -> str:
     """
     :return: The text directly inside an element, such as a paragraph, with
@@ -219,7 +250,7 @@ def _text_of(element: XmlElement) -> str:
         elif not isinstance(child, XmlElement):
             # `str()` would write formatting such as bold as tags.
             parts.extend(text for text, _ in child.diff() if isinstance(text, str))
-    return "".join(parts).strip()
+    return without_nul("".join(parts)).strip()
 
 
 def get_page_text(content: bytes | Doc) -> str:
@@ -237,7 +268,7 @@ def get_page_text(content: bytes | Doc) -> str:
             for name in ("caption", "alt"):
                 value = element.attributes.get(name)
                 if isinstance(value, str):
-                    lines.append(value.strip())
+                    lines.append(without_nul(value).strip())
         else:
             lines.append(_text_of(element))
     return "\n".join(line for line in lines if line)[:MAX_PAGE_TEXT_LENGTH]
@@ -493,6 +524,7 @@ class DocsHandler:
         :return: The thread, its first comment and the users it mentions.
         """
 
+        message = _clean_message(message)
         mentions = self._get_mentioned_users(message, page.docs.workspace)
         thread = DocsCommentThread.objects.create(
             page=page,
@@ -529,6 +561,7 @@ class DocsHandler:
         :return: The comment and the users it mentions.
         """
 
+        message = _clean_message(message)
         mentions = self._get_mentioned_users(message, thread.page.docs.workspace)
         return self._create_comment(user, thread, message, mentions), mentions
 
@@ -546,6 +579,7 @@ class DocsHandler:
 
         mentions_manager = comment.mentions(manager="objects_and_identities")
         previous_ids = set(mentions_manager.values_list("id", flat=True))
+        message = _clean_message(message)
         mentions = self._get_mentioned_users(
             message, comment.thread.page.docs.workspace, allowed_ids=previous_ids
         )

@@ -150,6 +150,11 @@ def test_comment_thread_flow(api_client, data_fixture):
     assert response.status_code == HTTP_200_OK
     other_thread_id = response.json()["id"]
 
+    deeply_nested = message("Deep")
+    # Deeper than Python can walk recursively.
+    for _ in range(1000):
+        deeply_nested = {"type": "blockquote", "content": [deeply_nested]}
+    deeply_nested["type"] = "doc"
     for invalid in [
         {"type": "nope"},
         {"foo": 1},
@@ -158,12 +163,25 @@ def test_comment_thread_flow(api_client, data_fixture):
             "type": "doc",
             "content": [{"type": "paragraph", "content": [{"type": "text"}]}],
         },
+        deeply_nested,
     ]:
         response = create_thread(
             api_client, author_token, page.id, {"message": invalid}
         )
         assert response.status_code == HTTP_400_BAD_REQUEST
         assert response.json()["error"] == "ERROR_INVALID_DOCS_COMMENT"
+
+    # Pasted text may hold NUL characters, which PostgreSQL can't store.
+    response = create_thread(
+        api_client,
+        author_token,
+        page.id,
+        {"message": message("Flour\x00 list"), "quote": "Sugar\x00 list"},
+    )
+    assert response.status_code == HTTP_200_OK
+    assert response.json()["quote"] == "Sugar list"
+    assert response.json()["comments"][0]["message"] == message("Flour list")
+    DocsCommentThread.objects.filter(id=response.json()["id"]).delete()
 
     response = reply(api_client, member_token, thread["id"], message("Yes"))
     assert response.status_code == HTTP_200_OK
