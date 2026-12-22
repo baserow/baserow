@@ -26,7 +26,7 @@ from baserow.contrib.database.webhooks.tasks import (
 from baserow.core.models import WorkspaceUser
 from baserow.core.notifications.models import Notification
 from baserow.core.redis import WebhookRedisQueue
-from tests.baserow.contrib.integrations.test_utils import local_server, trickle
+from tests.baserow.core.test_http_client import local_server, trickle
 
 
 @pytest.mark.django_db(transaction=True)

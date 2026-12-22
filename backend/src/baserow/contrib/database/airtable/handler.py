@@ -43,9 +43,9 @@ from baserow.contrib.database.export_serialized import DatabaseExportSerializedS
 from baserow.contrib.database.fields.field_types import FieldType, field_type_registry
 from baserow.contrib.database.fields.models import Field
 from baserow.contrib.database.models import Database
-from baserow.contrib.integrations.utils import stream_http_request
 from baserow.core.export_serialized import CoreExportSerializedStructure
 from baserow.core.handler import CoreHandler
+from baserow.core.http_client import stream_http_request
 from baserow.core.import_export.utils import RowsTemporaryFile
 from baserow.core.models import Workspace
 from baserow.core.registries import ImportExportConfig

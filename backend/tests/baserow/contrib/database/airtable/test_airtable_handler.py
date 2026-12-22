@@ -43,14 +43,14 @@ from baserow.contrib.database.fields.models import (
     TextField,
 )
 from baserow.contrib.database.views.models import GridViewFieldOptions
-from baserow.contrib.integrations.utils import _pending_deadlines
 from baserow.core.exceptions import UserNotInWorkspace
+from baserow.core.http_client import _pending_deadlines
 from baserow.core.jobs.constants import JOB_PENDING
 from baserow.core.jobs.exceptions import JobDoesNotExist, MaxJobCountExceeded
 from baserow.core.jobs.handler import JobHandler
 from baserow.core.user_files.models import UserFile
 from baserow.core.utils import Progress
-from tests.baserow.contrib.integrations.test_utils import local_server, trickle
+from tests.baserow.core.test_http_client import local_server, trickle
 
 STUB_AIRTABLE_FETCH_DOWNLOAD_FILE = DownloadFile(
     url="https://example.com/file.pdf",

@@ -16,7 +16,7 @@ from advocate.adapters import ValidatingHTTPAdapter
 from baserow.contrib.database.fields.models import Field, SelectOption
 from baserow.contrib.database.fields.registries import field_type_registry
 from baserow.contrib.database.fields.select_options import delete_select_options
-from baserow.contrib.integrations.utils import ValidatingPageSessionMixin
+from baserow.core.http_client import ValidatingPageSessionMixin
 from baserow.core.task_limits import task_checkpoint
 from baserow.core.utils import is_server_local_address
 

@@ -20,7 +20,7 @@ from baserow.contrib.database.data_sync.utils import (
     get_data_sync_request_function,
     get_data_sync_session,
 )
-from tests.baserow.contrib.integrations.test_utils import answer, local_server, trickle
+from tests.baserow.core.test_http_client import answer, local_server, trickle
 
 
 @override_settings(BASEROW_DATA_SYNC_ALLOW_PRIVATE_ADDRESS=True)

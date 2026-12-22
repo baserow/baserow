@@ -18,7 +18,7 @@ from baserow.contrib.database.webhooks.handler import WebhookHandler
 from baserow.contrib.database.webhooks.models import TableWebhook, TableWebhookCall
 from baserow.contrib.database.webhooks.registries import webhook_event_type_registry
 from baserow.core.exceptions import UserNotInWorkspace
-from tests.baserow.contrib.integrations.test_utils import (
+from tests.baserow.core.test_http_client import (
     answer,
     local_server,
     redirect,

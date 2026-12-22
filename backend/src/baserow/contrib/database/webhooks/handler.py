@@ -13,8 +13,8 @@ from requests import PreparedRequest, RequestException, Response
 from baserow.contrib.database.fields.models import Field
 from baserow.contrib.database.table.models import Table
 from baserow.contrib.database.views.models import View
-from baserow.contrib.integrations.utils import stream_http_request
 from baserow.core.handler import CoreHandler
+from baserow.core.http_client import stream_http_request
 from baserow.core.utils import extract_allowed, set_allowed_attrs
 
 from .exceptions import (

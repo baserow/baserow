@@ -21,7 +21,7 @@ from baserow.contrib.database.fields.models import (
     SingleSelectField,
     TextField,
 )
-from baserow.contrib.integrations.utils import request_provider_page
+from baserow.core.http_client import request_provider_page
 from baserow.core.utils import ChildProgressBuilder, get_value_at_path
 from baserow_enterprise.data_sync.models import HubSpotContactsDataSync
 from baserow_enterprise.features import DATA_SYNC

@@ -141,7 +141,7 @@ import time
 from tempfile import TemporaryFile
 
 from advocate import AddrValidator
-from baserow.contrib.integrations.utils import stream_http_request
+from baserow.core.http_client import stream_http_request
 
 with TemporaryFile() as output:
     with stream_http_request(

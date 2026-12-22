@@ -15,7 +15,7 @@ from baserow.contrib.database.fields.models import (
     URLField,
 )
 from baserow.contrib.database.fields.rich_text_utils import escape_user_file_references
-from baserow.contrib.integrations.utils import request_provider_page
+from baserow.core.http_client import request_provider_page
 from baserow.core.utils import ChildProgressBuilder, get_value_at_path
 from baserow_enterprise.features import DATA_SYNC
 from baserow_premium.license.handler import LicenseHandler
