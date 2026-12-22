@@ -112,9 +112,11 @@ def _order_rows(queryset: TableModelQuerySet, order_by: str) -> TableModelQueryS
     if order_by in ("id", "-id"):
         return queryset.order_by(order_by)
     try:
-        return queryset.order_by_fields_string(order_by, user_field_names=True)
+        ordered = queryset.order_by_fields_string(order_by, user_field_names=True)
     except (OrderByFieldNotFound, OrderByFieldNotPossible) as exc:
         raise ToolInputError(user_error_message(exc)) from exc
+    # Equal values go by ID alone, as moving a row between calls changes its order.
+    return ordered.order_by(*(key for key in ordered.query.order_by if key != "order"))
 
 
 def _listed_rows(queryset: TableModelQuerySet, search: str | None) -> QuerySet:

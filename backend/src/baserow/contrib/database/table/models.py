@@ -449,7 +449,7 @@ class TableModelQuerySet(MultiFieldPrefetchQuerysetMixin, BaserowCTEQuerySet):
                 # Read in SQL, so that the type and the collation are the key's.
                 value = row_id if key in id_keys else Subquery(row.values(key))
                 after = Q(**{f"{key}__{'lt' if order.descending else 'gt'}": value})
-                if not empty_first:
+                if not empty_first and key not in id_keys:
                     after |= Q(**{f"{key}__isnull": True})
                 tied_on_key = Q(**{key: value})
             if after is not None:

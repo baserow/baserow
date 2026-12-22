@@ -134,6 +134,28 @@ def test_listed_rows_continue_in_the_asked_order_while_others_change(
 
 
 @pytest.mark.django_db
+def test_listed_rows_with_equal_values_continue_after_a_row_was_moved(data_fixture):
+    user = data_fixture.create_user()
+    table = data_fixture.create_database_table(user=user)
+    data_fixture.create_text_field(name="Name", table=table, primary=True)
+    data_fixture.create_number_field(name="Score", table=table)
+    model = table.get_model(attribute_names=True)
+    _, b, *_ = (
+        model.objects.create(name=name, score=7, order=order)
+        for order, name in enumerate("ABCD")
+    )
+    ctx = ToolContext(user=user, workspace=table.database.workspace)
+
+    def move_last_row_received():
+        b.order = 5
+        b.save()
+
+    names = read_all_rows(ctx, table.id, move_last_row_received, order_by="Score")
+
+    assert names == ["A", "B", "C", "D"]
+
+
+@pytest.mark.django_db
 def test_listed_rows_end_when_the_search_joins_what_rows_sort_by(data_fixture):
     user = data_fixture.create_user()
     database = data_fixture.create_database_application(user=user)

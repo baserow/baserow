@@ -1652,3 +1652,13 @@ def test_after_row_of_a_row_that_is_gone(data_fixture):
     assert list(model.objects.order_by("-id").after_row(deleted_id)) == [old]
     with pytest.raises(RowDoesNotExist):
         by_text.after_row(deleted_id)
+
+
+@pytest.mark.django_db
+def test_after_row_seeks_the_row_id_in_its_index(data_fixture):
+    model = data_fixture.create_database_table().get_model()
+
+    sql = str(model.objects.order_by("id").after_row(5).query)
+
+    assert '"id" > 5' in sql
+    assert "IS NULL" not in sql
