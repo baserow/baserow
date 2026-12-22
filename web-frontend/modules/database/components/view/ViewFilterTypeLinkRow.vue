@@ -10,26 +10,24 @@
     class="filters__value-dropdown"
     @input="$emit('input', $event)"
   ></PaginatedDropdown>
-  <a
-    v-else
-    :aria-label="ariaLabel"
-    class="filters__value-link-row"
-    :class="{
-      'filters__value-link-row--disabled': disabled,
-      'filters__value-link-row--loading': loading,
-    }"
-    @click.prevent="!disabled && $refs.selectModal.show()"
-  >
-    <template v-if="!loading">
-      <template v-if="valid">
-        {{
-          name || $t('viewFilterTypeLinkRow.unnamed', { value: filter.value })
-        }}
-      </template>
-      <div v-else class="filters__value-link-row-choose">
-        {{ $t('viewFilterTypeLinkRow.choose') }}
-      </div>
-    </template>
+  <template v-else>
+    <button
+      type="button"
+      aria-haspopup="dialog"
+      :aria-label="ariaLabel ? [ariaLabel, displayValue].join(' ') : undefined"
+      :aria-busy="loading || undefined"
+      :disabled="disabled"
+      class="filters__value-link-row"
+      :class="{ 'filters__value-link-row--loading': loading }"
+      @click="$refs.selectModal.show()"
+    >
+      <span
+        v-if="!loading"
+        :class="{ 'filters__value-link-row-choose': !valid }"
+      >
+        {{ displayValue }}
+      </span>
+    </button>
     <SelectRowModal
       v-if="!disabled"
       ref="selectModal"
@@ -38,7 +36,7 @@
       :persistent-field-options-key="getPersistentFieldOptionsKey(field.id)"
       @selected="setValue"
     ></SelectRowModal>
-  </a>
+  </template>
 </template>
 
 <script>
@@ -68,6 +66,15 @@ export default {
   computed: {
     valid() {
       return isInteger(this.filter.value)
+    },
+    displayValue() {
+      if (!this.valid) {
+        return this.$t('viewFilterTypeLinkRow.choose')
+      }
+      return (
+        this.name ||
+        this.$t('viewFilterTypeLinkRow.unnamed', { value: this.filter.value })
+      )
     },
     isDropdown() {
       return this.readOnly && this.view && this.isPublicView

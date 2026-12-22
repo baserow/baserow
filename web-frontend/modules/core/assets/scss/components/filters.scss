@@ -193,6 +193,9 @@
   @extend %ellipsis;
 
   display: block;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
   position: relative;
   color: $color-neutral-900;
   line-height: 36px;
@@ -210,7 +213,12 @@
     border-color: $color-neutral-700;
   }
 
-  &.filters__value-link-row--disabled {
+  &:focus-visible {
+    outline: 2px solid $palette-blue-600;
+    outline-offset: 2px;
+  }
+
+  &:disabled {
     color: $color-neutral-900;
     background-color: $color-neutral-50;
 
@@ -232,6 +240,7 @@
 }
 
 .filters__value-link-row-choose {
+  display: block;
   font-weight: 600;
   text-align: center;
 }
