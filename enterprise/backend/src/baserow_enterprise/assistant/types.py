@@ -72,7 +72,15 @@ class DashboardUIContext(BaseModel):
     name: str
 
 
+class ServiceFilterUIContext(BaseModel):
+    table_id: int | None = None
+    kind: str
+    id: int
+    name: str
+
+
 class UIContext(BaseModel):
+    service_filter: ServiceFilterUIContext | None = None
     workspace: WorkspaceUIContext
     # database builder context
     database: Optional[ApplicationUIContext] = None

@@ -9,11 +9,6 @@
     <template
       v-if="!showChatProgress && (!isCardShown || sidebar || inlineHost)"
     >
-      <span
-        v-if="withDivider"
-        class="kuma-inline-prompt__divider"
-        aria-hidden="true"
-      ></span>
       <button
         ref="trigger"
         v-tooltip="iconOnly && !isCardShown ? buttonLabel : null"
@@ -22,7 +17,6 @@
         :aria-expanded="isCardShown"
         :disabled="state === 'working'"
         class="kuma-inline-prompt__link"
-        :class="{ 'kuma-inline-prompt__link--icon': iconOnly }"
         @click="isCardShown ? closePrompt() : openPrompt()"
       >
         <i class="iconoir-sparks kuma-inline-prompt__sparks"></i>
@@ -92,6 +86,16 @@
           />
         </div>
 
+        <div v-if="turns.length" role="log" class="kuma-inline-prompt__turns">
+          <p>{{ turns.at(-1).summary }}</p>
+          <ButtonText
+            v-if="canUndoDraft"
+            button-type="button"
+            @click="undoDraft"
+          >
+            {{ $t('kumaInlinePrompt.undo') }}
+          </ButtonText>
+        </div>
         <template v-if="state === 'open'">
           <FormTextarea
             ref="textarea"
@@ -112,14 +116,13 @@
           >
             <button
               v-for="suggestion in suggestions"
-              :key="suggestion.key || suggestion.label || suggestion"
+              :key="suggestion.label || suggestion"
               type="button"
               class="kuma-inline-prompt__suggestion"
               @click="pickSuggestion(suggestion)"
             >
               <span>{{ suggestion.label || suggestion }}</span>
               <i
-                v-if="!suggestion.prompt"
                 :class="
                   suggestion.apply ? 'iconoir-check' : 'iconoir-arrow-right'
                 "
@@ -146,10 +149,7 @@
         <template v-else>
           <p class="kuma-inline-prompt__request">{{ prompt }}</p>
           <div role="status" class="kuma-inline-prompt__working">
-            <ChatTyping v-if="canChat" />
-            <span v-else class="kuma-inline-prompt__dots" aria-hidden="true">
-              <span></span><span></span><span></span>
-            </span>
+            <ChatTyping />
             {{
               applying
                 ? $t('kumaInlinePrompt.applying')
@@ -173,7 +173,6 @@
               button-type="button"
               type="primary"
               size="small"
-              :icon="canChat ? undefined : 'iconoir-sparks'"
               :loading="state === 'working'"
               :disabled="!canSubmit"
               @click="submit()"
@@ -200,6 +199,8 @@ import {
   useId,
   watch,
 } from 'vue'
+import cloneDeep from 'lodash/cloneDeep'
+import isEqual from 'lodash/isEqual'
 import { useStore } from 'vuex'
 import ChatTyping from '@baserow/modules/core/components/chat/ChatTyping'
 import AssistantService from '@baserow_enterprise/services/assistant'
@@ -241,13 +242,16 @@ const props = defineProps({
   /** The name of the error messages to show, see `getMessage`. */
   errorName: { type: String, default: null },
   canChat: Boolean,
-  withDivider: Boolean,
+  useSavedChat: Boolean,
+  chatOpen: Boolean,
+  chatWorking: Boolean,
+  needsClarification: Boolean,
   iconOnly: Boolean,
   workspace: { type: Object, default: null },
   label: { type: String, default: '' },
 })
 
-const emit = defineEmits(['active', 'completed'])
+const emit = defineEmits(['active', 'chat', 'completed', 'opened', 'dismissed'])
 
 const app = useNuxtApp()
 const store = useStore()
@@ -265,11 +269,18 @@ const textarea = ref(null)
 const trigger = ref(null)
 const inlineHost = shallowRef(null)
 const turns = ref([])
+const undoState = shallowRef(null)
+const canUndoDraft = computed(
+  () =>
+    state.value === 'open' &&
+    undoState.value &&
+    isEqual(props.parameters, undoState.value.after)
+)
 const { target, panel } = app.$kumaEditor
 const id = useId()
 const sidebar = computed(() => target.value?.id === id)
 const showChatProgress = computed(
-  () => sidebar.value && state.value === 'working'
+  () => props.chatWorking || (sidebar.value && state.value === 'working')
 )
 const pendingMessage = ref('')
 const chatMessages = computed(() => {
@@ -292,7 +303,8 @@ const isOverlayOpen = inject('isOverlayOpen', () => true)
 const register = inject('registerChild', null)
 const unregister = inject('unregisterChild', null)
 const child = {
-  getTeleportedElement: () => (sidebar.value ? panel.value : null),
+  getTeleportedElement: () =>
+    sidebar.value || (!target.value && props.chatOpen) ? panel.value : null,
 }
 onMounted(() => register?.(child))
 onBeforeUnmount(() => {
@@ -320,7 +332,7 @@ const canSubmit = computed(
 )
 
 watch(
-  () => (props.canChat ? state.value === 'working' : isCardShown.value),
+  () => state.value === 'working',
   (busy) => emit('active', busy),
   { flush: 'sync' }
 )
@@ -392,6 +404,7 @@ function openPrompt() {
     host?.querySelector(':scope > [data-editor-prompt-outlet]') || host
   undoGroup.value = null
   state.value = 'open'
+  emit('opened')
   errorMessage.value = ''
   focusTextarea()
 }
@@ -399,10 +412,12 @@ function openPrompt() {
 function closePrompt() {
   revision++
   applying.value = false
-  if (props.canChat) prompt.value = ''
+  prompt.value = ''
+  if (state.value !== 'idle') emit('dismissed')
   if (sidebar.value) target.value = null
   turns.value = []
   undoGroup.value = null
+  undoState.value = null
   inlineHost.value = null
   state.value = 'idle'
   errorMessage.value = ''
@@ -416,23 +431,32 @@ function dismiss() {
 }
 
 function handoff() {
-  target.value = reactive({
-    id,
-    prompt,
-    messages: chatMessages,
-    canUndo: computed(() => state.value === 'open' && !!undoGroup.value),
-    undo,
-    submit,
-    pickSuggestion,
-    label: computed(() =>
-      [props.title, props.label].filter(Boolean).join(' · ')
-    ),
-    suggestions: computed(() => props.suggestions),
-    busy: computed(() => state.value === 'working'),
-    blocked: computed(() => props.blockedMessage),
-    error: errorMessage,
-  })
-  app.$bus.$emit('toggle-right-sidebar', true)
+  if (!props.useSavedChat) {
+    target.value = reactive({
+      id,
+      prompt,
+      messages: chatMessages,
+      canUndo: computed(
+        () =>
+          canUndoDraft.value || (state.value === 'open' && !!undoGroup.value)
+      ),
+      undo: () => (canUndoDraft.value ? undoDraft() : undo()),
+      submit,
+      pickSuggestion,
+      label: computed(() =>
+        [props.title, props.label].filter(Boolean).join(' · ')
+      ),
+      suggestions: computed(() => props.suggestions),
+      needsClarification: computed(() => props.needsClarification),
+      busy: computed(() => state.value === 'working'),
+      blocked: computed(() => props.blockedMessage),
+      error: errorMessage,
+    })
+    app.$bus.$emit('toggle-right-sidebar', true)
+  } else {
+    emit('chat', prompt.value)
+    closePrompt()
+  }
 }
 
 function handleEnter(event) {
@@ -441,11 +465,15 @@ function handleEnter(event) {
   submit()
 }
 
+function undoDraft() {
+  if (!canUndoDraft.value) return
+  emit('completed', { draft: undoState.value.before }, true)
+  undoState.value = null
+}
+
 function pickSuggestion(suggestion) {
   if (suggestion.apply) return submit(suggestion.label, suggestion.apply)
-  if (!suggestion.prompt) return submit(suggestion)
-  prompt.value = suggestion.prompt
-  focusTextarea()
+  return submit(suggestion)
 }
 
 async function submit(text = prompt.value, apply = null) {
@@ -456,7 +484,7 @@ async function submit(text = prompt.value, apply = null) {
   pendingMessage.value = message
   if (!apply && !prompt.value.trim()) prompt.value = message
   const current = revision
-  const parameters = props.parameters
+  const parameters = cloneDeep(props.parameters)
 
   applying.value = !!apply
   state.value = 'working'
@@ -476,16 +504,33 @@ async function submit(text = prompt.value, apply = null) {
       result = await props.saveResult(result.result)
       if (current !== revision) return
     }
-    emit('completed', result.result || {})
-    undoGroup.value = result.changed ? result.actionGroupId : null
-    if (prompt.value.trim() === message || !sidebar.value) prompt.value = ''
-    if (sidebar.value) {
-      turns.value.push({ message, summary: result.summary.slice(0, 2000) })
+    if (result.result?.draft && !isEqual(parameters, props.parameters)) {
       state.value = 'open'
+      errorMessage.value = t('kumaInlinePrompt.draftChanged')
+      return
+    }
+    emit('completed', result.result || {})
+    await nextTick()
+    if (current !== revision) return
+    if (sidebar.value || result.result?.draft) {
+      turns.value.push({ message, summary: result.summary.slice(0, 2000) })
+      if (prompt.value.trim() === message) prompt.value = ''
+    }
+    if (result.result?.draft) {
+      undoState.value = !isEqual(props.parameters, parameters)
+        ? {
+            before: parameters.draft,
+            after: cloneDeep(props.parameters),
+          }
+        : null
+      state.value = 'open'
+      focusTextarea()
       return
     }
     summary.value = result.summary
-    state.value = 'done'
+    undoGroup.value = result.changed ? result.actionGroupId : null
+    if (!sidebar.value) prompt.value = ''
+    state.value = sidebar.value ? 'open' : 'done'
   } catch (error) {
     if (current !== revision) return
     state.value = 'open'

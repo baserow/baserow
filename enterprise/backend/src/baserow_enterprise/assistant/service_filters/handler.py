@@ -1,5 +1,6 @@
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
+from uuid import uuid4
 
 from django.contrib.auth.models import AbstractUser
 from django.utils.translation import gettext as _
@@ -18,6 +19,9 @@ from baserow.contrib.integrations.local_baserow.service_filters.handler import (
 from baserow.contrib.integrations.local_baserow.service_filters.state import (
     FilterState,
     ServiceFilterValidationError,
+    StateFilter,
+    StateGroup,
+    apply_operations,
 )
 from baserow.core.registries import application_type_registry
 from baserow.core.tools import ToolContext
@@ -40,6 +44,37 @@ class ServiceFilterRequestResult:
     changed: bool
     summary: str
     state: FilterState
+    clarification_field_ids: tuple[int, ...] = ()
+
+    def as_editor_draft(self, original: dict) -> dict:
+        """Keep editor ids stable and replace temporary operation references."""
+        existing_filters = {f["id"] for f in original["filters"]}
+        existing_groups = {g["id"] for g in original["filter_groups"]}
+        group_ids = {
+            g.id: g.id if g.id in existing_groups else str(uuid4())
+            for g in self.state.groups
+        }
+        return {
+            "filter_type": self.state.filter_type,
+            "filter_groups": [
+                {
+                    "id": group_ids[g.id],
+                    "filter_type": g.filter_type,
+                    "parent_group": group_ids.get(g.parent_group),
+                }
+                for g in self.state.groups
+            ],
+            "filters": [
+                {
+                    "id": f.id if f.id in existing_filters else str(uuid4()),
+                    "field": f.field_id,
+                    "type": f.type,
+                    "value": f.value,
+                    "group": group_ids.get(f.group),
+                }
+                for f in self.state.filters
+            ],
+        }
 
 
 def _formula_examples(user: AbstractUser, target: ServiceFilterTarget) -> Any | None:
@@ -70,10 +105,11 @@ def run_service_filter_request(
     instructions: str,
     model_profile: "ResolvedAssistantModelProfile",
     table_id: int | None = None,
+    draft=None,
 ) -> ServiceFilterRequestResult:
     """
-    Adds, updates and deletes the filters of a Local Baserow service as described
-    by the instructions, and saves them through the owner's undoable action.
+    Apply the requested changes to the supplied form draft or, without a draft,
+    save them through the owner's undoable action.
 
     :param ctx: Who the request runs for, the workspace the target must belong
         to, and where progress is reported.
@@ -93,12 +129,32 @@ def run_service_filter_request(
 
     target = resolve_service_filter_target(ctx, kind, target_id, table_id=table_id)
     prepared = prepare_service_filters(ctx, target)
+    state = prepared.state
+    if draft is not None:
+        state = FilterState(
+            draft["filter_type"],
+            tuple(
+                StateFilter(
+                    f["id"],
+                    f["field"],
+                    f["type"],
+                    f["value"],
+                    f["group"],
+                    hidden=f["field"] not in prepared.fields,
+                )
+                for f in draft["filters"]
+            ),
+            tuple(
+                StateGroup(g["id"], g["filter_type"], g["parent_group_id"])
+                for g in draft["filter_groups"]
+            ),
+        )
     table, filter_type_sets = describe_table(prepared)
     prompt = format_service_filter_prompt(
         target_name=target.name,
         table=table,
         filter_type_sets=filter_type_sets,
-        current_filters=describe_filter_state(prepared.state, prepared.fields),
+        current_filters=describe_filter_state(state, prepared.fields),
         formula_data_description=target.target_type.describe_formula_values(),
         formula_data=_describe_examples(_formula_examples(ctx.user, target)),
         timezone=ctx.timezone or "UTC",
@@ -111,7 +167,7 @@ def run_service_filter_request(
     try:
         changes = run_service_filter_agent(
             prompt,
-            ServiceFilterAgentDeps(prepared.state, prepared.validation),
+            ServiceFilterAgentDeps(state, prepared.validation),
             model_profile,
         )
     except (AgentRunError, TimeoutError) as exc:
@@ -119,9 +175,13 @@ def run_service_filter_request(
         raise ServiceFilterGenerationFailed(str(exc)) from exc
 
     try:
-        changed, state = save_service_filter_operations(
-            ctx, prepared, changes.operations
-        )
+        if draft is not None:
+            state = apply_operations(state, changes.operations, prepared.validation)
+            changed = False
+        else:
+            changed, state = save_service_filter_operations(
+                ctx, prepared, changes.operations
+            )
     except ServiceFilterValidationError as exc:
         # The filters were changed meanwhile, and the changes no longer apply.
         logger.warning("[assistant] service filters changed during generation")
@@ -133,4 +193,9 @@ def run_service_filter_request(
         changed=changed,
         summary=changes.summary,
         state=state,
+        clarification_field_ids=tuple(
+            id_ for id_ in changes.clarification_field_ids if id_ in prepared.fields
+        )
+        if not changes.operations
+        else (),
     )

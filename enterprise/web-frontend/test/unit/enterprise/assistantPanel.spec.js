@@ -73,6 +73,30 @@ describe('AssistantPanel', () => {
     expect(document.activeElement.className).toBe('assistant__input-textarea')
   })
 
+  test('opens a filter draft in a fresh chat and sends its context only on submit', async () => {
+    const { wrapper } = await mountWithRunningChat()
+    const previous = store.getters['assistant/currentChatId']
+    const serviceFilter = {
+      kind: 'dashboard_data_source',
+      id: 7,
+      name: 'Orders',
+    }
+    await store.dispatch('assistant/setPendingPrompt', {
+      workspaceId: workspace.id,
+      serviceFilter,
+      draft: 'Only active orders',
+    })
+    await flushPromises()
+    expect(store.getters['assistant/currentChatId']).not.toBe(previous)
+    expect(wrapper.get('textarea').element.value).toBe('Only active orders')
+    expect(service.sendMessage).not.toHaveBeenCalled()
+    await wrapper.get('.assistant__send-button').trigger('click')
+    expect(service.sendMessage.mock.calls[0].slice(1, 3)).toEqual([
+      'Only active orders',
+      expect.objectContaining({ service_filter: serviceFilter }),
+    ])
+  })
+
   test.each([
     [
       'typed in the panel',

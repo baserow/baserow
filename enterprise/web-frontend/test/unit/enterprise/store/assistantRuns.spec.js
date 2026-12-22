@@ -135,6 +135,11 @@ describe('Kuma durable streamed send and resume', () => {
   })
 
   test('refreshing the chat list during send preserves and then clears pending state', async () => {
+    const serviceFilter = { kind: 'automation_node', id: 8, table_id: 3 }
+    await store.dispatch('assistant/createChat', { serviceFilter })
+    const runningFilters = () =>
+      store.getters['assistant/runningServiceFilters']
+    expect(runningFilters()).toEqual([])
     const sending = send()
     await flushPromises()
     const chatId = store.getters['assistant/currentChatId']
@@ -144,10 +149,13 @@ describe('Kuma durable streamed send and resume', () => {
     await store.dispatch('assistant/fetchChats', workspace.id)
     expect(store.getters['assistant/currentChat'].running).toBe(true)
 
+    expect(runningFilters()).toEqual([serviceFilter])
     await emit('human', human, { status: 'queued' })
     expect(store.getters['assistant/currentChat'].running).toBe(false)
+    expect(runningFilters()).toEqual([serviceFilter])
     await emit('ai/message', answer, { status: 'completed', cursor: cursor(1) })
     finish()
+    expect(runningFilters()).toEqual([])
 
     expect(await sending).toBe(SEND_OUTCOME.ACCEPTED)
     expect(store.getters['assistant/currentChat'].running).toBe(false)
