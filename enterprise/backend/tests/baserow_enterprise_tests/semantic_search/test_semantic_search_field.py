@@ -966,7 +966,7 @@ def test_related_fields_dont_query_semantic_search_per_field(
 
 @pytest.mark.django_db(transaction=True)
 def test_changes_of_a_field_used_by_an_ai_field_reach_other_users(
-    api_client, data_fixture, premium_data_fixture
+    api_client, data_fixture, premium_data_fixture, subtests
 ):
     user, token = data_fixture.create_user_and_token()
     table = data_fixture.create_database_table(user=user)
@@ -990,18 +990,19 @@ def test_changes_of_a_field_used_by_an_ai_field_reach_other_users(
         ("delete", field_url, None, "field_deleted"),
         ("patch", reverse("api:trash:restore"), trash_item, "field_restored"),
     ]:
-        with patch("baserow.ws.registries.broadcast_to_channel_group") as broadcast:
-            response = getattr(api_client, method)(
-                url, data, format="json", HTTP_AUTHORIZATION=f"JWT {token}"
-            )
+        with subtests.test(f"{message_type} {data}"):
+            with patch("baserow.ws.registries.broadcast_to_channel_group") as broadcast:
+                response = getattr(api_client, method)(
+                    url, data, format="json", HTTP_AUTHORIZATION=f"JWT {token}"
+                )
 
-        assert response.status_code < 300, response.content
-        messages = [call.args[1] for call in broadcast.delay.call_args_list]
-        assert [
-            [field["id"] for field in message["related_fields"]]
-            for message in messages
-            if message["type"] == message_type
-        ] == [[slogan.id]]
+            assert response.status_code < 300, response.content
+            messages = [call.args[1] for call in broadcast.delay.call_args_list]
+            assert [
+                [field["id"] for field in message["related_fields"]]
+                for message in messages
+                if message["type"] == message_type
+            ] == [[slogan.id]]
 
 
 @pytest.mark.django_db
