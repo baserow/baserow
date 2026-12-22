@@ -107,7 +107,7 @@ OpenAI verifies the domain of a submitted ChatGPT app by fetching `/.well-known/
 | `list_applications` | `database_read` | on | no | List the workspace's databases, a page at a time (shared with Kuma) |
 | `list_tables` | `database_read` | on | no | List tables, optionally filtered by database or table name (shared with Kuma) |
 | `get_table_schema` | `database_read` | on | no | Get field definitions for one or more tables (shared with Kuma) |
-| `list_table_rows` | `database_read` | on | no | List rows with optional search and sort, continuing after the last row received |
+| `list_table_rows` | `database_read` | on | no | List rows with optional search and sort, continuing with the cursor of the last call |
 | `list_views` | `database_read` | on | no | List the views of a table (shared with Kuma) |
 | `list_row_comments` | `database_read` | on | no | List a row's comments as plain text. Needs premium (shared with Kuma) |
 | `search_row_comments` | `database_read` | on | no | Find the comments of a database, newest first, by table, mentioned user, author and date. Needs premium |
@@ -238,7 +238,7 @@ So a breaking change reaches connected clients through the tool's error messages
 6. **Update what describes the tool**: the tools table above, the table in [section 3 of the test plan](../testing/mcp-test-plan.md#3-available-tools) and the matching skill in [baserow/baserow-mcp](https://github.com/baserow/baserow-mcp). Say it in the PR description too, as a script has no model to read the error.
 7. **Remove the refusal** once clients have had a release to connect again.
 
-For example, `list_table_rows` replaced `page` with `after_id`. Left alone, `page=2` would have been ignored and returned the first rows again. `ListRowsMcpTool` refuses a `page` above 1 with "The argument page was replaced by after_id. To read the next rows, set after_id to the ID of the last row received.", and still accepts `page=1`. A connected client's first call for a second page fails once, and its model goes on with `after_id`.
+For example, `list_table_rows` replaced `page` with `cursor`. Left alone, `page=2` would have been ignored and returned the first rows again. `ListRowsMcpTool` refuses a `page` above 1 with "The argument page was replaced by cursor. To read the next rows, set cursor to the cursor of the last call.", and still accepts `page=1`. A connected client's first call for a second page fails once, and its model goes on with `cursor`.
 
 ## Testing
 

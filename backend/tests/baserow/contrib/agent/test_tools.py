@@ -478,12 +478,13 @@ def test_listed_rows_too_long_for_the_model_are_cut_to_the_first_ones(workspace_
     assert listed.metadata == {"facts": {"count": len(result["results"])}}
 
     read = [row["id"] for row in result["results"]]
-    while rest := call_tool(
-        agent_tool_type_registry.get("list_table_rows"),
-        workspace_data.ctx,
-        {"table_id": workspace_data.table.id, "after_id": read[-1]},
-    ).return_value["results"]:
-        read += [row["id"] for row in rest]
+    while "cursor" in result:
+        result = call_tool(
+            agent_tool_type_registry.get("list_table_rows"),
+            workspace_data.ctx,
+            {"table_id": workspace_data.table.id, "cursor": result["cursor"]},
+        ).return_value
+        read += [row["id"] for row in result["results"]]
     assert read == list(model.objects.order_by("id").values_list("id", flat=True))
 
 

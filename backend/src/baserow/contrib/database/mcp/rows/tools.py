@@ -39,8 +39,8 @@ class ListRowsMcpTool(FunctionMCPTool):
         # A client that listed the tools before `page` was removed still sends it.
         if call_arguments.get("page") not in (None, 1):
             raise MCPToolInputError(
-                "The argument page was replaced by after_id. To read the next "
-                "rows, set after_id to the ID of the last row received."
+                "The argument page was replaced by cursor. To read the next "
+                "rows, set cursor to the cursor of the last call."
             )
         return await super().call(endpoint, call_arguments)
 

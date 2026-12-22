@@ -1,5 +1,7 @@
 """Tests for the row tools shared by MCP and the Agent Builder."""
 
+import json
+from base64 import urlsafe_b64decode, urlsafe_b64encode
 from typing import get_type_hints
 
 from django.conf import settings
@@ -41,7 +43,7 @@ def test_row_tools_over_mcp_keep_their_arguments(data_fixture):
         for name in ("list_table_rows", "create_rows", "update_rows", "delete_rows")
     } == {
         "list_table_rows": (
-            {"table_id", "search", "order_by", "after_id", "size"},
+            {"table_id", "search", "order_by", "cursor", "size"},
             ["table_id"],
         ),
         "create_rows": ({"table_id", "rows"}, ["table_id", "rows"]),
@@ -56,16 +58,16 @@ def test_row_tools_over_mcp_keep_their_arguments(data_fixture):
 
 
 def read_all_rows(ctx: ToolContext, table_id: int, between_calls=None, **kwargs):
-    names, after_id = [], None
-    while listed := rows.list_table_rows(
-        ctx, table_id, after_id=after_id, size=2, **kwargs
-    )["results"]:
-        names += [row["Name"] for row in listed]
-        after_id = listed[-1]["id"]
+    names, cursor = [], None
+    while True:
+        listed = rows.list_table_rows(ctx, table_id, cursor=cursor, size=2, **kwargs)
+        names += [row["Name"] for row in listed["results"]]
+        cursor = listed.get("cursor")
+        if cursor is None:
+            return names
         if between_calls:
             between_calls()
             between_calls = None
-    return names
 
 
 @pytest.mark.django_db
@@ -156,6 +158,55 @@ def test_listed_rows_with_equal_values_continue_after_a_row_was_moved(data_fixtu
 
 
 @pytest.mark.django_db
+@pytest.mark.parametrize(
+    "change,expected",
+    [
+        # A row that moved after the place it was read at is read again there.
+        (lambda row: setattr(row, "name", "Z") or row.save(), "ABCDZ"),
+        (lambda row: setattr(row, "name", "0") or row.save(), "ABCD"),
+        (lambda row: row.delete(), "ABCD"),
+    ],
+    ids=["moved-later", "moved-earlier", "deleted"],
+)
+def test_listed_rows_continue_where_the_last_row_was_when_it_was_read(
+    data_fixture, change, expected
+):
+    user = data_fixture.create_user()
+    table = data_fixture.create_database_table(user=user)
+    data_fixture.create_text_field(name="Name", table=table, primary=True)
+    model = table.get_model(attribute_names=True)
+    _, b, *_ = (model.objects.create(name=name) for name in "ABCD")
+    ctx = ToolContext(user=user, workspace=table.database.workspace)
+
+    names = read_all_rows(ctx, table.id, lambda: change(b), order_by="Name")
+
+    assert names == list(expected)
+
+
+@pytest.mark.django_db
+def test_a_cursor_too_long_to_repeat_names_its_row(data_fixture):
+    user = data_fixture.create_user()
+    table = data_fixture.create_database_table(user=user)
+    data_fixture.create_text_field(name="Name", table=table, primary=True)
+    for name in ("One", "Two"):
+        data_fixture.create_text_field(name=name, table=table)
+    model = table.get_model(attribute_names=True)
+    long = "x" * 199
+    names = [long + letter for letter in "ABCD"]
+    _, b, *_ = (model.objects.create(name=name, one=name, two=name) for name in names)
+    ctx = ToolContext(user=user, workspace=table.database.workspace)
+    order_by = "One,Two,Name"
+
+    assert read_all_rows(ctx, table.id, order_by=order_by) == names
+
+    cursor = rows.list_table_rows(ctx, table.id, order_by=order_by, size=2)["cursor"]
+    assert len(cursor) <= rows.MAX_CURSOR_LENGTH
+    b.delete()
+    with pytest.raises(ToolInputError, match="cursor can't be used"):
+        rows.list_table_rows(ctx, table.id, order_by=order_by, cursor=cursor)
+
+
+@pytest.mark.django_db
 def test_listed_rows_end_when_the_search_joins_what_rows_sort_by(data_fixture):
     user = data_fixture.create_user()
     database = data_fixture.create_database_application(user=user)
@@ -173,15 +224,21 @@ def test_listed_rows_end_when_the_search_joins_what_rows_sort_by(data_fixture):
         row["id"]
         for row in rows.create_rows(ctx, linked.id, [{"Name": "A"}, {"Name": "B"}])
     ]
-    [last] = rows.create_rows(
-        ctx, table.id, [{"Name": "Apple", "Link": links, "Tags": options}]
+    rows.create_rows(
+        ctx,
+        table.id,
+        [
+            {"Name": "Apple 1", "Link": links, "Tags": options},
+            {"Name": "Apple 2", "Link": links[:1], "Tags": options},
+            {"Name": "Apple 3", "Tags": options},
+        ],
     )
 
-    following = rows.list_table_rows(
-        ctx, table.id, search="Apple", order_by="-Link", after_id=last["id"]
-    )
+    names = read_all_rows(ctx, table.id, search="Apple", order_by="-Link")
 
-    assert following["results"] == []
+    assert names == ["Apple 3", "Apple 1", "Apple 2"]
+    # A linked row sorts by more than one value, and still counts as one field.
+    rows.list_table_rows(ctx, table.id, order_by="Link,-Link,Name")
 
 
 @pytest.mark.django_db
@@ -190,19 +247,28 @@ def test_listed_rows_are_counted_on_the_first_call_only(data_fixture):
     table = data_fixture.create_database_table(user=user)
     data_fixture.create_text_field(name="Name", table=table, primary=True)
     model = table.get_model(attribute_names=True)
-    first, *_ = (model.objects.create(name=name) for name in "ABC")
+    for name in "ABC":
+        model.objects.create(name=name)
     ctx = ToolContext(user=user, workspace=table.database.workspace)
 
-    assert rows.list_table_rows(ctx, table.id, size=1)["count"] == 3
-    assert "count" not in rows.list_table_rows(ctx, table.id, after_id=first.id)
+    first = rows.list_table_rows(ctx, table.id, size=1)
+    following = rows.list_table_rows(ctx, table.id, cursor=first["cursor"])
+
+    assert first["count"] == 3
+    assert "count" not in following
+    assert "cursor" not in following
 
 
 @pytest.mark.django_db
-def test_list_rows_names_an_order_or_a_position_it_cannot_use(data_fixture):
+def test_list_rows_names_an_order_or_a_cursor_it_cannot_use(data_fixture):
     user = data_fixture.create_user()
     table = data_fixture.create_database_table(user=user)
     data_fixture.create_text_field(name="Name", table=table, primary=True)
     data_fixture.create_file_field(name="Files", table=table)
+    data_fixture.create_number_field(name="Score", table=table)
+    model = table.get_model(attribute_names=True)
+    for name in "AB":
+        model.objects.create(name=name, score=1)
     ctx = ToolContext(user=user, workspace=table.database.workspace)
 
     with pytest.raises(ToolInputError, match="Missing was not found"):
@@ -212,9 +278,25 @@ def test_list_rows_names_an_order_or_a_position_it_cannot_use(data_fixture):
     rows.list_table_rows(ctx, table.id, order_by="Name,-Name,Name")
     with pytest.raises(ToolInputError, match="at most 3 fields"):
         rows.list_table_rows(ctx, table.id, order_by="Name,-Name,Name,-Name")
-    with pytest.raises(ToolInputError, match="Row 99 no longer exists") as error:
-        rows.list_table_rows(ctx, table.id, order_by="Name", after_id=99)
-    assert error.value.hint == "List again without after_id."
+
+    def changed(order_by: str, sort_values: list[str]) -> str:
+        cursor = rows.list_table_rows(ctx, table.id, order_by=order_by, size=1)
+        values = json.loads(urlsafe_b64decode(cursor["cursor"] + "=="))
+        values["sort_values"] = sort_values
+        return urlsafe_b64encode(json.dumps(values).encode()).decode()
+
+    unusable = {
+        "Name": rows.list_table_rows(ctx, table.id, order_by="Score", size=1)["cursor"],
+        "Score": changed("Score", ["not a number"]),
+        "-Name": changed("-Name", ["\x00"]),
+        "id": "not a cursor",
+    }
+    for order_by, cursor in unusable.items():
+        with pytest.raises(ToolInputError, match="cursor can't be used") as error:
+            rows.list_table_rows(ctx, table.id, order_by=order_by, cursor=cursor)
+        assert error.value.hint == "List again without cursor."
+    # The cursor the database refused left the transaction usable.
+    assert model.objects.count() == 2
 
 
 @pytest.mark.django_db(transaction=True)

@@ -120,14 +120,11 @@ def test_call_tool_list_rows_pagination(data_fixture):
                 d1 = json.loads(page1.content[0].text)
                 page2 = await client.call_tool(
                     "list_table_rows",
-                    {
-                        "table_id": table.id,
-                        "after_id": d1["results"][0]["id"],
-                        "size": 1,
-                    },
+                    {"table_id": table.id, "cursor": d1["cursor"], "size": 1},
                 )
                 d2 = json.loads(page2.content[0].text)
                 assert d1["count"] == 2
+                assert "cursor" not in d2
                 assert len(d1["results"]) == 1
                 assert len(d2["results"]) == 1
                 assert d1["results"][0]["Name"] != d2["results"][0]["Name"]
@@ -164,7 +161,7 @@ def test_call_tool_list_rows_names_what_replaced_the_page(data_fixture):
 
     assert len(json.loads(first_page.content[0].text)["results"]) == 1
     assert second_page.isError is True
-    assert "page was replaced by after_id" in second_page.content[0].text
+    assert "page was replaced by cursor" in second_page.content[0].text
 
 
 @pytest.mark.django_db

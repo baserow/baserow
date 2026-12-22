@@ -7,7 +7,7 @@
     "bullet_points": [
         "Long values are cut and marked as cut",
         "Rows can be listed in a chosen order",
-        "MCP list_table_rows: after_id replaces page",
+        "MCP list_table_rows: cursor replaces page",
         "A failed reply says when the chat is too long",
         "A failed reply says when the model isn't found"
     ],

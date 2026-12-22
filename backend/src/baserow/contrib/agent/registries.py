@@ -10,7 +10,6 @@ from asgiref.sync import async_to_sync, sync_to_async
 from loguru import logger
 from pydantic_ai import RunContext, Tool, ToolReturn
 from pydantic_ai.exceptions import ApprovalRequired
-from pydantic_core import to_jsonable_python
 from rest_framework.exceptions import PermissionDenied as DRFPermissionDenied
 
 from baserow.core.action.context import set_action_source
@@ -29,7 +28,6 @@ from baserow.core.tools.errors import (
     classify_tool_error,
     describe_failure,
 )
-from baserow.core.tools.results import fit_result
 
 from .constants import AGENT_ACTION_SOURCE
 from .previews import StepPreview, as_requested, held_previews
@@ -132,7 +130,7 @@ def _call_tool(
     :param show_input: Adds the readable request to the call's step.
     :param approved: Whether the call was held and approved, so its step keeps
         showing every value.
-    :return: The result, cut when the tool bounds it, with ``facts`` as metadata,
+    :return: The result with ``facts`` as metadata,
         the ``error`` the tool returned, or an ``error`` for an exception with
         ``error_code``.
     """
@@ -144,13 +142,10 @@ def _call_tool(
             ctx = act_as_identity(ctx)
             if preview := tool_type.get_step_preview_input(ctx, arguments, approved):
                 show_input(preview)
+            ctx = replace(ctx, max_result_characters=tool_type.max_result_characters)
             result = function(ctx, **arguments)
             if isinstance(result, dict) and "error" in result:
                 return ToolReturn(return_value=result)
-            if tool_type.max_result_characters is not None:
-                result = fit_result(
-                    to_jsonable_python(result), tool_type.max_result_characters
-                )
             return ToolReturn(
                 return_value=result,
                 metadata={"facts": _step_facts(tool_type, ctx, arguments, result)},
@@ -280,8 +275,8 @@ class AgentToolType(Instance):
     otherwise, like a table's ID. An Agent is allowed the tool only with them."""
 
     max_result_characters: int | None = None
-    """The most of the result the model reads, for a tool that lists items under
-    ``results`` whose size its arguments don't bound. The first items are kept."""
+    """The most of the result the model reads, given to the tool in its context.
+    For a tool that lists items whose size its arguments don't bound."""
 
     unavailable_reason: str = ""
     """Why a workspace can't use the tool, worded to follow "because". The model of

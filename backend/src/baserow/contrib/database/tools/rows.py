@@ -4,14 +4,17 @@ user field names and validated like the REST API's batch endpoints, and every to
 checks the table permission its REST endpoint checks.
 """
 
+import hashlib
+from base64 import urlsafe_b64decode, urlsafe_b64encode
 from typing import Annotated, Any
 
 from django.conf import settings
 from django.core.exceptions import ValidationError as DjangoValidationError
-from django.db import transaction
+from django.db import DataError, transaction
 from django.db.models import QuerySet
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic_core import to_jsonable_python
 
 from baserow.api.exceptions import RequestBodyValidationException
 from baserow.api.utils import validate_data
@@ -46,8 +49,12 @@ from baserow.contrib.database.tools.errors import user_error_message
 from baserow.contrib.database.tools.tables import get_table
 from baserow.core.tools import ToolContext, tool_execution
 from baserow.core.tools.errors import ToolInputError
+from baserow.core.tools.results import fit_result, json_length
+from baserow.core.utils import split_comma_separated_string
 
 MAX_ORDER_BY_FIELDS = 3
+MAX_CURSOR_LENGTH = 800
+CURSOR_ROOM = json_length({"cursor": "." * MAX_CURSOR_LENGTH})
 
 
 class RowUpdate(BaseModel):
@@ -118,13 +125,80 @@ def _order_rows(queryset: TableModelQuerySet, order_by: str) -> TableModelQueryS
         ordered = queryset.order_by_fields_string(order_by, user_field_names=True)
     except (OrderByFieldNotFound, OrderByFieldNotPossible) as exc:
         raise ToolInputError(user_error_message(exc)) from exc
-    fields = [key for key in ordered.query.order_by if key not in ("order", "id")]
-    if len(fields) > MAX_ORDER_BY_FIELDS:
+    if len(split_comma_separated_string(order_by)) > MAX_ORDER_BY_FIELDS:
         raise ToolInputError(
             f"Rows can be sorted by at most {MAX_ORDER_BY_FIELDS} fields."
         )
     # Equal values go by ID alone, as moving a row between calls changes its order.
-    return ordered.order_by(*fields, "id")
+    return ordered.order_by(*(key for key in ordered.query.order_by if key != "order"))
+
+
+class _Cursor(BaseModel):
+    """Where a list of rows continues: after the last row of a call."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    scope: str
+    """Names the table and the order the cursor is for."""
+    id: int
+    sort_values: list[str | None] | None = None
+    """What the row sorted by when it was listed. None when that is too long to
+    repeat, and the list then continues after the row as it is now."""
+
+    @field_validator("sort_values")
+    @classmethod
+    def _texts_the_database_takes(
+        cls, sort_values: list[str | None] | None
+    ) -> list[str | None] | None:
+        if any("\x00" in text for text in sort_values or [] if text is not None):
+            raise ValueError("A text of the database holds no NUL character.")
+        return sort_values
+
+
+def _cursor_scope(table_id: int, order_by: str) -> str:
+    return hashlib.sha256(f"{table_id}:{order_by}".encode()).hexdigest()[:8]
+
+
+def _unusable_cursor() -> ToolInputError:
+    return ToolInputError(
+        "The cursor can't be used to continue this list.",
+        "List again without cursor.",
+    )
+
+
+def _encode_cursor(scope: str, row: GeneratedTableModel) -> str:
+    def encode(cursor: _Cursor) -> str:
+        encoded = urlsafe_b64encode(cursor.model_dump_json().encode())
+        return encoded.decode().rstrip("=")
+
+    cursor = encode(_Cursor(scope=scope, id=row.id, sort_values=row.sort_values))
+    if len(cursor) > MAX_CURSOR_LENGTH:
+        cursor = encode(_Cursor(scope=scope, id=row.id))
+    return cursor
+
+
+def _after_cursor(
+    ordered: TableModelQuerySet, cursor: str, scope: str
+) -> TableModelQuerySet:
+    """
+    :raises ToolInputError: When the cursor isn't one of this table and order, or
+        the row it continues after is gone.
+    :return: The rows that follow the row the cursor was made for.
+    """
+
+    try:
+        padded = cursor + "=" * (-len(cursor) % 4)
+        after = _Cursor.model_validate_json(urlsafe_b64decode(padded))
+    except ValueError as exc:
+        raise _unusable_cursor() from exc
+    if after.scope != scope:
+        raise _unusable_cursor()
+    try:
+        if after.sort_values is None:
+            return ordered.after_row(after.id)
+        return ordered.after_sort_values(after.sort_values, after.id)
+    except (ValueError, RowDoesNotExist) as exc:
+        raise _unusable_cursor() from exc
 
 
 def _listed_rows(queryset: TableModelQuerySet, search: str | None) -> QuerySet:
@@ -155,18 +229,18 @@ def list_table_rows(
             "for the oldest rows first, and -id for the newest first."
         ),
     ] = "id",
-    after_id: Annotated[
-        int | None,
-        Field(description="To read the next rows, the ID of the last row received."),
+    cursor: Annotated[
+        str | None,
+        Field(description="To read the next rows, the cursor of the last call."),
     ] = None,
     size: Annotated[int, Field(description="Maximum number of rows to return.")] = 100,
 ) -> dict[str, Any]:
     """
     List rows from a table, with optional search and sort. To read only the first
     or last rows by a field or by age, sort and keep size small. Returns rows with
-    user-facing field names as keys, and on the first call the count of all
-    matching rows. To read more, call again with the same arguments and after_id
-    set to the ID of the last row received.
+    user-facing field names as keys, on the first call the count of all matching
+    rows, and a cursor while more rows follow. To read those, call again with the
+    same arguments and that cursor.
     """
 
     table = get_table(ctx, table_id, ListRowsDatabaseTableOperationType.type)
@@ -174,20 +248,31 @@ def list_table_rows(
     model = table.get_model()
     # Trashed rows are left out later, as one can still be the last row received.
     ordered = _order_rows(model.objects_and_trash.all(), order_by)
+    scope = _cursor_scope(table_id, order_by)
     result = {}
-    if after_id is None:
+    if cursor is None:
         result["count"] = _listed_rows(model.objects_and_trash.all(), search).count()
     else:
-        try:
-            ordered = ordered.after_row(after_id)
-        except RowDoesNotExist as exc:
-            raise ToolInputError(
-                f"Row {after_id} no longer exists.", "List again without after_id."
-            ) from exc
-    rows = list(_listed_rows(ordered, search).enhance_by_fields()[:size])
+        ordered = _after_cursor(ordered, cursor, scope)
+    page = _listed_rows(ordered, search).with_sort_values().enhance_by_fields()
+    try:
+        with transaction.atomic():
+            rows = list(page[: size + 1])
+    except DataError as exc:
+        if cursor is None:
+            raise
+        # The values of a cursor that was changed may not be the fields'.
+        raise _unusable_cursor() from exc
     result["results"] = list(
-        serialize_rows_for_response(rows, model, user_field_names=True)
+        serialize_rows_for_response(rows[:size], model, user_field_names=True)
     )
+    if ctx.max_result_characters is not None:
+        result = fit_result(
+            to_jsonable_python(result), ctx.max_result_characters - CURSOR_ROOM
+        )
+    listed = len(result["results"])
+    if 0 < listed < len(rows):
+        result["cursor"] = _encode_cursor(scope, rows[listed - 1])
     return result
 
 

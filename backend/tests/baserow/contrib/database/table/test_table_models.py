@@ -1577,19 +1577,24 @@ def test_select_dependencies_batch_option_queries_for_model_defaults(
         assert model._meta.get_field(column).default == default
 
 
-def read_in_pages(ordered, size: int) -> list[int]:
-    ids = []
-    while page := list(
-        (ordered.after_row(ids[-1]) if ids else ordered).values_list("id", flat=True)[
-            :size
-        ]
-    ):
-        ids += page
-    return ids
+def read_in_pages(ordered, size: int, after: str) -> list[int]:
+    ids, last = [], None
+    while True:
+        following = ordered
+        if last is not None and after == "row":
+            following = ordered.after_row(last.id)
+        elif last is not None:
+            following = ordered.after_sort_values(last.sort_values, last.id)
+        page = list(following.with_sort_values()[:size])
+        if not page:
+            return ids
+        ids += [row.id for row in page]
+        last = page[-1]
 
 
 @pytest.mark.django_db
-def test_after_row_continues_the_order_of_every_sortable_field(data_fixture):
+@pytest.mark.parametrize("after", ["row", "sort_values"])
+def test_rows_continue_in_the_order_of_every_sortable_field(data_fixture, after):
     table, *_ = setup_interesting_test_table(data_fixture)
     model = table.get_model()
     # More empty rows, so that rows tie and the row ID decides.
@@ -1605,16 +1610,18 @@ def test_after_row_continues_the_order_of_every_sortable_field(data_fixture):
             ordered = model.objects.all().order_by_fields_string(
                 f"{direction}field_{field.id}"
             )
-            if read_in_pages(ordered, 1) != list(ordered.values_list("id", flat=True)):
+            expected = list(ordered.values_list("id", flat=True))
+            if read_in_pages(ordered, 1, after) != expected:
                 wrong.append(f"{direction}{field.name}")
 
     assert wrong == []
 
 
 @pytest.mark.django_db
+@pytest.mark.parametrize("after", ["row", "sort_values"])
 @pytest.mark.parametrize("order", ["{text},-{number}", "-{text},{number}"])
-def test_after_row_continues_mixed_directions_with_ties_and_empty_values(
-    data_fixture, order
+def test_rows_continue_in_mixed_directions_with_ties_and_empty_values(
+    data_fixture, order, after
 ):
     table = data_fixture.create_database_table()
     text = data_fixture.create_text_field(table=table)
@@ -1630,7 +1637,8 @@ def test_after_row_continues_mixed_directions_with_ties_and_empty_values(
         order.format(text=text.db_column, number=number.db_column)
     )
 
-    assert read_in_pages(ordered, 3) == list(ordered.values_list("id", flat=True))
+    expected = list(ordered.values_list("id", flat=True))
+    assert read_in_pages(ordered, 3, after) == expected
 
 
 @pytest.mark.django_db
@@ -1655,10 +1663,30 @@ def test_after_row_of_a_row_that_is_gone(data_fixture):
 
 
 @pytest.mark.django_db
-def test_after_row_seeks_the_row_id_in_its_index(data_fixture):
-    model = data_fixture.create_database_table().get_model()
+def test_after_sort_values_of_a_row_that_changed_or_is_gone(data_fixture):
+    table = data_fixture.create_database_table()
+    text = data_fixture.create_text_field(table=table)
+    model = table.get_model()
+    _, b, c = (model.objects.create(**{text.db_column: name}) for name in "ABC")
+    by_text = model.objects.all().order_by_fields_string(text.db_column)
+    sort_values = by_text.with_sort_values().get(id=b.id).sort_values
 
-    sql = str(model.objects.order_by("id").after_row(5).query)
+    setattr(b, text.db_column, "Z")
+    b.save()
+    # It now follows the place it was read at.
+    assert list(by_text.after_sort_values(sort_values, b.id)) == [c, b]
 
-    assert '"id" > 5' in sql
-    assert "IS NULL" not in sql
+    b.delete()
+    assert list(by_text.after_sort_values(sort_values, b.id)) == [c]
+    with pytest.raises(ValueError):
+        by_text.after_sort_values([], b.id)
+
+
+@pytest.mark.django_db
+def test_rows_after_an_id_are_sought_in_its_index(data_fixture):
+    by_id = data_fixture.create_database_table().get_model().objects.order_by("id")
+
+    for following in (by_id.after_row(5), by_id.after_sort_values([], 5)):
+        sql = str(following.query)
+        assert '"id" > 5' in sql
+        assert "IS NULL" not in sql
