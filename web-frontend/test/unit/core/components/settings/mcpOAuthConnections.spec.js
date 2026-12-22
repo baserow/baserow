@@ -113,12 +113,13 @@ describe('McpOAuthConnections', () => {
     const tabs = wrapper.findAll('.tabs__link').map((tab) => tab.text())
     expect(tabs).toEqual([
       'ChatGPT',
+      'Claude',
       'Claude Code',
       'Cursor',
       'VS Code',
       'mcpOAuthConnections.otherApps',
     ])
-    await wrapper.findAll('.tabs__link')[1].trigger('click')
+    await wrapper.findAll('.tabs__link')[2].trigger('click')
     expect(
       wrapper.find('[data-test="mcp-oauth-claude-code-plugin"]').text()
     ).toContain('/plugin install baserow@baserow')
@@ -136,6 +137,52 @@ describe('McpOAuthConnections', () => {
     expect(wrapper.find('[data-test="mcp-oauth-chatgpt"]').exists()).toBe(true)
   })
 
+  test('offers the ChatGPT plugin only on baserow.io', async () => {
+    const selector = '[data-test="mcp-oauth-chatgpt-install"]'
+    const hosted = await mount({
+      mcp_url: 'https://api.baserow.io/mcp',
+      connections: [],
+    })
+    expect(hosted.find(selector).attributes('href')).toBe(
+      'https://chatgpt.com/plugins/plugin_asdk_app_6ad1e88b30448191a7c737bf94273c9e'
+    )
+    expect(hosted.find('[data-test="mcp-oauth-chatgpt"]').exists()).toBe(true)
+
+    const selfHosted = await mount({ mcp_url: mcpUrl, connections: [] })
+    expect(selfHosted.find(selector).exists()).toBe(false)
+  })
+
+  test.each([
+    [mcpUrl, mcpUrl],
+    ['https://例子.test/mcp', 'https://xn--fsqu00a.test/mcp'],
+  ])('builds the Claude install link for %s', async (url, connectorUrl) => {
+    const wrapper = await mount({ mcp_url: url, connections: [] })
+    await wrapper.findAll('.tabs__link')[1].trigger('click')
+    const link = new URL(
+      wrapper.find('[data-test="mcp-oauth-claude-install"]').attributes('href')
+    )
+    expect(link.origin + link.pathname).toBe(
+      'https://claude.ai/customize/connectors'
+    )
+    expect(Object.fromEntries(link.searchParams)).toEqual({
+      modal: 'add-custom-connector',
+      connectorName: 'Baserow',
+      connectorUrl,
+    })
+  })
+
+  test('shows only the Claude steps when the instance has no HTTPS', async () => {
+    const wrapper = await mount({
+      mcp_url: 'http://localhost:8000/mcp',
+      connections: [],
+    })
+    await wrapper.findAll('.tabs__link')[1].trigger('click')
+    expect(wrapper.find('[data-test="mcp-oauth-claude"]').exists()).toBe(true)
+    expect(
+      wrapper.find('[data-test="mcp-oauth-claude-install"]').exists()
+    ).toBe(false)
+  })
+
   test('builds the Cursor and VS Code install links from the instance URL', async () => {
     const wrapper = await mount({
       mcp_url: mcpUrl,
@@ -143,7 +190,7 @@ describe('McpOAuthConnections', () => {
     })
     const tabLinks = wrapper.findAll('.tabs__link')
 
-    await tabLinks[2].trigger('click')
+    await tabLinks[3].trigger('click')
     const cursor = new URL(
       wrapper.find('[data-test="mcp-oauth-cursor-install"]').attributes('href')
     )
@@ -155,7 +202,7 @@ describe('McpOAuthConnections', () => {
       url: mcpUrl,
     })
 
-    await tabLinks[3].trigger('click')
+    await tabLinks[4].trigger('click')
     const vsCode = new URL(
       wrapper.find('[data-test="mcp-oauth-vscode-install"]').attributes('href')
     )
@@ -176,7 +223,7 @@ describe('McpOAuthConnections', () => {
     })
     const tabLinks = wrapper.findAll('.tabs__link')
 
-    await tabLinks[2].trigger('click')
+    await tabLinks[3].trigger('click')
     const cursor = new URL(
       wrapper.find('[data-test="mcp-oauth-cursor-install"]').attributes('href')
     )
@@ -185,7 +232,7 @@ describe('McpOAuthConnections', () => {
     })
     expect(wrapper.text()).toContain(`"url": "${unicodeUrl}"`)
 
-    await tabLinks[3].trigger('click')
+    await tabLinks[4].trigger('click')
     const vsCode = new URL(
       wrapper.find('[data-test="mcp-oauth-vscode-install"]').attributes('href')
     )

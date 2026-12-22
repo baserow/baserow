@@ -41,10 +41,45 @@
       content-no-x-padding
     >
       <Tab title="ChatGPT">
+        <template v-if="chatGptInstallUrl">
+          <div class="mcp-oauth-connections__install">
+            <Button
+              tag="a"
+              type="secondary"
+              :href="chatGptInstallUrl"
+              target="_blank"
+              rel="noopener noreferrer"
+              data-test="mcp-oauth-chatgpt-install"
+              >{{ $t('mcpOAuthConnections.addToChatGpt') }}</Button
+            >
+          </div>
+          <MarkdownIt
+            class="mcp-oauth-connections__instructions margin-bottom-1"
+            :content="$t('mcpOAuthConnections.chatGptPluginInstructions')"
+          ></MarkdownIt>
+        </template>
         <MarkdownIt
           class="mcp-oauth-connections__instructions"
           data-test="mcp-oauth-chatgpt"
           :content="$t('mcpOAuthConnections.chatGptInstructions')"
+        ></MarkdownIt>
+      </Tab>
+      <Tab title="Claude">
+        <div v-if="claudeInstallUrl" class="mcp-oauth-connections__install">
+          <Button
+            tag="a"
+            type="secondary"
+            :href="claudeInstallUrl"
+            target="_blank"
+            rel="noopener noreferrer"
+            data-test="mcp-oauth-claude-install"
+            >{{ $t('mcpOAuthConnections.addToClaude') }}</Button
+          >
+        </div>
+        <MarkdownIt
+          class="mcp-oauth-connections__instructions"
+          data-test="mcp-oauth-claude"
+          :content="$t('mcpOAuthConnections.claudeInstructions')"
         ></MarkdownIt>
       </Tab>
       <Tab title="Claude Code">
@@ -286,7 +321,16 @@ const copied = ref(null)
 
 const docsUrl = 'https://baserow.io/user-docs/mcp-server'
 
-// One-click installs for the editors that support them. Both carry this
+// The published ChatGPT plugin always connects to baserow.io, so it's only
+// offered there.
+const hostedMcpUrl = 'https://api.baserow.io/mcp'
+const chatGptPluginUrl =
+  'https://chatgpt.com/plugins/plugin_asdk_app_6ad1e88b30448191a7c737bf94273c9e'
+const chatGptInstallUrl = computed(() =>
+  mcpUrl.value === hostedMcpUrl ? chatGptPluginUrl : null
+)
+
+// One-click installs for the apps that support them. They carry this
 // instance's URL, so they also work on self-hosted Baserow.
 // The URL with an ASCII hostname (punycode) and percent-encoded path, so a
 // non-Latin instance URL can go through `btoa()`. Null if it doesn't parse.
@@ -296,6 +340,13 @@ const asciiMcpUrl = computed(() => {
   } catch {
     return null
   }
+})
+// Claude connects from the internet, so a plain HTTP instance can't be added.
+const claudeInstallUrl = computed(() => {
+  if (!asciiMcpUrl.value?.startsWith('https://')) {
+    return null
+  }
+  return `https://claude.ai/customize/connectors?modal=add-custom-connector&connectorName=Baserow&connectorUrl=${encodeURIComponent(asciiMcpUrl.value)}`
 })
 const cursorInstallUrl = computed(() => {
   if (!asciiMcpUrl.value) {
