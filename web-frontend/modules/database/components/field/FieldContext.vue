@@ -199,6 +199,9 @@ export default {
       }
       const menus = [...scope.querySelectorAll('[data-field-menu]')]
       const index = menus.indexOf(opener)
+      if (index === -1) {
+        return null
+      }
       const next = menus[index + 1] ?? menus[index - 1]
       return next ? `[data-field-menu="${next.dataset.fieldMenu}"]` : null
     },

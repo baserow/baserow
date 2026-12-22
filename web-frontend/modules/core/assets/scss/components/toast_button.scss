@@ -1,20 +1,14 @@
 .toast-button {
-  position: fixed;
-  z-index: $z-index-toasts;
-
   &:focus-visible {
     outline: 2px solid $palette-blue-900;
     outline-offset: 2px;
   }
-}
 
-.toast-button--bottom {
-  bottom: 5px;
-  right: 5px;
-}
-
-.toast-button--pulsing {
-  animation: pulse 2s infinite;
+  @media (prefers-reduced-motion: no-preference) {
+    &:not(.button--loading) {
+      animation: pulse 2s;
+    }
+  }
 }
 
 @keyframes pulse {

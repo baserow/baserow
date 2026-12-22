@@ -1,9 +1,9 @@
 <template>
   <div
     class="toast"
-    @focusin="pause"
+    @focusin="pauseClose"
     @focusout="scheduleClose"
-    @mouseenter="pause"
+    @mouseenter="pauseClose"
     @mouseleave="scheduleClose"
   >
     <div v-if="type">
@@ -29,7 +29,7 @@
       type="button"
       :aria-label="$t('action.close')"
       class="toast__close"
-      @click="$emit('close')"
+      @click="close"
     >
       <i class="iconoir-xmark"></i>
     </button>
@@ -37,11 +37,12 @@
 </template>
 
 <script>
+import autoCloseToast from '@baserow/modules/core/mixins/autoCloseToast'
 import announceNotification from '@baserow/modules/core/mixins/announceNotification'
 
 export default {
   name: 'Toast',
-  mixins: [announceNotification],
+  mixins: [announceNotification, autoCloseToast],
   props: {
     /**
      * The type of toast to display
@@ -98,23 +99,9 @@ export default {
       return !!this.$slots.default
     },
   },
-  mounted() {
-    this.scheduleClose()
-  },
-  beforeUnmount() {
-    this.pause()
-  },
   methods: {
-    pause() {
-      clearTimeout(this.closeTimer)
-    },
-    scheduleClose() {
-      this.pause()
-      this.closeTimer = setTimeout(() => {
-        if (!this.$el.matches(':focus-within, :hover')) {
-          this.$emit('close')
-        }
-      }, 5000)
+    close() {
+      this.$emit('close')
     },
   },
 }

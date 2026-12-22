@@ -1,19 +1,17 @@
 <template>
   <Button
-    class="toast-button toast-button--bottom"
-    :class="{
-      'toast-button--pulsing': pulsing,
-      'button--loading': loading,
-    }"
+    class="toast-button"
+    :class="{ 'button--loading': loading }"
     type="primary"
     button-type="button"
     :aria-disabled="loading"
     :aria-busy="loading"
-    @focus="pause"
-    @blur="scheduleClose"
-    @mouseenter="pause"
+    @focusin="pauseClose"
+    @focusout="scheduleClose"
+    @mouseenter="pauseClose"
     @mouseleave="scheduleClose"
-    @keyup.esc.stop="close"
+    @keydown.esc.stop.prevent
+    @keyup.esc.stop="!loading && close()"
     @click="restore()"
   >
     <i class="button__icon iconoir-undo"></i>
@@ -27,6 +25,7 @@
 
 <script>
 import { announce } from '@baserow/modules/core/utils/announcement'
+import autoCloseToast from '@baserow/modules/core/mixins/autoCloseToast'
 import Button from '@baserow/modules/core/components/Button'
 import TrashService from '@baserow/modules/core/services/trash'
 import { notifyIf } from '@baserow/modules/core/utils/error'
@@ -36,6 +35,7 @@ export default {
   components: {
     Button,
   },
+  mixins: [autoCloseToast],
   props: {
     toast: {
       type: Object,
@@ -45,7 +45,6 @@ export default {
   data() {
     return {
       loading: false,
-      pulsing: true,
     }
   },
   computed: {
@@ -58,25 +57,8 @@ export default {
     if (this.toast.returnFocus && document.activeElement === document.body) {
       this.$el.focus()
     }
-    this.pulseTimer = setTimeout(() => {
-      this.pulsing = false
-    }, 2000)
-    this.scheduleClose()
-  },
-  beforeUnmount() {
-    this.pause()
-    clearTimeout(this.pulseTimer)
   },
   methods: {
-    pause() {
-      clearTimeout(this.closeTimer)
-    },
-    scheduleClose() {
-      this.pause()
-      if (!this.loading && !this.$el.matches(':focus, :hover')) {
-        this.closeTimer = setTimeout(this.close, 5000)
-      }
-    },
     close() {
       if (document.activeElement === this.$el && this.toast.returnFocus) {
         const scope = this.$el.closest('.modal__box') ?? document
@@ -88,9 +70,8 @@ export default {
       if (this.loading) {
         return
       }
-      this.pause()
+      this.pauseClose()
       this.loading = true
-      this.pulsing = false
       try {
         await TrashService(this.$client).restore(this.toast.data)
         announce(this.$t('restoreToast.restored', { type: this.itemType }))

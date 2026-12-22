@@ -2,13 +2,8 @@ import { expect, test } from "../baserowTest";
 import { createDatabase } from "../../fixtures/database/database";
 import { createTable } from "../../fixtures/database/table";
 import { GridPage } from "../../pages/database/gridPage";
-import { TablePage } from "../../pages/database/tablePage";
 
-test("search, delete and restore announce their results without losing focus", async ({
-  page,
-  goto,
-  workspacePage,
-}) => {
+test.beforeEach(async ({ page, workspacePage }) => {
   const { user, workspace } = workspacePage;
   const database = await createDatabase(user, "Events", workspace);
   const table = await createTable(user, "Workshops", database, [
@@ -16,9 +11,12 @@ test("search, delete and restore announce their results without losing focus", a
     ["Design lab", "Full day", "Berlin"],
     ["Code review", "Morning", "Paris"],
   ]);
-  const tablePage = new TablePage({ page, goto });
-  await tablePage.goToTable(table);
+  await new GridPage(page, user).goTo(database, table);
+});
 
+test("search, delete and restore announce their results without losing focus", async ({
+  page,
+}) => {
   const status = page.locator(".live-region").getByRole("status");
   await expect(status).toBeEmpty();
   await page.locator(".header__search-icon").click();
@@ -50,14 +48,7 @@ test("row edits announce once inside the active modal and respect Tab", async ({
   page,
   workspacePage,
 }) => {
-  const { user, workspace } = workspacePage;
-  const database = await createDatabase(user, "Events", workspace);
-  const table = await createTable(user, "Workshops", database, [
-    ["Workshop", "Notes", "City"],
-    ["Design lab", "Full day", "Berlin"],
-  ]);
-  const grid = new GridPage(page, user);
-  await grid.goTo(database, table);
+  const grid = new GridPage(page, workspacePage.user);
   const pageStatus = page.locator(".live-region").getByRole("status").first();
   await grid.openRowModalFromContext(0);
   const modal = grid.rowEditModal();
@@ -73,4 +64,25 @@ test("row edits announce once inside the active modal and respect Tab", async ({
   await expect(
     modal.getByRole("button", { name: "Options for City" })
   ).toBeFocused();
+});
+
+test("Escape dismisses Restore without closing the row modal", async ({
+  page,
+  workspacePage,
+}) => {
+  const grid = new GridPage(page, workspacePage.user);
+  await grid.openRowModalFromContext(0);
+  const modal = grid.rowEditModal();
+  await modal.getByRole("button", { name: "Options for Notes" }).press("Enter");
+  await page.getByRole("button", { name: "Delete field" }).press("Enter");
+  const restore = modal.getByRole("button", { name: "Restore deleted field" });
+  await expect(restore).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(restore).toHaveCount(0);
+  await expect(modal).toBeVisible();
+  await expect(
+    modal.getByRole("button", { name: "Options for City" })
+  ).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(modal).toHaveCount(0);
 });

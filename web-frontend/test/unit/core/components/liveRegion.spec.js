@@ -89,6 +89,28 @@ describe('Action announcements', () => {
     input.remove()
   })
 
+  test('the restore button consumes both Escape events before the modal sees them', async () => {
+    const wrapper = await app.mount(Toasts)
+    await app.store.dispatch('toast/restore', {
+      trash_item_type: 'field',
+      trash_item_id: 7,
+    })
+    const button = wrapper.get('button.toast-button')
+    button.element.focus()
+    const closeModal = vi.fn()
+    window.addEventListener('keydown', closeModal)
+    window.addEventListener('keyup', closeModal)
+    try {
+      await button.trigger('keydown', { key: 'Escape' })
+      await button.trigger('keyup', { key: 'Escape' })
+      expect(closeModal).not.toHaveBeenCalled()
+      expect(wrapper.find('button.toast-button').exists()).toBe(false)
+    } finally {
+      window.removeEventListener('keydown', closeModal)
+      window.removeEventListener('keyup', closeModal)
+    }
+  })
+
   test('restore stays reachable until activated, then returns to the adjacent field', async () => {
     const wrapper = await app.mount(Toasts)
     const next = document.createElement('button')
