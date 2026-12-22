@@ -129,6 +129,32 @@ describe('Table Component Tests', () => {
     )
   })
 
+  test('switching to local search reloads hidden rows once, then highlights locally', async () => {
+    const { gridView, tableComponent } = await givenAMountedTable()
+    const { resolveFirstCount, getRequestCount } =
+      setupGridRefreshMocks(gridView)
+    await flushPromises()
+    const search = tableComponent.getComponent({ name: 'ViewSearch' })
+    await search.get('button.header__filter-link').trigger('click')
+    await flushPromises()
+    const input = () => search.get('.header__search-form input')
+
+    await search.get('.context__form .switch').trigger('click')
+    await input().setValue('missing')
+    await vi.waitFor(() => expect(getRequestCount()).toBe(1))
+    resolveFirstCount()
+    await vi.waitFor(() => expect(getRequestCount()).toBe(2))
+    await flushPromises()
+
+    await input().setValue('last_name')
+    await vi.waitFor(() => {
+      expect(
+        tableComponent.get('.grid-view__column--matches-search').text()
+      ).toContain('last_name')
+    })
+    expect(search.emitted('refresh')).toHaveLength(1)
+  })
+
   test('Second refresh fires after first completes instead of being swallowed', async () => {
     const { gridView, tableComponent } = await givenAMountedTable()
 

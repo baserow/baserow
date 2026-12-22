@@ -69,29 +69,6 @@ describe('View toolbar', () => {
     ).toEqual(['Alice', ''])
   })
 
-  test('typing after switching to local search only refreshes the server once', async () => {
-    const { wrapper, type, toggle } = await openSearch()
-    const dispatch = vi.spyOn(testApp.store, 'dispatch')
-    await toggle()
-    await type('Bob')
-    await vi.advanceTimersByTimeAsync(500)
-    await type('Bill')
-    await vi.advanceTimersByTimeAsync(500)
-    const searches = dispatch.mock.calls.filter(
-      ([name]) => name === 'page/view/grid/updateSearch'
-    )
-    expect(
-      searches.map(([, { activeSearchTerm, refreshMatchesOnClient }]) => [
-        activeSearchTerm,
-        refreshMatchesOnClient,
-      ])
-    ).toEqual([
-      ['Bob', false],
-      ['Bill', true],
-    ])
-    expect(wrapper.emitted('refresh')).toHaveLength(1)
-  })
-
   test('unmounting drops the pending search', async () => {
     const { wrapper, type } = await openSearch()
     const dispatch = vi.spyOn(testApp.store, 'dispatch')
