@@ -82,6 +82,8 @@ class BaserowMCPServer:
         return []
 
     async def get_endpoint(self):
+        # Not at module level: ``config/asgi.py`` imports this package before Django's
+        # apps are loaded, and ``auth`` imports models.
         from baserow.core.mcp.auth import resolve_key
 
         endpoint = current_endpoint.get(None)
