@@ -1,0 +1,9 @@
+{
+    "type": "bug",
+    "message": "The add row line under a grid can now be used with the keyboard, and screen readers now name the grid's add row and row select controls and the floating add buttons.",
+    "issue_origin": "github",
+    "issue_number": 7213,
+    "domain": "database",
+    "bullet_points": [],
+    "created_at": "2026-12-21"
+}

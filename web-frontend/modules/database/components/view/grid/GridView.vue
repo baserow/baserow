@@ -74,6 +74,7 @@
       @edit-modal="openRowEditModal($event)"
       @refresh-row="refreshRow"
       @scroll="scroll($event.pixelY, 0)"
+      @body-scroll="alignVerticalScroll"
       @cell-selected="cellSelected"
     ></GridViewSection>
     <GridViewRowsAddContext ref="rowsAddContext" @add-rows="addRows" />
@@ -155,6 +156,7 @@
       @edit-modal="openRowEditModal($event)"
       @refresh-row="refreshRow"
       @scroll="scroll($event.pixelY, $event.pixelX)"
+      @body-scroll="alignVerticalScroll"
       @cell-selected="cellSelected"
     ></GridViewSection>
     <GridViewFieldDragging
@@ -264,6 +266,7 @@
       v-if="canCreateRow"
       class="grid-view__add-row-button"
       icon="iconoir-plus"
+      :aria-label="$t('gridView.addRow')"
       position="absolute"
       @click="$refs.rowCreateModal.show()"
     ></ButtonFloating>
@@ -1144,6 +1147,20 @@ export default {
           fields: this.fields,
         }
       )
+    },
+    /**
+     * Called when the browser scrolls one section's body by itself, for example to
+     * show a control that got keyboard focus. The other section and the rows follow.
+     */
+    alignVerticalScroll(top) {
+      if (
+        this.$refs.left.$refs.body.scrollTop === top &&
+        this.$refs.right.$refs.body.scrollTop === top
+      ) {
+        return
+      }
+      this.verticalScroll(top)
+      this.$refs.scrollbars.updateVertical()
     },
     /**
      * Called when the user scrolls horizontally. If the user scrolls we might want to

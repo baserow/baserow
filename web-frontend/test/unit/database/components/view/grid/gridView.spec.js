@@ -828,5 +828,32 @@ describe('GridView component', () => {
       expect(callback).toHaveBeenCalledOnce()
       expect(callback.mock.calls[0][0]).toBeTruthy()
     })
+
+    test('keeps both halves in line when the browser scrolls one body to show a focused control', async () => {
+      const { wrapper } = await mountGrid()
+      const bodies = ['.grid-view__left', '.grid-view__right'].map((section) =>
+        wrapper.get(`${section} .grid-view__body`)
+      )
+      bodies.forEach(({ element }) => {
+        let top = 0
+        Object.defineProperty(element, 'scrollTop', {
+          configurable: true,
+          get: () => top,
+          set: (value) => {
+            top = value
+          },
+        })
+      })
+
+      bodies[0].element.scrollTop = 500
+      await bodies[0].trigger('scroll')
+
+      expect(bodies[1].element.scrollTop).toBe(500)
+
+      bodies[1].element.scrollTop = 120
+      await bodies[1].trigger('scroll')
+
+      expect(bodies[0].element.scrollTop).toBe(120)
+    })
   })
 })

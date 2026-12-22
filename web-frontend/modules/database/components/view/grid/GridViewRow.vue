@@ -60,6 +60,9 @@
                 :checked="isCheckboxSelected(row.id)"
                 :disabled="isCheckboxDisabled(row.id)"
                 :size="'small'"
+                :aria-label="
+                  $t('gridView.selectRowNumber', { number: rowIdentifier })
+                "
                 @input="toggleRowCheckbox"
               ></Checkbox>
             </div>
