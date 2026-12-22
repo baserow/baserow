@@ -156,6 +156,25 @@ describe('ViewFilterForm match snapshots', () => {
     expect(rows[0].props('filter')).toBe(wrapper.vm.view.filters[0])
   })
 
+  test('describes what Kuma changed and leaves other results to their summary', async () => {
+    const { vm } = await mountViewFilterForm()
+    const describeChanges = (changes) =>
+      vm.describeChanges({
+        filter_changes: {
+          added: 0,
+          updated: 0,
+          removed: 0,
+          operator: null,
+          ...changes,
+        },
+      })
+    expect(describeChanges({ added: 1 })).toBe('viewEditor.filtersAdded - 1')
+    expect(describeChanges({ updated: 2, removed: 1, operator: 'OR' })).toBe(
+      'viewEditor.filtersUpdated - 2 viewEditor.filtersRemoved - 1 viewEditor.operatorChanged'
+    )
+    expect(vm.describeChanges({ changed_filter_ids: [10] })).toBe('')
+  })
+
   test('Full view filter component', async () => {
     const wrapper = await mountViewFilterForm({
       fields,

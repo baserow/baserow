@@ -62,7 +62,9 @@ filters_agent = Agent(
     instructions="Edit only the requested conditions of this database view. Added "
     "conditions go at the root. Reuse an existing blank condition for the requested "
     "field. Updates keep their group. For an unsupported request "
-    "return no changes. Explain the result briefly in the supplied response_language. "
+    "return no changes. Write the summary in the supplied response_language, as one "
+    "short sentence in plain words: what changed, or why nothing did. Name fields and "
+    "values, never IDs or internal terms such as root, condition or operator. "
     + FILTER_FORMAT,
 )
 
@@ -129,7 +131,15 @@ def _edit_filters(ctx, prompt, view_id, profile):
         for pk in changes.remove:
             DeleteViewFilterActionType.do(ctx.user, filters[pk])
     return editor_result(
-        changes.summary, changed=True, changed_filter_ids=changed_filter_ids
+        changes.summary,
+        changed=True,
+        changed_filter_ids=changed_filter_ids,
+        filter_changes={
+            "added": len(changes.add),
+            "updated": len(changes.update),
+            "removed": len(changes.remove),
+            "operator": changes.operator if change_operator else None,
+        },
     )
 
 

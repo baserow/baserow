@@ -90,6 +90,7 @@
           :suggestions="suggestions"
           :workspace-id="database.workspace.id"
           :parameters="{ view_id: view.id }"
+          :describe-result="describeChanges"
           @active="$event && (highlightedFilterIds = [])"
           @completed="filtersApplied"
         />
@@ -274,6 +275,20 @@ export default {
   },
   methods: {
     sortableUid: ulid,
+    describeChanges({ filter_changes: changes }) {
+      if (!changes) return ''
+      const { added, updated, removed, operator } = changes
+      return [
+        added && this.$t('viewEditor.filtersAdded', { count: added }, added),
+        updated &&
+          this.$t('viewEditor.filtersUpdated', { count: updated }, updated),
+        removed &&
+          this.$t('viewEditor.filtersRemoved', { count: removed }, removed),
+        operator && this.$t('viewEditor.operatorChanged', { operator }),
+      ]
+        .filter(Boolean)
+        .join(' ')
+    },
     filtersApplied(result) {
       this.highlightedFilterIds = result.changed_filter_ids || []
       this.$emit('changed')

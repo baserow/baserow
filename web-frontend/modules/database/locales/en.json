@@ -20,6 +20,9 @@
   "viewEditor": {
     "filterAdded": "Added filter on {field}.",
     "filterRemoved": "Removed filter on {field}.",
+    "filtersAdded": "Added {count} filter. | Added {count} filters.",
+    "filtersUpdated": "Updated {count} filter. | Updated {count} filters.",
+    "filtersRemoved": "Removed {count} filter. | Removed {count} filters.",
     "operatorChanged": "Switched to {operator}.",
     "colorAdded": "Added a color rule.",
     "colorUpdated": "Updated a color rule.",

@@ -228,6 +228,8 @@ const props = defineProps({
   suggestions: { type: Array, default: () => [] },
   /** Persists a prepared result, called with it and the request's parameters. */
   saveResult: { type: Function, default: null },
+  /** Words a saved change for the confirmation, instead of Kuma's own summary. */
+  describeResult: { type: Function, default: null },
   /** Why the request can't be sent yet. Disables the submit button. */
   blockedMessage: { type: String, default: '' },
   /**
@@ -484,7 +486,9 @@ async function submit(text = prompt.value, apply = null) {
       state.value = 'open'
       return
     }
-    summary.value = result.summary
+    summary.value =
+      (result.changed && props.describeResult?.(result.result || {})) ||
+      result.summary
     state.value = 'done'
   } catch (error) {
     if (current !== revision) return

@@ -288,11 +288,8 @@
   > .kuma-inline-prompt__card,
   > .kuma-inline-prompt__done {
     contain: inline-size;
+    margin-top: 0;
     overflow-wrap: anywhere;
-  }
-
-  > .kuma-inline-prompt__card {
-    margin-top: 8px;
   }
 
   .kuma-inline-prompt__card {

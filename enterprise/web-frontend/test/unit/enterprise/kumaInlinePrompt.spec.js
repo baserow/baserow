@@ -246,6 +246,30 @@ describe('KumaInlinePrompt', () => {
     )
   })
 
+  test.each([
+    [true, 'Added 1 filter.'],
+    [false, 'Kuma wrote this.'],
+  ])(
+    'lets the host word a change only (changed: %s)',
+    async (changed, shown) => {
+      mocks.runAction.mockResolvedValue({
+        changed,
+        summary: 'Kuma wrote this.',
+        result: { added: 1 },
+      })
+      const wrapper = await mount({
+        describeResult: ({ added }) => `Added ${added} filter.`,
+      })
+      await openAndType(wrapper, 'only open tasks')
+      await submitButton(wrapper).trigger('click')
+      await flushPromises()
+
+      expect(wrapper.find('.kuma-inline-prompt__done-summary').text()).toBe(
+        shown
+      )
+    }
+  )
+
   test('the host can dismiss the summary', async () => {
     mocks.runAction.mockResolvedValue({
       changed: true,

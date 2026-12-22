@@ -42,6 +42,12 @@ def test_edit_blank_filter_on_a_text_formula(editor, enterprise_data_fixture):
             "edit_view_filters", view_id=view.id, prompt="name containing propose"
         )
     assert response.status_code == 200, response.data
+    assert response.json()["result"]["filter_changes"] == {
+        "added": 0,
+        "updated": 1,
+        "removed": 0,
+        "operator": None,
+    }
     saved = ViewFilter.objects.get(view=view)
     assert (saved.id, saved.field_id, saved.type, saved.value) == (
         existing.id,
