@@ -6,7 +6,7 @@
       role="listbox"
       class="docs-slash-menu"
       :aria-label="heading ?? $t('docsSlashMenu.label')"
-      tabindex="-1"
+      tabindex="0"
       @mousedown.prevent
     >
       <li v-if="heading" class="docs-slash-menu__heading" role="presentation">

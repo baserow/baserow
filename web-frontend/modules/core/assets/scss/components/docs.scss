@@ -288,6 +288,11 @@
   border: 1px solid $palette-neutral-200;
   border-radius: $rounded-md;
   box-shadow: 0 4px 16px rgba($palette-neutral-1200, 0.1);
+
+  &:focus-visible {
+    outline: 2px solid $palette-blue-500;
+    outline-offset: -2px;
+  }
 }
 
 .docs-slash-menu__item {
