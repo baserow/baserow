@@ -1,0 +1,9 @@
+{
+    "type": "bug",
+    "message": "Temporary files in the all-in-one image are no longer written to memory.",
+    "issue_origin": "github",
+    "issue_number": 7186,
+    "domain": "core",
+    "bullet_points": [],
+    "created_at": "2026-12-14"
+}
