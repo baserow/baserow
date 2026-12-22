@@ -806,6 +806,18 @@ def test_annotate_published_workflow_data_matches_get_published_workflow(data_fi
 
 
 @pytest.mark.django_db
+def test_update_workflow_state_is_not_stored_when_never_published(data_fixture):
+    workflow = data_fixture.create_automation_workflow()
+
+    updated = AutomationWorkflowHandler().update_workflow(
+        workflow, state=WorkflowState.PAUSED
+    )
+
+    assert "state" not in updated.original_values
+    assert "state" not in updated.new_values
+
+
+@pytest.mark.django_db
 def test_update_workflow_correctly_pauses_published_workflow(data_fixture):
     user = data_fixture.create_user()
     automation = data_fixture.create_automation_application(user=user)

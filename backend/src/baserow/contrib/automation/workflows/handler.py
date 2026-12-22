@@ -314,9 +314,9 @@ class AutomationWorkflowHandler:
         could be restored later.
 
         The state is left out because it belongs to the published workflow.
-        `update_workflow` adds it when the update changes it.
+        `update_workflow` adds it when the update sets it on a published workflow.
 
-        :param instance: The workflow instance to export values for.
+        :param workflow: The workflow instance to export values for.
         :return: A dict of prepared values.
         """
 

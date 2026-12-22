@@ -127,8 +127,11 @@ def test_update_undo(data_fixture):
     assert workflow.name == "test1"
 
 
-def _published_workflow(data_fixture, session_id):
-    user = data_fixture.create_user(session_id=session_id)
+SESSION_ID = "session"
+
+
+def _published_workflow(data_fixture):
+    user = data_fixture.create_user(session_id=SESSION_ID)
     workflow = data_fixture.create_automation_workflow(user=user, name="before")
     published = AutomationWorkflowHandler().publish(workflow)
     scopes = [UpdateAutomationWorkflowActionType.scope(workflow.automation_id)]
@@ -138,22 +141,26 @@ def _published_workflow(data_fixture, session_id):
 @pytest.mark.django_db
 @pytest.mark.undo_redo
 def test_undo_redo_pause_restores_the_published_state(data_fixture):
-    user, workflow, published, scopes = _published_workflow(data_fixture, "session")
+    user, workflow, published, scopes = _published_workflow(data_fixture)
 
     UpdateAutomationWorkflowActionType.do(
-        user, workflow.id, {"state": WorkflowState.PAUSED}
+        user, workflow.id, {"state": WorkflowState.PAUSED, "name": "after"}
     )
     published.refresh_from_db()
     assert published.state == WorkflowState.PAUSED
 
-    undone = ActionHandler.undo(user, scopes, "session")
+    undone = ActionHandler.undo(user, scopes, SESSION_ID)
     assert_undo_redo_actions_are_valid(undone, [UpdateAutomationWorkflowActionType])
+    workflow.refresh_from_db()
     published.refresh_from_db()
+    assert workflow.name == "before"
     assert published.state == WorkflowState.LIVE
 
-    redone = ActionHandler.redo(user, scopes, "session")
+    redone = ActionHandler.redo(user, scopes, SESSION_ID)
     assert_undo_redo_actions_are_valid(redone, [UpdateAutomationWorkflowActionType])
+    workflow.refresh_from_db()
     published.refresh_from_db()
+    assert workflow.name == "after"
     assert published.state == WorkflowState.PAUSED
 
 
@@ -161,20 +168,20 @@ def test_undo_redo_pause_restores_the_published_state(data_fixture):
 @pytest.mark.undo_redo
 @pytest.mark.parametrize("state", [WorkflowState.LIVE, WorkflowState.PAUSED])
 def test_undo_redo_rename_keeps_the_published_state(data_fixture, state):
-    user, workflow, published, scopes = _published_workflow(data_fixture, "session")
+    user, workflow, published, scopes = _published_workflow(data_fixture)
 
     UpdateAutomationWorkflowActionType.do(user, workflow.id, {"name": "after"})
     # Changed after the rename, so undo must not bring back an older state.
     published.state = state
     published.save(update_fields=["state"])
 
-    ActionHandler.undo(user, scopes, "session")
+    ActionHandler.undo(user, scopes, SESSION_ID)
     workflow.refresh_from_db()
     published.refresh_from_db()
     assert workflow.name == "before"
     assert published.state == state
 
-    ActionHandler.redo(user, scopes, "session")
+    ActionHandler.redo(user, scopes, SESSION_ID)
     workflow.refresh_from_db()
     published.refresh_from_db()
     assert workflow.name == "after"
