@@ -11,6 +11,7 @@ import {
   getRowSortFunction,
   matchSearchFilters,
   reportHiddenRows,
+  reportRowSave,
 } from '@baserow/modules/database/utils/view'
 import RowService from '@baserow/modules/database/services/row'
 import {
@@ -920,11 +921,10 @@ export const actions = {
           null,
           getters.getLastCalendarId
         )
-        const hiddenRowIds = reportHiddenRows(data, {
+        const hiddenRowIds = reportRowSave(data, {
           dispatch,
           i18n: $i18n,
           tableId: table.id,
-          created: false,
         })
         if (hiddenRowIds.has(row.id)) {
           commit('SET_ROW_HIDDEN_BY_BACKEND', row)
@@ -1095,6 +1095,12 @@ export const actions = {
 }
 
 export const getters = {
+  getCount(state) {
+    return Object.values(state.dateStacks).reduce(
+      (total, stack) => total + stack.count,
+      0
+    )
+  },
   getServerSearchTerm(state) {
     return state.activeSearchTerm
   },

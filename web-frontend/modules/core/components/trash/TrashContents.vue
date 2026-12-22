@@ -2,7 +2,9 @@
   <div>
     <div class="trash__title">
       <div class="trash__title-left">
-        <h2 class="trash__title-heading">{{ title }}</h2>
+        <h2 ref="heading" tabindex="-1" class="trash__title-heading">
+          {{ title }}
+        </h2>
         <div class="trash__title-description">
           {{ $t('trashContents.message', { duration: trashDuration }) }}
         </div>
@@ -173,6 +175,18 @@ export default {
     },
   },
   methods: {
+    focusAfterRestore(entry) {
+      if (document.activeElement?.dataset.restoreEntry !== String(entry.id)) {
+        return
+      }
+      const buttons = [...this.$el.querySelectorAll('.trash-entry__action')]
+      const index = buttons.indexOf(document.activeElement)
+      if (index !== -1) {
+        const next =
+          buttons[index + 1] ?? buttons[index - 1] ?? this.$refs.heading
+        next.focus()
+      }
+    },
     showEmptyModalIfNotLoading() {
       if (!this.loadingContents) {
         this.$refs.emptyModal.show()

@@ -1,5 +1,5 @@
 <template>
-  <div>
+  <Teleport :to="activeDialog || 'body'" :disabled="!activeDialog">
     <div class="toasts__container-top">
       <PermissionsUpdatedToast v-if="permissionsUpdated" />
       <UserSessionExpiredToast
@@ -49,12 +49,13 @@
         :toast="toast"
       ></RestoreToast>
     </div>
-  </div>
+  </Teleport>
 </template>
 
 <script>
 import { mapGetters, mapState } from 'vuex'
 
+import { activeDialog } from '@baserow/modules/core/utils/announcement'
 import Toast from '@baserow/modules/core/components/toasts/Toast'
 import ConnectingToast from '@baserow/modules/core/components/toasts/ConnectingToast'
 import FailedConnectingToast from '@baserow/modules/core/components/toasts/FailedConnectingToast'
@@ -90,6 +91,9 @@ export default {
     UndoRedoToast,
     UserSessionExpiredToast,
     UserPasswordChangedToast,
+  },
+  setup() {
+    return { activeDialog }
   },
   computed: {
     undoRedoIsNotHidden() {

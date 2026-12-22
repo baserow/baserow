@@ -1,5 +1,6 @@
 import thenBy from 'thenby'
 import BigNumber from 'bignumber.js'
+import { announce } from '@baserow/modules/core/utils/announcement'
 import { getCookieName } from '@baserow/modules/core/utils/cookie'
 import { escapeRegExp, isSecureURL } from '@baserow/modules/core/utils/string'
 import { SearchMode } from '@baserow/modules/database/utils/search'
@@ -739,6 +740,23 @@ export function getDefaultView(app, store, workspaceId, showRowModal) {
     // Ensure that the view can display the row data if required.
     return showRowModal ? viewType.canShowRowModal() : true
   })
+}
+
+/**
+ * Only call after the server confirms a local edit. Hidden rows already have
+ * a more specific toast. Realtime updates never pass through this path.
+ */
+export function reportRowSave(data, { dispatch, i18n, tableId }) {
+  const hidden = reportHiddenRows(data, {
+    dispatch,
+    i18n,
+    tableId,
+    created: false,
+  })
+  if (!hidden.size) {
+    announce(i18n.t('rowEditModal.saved'))
+  }
+  return hidden
 }
 
 /** Toasts and closes the modals of rows the backend hid; returns their ids. */

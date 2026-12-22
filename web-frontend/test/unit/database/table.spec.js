@@ -1,5 +1,7 @@
 import { TestApp, UIHelpers } from '@baserow/test/helpers/testApp'
 import flushPromises from 'flush-promises'
+import { mount } from '@vue/test-utils'
+import LiveRegion from '@baserow/modules/core/components/LiveRegion'
 
 import Table from '@baserow/modules/database/pages/table'
 import TableComponent from '@baserow/modules/database/components/table/Table'
@@ -47,6 +49,62 @@ describe('Table Component Tests', () => {
     await flushPromises()
 
     expect(tableComponent.html()).toMatchSnapshot()
+  })
+
+  test('only the final search announces, including zero results', async () => {
+    const { gridView, tableComponent } = await givenAMountedTable()
+    const region = mount(LiveRegion)
+    try {
+      expect(region.text()).toBe('')
+      mockServer.resetMockEndpoints()
+      const requests = []
+      mockServer.mock
+        .onGet(`/database/views/grid/${gridView.id}/`)
+        .reply(({ params }) => {
+          requests.push(params.get('search'))
+          return [200, { count: 0, results: [] }]
+        })
+      await tableComponent.get('i.header__search-icon').trigger('click')
+      const input = () =>
+        tableComponent.get(
+          'input[placeholder*="viewSearchContext.searchInRows"]'
+        )
+      await input().setValue('m')
+      await input().setValue('missing')
+      expect(region.text()).toBe('')
+      await vi.waitFor(() => {
+        expect(requests[0]).toBe('missing')
+        expect(region.get('[role=status]').text()).toBe(
+          'viewSearchContext.results - 0'
+        )
+      })
+      expect(new Set(requests)).toEqual(new Set(['missing']))
+    } finally {
+      region.unmount()
+    }
+  })
+
+  test('announces a filter result only after a user-initiated refresh', async () => {
+    const { gridView, tableComponent } = await givenAMountedTable()
+    const region = mount(LiveRegion)
+    try {
+      const { resolveFirstCount } = setupGridRefreshMocks(gridView)
+      const table = tableComponent.getComponent({ name: 'Table' })
+      const refresh = table.vm.refresh({})
+      await flushPromises()
+      resolveFirstCount()
+      await refresh
+      expect(region.text()).toBe('')
+
+      table.getComponent({ name: 'ViewFilter' }).vm.$emit('changed')
+      await vi.waitFor(() => {
+        expect(region.get('[role=status]').text()).toBe(
+          'viewFilter.results - 1'
+        )
+      })
+    } finally {
+      region.unmount()
+    }
   })
 
   test('Searching for a cells value highlights it', async () => {
@@ -320,8 +378,10 @@ describe('Table Component Tests', () => {
       return originalRefresh(...args)
     })
 
+    const onSuccess = vi.fn()
     let callbackRan = false
     const refresh = innerTable.vm.refresh({
+      onSuccess,
       callback: () => {
         callbackRan = true
       },
@@ -331,6 +391,7 @@ describe('Table Component Tests', () => {
     await flushPromises()
 
     expect(callbackRan).toBe(true)
+    expect(onSuccess).not.toHaveBeenCalled()
 
     viewType.refresh.mockRestore()
   })

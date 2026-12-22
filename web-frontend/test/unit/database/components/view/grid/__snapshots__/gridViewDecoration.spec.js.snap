@@ -229,13 +229,16 @@ exports[`GridView component with decoration > Default component with first_cell 
               <!--v-if-->
               
               <!--v-if-->
-              <a
+              <button
+                aria-label="fieldContext.options"
                 class="grid-view__description-icon-trigger"
+                data-field-menu="1"
+                type="button"
               >
                 <i
                   class="iconoir-nav-arrow-down"
                 />
-              </a>
+              </button>
             </span>
             <teleport-stub
               to="body"
@@ -283,13 +286,16 @@ exports[`GridView component with decoration > Default component with first_cell 
               <!--v-if-->
               
               <!--v-if-->
-              <a
+              <button
+                aria-label="fieldContext.options"
                 class="grid-view__description-icon-trigger"
+                data-field-menu="2"
+                type="button"
               >
                 <i
                   class="iconoir-nav-arrow-down"
                 />
-              </a>
+              </button>
             </span>
             <teleport-stub
               to="body"
@@ -778,13 +784,16 @@ exports[`GridView component with decoration > Default component with row wrapper
               <!--v-if-->
               
               <!--v-if-->
-              <a
+              <button
+                aria-label="fieldContext.options"
                 class="grid-view__description-icon-trigger"
+                data-field-menu="1"
+                type="button"
               >
                 <i
                   class="iconoir-nav-arrow-down"
                 />
-              </a>
+              </button>
             </span>
             <teleport-stub
               to="body"
@@ -832,13 +841,16 @@ exports[`GridView component with decoration > Default component with row wrapper
               <!--v-if-->
               
               <!--v-if-->
-              <a
+              <button
+                aria-label="fieldContext.options"
                 class="grid-view__description-icon-trigger"
+                data-field-menu="2"
+                type="button"
               >
                 <i
                   class="iconoir-nav-arrow-down"
                 />
-              </a>
+              </button>
             </span>
             <teleport-stub
               to="body"
@@ -1327,13 +1339,16 @@ exports[`GridView component with decoration > Default component with unavailable
               <!--v-if-->
               
               <!--v-if-->
-              <a
+              <button
+                aria-label="fieldContext.options"
                 class="grid-view__description-icon-trigger"
+                data-field-menu="1"
+                type="button"
               >
                 <i
                   class="iconoir-nav-arrow-down"
                 />
-              </a>
+              </button>
             </span>
             <teleport-stub
               to="body"
@@ -1381,13 +1396,16 @@ exports[`GridView component with decoration > Default component with unavailable
               <!--v-if-->
               
               <!--v-if-->
-              <a
+              <button
+                aria-label="fieldContext.options"
                 class="grid-view__description-icon-trigger"
+                data-field-menu="2"
+                type="button"
               >
                 <i
                   class="iconoir-nav-arrow-down"
                 />
-              </a>
+              </button>
             </span>
             <teleport-stub
               to="body"

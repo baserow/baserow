@@ -124,6 +124,20 @@
   position: relative;
 }
 
+button.control__context {
+  width: 24px;
+  height: 24px;
+  margin-block: -5px;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+
+  &:focus-visible {
+    outline: 2px solid $palette-blue-900;
+  }
+}
+
 .control__context {
   color: $palette-neutral-1100;
   margin-left: 6px;

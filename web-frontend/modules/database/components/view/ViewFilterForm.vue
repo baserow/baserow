@@ -44,7 +44,11 @@
       />
     </ViewFieldConditionsForm>
     <div v-if="!disableFilter" class="context__footer">
-      <ButtonText icon="iconoir-plus" @click.prevent="addFilter()">
+      <ButtonText
+        ref="addFilterButton"
+        icon="iconoir-plus"
+        @click.prevent="addFilter()"
+      >
         {{ $t('viewFilterContext.addFilter') }}</ButtonText
       >
 
@@ -189,6 +193,14 @@ export default {
         .sort((a, b) => b.primary - a.primary)
         .find((field) => hasCompatibleFilterTypes(field, this.filterTypes))
     },
+    afterFilterRemoved() {
+      // The filter (and possibly its entire group) has disappeared. Don't
+      // interrupt someone who moved on while the request was in flight.
+      if (document.activeElement === document.body) {
+        this.$refs.addFilterButton?.$el.focus()
+      }
+      this.$emit('changed')
+    },
     async deleteFilter(filter) {
       try {
         await this.$store.dispatch('view/deleteFilter', {
@@ -196,7 +208,7 @@ export default {
           filter,
           readOnly: this.readOnly,
         })
-        this.$emit('changed')
+        this.afterFilterRemoved()
       } catch (error) {
         notifyIf(error, 'view')
       }
@@ -208,7 +220,7 @@ export default {
           filterGroup: group,
           readOnly: this.readOnly,
         })
-        this.$emit('changed')
+        this.afterFilterRemoved()
       } catch (error) {
         notifyIf(error, 'view')
       }

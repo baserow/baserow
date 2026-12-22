@@ -1134,6 +1134,8 @@
   }
 
   .grid-view__description-icon-trigger {
+    border: 0;
+    background: none;
     color: $palette-neutral-600;
     cursor: pointer;
     padding: 0 10px 0 2px;
@@ -1142,6 +1144,11 @@
     align-items: center;
     vertical-align: center;
     font-size: 14px;
+
+    &:focus-visible {
+      outline: 2px solid $palette-blue-900;
+      outline-offset: -2px;
+    }
 
     &:hover {
       color: $palette-neutral-1000;

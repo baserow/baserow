@@ -1,6 +1,6 @@
 <template>
   <div class="control">
-    <label class="control__label control__label--small">
+    <div class="control__label control__label--small">
       <a
         :class="{ 'row-modal__field-item-handle': sortable }"
         data-field-handle
@@ -19,13 +19,16 @@
           :tooltip-duration="0.2"
         />
       </span>
-      <i
+      <button
         v-if="!readOnly && canModifyFields"
         ref="contextLink"
+        type="button"
+        :data-field-menu="field.id"
+        :aria-label="$t('fieldContext.options', { field: field.name })"
         class="control__context baserow-icon-more-vertical"
         @click="$refs.context.toggle($refs.contextLink, 'bottom', 'left', 0)"
-      ></i>
-    </label>
+      ></button>
+    </div>
     <FieldContext
       ref="context"
       :database="database"

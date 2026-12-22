@@ -10,6 +10,7 @@ import {
   getRowSortFunction,
   matchSearchFilters,
   reportHiddenRows,
+  reportRowSave,
 } from '@baserow/modules/database/utils/view'
 import RowService from '@baserow/modules/database/services/row'
 import FieldService from '@baserow/modules/database/services/field'
@@ -1031,11 +1032,10 @@ export const actions = {
           null,
           getters.getLastKanbanId
         )
-        const hiddenRowIds = reportHiddenRows(data, {
+        const hiddenRowIds = reportRowSave(data, {
           dispatch,
           i18n: $i18n,
           tableId: table.id,
-          created: false,
         })
         if (hiddenRowIds.has(row.id)) {
           commit('SET_ROW_HIDDEN_BY_BACKEND', row)

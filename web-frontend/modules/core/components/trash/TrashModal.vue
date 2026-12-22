@@ -34,6 +34,7 @@
       </div>
       <TrashContent
         v-else
+        ref="contents"
         :selected-trash-workspace="selectedTrashWorkspace"
         :selected-trash-application="selectedTrashApplication"
         :trash-contents="trashContents"
@@ -53,6 +54,7 @@
 <script>
 import { mapState } from 'vuex'
 
+import { announce } from '@baserow/modules/core/utils/announcement'
 import modal from '@baserow/modules/core/mixins/modal'
 import { notifyIf } from '@baserow/modules/core/utils/error'
 import TrashService from '@baserow/modules/core/services/trash'
@@ -234,13 +236,23 @@ export default {
         const index = this.trashContents.findIndex(
           (t) => t.id === trashEntry.id
         )
+        announce(
+          this.$t('restoreToast.restored', {
+            type: this.$t('trashType.' + trashEntry.trash_item_type),
+          })
+        )
+        if (index === -1) {
+          return
+        }
+        this.$refs.contents?.focusAfterRestore(trashEntry)
         this.trashContents.splice(index, 1)
         this.totalServerSideTrashContentsCount--
         this.updateStructureIfWorkspaceOrAppRestored(trashEntry)
       } catch (error) {
         notifyIf(error, 'trash')
+      } finally {
+        trashEntry.loading = false
       }
-      trashEntry.loading = false
     },
     updateStructureIfWorkspaceOrAppRestored(trashEntry) {
       /**

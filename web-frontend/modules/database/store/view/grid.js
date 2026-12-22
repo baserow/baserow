@@ -26,6 +26,7 @@ import {
   canRowsBeOptimisticallyUpdatedInView,
   viewHasRulesThatCanMoveOrHideRows,
   reportHiddenRows,
+  reportRowSave,
 } from '@baserow/modules/database/utils/view'
 import { RefreshCancelledError } from '@baserow/modules/core/errors'
 import {
@@ -5320,11 +5321,10 @@ export const actions = {
           field.id,
         ])
 
-        const hiddenRowIds = reportHiddenRows(batchResponse.data, {
+        const hiddenRowIds = reportRowSave(batchResponse.data, {
           dispatch,
           i18n: $i18n,
           tableId: table.id,
-          created: false,
         })
         // Covers a row edited outside the buffer, e.g. opened from a link.
         if (hiddenRowIds.has(row.id)) {

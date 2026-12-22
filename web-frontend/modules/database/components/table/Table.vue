@@ -146,7 +146,7 @@
             :database="database"
             :read-only="adhocFiltering"
             :disable-filter="disableFilter"
-            @changed="refresh()"
+            @changed="refreshAfterFilter"
           ></ViewFilter>
         </li>
         <li
@@ -285,6 +285,7 @@
 </template>
 
 <script>
+import { announce } from '@baserow/modules/core/utils/announcement'
 import { mapGetters } from 'vuex'
 
 import { RefreshCancelledError } from '@baserow/modules/core/errors'
@@ -393,6 +394,7 @@ export default {
     return {
       // Shows a small spinning loading animation when the view is being refreshed.
       viewLoading: false,
+      filterRequest: 0,
       // Indicates if the elements within the header are overflowing. In case of true,
       // we can hide certain values to make sure that it fits within the header.
       headerOverflow: false,
@@ -593,6 +595,7 @@ export default {
     this.$el.resizeObserver.observe(this.$el)
   },
   beforeUnmount() {
+    this.filterRequest++
     this.$bus.$off('table-refresh', this.refresh)
     if (this.$el?.resizeObserver) {
       this.$el.resizeObserver.unobserve(this.$el)
@@ -675,6 +678,26 @@ export default {
         this.refresh()
       }
     },
+    refreshAfterFilter() {
+      const request = ++this.filterRequest
+      const viewId = this.view.id
+      this.refresh({
+        onSuccess: () => {
+          if (request !== this.filterRequest || viewId !== this.view?.id) {
+            return
+          }
+          const count =
+            this.$store.getters[
+              `${this.storePrefix}view/${this.view.type}/getCount`
+            ]
+          announce(
+            count == null
+              ? this.$t('viewFilter.updated')
+              : this.$t('viewFilter.results', { count }, count)
+          )
+        },
+      })
+    },
     /**
      * Refreshes the whole view. All data will be reloaded and it will visually look
      * the same as seeing the view for the first time.
@@ -712,6 +735,7 @@ export default {
       const type = this.$registry.get('view', this.view.type)
 
       const taskId = this.refreshQueue.add(async () => {
+        let succeeded = false
         try {
           await type.refresh(
             { store: this.$store, app: this },
@@ -722,6 +746,7 @@ export default {
             includeFieldOptions,
             event?.sourceEvent
           )
+          succeeded = true
         } catch (error) {
           if (error instanceof RefreshCancelledError) {
             await callCallback()
@@ -733,6 +758,10 @@ export default {
           await this.$refs.view.refresh()
         }
         await callCallback()
+        // Existing callbacks also run after a failed or cancelled refresh.
+        if (succeeded) {
+          event?.onSuccess?.()
+        }
       })
 
       await this.refreshQueue.waitFor(taskId)

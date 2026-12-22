@@ -90,6 +90,7 @@
 </template>
 
 <script>
+import { announce } from '@baserow/modules/core/utils/announcement'
 import { mapGetters } from 'vuex'
 import {
   shouldDisplayDateSeparator,
@@ -250,6 +251,7 @@ export default {
           message: comment,
           viewId: this.view?.id,
         })
+        announce(this.$t('rowCommentSidebar.added'))
         this.$refs.infiniteScroll?.scrollToStart()
       } catch (e) {
         notifyIf(e, 'application')

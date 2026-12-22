@@ -19,8 +19,11 @@ describe('Alert.vue', () => {
     const closeButton = true
     const wrapper = shallowMount(Alert, {
       propsData: { closeButton },
+      global: { mocks: { $t: (key) => key } },
     })
-    wrapper.find('.alert__close').trigger('click')
+    const button = wrapper.get('.alert__close')
+    expect(button.attributes('aria-label')).toBe('action.close')
+    button.trigger('click')
     expect(wrapper.emitted().close).toBeTruthy()
   })
 
