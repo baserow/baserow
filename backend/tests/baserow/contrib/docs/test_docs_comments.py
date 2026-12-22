@@ -1,3 +1,4 @@
+import json
 from unittest.mock import patch
 
 from django.db import connection
@@ -414,6 +415,58 @@ def test_mentioned_members_are_notified(api_client, data_fixture):
 
 
 @pytest.mark.django_db
+def test_restored_comments_bring_back_unread_notifications(
+    api_client, data_fixture, django_capture_on_commit_callbacks
+):
+    author, author_token = data_fixture.create_user_and_token()
+    docs = data_fixture.create_docs_application(user=author)
+    workspace = docs.workspace
+    unread = data_fixture.create_user(workspace=workspace)
+    mailed = data_fixture.create_user(workspace=workspace)
+    reader = data_fixture.create_user(workspace=workspace)
+    leaver = data_fixture.create_user(workspace=workspace)
+    page = DocsPage.objects.create(docs=docs, order=1)
+    thread = create_thread(
+        api_client,
+        author_token,
+        page.id,
+        {"message": message("Hi ", unread, mailed, reader, leaver)},
+    ).json()
+    comment_id = thread["comments"][0]["id"]
+    recipients = NotificationRecipient.objects.filter(
+        notification__type="docs_comment_mention"
+    )
+    recipients.filter(recipient=reader).update(read=True)
+    recipients.filter(recipient=mailed).update(email_scheduled=False)
+
+    with (
+        patch(
+            "baserow.contrib.docs.notification_types.broadcast_to_users.delay"
+        ) as broadcast,
+        django_capture_on_commit_callbacks(execute=True),
+    ):
+        delete(api_client, author_token, comment_id)
+    assert not recipients.exists()
+    # Browsers that counted the notification as unread stop doing so.
+    assert {call.args[0][0] for call in broadcast.call_args_list} == {
+        unread.id,
+        mailed.id,
+        leaver.id,
+    }
+    assert broadcast.call_args.args[1]["notifications_added"] == [
+        {"workspace_id": workspace.id, "count": -1}
+    ]
+    WorkspaceUser.objects.filter(user=leaver).delete()
+    TrashHandler.restore_item(author, "docs_comment", comment_id)
+
+    # Nobody gets a second e-mail about the same comment.
+    assert set(recipients.values_list("recipient", "read", "email_scheduled")) == {
+        (unread.id, False, True),
+        (mailed.id, False, False),
+    }
+
+
+@pytest.mark.django_db
 def test_replies_notify_the_others_in_the_thread(api_client, data_fixture):
     author, author_token = data_fixture.create_user_and_token(first_name="Ann")
     docs = data_fixture.create_docs_application(user=author, name="Handbook")
@@ -619,7 +672,15 @@ def test_undo_leaves_what_others_did_alone(api_client, data_fixture):
     resolve(api_client, member_token, thread["id"], True)
     UpdateDocsCommentThreadActionType.do(user, thread["id"], True)
     ActionHandler.undo(user, scope, "session")
-    assert DocsCommentThread.objects.get(id=thread["id"]).resolved_by == member
+    resolved = DocsCommentThread.objects.get(id=thread["id"])
+    assert resolved.resolved_by == member
+
+    # Undoing a reopen brings back who resolved it, and when.
+    UpdateDocsCommentThreadActionType.do(user, thread["id"], False)
+    ActionHandler.undo(user, scope, "session")
+    undone = DocsCommentThread.objects.get(id=thread["id"])
+    assert undone.resolved_by == member
+    assert undone.resolved_on == resolved.resolved_on
 
     # Bringing back an old mention doesn't notify the member again.
     comment_id = (
@@ -787,6 +848,12 @@ def test_export_import_and_duplicate_keep_comments(api_client, data_fixture):
     ]
     assert second["created_by"] is None
     assert second["comments"][0][1] == message("Page comment")
+
+    # Someone who left the workspace is unknown in the export too.
+    WorkspaceUser.objects.filter(user=member).delete()
+    exported = json.dumps(application_type.export_serialized(docs, config))
+    assert "ann@test.nl" in exported
+    assert "bob@test.nl" not in exported
 
     # Comments belong to the source workspace's people, so templates and
     # structure-only copies leave them out.

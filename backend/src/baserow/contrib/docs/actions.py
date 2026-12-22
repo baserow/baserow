@@ -1,6 +1,7 @@
 from dataclasses import dataclass
 
 from django.contrib.auth.models import AbstractUser
+from django.utils.dateparse import parse_datetime
 from django.utils.translation import gettext_lazy as _
 
 from baserow.contrib.docs.models import Docs, DocsComment, DocsCommentThread, DocsPage
@@ -253,7 +254,9 @@ class UpdateDocsCommentThreadActionType(DocsCommentActionType):
     @dataclass
     class Params(DocsCommentActionType.Params):
         resolved: bool
-        original_resolved: bool
+        # Who had resolved the thread and when, to bring back with undo.
+        original_resolver_id: int | None
+        original_resolved_on: str | None
 
     @classmethod
     def do(
@@ -261,19 +264,30 @@ class UpdateDocsCommentThreadActionType(DocsCommentActionType):
     ) -> DocsCommentThread:
         # Read before the change, which checks the permissions. Someone else may
         # have resolved it already, and undo then keeps it resolved.
-        original_resolved = DocsCommentThread.objects.filter(
-            id=thread_id, resolved_on__isnull=False
-        ).exists()
+        original_resolver_id, original_resolved_on = DocsCommentThread.objects.filter(
+            id=thread_id
+        ).values_list("resolved_by_id", "resolved_on").first() or (None, None)
         thread = DocsService().resolve_comment_thread(user, thread_id, resolved)
         cls.register_for_thread(
-            user, thread, resolved=resolved, original_resolved=original_resolved
+            user,
+            thread,
+            resolved=resolved,
+            original_resolver_id=original_resolver_id,
+            original_resolved_on=(
+                original_resolved_on and original_resolved_on.isoformat()
+            ),
         )
         return thread
 
     @classmethod
     def undo(cls, user: AbstractUser, params: Params, action_to_undo: Action):
+        resolved_on = params.original_resolved_on
         DocsService().resolve_comment_thread(
-            user, params.thread_id, params.original_resolved
+            user,
+            params.thread_id,
+            resolved_on is not None,
+            original_resolver_id=params.original_resolver_id,
+            original_resolved_on=resolved_on and parse_datetime(resolved_on),
         )
 
     @classmethod

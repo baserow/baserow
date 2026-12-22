@@ -82,6 +82,27 @@ test.describe("Docs writing and blocks", () => {
     await expect(content.locator("p")).toHaveText(["/call", "Next line"]);
   });
 
+  test("2.8 undoing the first line of a new page keeps the page and its name", async ({
+    docsPagePage,
+  }) => {
+    const { content, page, title } = docsPagePage;
+    // Baserow's own undo would take back these two.
+    await page.locator(".tree__sub-add").getByText("Add page").click();
+    await expect(title).toBeFocused();
+    await page.keyboard.type("Onboarding");
+    await page.keyboard.press("Enter");
+    await expect(docsPagePage.sidebarPage("Onboarding")).toBeVisible();
+    await page.keyboard.type("First line");
+    await expect(content).toHaveText("First line");
+    await docsPagePage.waitUntilSaved();
+
+    await page.keyboard.press("ControlOrMeta+z");
+    await expect(content).toHaveText("");
+    await page.keyboard.type("Second try");
+    await expect(content).toHaveText("Second try");
+    await expect(title).toHaveValue("Onboarding");
+  });
+
   test("2.4 the block handle turns a paragraph into a heading", async ({
     docsPagePage,
   }) => {

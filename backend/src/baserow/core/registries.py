@@ -517,7 +517,7 @@ class ApplicationType(
         Whether the user can use applications of this type, for example when the
         type is behind a feature flag. Applications of a type that isn't enabled
         are left out of the user's applications list, can't be duplicated and are
-        skipped when the user installs a template.
+        skipped when the user installs a template or imports a workspace file.
 
         :param user: The user to check for.
         :return: True if the user can use applications of this type.

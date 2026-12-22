@@ -41,6 +41,8 @@ yet.
 - 2.5 TODO Text colour from the formatting menu.
 - 2.6 TODO Uploading an image, resizing it and adding a caption.
 - 2.7 Clicking away closes the slash menu, and Enter then starts a new line.
+- 2.8 Undoing the first line of a new page empties it, keeps the page and its
+  name, and leaves it ready to type in.
 
 ## 3. Tables
 

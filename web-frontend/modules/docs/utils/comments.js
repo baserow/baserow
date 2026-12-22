@@ -96,8 +96,12 @@ export function useDocsComments({ page, editor, onComment = () => false }) {
 
   async function load() {
     try {
+      const before = allThreads.value
       const { data } = await service.getCommentThreads(page.id)
+      // What changed while loading may be newer than the loaded copy.
+      const changed = allThreads.value.filter((t) => !before.includes(t))
       allThreads.value = data
+      changed.forEach(upsert)
       loaded.value = true
     } catch (error) {
       loadFailed.value = true

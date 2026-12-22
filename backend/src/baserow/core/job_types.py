@@ -571,6 +571,8 @@ class ImportApplicationsJobType(JobType):
         ImportExportResourceDoesNotExist: ImportExportResourceDoesNotExist.message,
         ImportExportResourceInvalidFile: ImportExportResourceInvalidFile.message,
         ImportExportApplicationIdsNotFound: ImportExportApplicationIdsNotFound.message,
+        FeatureDisabledException: "None of the chosen applications are enabled for "
+        "you.",
     }
 
     request_serializer_field_names = ["resource_id", "application_ids"]

@@ -122,12 +122,19 @@ export const mutations = {
   UPDATE_UNREAD_COUNTS(state, { notificationsAdded }) {
     for (const addedCount of notificationsAdded) {
       const workspaceId = addedCount.workspace_id
+      // Negative when unread notifications were deleted.
       const count = addedCount.count
       if (workspaceId === null) {
-        state.userUnreadCount = (state.userUnreadCount || 0) + addedCount.count
+        state.userUnreadCount = Math.max(
+          (state.userUnreadCount || 0) + count,
+          0
+        )
       } else {
         const currentCount = state.perWorkspaceUnreadCount[workspaceId] || 0
-        state.perWorkspaceUnreadCount[workspaceId] = currentCount + count
+        state.perWorkspaceUnreadCount[workspaceId] = Math.max(
+          currentCount + count,
+          0
+        )
       }
     }
     state.anyOtherWorkspaceWithUnread = anyUnreadInOtherWorkspaces(state)

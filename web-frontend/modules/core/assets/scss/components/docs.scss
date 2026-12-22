@@ -180,7 +180,8 @@
         flex: 1 1 auto;
       }
 
-      &[data-checked='true'] > div {
+      // Not the items nested in it, which have their own box.
+      &[data-checked='true'] > div > p {
         color: $palette-neutral-800;
         text-decoration: line-through;
       }
@@ -782,6 +783,7 @@
   bottom: 38px;
   left: -140px;
   z-index: 1;
+  overflow: auto;
   padding: 4px;
   border: 1px solid $palette-neutral-200;
   border-radius: $rounded-md;
@@ -1452,6 +1454,10 @@ $docs-colors: (
   &:hover {
     color: $palette-green-700;
   }
+
+  &:focus-visible {
+    outline: 2px solid $palette-blue-500;
+  }
 }
 
 .docs-comment-thread__note {
@@ -1468,6 +1474,10 @@ $docs-colors: (
   font-size: 12px;
   color: $palette-blue-700;
   cursor: pointer;
+
+  &:focus-visible {
+    outline: 2px solid $palette-blue-500;
+  }
 }
 
 .docs-comment-item {
@@ -1495,16 +1505,28 @@ $docs-colors: (
   display: flex;
   gap: 2px;
   margin-left: auto;
-  visibility: hidden;
+
+  // Not `visibility`, so they can be reached with Tab.
+  opacity: 0;
+
+  // A tap would press a button that can't be seen.
+  @media (hover: none) {
+    opacity: 1;
+  }
 }
 
 .docs-comment-item__head:hover .docs-comment-item__actions,
 .docs-comment-item__head:focus-within .docs-comment-item__actions {
-  visibility: visible;
+  opacity: 1;
 }
 
 .docs-comment-item__action {
-  padding: 2px 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
   border: none;
   border-radius: $rounded;
   background: none;
@@ -1514,6 +1536,10 @@ $docs-colors: (
   &:hover {
     background-color: $palette-neutral-100;
     color: $palette-neutral-1200;
+  }
+
+  &:focus-visible {
+    outline: 2px solid $palette-blue-500;
   }
 }
 

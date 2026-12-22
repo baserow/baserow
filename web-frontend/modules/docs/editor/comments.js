@@ -56,7 +56,8 @@ export function getSelectionAnchor(state) {
       from: encodePosition(startAfter),
       to: encodePosition(relative(to)),
     }),
-    quote: quote.slice(0, MAX_QUOTE_LENGTH),
+    // Without half an emoji at the end, which the API refuses.
+    quote: quote.slice(0, MAX_QUOTE_LENGTH).replace(/[\uD800-\uDBFF]$/, ''),
   }
 }
 

@@ -1,3 +1,5 @@
+from datetime import datetime
+
 from django.contrib.auth.models import AbstractUser
 from django.db.models import Exists, OuterRef, Prefetch, QuerySet
 from django.utils import timezone
@@ -85,6 +87,18 @@ def _has_missing_dependencies(doc: Doc, update: bytes) -> bool:
     return False
 
 
+def _create_empty_page_content() -> bytes:
+    doc = Doc(client_id=1)
+    doc["default"] = XmlFragment([XmlElement("paragraph")])
+    return doc.get_update()
+
+
+# What a page nobody typed in yet holds: one empty paragraph. Editors start with
+# it, so undoing the first edit brings back the paragraph. Without one, a page has
+# no place to type. It's the same for everyone, so Yjs merges it as one paragraph.
+EMPTY_PAGE_CONTENT = _create_empty_page_content()
+
+
 def load_doc(content: bytes | Doc) -> Doc:
     """
     :param content: The Yjs state of a page, or a document already loaded.
@@ -94,8 +108,7 @@ def load_doc(content: bytes | Doc) -> Doc:
     if isinstance(content, Doc):
         return content
     doc = Doc()
-    if content:
-        doc.apply_update(content)
+    doc.apply_update(content or EMPTY_PAGE_CONTENT)
     return doc
 
 
@@ -590,15 +603,25 @@ class DocsHandler:
         return comment, [user for user in mentions if user.id not in previous_ids]
 
     def resolve_comment_thread(
-        self, user: AbstractUser, thread: DocsCommentThread, resolved: bool
+        self,
+        user: AbstractUser | None,
+        thread: DocsCommentThread,
+        resolved: bool,
+        resolved_on: datetime | None = None,
     ) -> DocsCommentThread:
         """
         Resolves or reopens a comment thread. Resolving a resolved thread keeps
         who resolved it first.
+
+        :param user: The user who resolves it.
+        :param thread: The thread.
+        :param resolved: Whether to resolve or reopen it.
+        :param resolved_on: When it was resolved, now by default.
+        :return: The changed thread.
         """
 
         if resolved and thread.resolved_on is None:
-            thread.resolved_on = timezone.now()
+            thread.resolved_on = resolved_on or timezone.now()
             thread.resolved_by = user
         elif not resolved:
             thread.resolved_on = None

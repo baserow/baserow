@@ -271,7 +271,11 @@ import {
 import { DEFAULT_SORT_TYPE_KEY } from '@baserow/modules/database/constants'
 import DocsDatabaseViewFilters from '@baserow/modules/docs/components/DocsDatabaseViewFilters'
 import DocsDatabaseViewSorts from '@baserow/modules/docs/components/DocsDatabaseViewSorts'
-import { useBlockMenu, useEditable } from '@baserow/modules/docs/utils/blocks'
+import {
+  focusAfterBlock,
+  useBlockMenu,
+  useEditable,
+} from '@baserow/modules/docs/utils/blocks'
 
 const props = defineProps(nodeViewProps)
 
@@ -385,7 +389,7 @@ function fetchGridViews(tableId) {
 const pickError = ref('')
 
 async function choose(table) {
-  tableContext.value?.hide()
+  closeTableMenu()
   pickError.value = ''
   let data
   try {
@@ -400,6 +404,8 @@ async function choose(table) {
     })
     return
   }
+  // The button goes with the choice, so the page takes over its focus.
+  const focused = tableOpener.value?.$el.contains(document.activeElement)
   props.updateAttributes({
     databaseId: table.databaseId,
     tableId: table.id,
@@ -409,10 +415,11 @@ async function choose(table) {
       ? { filters: [], sorts: [], filterType: 'AND' }
       : {}),
   })
+  if (focused) focusAfterBlock(props.editor, props.getPos())
 }
 
 function chooseView(view) {
-  viewContext.value?.hide()
+  closeViewMenu()
   if (view.id !== props.node.attrs.viewId) {
     props.updateAttributes({ viewId: view.id })
   }

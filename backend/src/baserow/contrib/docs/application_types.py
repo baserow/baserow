@@ -200,14 +200,14 @@ class DocsApplicationType(ApplicationType):
         )
         pages = docs.pages.all()
         if with_comments:
-            comments = DocsComment.objects.select_related("user").prefetch_related(
+            comments = DocsComment.objects.prefetch_related(
                 Prefetch(
                     "mentions", queryset=get_user_model().objects_and_identities.all()
                 )
             )
-            threads = DocsCommentThread.objects.select_related(
-                "created_by", "resolved_by"
-            ).prefetch_related(Prefetch("comments", queryset=comments))
+            threads = DocsCommentThread.objects.prefetch_related(
+                Prefetch("comments", queryset=comments)
+            )
             pages = pages.prefetch_related(Prefetch("comment_threads", threads))
         serialized["pages"] = [
             self._export_page(
@@ -224,15 +224,17 @@ class DocsApplicationType(ApplicationType):
         ]
         return serialized
 
-    def _export_comment_threads(self, page: DocsPage) -> list[dict]:
+    def _export_comment_threads(
+        self, page: DocsPage, member_emails: dict[int, str]
+    ) -> list[dict]:
         """
         Serializes the comment threads of a page. Users are exported by e-mail,
         so an import into another workspace finds the same people, and
-        `mentions` holds the e-mail of each user id the messages mention.
-        """
+        `mentions` holds the e-mail of each user id the messages mention. People
+        who left the workspace become unknown.
 
-        def email(user):
-            return user.email if user else None
+        :param member_emails: The e-mail of each member of the workspace by id.
+        """
 
         serialized = []
         for thread in page.comment_threads.all():
@@ -243,10 +245,11 @@ class DocsApplicationType(ApplicationType):
             serialized_comments = []
             for comment in thread.comments.all():
                 for user in comment.mentions.all():
-                    mentions[str(user.id)] = user.email
+                    if user.id in member_emails:
+                        mentions[str(user.id)] = member_emails[user.id]
                 serialized_comments.append(
                     {
-                        "user": email(comment.user),
+                        "user": member_emails.get(comment.user_id),
                         "message": comment.message,
                         "created_on": _date(comment.created_on),
                         "updated_on": _date(comment.updated_on),
@@ -257,10 +260,10 @@ class DocsApplicationType(ApplicationType):
                 {
                     "anchor": thread.anchor,
                     "quote": thread.quote,
-                    "created_by": email(thread.created_by),
+                    "created_by": member_emails.get(thread.created_by_id),
                     "created_on": _date(thread.created_on),
                     "resolved_on": _date(thread.resolved_on),
-                    "resolved_by": email(thread.resolved_by),
+                    "resolved_by": member_emails.get(thread.resolved_by_id),
                     "mentions": mentions,
                     "comments": serialized_comments,
                 }
@@ -343,7 +346,9 @@ class DocsApplicationType(ApplicationType):
             "images": images,
             "mentions": mentions,
             "comment_threads": (
-                self._export_comment_threads(page) if with_comments else []
+                self._export_comment_threads(page, member_emails)
+                if with_comments
+                else []
             ),
         }
 

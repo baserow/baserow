@@ -5,6 +5,7 @@
     class="rich-text-editor__bubble-menu-button docs-color-menu"
   >
     <button
+      ref="button"
       type="button"
       :class="{ 'is-active': open }"
       :aria-label="$t('docsColorMenu.color')"
@@ -20,6 +21,7 @@
     </button>
     <div
       v-if="open"
+      ref="popup"
       role="menu"
       class="docs-color-menu__popup"
       :aria-label="$t('docsColorMenu.color')"
@@ -65,6 +67,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, useId } from 'vue'
 
 import { DOCS_COLORS } from '@baserow/modules/docs/editor/colors'
+import { useMenuInView } from '@baserow/modules/docs/utils/blocks'
 
 const props = defineProps({
   editor: { type: Object, required: true },
@@ -76,7 +79,10 @@ const COLORS = [null, ...DOCS_COLORS]
 
 const id = useId()
 const root = ref(null)
+const button = ref(null)
+const popup = ref(null)
 const open = ref(false)
+useMenuInView(popup, button)
 
 const current = computed(() => ({
   textColor: props.editor.getAttributes('textColor').color ?? null,
@@ -103,12 +109,24 @@ function onDocumentMouseDown(event) {
   if (open.value && !root.value?.contains(event.target)) close()
 }
 
+// Escape closes the menu and returns to the editor, with the text selected.
+function onKeyDown(event) {
+  if (event.key === 'Escape' && open.value) {
+    event.preventDefault()
+    event.stopPropagation()
+    close()
+    props.editor.commands.focus()
+  }
+}
+
 onMounted(() => {
   props.editor.on('selectionUpdate', close)
   document.addEventListener('mousedown', onDocumentMouseDown)
+  document.addEventListener('keydown', onKeyDown, true)
 })
 onBeforeUnmount(() => {
   props.editor.off('selectionUpdate', close)
   document.removeEventListener('mousedown', onDocumentMouseDown)
+  document.removeEventListener('keydown', onKeyDown, true)
 })
 </script>

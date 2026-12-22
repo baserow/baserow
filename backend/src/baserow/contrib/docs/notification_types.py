@@ -1,6 +1,8 @@
+from collections import Counter
 from dataclasses import asdict, dataclass
 
 from django.contrib.auth.models import AbstractUser
+from django.db import transaction
 from django.utils.translation import gettext as _
 
 from baserow.core.handler import CoreHandler
@@ -12,6 +14,7 @@ from baserow.core.notifications.registries import (
 )
 from baserow.core.prosemirror.utils import prosemirror_doc_to_plain_text
 from baserow.core.types import PermissionCheck
+from baserow.ws.tasks import broadcast_to_users
 
 from .handler import get_mention_snippets
 from .models import DocsComment, DocsPage
@@ -134,7 +137,7 @@ class DocsCommentNotificationTypeMixin(EmailNotificationTypeMixin):
     @classmethod
     def notify_users(
         cls, sender: AbstractUser, comment: DocsComment, user_ids: set[int]
-    ):
+    ) -> list[NotificationRecipient]:
         """
         Notifies the given users who can read the comments of the docs. The
         sender and users outside the workspace are skipped, so a notification
@@ -143,6 +146,7 @@ class DocsCommentNotificationTypeMixin(EmailNotificationTypeMixin):
         :param sender: The user who wrote the comment.
         :param comment: The comment, with its thread, page and docs.
         :param user_ids: The ids of the users to notify.
+        :return: The notifications of the users who got one.
         """
 
         docs = comment.thread.page.docs
@@ -153,13 +157,13 @@ class DocsCommentNotificationTypeMixin(EmailNotificationTypeMixin):
             for user in candidates
         ]
         if not checks:
-            return
+            return []
         allowed = CoreHandler().check_multiple_permissions(checks, workspace)
         recipients = [check.actor for check in checks if allowed[check] is True]
         if not recipients:
-            return
+            return []
 
-        NotificationHandler.create_direct_notification_for_users(
+        return NotificationHandler.create_direct_notification_for_users(
             notification_type=cls.type,
             recipients=recipients,
             data=asdict(DocsCommentNotificationData.from_comment(comment)),
@@ -215,12 +219,72 @@ DOCS_COMMENT_NOTIFICATION_TYPES = [
 def delete_comment_notifications(comment_id: int):
     """
     Removes the notifications about a deleted comment, so none points at a comment
-    that can't be found anymore.
+    that can't be found anymore. Open browsers lower their unread count.
     """
 
-    Notification.objects.filter(
+    notifications = Notification.objects.filter(
         type__in=DOCS_COMMENT_NOTIFICATION_TYPES, data__comment_id=comment_id
-    ).delete()
+    )
+    unread = Counter(
+        NotificationRecipient.objects.filter(
+            notification__in=notifications, read=False, queued=False
+        ).values_list("recipient_id", "notification__workspace_id")
+    )
+    notifications.delete()
+
+    def broadcast():
+        for (user_id, workspace_id), count in unread.items():
+            broadcast_to_users.delay(
+                [user_id],
+                {
+                    "type": "notifications_fetch_required",
+                    "notifications_added": [
+                        {"workspace_id": workspace_id, "count": -count}
+                    ],
+                },
+            )
+
+    transaction.on_commit(broadcast)
+
+
+def get_unread_comment_notifications(comment_id: int) -> dict[str, list]:
+    """
+    :return: The users who haven't read their notification about the comment, by
+        notification type, as pairs of their id and whether it still has to be
+        e-mailed. It's kept in the trash as JSON.
+    """
+
+    recipients = NotificationRecipient.objects.filter(
+        notification__type__in=DOCS_COMMENT_NOTIFICATION_TYPES,
+        notification__data__comment_id=comment_id,
+        read=False,
+    ).values_list("notification__type", "recipient_id", "email_scheduled")
+    unread = {}
+    for notification_type, user_id, email_scheduled in recipients:
+        unread.setdefault(notification_type, []).append((user_id, email_scheduled))
+    return unread
+
+
+def restore_comment_notifications(comment: DocsComment, unread: dict[str, list]):
+    """
+    Notifies the users again who hadn't read their notification when the comment
+    was deleted, without a second e-mail.
+
+    :param comment: The restored comment, with its thread, page and docs.
+    :param unread: What `get_unread_comment_notifications` returned back then.
+    """
+
+    for notification_type in (
+        DocsCommentMentionNotificationType,
+        DocsCommentNotificationType,
+    ):
+        email_scheduled = dict(unread.get(notification_type.type, []))
+        recipients = notification_type.notify_users(
+            comment.user, comment, set(email_scheduled)
+        )
+        NotificationRecipient.objects.filter(
+            id__in=[r.id for r in recipients if not email_scheduled[r.recipient_id]]
+        ).update(email_scheduled=False)
 
 
 def delete_page_notifications(page_ids: list[int]):

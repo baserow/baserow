@@ -80,13 +80,39 @@ class DocsCommentTrashableItemType(TrashableItemType):
         # Only the author sees the comment in the trash and can restore it.
         return trashed_item.user
 
+    def get_additional_restoration_data(self, trashed_item: DocsComment) -> dict:
+        from baserow.contrib.docs.notification_types import (
+            get_unread_comment_notifications,
+        )
+
+        return {
+            "unread_notifications": get_unread_comment_notifications(trashed_item.id)
+        }
+
+    def trash(
+        self, item_to_trash: DocsComment, requesting_user, trash_entry: TrashEntry
+    ):
+        from baserow.contrib.docs.notification_types import (
+            delete_comment_notifications,
+        )
+
+        super().trash(item_to_trash, requesting_user, trash_entry)
+        delete_comment_notifications(item_to_trash.id)
+
     def restore(self, trashed_item: DocsComment, trash_entry: TrashEntry):
+        from baserow.contrib.docs.notification_types import (
+            restore_comment_notifications,
+        )
         from baserow.contrib.docs.service import DocsService
 
         # The trash lets anyone restore an item whose owner was deleted.
         if trashed_item.user_id is None:
             raise CannotRestoreItemNotOwnedByUser()
         super().restore(trashed_item, trash_entry)
+        restore_comment_notifications(
+            trashed_item,
+            trash_entry.additional_restoration_data.get("unread_notifications", {}),
+        )
         # Without a user, so whoever restores it gets the update too.
         DocsService().thread_changed(None, trashed_item.thread)
 

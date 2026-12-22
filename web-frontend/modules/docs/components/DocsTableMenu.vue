@@ -112,6 +112,7 @@ import {
   onMenuKeyDown,
   runTableAction,
 } from '@baserow/modules/docs/editor/tableActions'
+import { useMenuInView } from '@baserow/modules/docs/utils/blocks'
 
 const props = defineProps({
   editor: { type: Object, required: true },
@@ -127,6 +128,7 @@ const picking = ref(false)
 const converting = ref(false)
 const handle = ref(null)
 const list = ref(null)
+useMenuInView(list, handle, () => picking.value)
 
 const actions = computed(() => getTableActions($i18n, 'table'))
 

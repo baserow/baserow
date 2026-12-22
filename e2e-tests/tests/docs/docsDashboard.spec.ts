@@ -47,6 +47,11 @@ test.describe("Docs dashboard block", () => {
     await insertSales(docsPagePage);
 
     await expect(widgetNames(page)).toHaveText(["Revenue"]);
+    // Typing continues after the block instead of replacing it.
+    await page.keyboard.type("Our sales");
+    await expect(page.locator(".docs-page__content")).toContainText(
+      "Our sales"
+    );
     await docsPagePage.waitUntilSaved();
     await page.reload();
     await expect(widgetNames(page)).toHaveText(["Revenue"]);

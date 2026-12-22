@@ -1,4 +1,5 @@
-import { onBeforeUnmount, onMounted, ref } from 'vue'
+import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { Selection } from '@tiptap/pm/state'
 
 /**
  * Whether the page can be edited, for the component of a block. `isEditable`
@@ -61,4 +62,80 @@ export function useBlockMenu() {
   }
 
   return { opener, context, list, isOpen, toggle, close, onTab }
+}
+
+/**
+ * Focuses the page with the cursor after a block, for when the focused element in
+ * the block is gone. The block itself is selected after inserting it, so typing
+ * would replace it.
+ *
+ * @param {import('@tiptap/core').Editor} editor The page's editor.
+ * @param {number} pos Where the block starts.
+ */
+export function focusAfterBlock(editor, pos) {
+  editor
+    .chain()
+    .command(({ tr }) => {
+      const after = tr.doc.resolve(pos + tr.doc.nodeAt(pos).nodeSize)
+      const selection = Selection.findFrom(after, 1, true)
+      if (selection) tr.setSelection(selection)
+      return true
+    })
+    .focus(null, { scrollIntoView: false })
+    .run()
+}
+
+/**
+ * Keeps an open menu, which CSS puts right above or below its button, inside
+ * the visible part of the page: on the other side of the button when there's
+ * more room, moved sideways, and scrolling when it's still too high.
+ *
+ * @param {import('vue').Ref} menu The template ref of the menu, rendered while
+ *   it's open.
+ * @param {import('vue').Ref} button The template ref of its button.
+ * @param {Function} content Returns what the size of the menu depends on.
+ */
+export function useMenuInView(menu, button, content = () => null) {
+  watch(
+    [menu, content],
+    () => {
+      if (menu.value) keepInView(menu.value, button.value)
+    },
+    { flush: 'post' }
+  )
+}
+
+const VIEW_MARGIN = 8
+
+function keepInView(menu, button) {
+  menu.style.translate = ''
+  menu.style.maxHeight = ''
+  const page = menu.closest('.docs-page')?.getBoundingClientRect()
+  const view = {
+    top: Math.max(page?.top ?? 0, 0) + VIEW_MARGIN,
+    bottom:
+      Math.min(page?.bottom ?? Infinity, window.innerHeight) - VIEW_MARGIN,
+    left: Math.max(page?.left ?? 0, 0) + VIEW_MARGIN,
+    right: Math.min(page?.right ?? Infinity, window.innerWidth) - VIEW_MARGIN,
+  }
+  const anchor = button.getBoundingClientRect()
+  const placed = menu.getBoundingClientRect()
+  const placedAbove = placed.top < anchor.top
+  const gap = placedAbove
+    ? anchor.top - placed.bottom
+    : placed.top - anchor.bottom
+  const roomAbove = anchor.top - gap - view.top
+  const roomBelow = view.bottom - anchor.bottom - gap
+  const room = placedAbove ? roomAbove : roomBelow
+  const otherRoom = placedAbove ? roomBelow : roomAbove
+  const flip = placed.height > room && otherRoom > room
+  const above = placedAbove !== flip
+  const height = Math.min(placed.height, flip ? otherRoom : room)
+  if (height < placed.height) menu.style.maxHeight = `${height}px`
+
+  // Measured again, as a lower menu above its button starts further down.
+  const { top, left, width } = menu.getBoundingClientRect()
+  const newTop = above ? anchor.top - gap - height : anchor.bottom + gap
+  const newLeft = Math.max(Math.min(left, view.right - width), view.left)
+  menu.style.translate = `${newLeft - left}px ${newTop - top}px`
 }

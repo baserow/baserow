@@ -70,8 +70,17 @@
     >
       {{ $t('docsComments.moreReplies', { count: hiddenCount }, hiddenCount) }}
     </button>
+    <button
+      v-if="!active && canComment && !thread.resolved"
+      type="button"
+      class="docs-comment-thread__more"
+      @click.stop="startReply"
+    >
+      {{ $t('docsComments.replyButton') }}
+    </button>
     <DocsCommentComposer
       v-if="active && canComment && !thread.resolved"
+      ref="composer"
       :workspace-id="workspaceId"
       :placeholder="$t('docsComments.reply')"
       :cancelable="false"
@@ -81,7 +90,7 @@
 </template>
 
 <script setup>
-import { computed } from 'vue'
+import { computed, nextTick, ref } from 'vue'
 
 import DocsComment from '@baserow/modules/docs/components/DocsComment'
 import DocsCommentComposer from '@baserow/modules/docs/components/DocsCommentComposer'
@@ -97,7 +106,16 @@ const props = defineProps({
   sendReply: { type: Function, required: true },
   saveEdit: { type: Function, required: true },
 })
-defineEmits(['select', 'resolve', 'delete'])
+const emit = defineEmits(['select', 'resolve', 'delete'])
+
+const composer = ref(null)
+
+// Opens the thread with the cursor in its reply box.
+async function startReply() {
+  emit('select')
+  await nextTick()
+  composer.value?.focus()
+}
 
 // A closed thread shows its first and last comments, like Notion.
 const shownComments = computed(() => {

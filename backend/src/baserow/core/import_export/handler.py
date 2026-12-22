@@ -32,6 +32,7 @@ from opentelemetry import trace
 from baserow.config.settings.base import BASEROW_DEFAULT_ZIP_COMPRESS_LEVEL
 from baserow.contrib.database.constants import EXPORT_WORKSPACE_CREATE_ARCHIVE
 from baserow.core.deferred_callbacks import deferred_callback_context
+from baserow.core.exceptions import FeatureDisabledException
 from baserow.core.handler import CoreHandler
 from baserow.core.identities.import_export import (
     WORKSPACE_OBJECTS,
@@ -982,6 +983,8 @@ class ImportExportHandler:
             imported.
         :param progress: A progress instance that allows tracking of the import
             progress.
+        :raises FeatureDisabledException: If the user can't use any of the
+            applications.
         :return: A list of imported Application instances.
         """
 
@@ -1037,6 +1040,17 @@ class ImportExportHandler:
                     }
             manifest = filtered_manifest
             prioritized_applications = list(filtered_manifest["applications"].keys())
+
+        # Applications of a type that isn't enabled for the user, like one behind a
+        # feature flag, are skipped, like when installing a template.
+        enabled_applications = [
+            application_type
+            for application_type in prioritized_applications
+            if application_type_registry.get(application_type).is_enabled_for_user(user)
+        ]
+        if prioritized_applications and not enabled_applications:
+            raise FeatureDisabledException()
+        prioritized_applications = enabled_applications
 
         application_count = sum(
             len(manifest["applications"][application_type]["items"])

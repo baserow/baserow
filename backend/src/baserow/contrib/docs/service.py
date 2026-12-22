@@ -1,5 +1,7 @@
 import base64
+from datetime import datetime
 
+from django.contrib.auth import get_user_model
 from django.contrib.auth.models import AbstractUser
 from django.db import transaction
 from django.db.models import DateTimeField, Func
@@ -20,7 +22,6 @@ from .notification_types import (
     DocsCommentMentionNotificationType,
     DocsCommentNotificationType,
     DocsPageMentionNotificationType,
-    delete_comment_notifications,
 )
 from .operations import (
     CreateDocsCommentOperationType,
@@ -313,25 +314,44 @@ class DocsService:
         return self.thread_changed(user, comment.thread), comment
 
     def resolve_comment_thread(
-        self, user: AbstractUser, thread_id: int, resolved: bool
+        self,
+        user: AbstractUser,
+        thread_id: int,
+        resolved: bool,
+        original_resolver_id: int | None = None,
+        original_resolved_on: datetime | None = None,
     ) -> DocsCommentThread:
         """
         Resolves or reopens a comment thread.
 
+        :param original_resolver_id: Undoing a reopen brings back who resolved
+            the thread, rather than the user who undoes it.
+        :param original_resolved_on: When they resolved it. Without it, the user
+            resolves the thread now.
         :return: The thread with all its comments.
         """
 
         thread = self._get_comment_thread(
             user, thread_id, UpdateDocsCommentOperationType.type
         )
-        thread = self.handler.resolve_comment_thread(user, thread, resolved)
+        resolver = user
+        if original_resolved_on is not None:
+            # Their account may be deleted by now.
+            resolver = (
+                get_user_model()
+                .objects_and_identities.filter(id=original_resolver_id)
+                .first()
+            )
+        thread = self.handler.resolve_comment_thread(
+            resolver, thread, resolved, original_resolved_on
+        )
         return self.thread_changed(user, thread)
 
     def delete_comment(
         self, user: AbstractUser, comment_id: int
     ) -> tuple[DocsCommentThread, DocsComment]:
         """
-        Moves one's own comment to the trash and deletes its notifications.
+        Moves one's own comment to the trash, with its notifications.
 
         :return: The thread with the comments left in it, and the deleted one.
         """
@@ -341,7 +361,6 @@ class DocsService:
         )
         docs = comment.thread.page.docs
         TrashHandler.trash(user, docs.workspace, docs, comment)
-        delete_comment_notifications(comment.id)
         return self.thread_changed(user, comment.thread), comment
 
     def restore_comment(self, user: AbstractUser, comment_id: int) -> None:

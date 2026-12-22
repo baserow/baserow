@@ -100,7 +100,11 @@ import dashboardApplicationStore from '@baserow/modules/dashboard/store/dashboar
 import WidgetBoard from '@baserow/modules/dashboard/components/WidgetBoard'
 import DashboardWidgetGridLoading from '@baserow/modules/dashboard/components/DashboardWidgetGridLoading'
 import { dashboardStorePrefixes } from '@baserow/modules/dashboard/realtime'
-import { useBlockMenu, useEditable } from '@baserow/modules/docs/utils/blocks'
+import {
+  focusAfterBlock,
+  useBlockMenu,
+  useEditable,
+} from '@baserow/modules/docs/utils/blocks'
 
 const props = defineProps(nodeViewProps)
 
@@ -166,8 +170,10 @@ const isEmpty = computed(
 )
 
 function choose(item) {
-  menuContext.value?.hide()
+  closeMenu()
   props.updateAttributes({ dashboardId: item.dashboard.id })
+  // The button that had the focus is gone.
+  focusAfterBlock(props.editor, props.getPos())
 }
 
 async function load() {

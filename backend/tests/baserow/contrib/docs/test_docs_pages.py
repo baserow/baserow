@@ -49,10 +49,12 @@ def b64(data: bytes) -> str:
 
 
 def paragraph_texts(content: bytes) -> list[str]:
+    """The paragraphs with text; a new page starts with an empty one."""
+
     doc = Doc()
     doc.apply_update(content)
     fragment = doc.get("default", type=XmlFragment)
-    return [str(child.children[0]) for child in fragment.children]
+    return [str(p.children[0]) for p in fragment.children if len(p.children)]
 
 
 def add_paragraph(doc: Doc, text: str) -> bytes:
@@ -201,7 +203,7 @@ def test_update_building_on_missing_edits_is_refused(api_client, data_fixture):
         response = post_update(api_client, token, page.id, update)
         assert response.status_code == HTTP_409_CONFLICT
         assert response.json()["error"] == "ERROR_DOCS_PAGE_UPDATE_OUT_OF_SYNC"
-    assert get_content(api_client, token, page.id) == b""
+    assert paragraph_texts(get_content(api_client, token, page.id)) == []
 
     for update in (first, second, delete_first):
         response = post_update(api_client, token, page.id, update)
@@ -866,3 +868,23 @@ def test_installing_without_docs_enabled_skips_only_the_docs(data_fixture):
     # Nothing left to install isn't a successful install.
     with pytest.raises(FeatureDisabledException):
         install(set(), exported[1:])
+
+
+@pytest.mark.import_export_workspace
+@pytest.mark.django_db(transaction=True)
+def test_importing_a_file_without_docs_enabled_skips_only_the_docs(
+    data_fixture, use_tmp_media_root
+):
+    user = data_fixture.create_user()
+    workspace = data_fixture.create_workspace(user=user)
+    database = data_fixture.create_database_application(workspace=workspace)
+    docs = data_fixture.create_docs_application(workspace=workspace)
+    DocsPage.objects.create(docs=docs, order=1)
+    export_path = data_fixture.export_workspace_applications_file([database, docs])
+
+    with override_settings(FEATURE_FLAGS=[]):
+        [imported] = data_fixture.import_workspace_applications_file(export_path)
+        assert imported.get_type().type == "database"
+        # Only picking the Docs leaves nothing to import.
+        with pytest.raises(FeatureDisabledException):
+            data_fixture.import_workspace_applications_file(export_path, [docs.id])

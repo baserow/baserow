@@ -37,7 +37,7 @@ from baserow.contrib.docs.exceptions import (
     InvalidDocsPageUpdate,
     UserNotDocsCommentAuthor,
 )
-from baserow.contrib.docs.handler import get_image_urls
+from baserow.contrib.docs.handler import EMPTY_PAGE_CONTENT, get_image_urls
 from baserow.contrib.docs.service import DocsService
 from baserow.core.action.registries import action_type_registry
 from baserow.core.exceptions import UserNotInWorkspace
@@ -199,7 +199,7 @@ class DocsPageContentView(APIView):
     @map_exceptions(DOCS_ERRORS)
     def get(self, request, page_id: int):
         page = DocsService().get_page_content(request.user, page_id)
-        content = bytes(page.content)
+        content = bytes(page.content) or EMPTY_PAGE_CONTENT
         return Response(
             {
                 "content": base64.b64encode(content).decode(),

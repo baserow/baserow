@@ -2,6 +2,7 @@
   <NodeViewWrapper class="docs-code-block">
     <div ref="header" class="docs-code-block__header" contenteditable="false">
       <button
+        ref="button"
         type="button"
         class="docs-code-block__language"
         :aria-label="$t('docsCodeBlock.language')"
@@ -55,15 +56,17 @@ import { useNuxtApp } from '#imports'
 import { NodeViewContent, NodeViewWrapper, nodeViewProps } from '@tiptap/vue-3'
 
 import { onMenuKeyDown } from '@baserow/modules/docs/editor/tableActions'
-import { useEditable } from '@baserow/modules/docs/utils/blocks'
+import { useEditable, useMenuInView } from '@baserow/modules/docs/utils/blocks'
 
 const props = defineProps(nodeViewProps)
 
 const { $i18n } = useNuxtApp()
 const CODE_LANGUAGES = props.extension.options.languages
 const header = ref(null)
+const button = ref(null)
 const menu = ref(null)
 const open = ref(false)
+useMenuInView(menu, button)
 const editable = useEditable(props.editor)
 watch(editable, (value) => {
   if (!value) open.value = false

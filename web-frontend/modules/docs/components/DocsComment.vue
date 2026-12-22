@@ -5,7 +5,7 @@
   >
     <div class="docs-comment-item__head">
       <div
-        class="avatar avatar--small avatar--rounded docs-comment-item__avatar"
+        class="avatar avatar--small avatar--rounded avatar--blue docs-comment-item__avatar"
       >
         {{ $filters.nameAbbreviation(name) }}
       </div>
@@ -50,6 +50,7 @@
     />
     <RichTextEditor
       v-else
+      ref="text"
       :key="messageKey"
       class="docs-comment-item__message"
       :model-value="comment.message"
@@ -60,7 +61,7 @@
 </template>
 
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, ref, watchEffect } from 'vue'
 import { useNuxtApp } from '#imports'
 
 import moment from '@baserow/modules/core/moment'
@@ -79,6 +80,11 @@ defineEmits(['delete'])
 
 const { $store, $i18n } = useNuxtApp()
 const editing = ref(false)
+const text = ref(null)
+// The editor calls itself a text box, but this one can't be typed in.
+watchEffect(() => {
+  text.value?.editor?.view.dom.setAttribute('role', 'none')
+})
 const own = computed(
   () => props.comment.user?.id === $store.getters['auth/getUserId']
 )

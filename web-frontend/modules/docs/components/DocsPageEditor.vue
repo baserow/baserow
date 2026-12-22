@@ -340,6 +340,13 @@ function hasUnknownMarks(text, schema) {
 
 function stopOnUnknownContent() {
   if (unknownBlocks.value) return
+  // Two people deleting the last two paragraphs at the same time leave none.
+  // That's reported too, and nobody can type until there's a paragraph again.
+  const content = sync.doc.getXmlFragment('default')
+  if (content.length === 0) {
+    content.insert(0, [new Y.XmlElement('paragraph')])
+    return
+  }
   unknownBlocks.value = true
 }
 

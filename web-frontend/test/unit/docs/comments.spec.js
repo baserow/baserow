@@ -3,6 +3,7 @@ import { Editor } from '@tiptap/core'
 import { Collaboration } from '@tiptap/extension-collaboration'
 import { TextSelection } from '@tiptap/pm/state'
 import { mountSuspended } from '@nuxt/test-utils/runtime'
+import { useNuxtApp } from '#imports'
 import { defineComponent, ref } from 'vue'
 import * as Y from 'yjs'
 
@@ -87,11 +88,61 @@ describe('comment anchors', () => {
     expect(commented(anchor)).toBeNull()
   })
 
+  test('quote long text without cutting an emoji in half', () => {
+    createEditor(`${'x'.repeat(999)}🎉 and more`)
+    editor.commands.selectAll()
+    expect(getSelectionAnchor(editor.state).quote).toBe('x'.repeat(999))
+  })
+
   test('need selected text', () => {
     createEditor('Ship the beta')
     expect(getSelectionAnchor(editor.state)).toBeNull()
     expect(resolveAnchor(editor.state, 'not json')).toBeNull()
   })
+})
+
+test('changes that arrive while the threads load are kept', async () => {
+  let receive
+  registerCommentRealtimeEvents({
+    registerEvent: (name, handler) => {
+      receive = (thread) => handler(null, { page_id: 1, thread })
+    },
+  })
+  const thread = (id, second, ...comments) => ({
+    id,
+    updated_on: `2026-01-01T10:00:0${second}Z`,
+    comments: comments.map((comment) => ({ id: comment })),
+  })
+  let respond
+  let comments
+  const wrapper = await mountSuspended(
+    defineComponent({
+      setup() {
+        useNuxtApp().$client.get = () =>
+          new Promise((resolve) => {
+            respond = (data) => resolve({ data })
+          })
+        comments = useDocsComments({ page: { id: 1 }, editor: ref(null) })
+        return () => null
+      },
+    })
+  )
+  const shown = () =>
+    comments.threads.value.map((t) => [t.id, t.comments.map((c) => c.id)])
+
+  receive(thread(4, 1, 9))
+  const loading = comments.load()
+  // The server read the threads before the reply and the second thread.
+  receive(thread(5, 3, 10, 11))
+  receive(thread(6, 4, 12))
+  respond([thread(5, 2, 10)])
+  await loading
+  // Thread 4 was known before loading and is gone on the server.
+  expect(shown()).toEqual([
+    [5, [10, 11]],
+    [6, [12]],
+  ])
+  wrapper.unmount()
 })
 
 test('threads follow the newest change, whatever order changes arrive in', async () => {
