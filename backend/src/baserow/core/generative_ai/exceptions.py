@@ -5,7 +5,11 @@ from typing import Any
 
 import httpx
 import httpx2
-from pydantic_ai.exceptions import ModelAPIError, UnexpectedModelBehavior
+from pydantic_ai.exceptions import (
+    ModelAPIError,
+    ModelContextWindowExceededError,
+    UnexpectedModelBehavior,
+)
 
 from baserow.core.exceptions import InstanceTypeDoesNotExist
 
@@ -190,12 +194,15 @@ def is_context_too_large(error: BaseException) -> bool:
     """
     Providers answer a request longer than the model's context with a 413, or with
     a 400 that says so: OpenAI and the compatible providers in its code or its
-    message, Anthropic and Google in its message.
+    message, Anthropic and Google in its message. pydantic-ai names the ones it
+    recognises itself, which covers more wordings than the ones listed here.
 
     :param error: A provider error, see `find_provider_error`.
     :return: Whether the request was too long for the model.
     """
 
+    if isinstance(error, ModelContextWindowExceededError):
+        return True
     status_code = get_provider_status_code(error)
     if status_code == 413:
         return True

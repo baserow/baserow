@@ -7,7 +7,11 @@ import httpx2
 import pytest
 from botocore.stub import Stubber
 from pydantic_ai import BinaryContent, TextContent, UploadedFile
-from pydantic_ai.exceptions import ModelAPIError, ModelHTTPError
+from pydantic_ai.exceptions import (
+    ModelAPIError,
+    ModelContextWindowExceededError,
+    ModelHTTPError,
+)
 from pydantic_ai.models.anthropic import AnthropicModelName
 from pydantic_ai.models.openai import OpenAIChatModel, OpenAIModelName
 from pydantic_ai.models.zai import ZaiModel
@@ -1501,6 +1505,12 @@ ANTHROPIC_NO_CREDITS = {
                     }
                 },
             ),
+            "provider_context_too_large",
+        ),
+        # Named by pydantic-ai, however the provider words it.
+        (
+            "openai",
+            ModelContextWindowExceededError("m", "Please reduce the length."),
             "provider_context_too_large",
         ),
         ("openai", ModelHTTPError(404, "m"), "provider_model_not_found"),
