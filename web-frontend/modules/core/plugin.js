@@ -16,6 +16,7 @@ import {
 
 import {
   AccountSettingsType,
+  AppearanceSettingsType,
   PasswordSettingsType,
   EmailSettingsType,
   EmailNotificationsSettingsType,
@@ -236,6 +237,7 @@ export default defineNuxtPlugin({
     )
 
     registry.register('settings', new AccountSettingsType(context))
+    registry.register('settings', new AppearanceSettingsType(context))
     registry.register('settings', new PasswordSettingsType(context))
     registry.register('settings', new EmailSettingsType(context))
     registry.register('settings', new EmailNotificationsSettingsType(context))

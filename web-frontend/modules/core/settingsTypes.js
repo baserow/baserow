@@ -1,6 +1,7 @@
 import { Registerable } from '@baserow/modules/core/registry'
 import PasswordSettings from '@baserow/modules/core/components/settings/PasswordSettings'
 import AccountSettings from '@baserow/modules/core/components/settings/AccountSettings'
+import AppearanceSettings from '@baserow/modules/core/components/settings/AppearanceSettings'
 import DeleteAccountSettings from '@baserow/modules/core/components/settings/DeleteAccountSettings'
 import EmailSettings from '@baserow/modules/core/components/settings/EmailSettings'
 import EmailNotifications from '@baserow/modules/core/components/settings/EmailNotifications'
@@ -95,6 +96,25 @@ export class AccountSettingsType extends SettingsType {
 
   getComponent() {
     return AccountSettings
+  }
+}
+
+export class AppearanceSettingsType extends SettingsType {
+  static getType() {
+    return 'appearance'
+  }
+
+  getIconClass() {
+    return 'iconoir-half-moon'
+  }
+
+  getName() {
+    const { $i18n: i18n } = this.app
+    return i18n.t('settingType.appearance')
+  }
+
+  getComponent() {
+    return AppearanceSettings
   }
 }
 

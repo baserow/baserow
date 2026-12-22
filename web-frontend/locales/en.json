@@ -109,6 +109,7 @@
   },
   "settingType": {
     "account": "Account",
+    "appearance": "Appearance",
     "password": "Password",
     "email": "Change email",
     "emailNotifications": "Email notifications",

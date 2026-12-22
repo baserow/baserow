@@ -1,0 +1,68 @@
+.theme-picker {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.theme-picker__option {
+  position: relative;
+  border: 1px solid $palette-neutral-200;
+  background-color: $palette-surface-raised;
+  cursor: pointer;
+
+  @include rounded($rounded-md);
+  @include elevation($elevation-low);
+}
+
+// The ring is one 2px layer laid over the card's own border, so both pixels
+// share a single curve in the corners and run over the thumbnail too. A border
+// plus an inner line would be two curves with a pale seam between them.
+.theme-picker__option--selected::after {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  border: 2px solid $palette-blue-500;
+  pointer-events: none;
+
+  @include rounded($rounded-md);
+}
+
+// The thumbnails are pictures of each theme: they keep their own colours in both
+// themes. Each SVG paints its background past its edges, so a card wider than
+// the 160px picture still fills edge to edge.
+.theme-picker__preview {
+  position: relative;
+  height: 96px;
+  overflow: hidden;
+  border-radius: 5px 5px 0 0;
+  border-bottom: 1px solid $palette-neutral-200;
+}
+
+.theme-picker__image {
+  display: block;
+  width: 100%;
+  height: 96px;
+}
+
+// System default shows the dark picture over the right half of the light one.
+.theme-picker__half {
+  position: absolute;
+  inset: 0 0 0 50%;
+  overflow: hidden;
+
+  .theme-picker__image {
+    width: 200%;
+    margin-left: -100%;
+  }
+}
+
+.theme-picker__label {
+  padding: 16px;
+}
+
+// The Figma card names its option in the strong label style, not the muted one
+// a radio uses elsewhere.
+.theme-picker__label .radio__label {
+  color: $palette-neutral-1200;
+  font-weight: 500;
+}

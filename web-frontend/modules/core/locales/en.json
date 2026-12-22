@@ -262,6 +262,15 @@
     "changedDescription": "Your account information has been changed.",
     "submitButton": "Update account"
   },
+  "appearanceSettings": {
+    "title": "Appearance"
+  },
+  "themePicker": {
+    "label": "Theme",
+    "system": "System default",
+    "light": "Light",
+    "dark": "Dark"
+  },
   "twoFactorAuthSettings": {
     "title": "Two-factor authentication",
     "loadingError": "Could not load two-factor configuration."
