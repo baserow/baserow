@@ -3,6 +3,7 @@ from enum import StrEnum
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.contrib.postgres.fields import ArrayField
+from django.core.exceptions import FieldDoesNotExist
 from django.db import models
 from django.db.models import UniqueConstraint
 
@@ -11,6 +12,7 @@ from baserow.core.formula.field import FormulaField as ModelFormulaField
 from baserow.core.jobs.mixins import JobWithUndoRedoIds, JobWithUserIpAddress
 from baserow.core.jobs.models import Job
 from baserow.core.mixins import BigAutoFieldMixin
+from baserow.core.registry import InstanceTypeDoesNotExist
 
 from .ai_field_output_types import TextAIFieldOutputType
 from .registries import ai_field_output_registry
@@ -62,11 +64,15 @@ class AIField(Field):
         `RelatedObjectDoesNotExist` of an empty one-to-one relation when prefetching.
         """
 
+        # Loading a deferred `ai_output_type` looks these up, which would recurse here.
+        if name.startswith("_"):
+            return super().__getattribute__(name)
+
         try:
             ai_output_type = ai_field_output_registry.get(self.ai_output_type)
             output_field = ai_output_type.baserow_field_type.model_class
             return output_field._meta.get_field(name).default
-        except Exception:
+        except (FieldDoesNotExist, AttributeError, InstanceTypeDoesNotExist):
             return super().__getattribute__(name)
 
     @property
