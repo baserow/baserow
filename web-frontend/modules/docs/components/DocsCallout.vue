@@ -68,10 +68,11 @@
 </template>
 
 <script setup>
-import { onBeforeUnmount, onMounted, ref } from 'vue'
+import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { NodeViewContent, NodeViewWrapper, nodeViewProps } from '@tiptap/vue-3'
 
 import { DOCS_COLORS } from '@baserow/modules/docs/editor/colors'
+import { useEditable } from '@baserow/modules/docs/utils/blocks'
 
 const ICONS = ['💡', '📌', 'ℹ️', '⚠️', '❗', '✅', '❌', '🔥', '📝', '🚀']
 
@@ -79,12 +80,10 @@ const props = defineProps(nodeViewProps)
 
 const aside = ref(null)
 const open = ref(false)
-// `isEditable` isn't reactive, but `setEditable` emits `update`.
-const editable = ref(props.editor.isEditable)
-function syncEditable() {
-  editable.value = props.editor.isEditable
-  if (!editable.value) open.value = false
-}
+const editable = useEditable(props.editor)
+watch(editable, (value) => {
+  if (!value) open.value = false
+})
 
 function toggle() {
   open.value = editable.value && !open.value
@@ -113,13 +112,11 @@ function onDocumentMouseDown(event) {
 }
 
 onMounted(() => {
-  props.editor.on('update', syncEditable)
   document.addEventListener('mousedown', onDocumentMouseDown)
   document.addEventListener('keydown', onKeyDown, true)
 })
 
 onBeforeUnmount(() => {
-  props.editor.off('update', syncEditable)
   document.removeEventListener('mousedown', onDocumentMouseDown)
   document.removeEventListener('keydown', onKeyDown, true)
 })

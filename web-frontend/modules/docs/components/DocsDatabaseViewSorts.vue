@@ -15,8 +15,19 @@
       <div
         v-for="(sort, index) in sorts"
         :key="sort.field"
+        v-sortable="{
+          id: sort.field,
+          update: orderSorts,
+          handle: '[data-sort-handle]',
+          enabled: !readOnly,
+          marginTop: -8,
+          marginTopLast: 8,
+          marginLeft: 16,
+          marginRight: 16,
+        }"
         class="sortings__item docs-database-view-sorts__item"
       >
+        <a v-if="!readOnly" class="sortings__handle" data-sort-handle></a>
         <a v-if="!readOnly" class="sortings__remove" @click="deleteSort(index)">
           <i class="iconoir-xmark"></i>
         </a>
@@ -148,6 +159,13 @@ function updateSort(index, values) {
   if (values.field) sort.type = sortType(sort)
   sorts[index] = sort
   emit('update', sorts)
+}
+
+function orderSorts(fieldIds) {
+  emit(
+    'update',
+    fieldIds.map((id) => props.sorts.find((sort) => sort.field === id))
+  )
 }
 
 function deleteSort(index) {

@@ -113,7 +113,6 @@ import { Placeholder } from '@tiptap/extension-placeholder'
 import { Dropcursor } from '@tiptap/extension-dropcursor'
 import { Gapcursor } from '@tiptap/extension-gapcursor'
 import { TrailingNode } from '@tiptap/extensions'
-import { TaskItem } from '@tiptap/extension-task-item'
 import { getSchema } from '@tiptap/core'
 import * as Y from 'yjs'
 import { NodeSelection, Selection } from '@tiptap/pm/state'
@@ -132,6 +131,7 @@ import {
   PageLinkNode,
   getDocsPages,
 } from '@baserow/modules/docs/editor/pageLink'
+import { DocsTaskItem } from '@baserow/modules/docs/editor/taskItem'
 import { DocsEditor } from '@baserow/modules/docs/editor/docsEditor'
 import DocsTableMenu from '@baserow/modules/docs/components/DocsTableMenu'
 import DocsTableHandles from '@baserow/modules/docs/components/DocsTableHandles'
@@ -393,8 +393,7 @@ onMounted(async () => {
     }).filter(
       (extension) => !['codeBlock', 'taskItem'].includes(extension.name)
     ),
-    // Pages hold sub-tasks, so Tab indents a to-do like a bullet.
-    TaskItem.configure({ nested: true }),
+    DocsTaskItem,
     // The same `codeBlock` node, with highlighting and a language picker.
     DocsCodeBlock,
     Callout,

@@ -98,7 +98,7 @@
 </template>
 
 <script setup>
-import { computed, onBeforeUnmount, ref } from 'vue'
+import { computed, ref } from 'vue'
 import { NodeViewWrapper, nodeViewProps } from '@tiptap/vue-3'
 import { useNuxtApp } from '#imports'
 
@@ -108,6 +108,7 @@ import {
   pendingUploads,
   uploadImage,
 } from '@baserow/modules/docs/editor/docsImage'
+import { useEditable } from '@baserow/modules/docs/utils/blocks'
 
 const props = defineProps(nodeViewProps)
 
@@ -119,13 +120,7 @@ const uploadingHere = ref(false)
 // The width while it's dragged, so only the end of a drag is saved.
 const dragWidth = ref(null)
 
-// `isEditable` isn't reactive, but `setEditable` emits `update`.
-const editable = ref(props.editor.isEditable)
-function syncEditable() {
-  editable.value = props.editor.isEditable
-}
-props.editor.on('update', syncEditable)
-onBeforeUnmount(() => props.editor.off('update', syncEditable))
+const editable = useEditable(props.editor)
 const uploading = computed(
   () => uploadingHere.value || pendingUploads.has(props.node.attrs.uploadId)
 )

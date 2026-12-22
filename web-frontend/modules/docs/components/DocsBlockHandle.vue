@@ -94,9 +94,9 @@ import {
   deleteBlock,
   duplicateBlock,
   getBlockTypeKey,
-  getTurnIntoTypes,
   turnInto,
 } from '@baserow/modules/docs/editor/blockActions'
+import { getTurnIntoTypes } from '@baserow/modules/docs/editor/slashCommands'
 import { onMenuKeyDown } from '@baserow/modules/docs/editor/tableActions'
 
 const props = defineProps({

@@ -25,6 +25,7 @@
           icon="iconoir-dashboard-speed"
           append-icon="iconoir-nav-arrow-down"
           class="docs-dashboard-view__choose"
+          :active="menuOpen"
           @click="toggleMenu"
         >
           {{ $t('docsDashboardView.chooseButton') }}
@@ -34,6 +35,9 @@
           class="docs-dashboard-view__menu"
           max-height-if-outside-viewport
           :horizontal-viewport-margin="8"
+          @shown="menuOpen = true"
+          @hidden="menuOpen = false"
+          @keydown.tab="onMenuTab"
         >
           <MenuList
             ref="menuList"
@@ -42,7 +46,7 @@
             :search-placeholder="$t('docsDashboardView.search')"
             :empty-text="$t('docsDashboardView.noneFound')"
             @select="choose"
-            @close="menuContext.hide()"
+            @close="closeMenu"
           />
         </Context>
       </template>
@@ -86,7 +90,7 @@
 </template>
 
 <script setup>
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useNuxtApp } from '#imports'
 import { NodeViewWrapper, nodeViewProps } from '@tiptap/vue-3'
 import Button from '@baserow/modules/core/components/Button'
@@ -96,6 +100,7 @@ import dashboardApplicationStore from '@baserow/modules/dashboard/store/dashboar
 import WidgetBoard from '@baserow/modules/dashboard/components/WidgetBoard'
 import DashboardWidgetGridLoading from '@baserow/modules/dashboard/components/DashboardWidgetGridLoading'
 import { dashboardStorePrefixes } from '@baserow/modules/dashboard/realtime'
+import { useBlockMenu, useEditable } from '@baserow/modules/docs/utils/blocks'
 
 const props = defineProps(nodeViewProps)
 
@@ -119,16 +124,17 @@ onBeforeUnmount(() => {
   $store.unregisterModule(moduleName)
 })
 
-const editable = ref(props.editor.isEditable)
-function syncEditable() {
-  editable.value = props.editor.isEditable
-}
-onMounted(() => props.editor.on('update', syncEditable))
-onBeforeUnmount(() => props.editor.off('update', syncEditable))
+const editable = useEditable(props.editor)
 
-const opener = ref(null)
-const menuContext = ref(null)
-const menuList = ref(null)
+const {
+  opener,
+  context: menuContext,
+  list: menuList,
+  isOpen: menuOpen,
+  toggle: toggleMenu,
+  close: closeMenu,
+  onTab: onMenuTab,
+} = useBlockMenu()
 
 const dashboards = computed(() => {
   const workspace = $store.getters['workspace/get'](
@@ -158,16 +164,6 @@ const failed = ref(false)
 const isEmpty = computed(
   () => $store.getters[`${storePrefix}dashboardApplication/isEmpty`]
 )
-
-async function toggleMenu() {
-  if (menuContext.value.isOpen()) {
-    menuContext.value.hide()
-    return
-  }
-  await menuContext.value.show(opener.value.$el, 'bottom', 'left', 4)
-  menuList.value?.reset()
-  menuList.value?.focus()
-}
 
 function choose(item) {
   menuContext.value?.hide()

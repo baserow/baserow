@@ -23,7 +23,7 @@
           append-icon="iconoir-nav-arrow-down"
           class="docs-database-view__table-button"
           :active="tableMenuOpen"
-          @click="toggleMenu('table')"
+          @click="toggleTableMenu"
         >
           {{ $t('docsDatabaseView.chooseTable') }}
         </Button>
@@ -34,7 +34,7 @@
           :horizontal-viewport-margin="8"
           @shown="tableMenuOpen = true"
           @hidden="tableMenuOpen = false"
-          @keydown.tab="onMenuTab('table', $event)"
+          @keydown.tab="onTableMenuTab"
         >
           <MenuList
             ref="tableMenu"
@@ -43,7 +43,7 @@
             :search-placeholder="$t('docsDatabaseView.searchTables')"
             :empty-text="$t('docsDatabaseView.noTablesFound')"
             @select="(item) => choose(item.table)"
-            @close="closeMenu('table')"
+            @close="closeTableMenu"
           />
         </Context>
       </template>
@@ -65,7 +65,7 @@
             append-icon="iconoir-nav-arrow-down"
             class="docs-database-view__view"
             :active="viewMenuOpen"
-            @click="toggleMenu('view')"
+            @click="toggleViewMenu"
           >
             <span class="docs-database-view__view-label">
               {{ viewName || $t('docsDatabaseView.chooseView') }}
@@ -81,14 +81,14 @@
             :horizontal-viewport-margin="8"
             @shown="viewMenuOpen = true"
             @hidden="viewMenuOpen = false"
-            @keydown.tab="onMenuTab('view', $event)"
+            @keydown.tab="onViewMenuTab"
           >
             <MenuList
               ref="viewMenu"
               :items="viewItems"
               :model-value="node.attrs.viewId"
               @select="(item) => chooseView(item.view)"
-              @close="closeMenu('view')"
+              @close="closeViewMenu"
             />
           </Context>
         </div>
@@ -271,6 +271,7 @@ import {
 import { DEFAULT_SORT_TYPE_KEY } from '@baserow/modules/database/constants'
 import DocsDatabaseViewFilters from '@baserow/modules/docs/components/DocsDatabaseViewFilters'
 import DocsDatabaseViewSorts from '@baserow/modules/docs/components/DocsDatabaseViewSorts'
+import { useBlockMenu, useEditable } from '@baserow/modules/docs/utils/blocks'
 
 const props = defineProps(nodeViewProps)
 
@@ -286,12 +287,7 @@ const {
 // Rows fetched at a time; the reader loads more from the footer.
 const ROW_LIMIT = 50
 
-// `isEditable` isn't reactive. The page turns read-only after a refused save,
-// and `setEditable` emits `update`, so the pickers follow it from there.
-const editable = ref(props.editor.isEditable)
-function syncEditable() {
-  editable.value = props.editor.isEditable
-}
+const editable = useEditable(props.editor)
 
 const loading = ref(false)
 const loadingMore = ref(false)
@@ -305,14 +301,24 @@ const rows = ref([])
 const count = ref(0)
 // The table's grid views, which the block can switch between.
 const views = ref([])
-const viewMenuOpen = ref(false)
-const viewOpener = ref(null)
-const viewContext = ref(null)
-const viewMenu = ref(null)
-const tableMenuOpen = ref(false)
-const tableOpener = ref(null)
-const tableContext = ref(null)
-const tableMenu = ref(null)
+const {
+  opener: viewOpener,
+  context: viewContext,
+  list: viewMenu,
+  isOpen: viewMenuOpen,
+  toggle: toggleViewMenu,
+  close: closeViewMenu,
+  onTab: onViewMenuTab,
+} = useBlockMenu()
+const {
+  opener: tableOpener,
+  context: tableContext,
+  list: tableMenu,
+  isOpen: tableMenuOpen,
+  toggle: toggleTableMenu,
+  close: closeTableMenu,
+  onTab: onTableMenuTab,
+} = useBlockMenu()
 const viewName = computed(
   () => views.value.find((v) => v.id === props.node.attrs.viewId)?.name ?? ''
 )
@@ -354,43 +360,6 @@ const viewItems = computed(() =>
     view,
   }))
 )
-
-// Opens a menu under its button and moves the focus into it, so it can be
-// used with the keyboard. The menu is rendered at the end of the page, so
-// tabbing from the button would not reach it.
-const menus = {
-  table: { opener: tableOpener, context: tableContext, list: tableMenu },
-  view: { opener: viewOpener, context: viewContext, list: viewMenu },
-}
-
-async function toggleMenu(name) {
-  const { opener, context, list } = menus[name]
-  if (context.value.isOpen()) {
-    context.value.hide()
-    return
-  }
-  // The list only renders once the menu has been opened.
-  await context.value.show(opener.value.$el, 'bottom', 'left', 4)
-  list.value?.reset()
-  list.value?.focus()
-}
-
-// Escape closes the menu and gives the focus back to its button.
-function closeMenu(name) {
-  const { opener, context } = menus[name]
-  context.value.hide()
-  opener.value?.$el.focus()
-}
-
-// Tabbing out of either end of a menu closes it and continues from its button,
-// as if the menu came right after the button on the page.
-function onMenuTab(name, event) {
-  const focusable = [
-    ...event.currentTarget.querySelectorAll('input, button:not([disabled])'),
-  ]
-  const edge = event.shiftKey ? focusable[0] : focusable.at(-1)
-  if (document.activeElement === edge) closeMenu(name)
-}
 
 const currentTable = computed(() =>
   tables.value.find((t) => t.id === props.node.attrs.tableId)
@@ -912,14 +881,12 @@ function cellText(field, row) {
 
 onMounted(() => {
   document.addEventListener('mousedown', onPageMouseDown)
-  props.editor.on('update', syncEditable)
   if (props.node.attrs.tableId) loadViews()
   load()
   listen()
 })
 onBeforeUnmount(() => {
   document.removeEventListener('mousedown', onPageMouseDown)
-  props.editor.off('update', syncEditable)
   clearTimeout(refreshTimeout)
   clearTimeout(rulesTimeout)
   stopListening?.()

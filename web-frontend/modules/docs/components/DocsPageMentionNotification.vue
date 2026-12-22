@@ -44,13 +44,9 @@ export default {
   emits: ['close-panel'],
   computed: {
     url() {
-      return {
-        name: 'docs-page',
-        params: {
-          docsId: this.notification.data.docs_id,
-          pageId: this.notification.data.page_id,
-        },
-      }
+      return this.$registry
+        .get('notification', this.notification.type)
+        .getRoute(this.notification.data)
     },
   },
   methods: {

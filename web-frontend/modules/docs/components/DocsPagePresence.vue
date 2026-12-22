@@ -29,10 +29,13 @@ const props = defineProps({
 })
 
 const maxVisible = getPresenceVisibleUsers(useNuxtApp())
-// One avatar per person, even with the page open in several tabs.
-const users = computed(() => [
-  ...new Map(props.others.map((other) => [other.userId, other])).values(),
-])
+// One avatar per person, even with the page open in several tabs, in the order
+// of the presence bar of a table, so everyone sees the same ones.
+const users = computed(() =>
+  [
+    ...new Map(props.others.map((other) => [other.userId, other])).values(),
+  ].sort((a, b) => a.userId - b.userId)
+)
 const visibleUsers = computed(() => users.value.slice(0, maxVisible))
 const hiddenUsers = computed(() => users.value.slice(maxVisible))
 </script>

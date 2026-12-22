@@ -50,11 +50,12 @@
 </template>
 
 <script setup>
-import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useNuxtApp } from '#imports'
 import { NodeViewContent, NodeViewWrapper, nodeViewProps } from '@tiptap/vue-3'
 
 import { onMenuKeyDown } from '@baserow/modules/docs/editor/tableActions'
+import { useEditable } from '@baserow/modules/docs/utils/blocks'
 
 const props = defineProps(nodeViewProps)
 
@@ -63,12 +64,10 @@ const CODE_LANGUAGES = props.extension.options.languages
 const header = ref(null)
 const menu = ref(null)
 const open = ref(false)
-// `isEditable` isn't reactive, but `setEditable` emits `update`.
-const editable = ref(props.editor.isEditable)
-function syncEditable() {
-  editable.value = props.editor.isEditable
-  if (!editable.value) open.value = false
-}
+const editable = useEditable(props.editor)
+watch(editable, (value) => {
+  if (!value) open.value = false
+})
 
 // Languages saved by another editor that aren't in the list show as plain.
 const current = computed(
@@ -115,13 +114,11 @@ function onDocumentMouseDown(event) {
 }
 
 onMounted(() => {
-  props.editor.on('update', syncEditable)
   document.addEventListener('mousedown', onDocumentMouseDown)
   document.addEventListener('keydown', onKeyDown, true)
 })
 
 onBeforeUnmount(() => {
-  props.editor.off('update', syncEditable)
   document.removeEventListener('mousedown', onDocumentMouseDown)
   document.removeEventListener('keydown', onKeyDown, true)
 })

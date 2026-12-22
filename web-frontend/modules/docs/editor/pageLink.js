@@ -1,11 +1,10 @@
 import { Node, mergeAttributes } from '@tiptap/core'
 import { Suggestion } from '@tiptap/suggestion'
 import { PluginKey } from '@tiptap/pm/state'
-import { VueNodeViewRenderer, VueRenderer } from '@tiptap/vue-3'
-import tippy from 'tippy.js'
+import { VueNodeViewRenderer } from '@tiptap/vue-3'
 
 import DocsPageLink from '@baserow/modules/docs/components/DocsPageLink'
-import DocsPagePicker from '@baserow/modules/docs/components/DocsPagePicker'
+import { createSuggestionPopup } from '@baserow/modules/docs/editor/suggestionPopup'
 
 // Typing this opens the page picker, like in Notion.
 export const PAGE_LINK_TRIGGER = '[['
@@ -31,47 +30,6 @@ export const findLinkedPage = (pages, pageId) =>
 export function pageTitle(i18n, page) {
   if (!page) return i18n.t('docsPageLink.deleted')
   return page.title || i18n.t('docsPageEditor.untitled')
-}
-
-const render = () => {
-  let popup
-  let component
-  return {
-    onStart: (props) => {
-      component = new VueRenderer(DocsPagePicker, {
-        editor: props.editor,
-        props,
-      })
-      if (!props.clientRect) return
-      popup = tippy('body', {
-        getReferenceClientRect: props.clientRect,
-        appendTo: () => document.body,
-        content: component.element,
-        showOnCreate: true,
-        interactive: true,
-        trigger: 'manual',
-        placement: 'bottom-start',
-        offset: [0, 5],
-      })
-    },
-    onUpdate: (props) => {
-      component.updateProps(props)
-      if (props.clientRect) {
-        popup?.[0].setProps({ getReferenceClientRect: props.clientRect })
-      }
-    },
-    onKeyDown: (props) => {
-      if (props.event.key === 'Escape') {
-        popup?.[0].hide()
-        return true
-      }
-      return component.ref?.onKeyDown(props)
-    },
-    onExit: () => {
-      popup?.[0].destroy()
-      component?.destroy()
-    },
-  }
 }
 
 /**
@@ -159,6 +117,7 @@ export const PageLinkNode = Node.create({
           pagesMatching(query).map((page) => ({
             id: page.id,
             name: pageTitle(this.options.i18n, page),
+            icon: 'iconoir-page',
           })),
         command: ({ editor, range, props }) =>
           editor
@@ -170,7 +129,9 @@ export const PageLinkNode = Node.create({
               { type: 'text', text: ' ' },
             ])
             .run(),
-        render,
+        render: createSuggestionPopup({
+          heading: this.options.i18n?.t('docsPageLink.pickerLabel'),
+        }),
       }),
     ]
   },

@@ -26,23 +26,23 @@ const numbered = (n) => `Column ${n}`
 describe('tableToRows', () => {
   test('names fields from the header row, unique and never empty', () => {
     const node = table(
-      row('tableHeader', 'Name', '', 'name'),
-      row('tableCell', 'Milk', '2', ' Dairy ')
+      row('tableHeader', 'Name', '', 'Name', 'Name 2'),
+      row('tableCell', 'Milk', '2', ' Dairy ', 'x')
     )
 
     expect(tableToRows(node, numbered)).toEqual([
-      ['Name', 'Column 2', 'name 2'],
-      ['Milk', '2', 'Dairy'],
+      ['Name', 'Column 2', 'Name 3', 'Name 2'],
+      ['Milk', '2', 'Dairy', 'x'],
     ])
   })
 
   test('renames the names Baserow reserves', () => {
     const node = table(
-      row('tableHeader', 'id', 'Order'),
+      row('tableHeader', 'id', 'order'),
       row('tableCell', '1', '2')
     )
 
-    expect(tableToRows(node, numbered)[0]).toEqual(['id 2', 'Order 2'])
+    expect(tableToRows(node, numbered)[0]).toEqual(['id 2', 'order 2'])
   })
 
   test('keeps the first row as data with only a header column', () => {

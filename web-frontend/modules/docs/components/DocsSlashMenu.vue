@@ -5,14 +5,17 @@
       v-if="items.length"
       role="listbox"
       class="docs-slash-menu"
-      :aria-label="$t('docsSlashMenu.label')"
+      :aria-label="heading ?? $t('docsSlashMenu.label')"
       tabindex="-1"
       @mousedown.prevent
     >
+      <li v-if="heading" class="docs-slash-menu__heading" role="presentation">
+        {{ heading }}
+      </li>
       <li
         v-for="(item, index) in items"
         :id="`${id}-${index}`"
-        :key="item.name"
+        :key="item.id ?? item.name"
         ref="itemElements"
         role="option"
         :aria-selected="index === selectedIndex"
@@ -39,6 +42,8 @@ import { nextTick, ref, useId, watch } from 'vue'
 const props = defineProps({
   items: { type: Array, required: true },
   command: { type: Function, required: true },
+  // Shown above the items, and names the list.
+  heading: { type: String, default: null },
 })
 
 const id = useId()

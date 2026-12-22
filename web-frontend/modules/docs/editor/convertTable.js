@@ -1,11 +1,12 @@
+import importer from '@baserow/modules/database/mixins/importer'
 import TableService from '@baserow/modules/database/services/table'
 import ViewService from '@baserow/modules/database/services/view'
 
 /**
  * The cell texts of a simple table as the rows of a new Baserow table, with
  * the field names first. A header row gives the names; without one every row
- * is data and the fields are numbered. Names are made unique, because a table
- * can't have two fields with the same name.
+ * is data and the fields are numbered. Names are made unique and valid the same
+ * way as when a file is imported.
  *
  * @param {import('@tiptap/pm/model').Node} table The table node.
  * @param {(n: number) => string} fallbackName Names an unnamed field.
@@ -26,15 +27,9 @@ export function tableToRows(table, fallbackName) {
     if (cell.type.name !== 'tableHeader') hasHeader = false
   })
   const header = hasHeader ? padded.shift() : []
-  // Baserow reserves "id" and "order", and names are at most 255 characters.
-  const used = new Set(['id', 'order'])
-  const names = Array.from({ length: width }, (_, i) => {
-    const base = (header[i] || fallbackName(i + 1)).slice(0, 250)
-    let name = base
-    for (let n = 2; used.has(name.toLowerCase()); n++) name = `${base} ${n}`
-    used.add(name.toLowerCase())
-    return name
-  })
+  const names = importer.methods.makeHeaderUniqueAndValid(
+    Array.from({ length: width }, (_, i) => header[i] || fallbackName(i + 1))
+  )
   return [names, ...padded]
 }
 

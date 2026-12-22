@@ -1,67 +1,6 @@
 import { Fragment } from '@tiptap/pm/model'
 import { Selection, TextSelection } from '@tiptap/pm/state'
 
-/**
- * The block types the drag handle menu can turn a block into, in menu order.
- */
-export const getTurnIntoTypes = (i18n) => [
-  {
-    key: 'paragraph',
-    label: i18n.t('docsSlashMenu.text'),
-    icon: 'baserow-icon-paragraph',
-  },
-  {
-    key: 'heading1',
-    label: i18n.t('docsSlashMenu.heading1'),
-    icon: 'baserow-icon-heading-1',
-  },
-  {
-    key: 'heading2',
-    label: i18n.t('docsSlashMenu.heading2'),
-    icon: 'baserow-icon-heading-2',
-  },
-  {
-    key: 'heading3',
-    label: i18n.t('docsSlashMenu.heading3'),
-    icon: 'baserow-icon-heading-3',
-  },
-  {
-    key: 'bulletList',
-    label: i18n.t('docsSlashMenu.bulletList'),
-    icon: 'iconoir-list',
-  },
-  {
-    key: 'orderedList',
-    label: i18n.t('docsSlashMenu.orderedList'),
-    icon: 'baserow-icon-ordered-list',
-  },
-  {
-    key: 'taskList',
-    label: i18n.t('docsSlashMenu.taskList'),
-    icon: 'iconoir-task-list',
-  },
-  {
-    key: 'blockquote',
-    label: i18n.t('docsSlashMenu.quote'),
-    icon: 'iconoir-quote',
-  },
-  {
-    key: 'callout',
-    label: i18n.t('docsSlashMenu.callout'),
-    icon: 'iconoir-light-bulb',
-  },
-  {
-    key: 'toggle',
-    label: i18n.t('docsSlashMenu.toggle'),
-    icon: 'iconoir-nav-arrow-right',
-  },
-  {
-    key: 'codeBlock',
-    label: i18n.t('docsSlashMenu.code'),
-    icon: 'iconoir-code',
-  },
-]
-
 const CONTAINERS = ['blockquote', 'callout']
 const LISTS = {
   bulletList: 'listItem',
