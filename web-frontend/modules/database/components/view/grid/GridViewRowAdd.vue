@@ -67,6 +67,7 @@ export default {
     },
     addRows(event) {
       event.preventFieldCellUnselect = true
+      event.currentTarget.blur()
       this.$emit('add-rows', event)
     },
   },

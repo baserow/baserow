@@ -271,6 +271,7 @@ export default {
     },
     addRows(event, path) {
       event.preventFieldCellUnselect = true
+      event.currentTarget.blur()
       this.$emit('add-rows', { event, groupPath: path })
     },
     setAddRowHover(path) {
