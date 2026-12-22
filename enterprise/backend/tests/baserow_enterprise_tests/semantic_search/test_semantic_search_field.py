@@ -964,6 +964,46 @@ def test_related_fields_dont_query_semantic_search_per_field(
     )
 
 
+@pytest.mark.django_db(transaction=True)
+def test_changes_of_a_field_used_by_an_ai_field_reach_other_users(
+    api_client, data_fixture, premium_data_fixture
+):
+    user, token = data_fixture.create_user_and_token()
+    table = data_fixture.create_database_table(user=user)
+    material = data_fixture.create_text_field(table=table, name="Material")
+    premium_data_fixture.register_fake_generate_ai_type()
+    slogan = FieldHandler().create_field(
+        user,
+        table,
+        "ai",
+        name="Slogan",
+        ai_generative_ai_type="test_generative_ai",
+        ai_generative_ai_model="test_1",
+        ai_prompt=f"get('fields.field_{material.id}')",
+    )
+    field_url = reverse("api:database:fields:item", kwargs={"field_id": material.id})
+    trash_item = {"trash_item_type": "field", "trash_item_id": material.id}
+
+    for method, url, data, message_type in [
+        ("patch", field_url, {"name": "Fabric"}, "field_updated"),
+        ("patch", field_url, {"type": "long_text"}, "field_updated"),
+        ("delete", field_url, None, "field_deleted"),
+        ("patch", reverse("api:trash:restore"), trash_item, "field_restored"),
+    ]:
+        with patch("baserow.ws.registries.broadcast_to_channel_group") as broadcast:
+            response = getattr(api_client, method)(
+                url, data, format="json", HTTP_AUTHORIZATION=f"JWT {token}"
+            )
+
+        assert response.status_code < 300, response.content
+        messages = [call.args[1] for call in broadcast.delay.call_args_list]
+        assert [
+            [field["id"] for field in message["related_fields"]]
+            for message in messages
+            if message["type"] == message_type
+        ] == [[slogan.id]]
+
+
 @pytest.mark.django_db
 def test_listing_fields_doesnt_query_per_semantic_search_field(
     api_client, data_fixture, semantic_search

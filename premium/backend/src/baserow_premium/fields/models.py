@@ -57,6 +57,9 @@ class AIField(Field):
         When a property is called on the field object, it tries to return the default
         value of the field object related to the `ai_output_type` `model_class`. This
         will make it more compatible with the check functions like `check_can_group_by`.
+
+        Without such a default, the original error is raised. Django needs the
+        `RelatedObjectDoesNotExist` of an empty one-to-one relation when prefetching.
         """
 
         try:
@@ -64,7 +67,7 @@ class AIField(Field):
             output_field = ai_output_type.baserow_field_type.model_class
             return output_field._meta.get_field(name).default
         except Exception:
-            super().__getattr__(name)
+            return super().__getattribute__(name)
 
     @property
     def ai_max_concurrent_generations(self) -> int:
