@@ -3,6 +3,8 @@ import { flushPromises } from '@vue/test-utils'
 import { TestApp } from '@baserow/test/helpers/testApp'
 import RowEditModal from '@baserow/modules/database/components/row/RowEditModal'
 import Modal from '@baserow/modules/core/components/Modal'
+import RichTextEditor from '@baserow/modules/core/components/editor/RichTextEditor'
+import { populateField } from '@baserow/modules/database/store/field'
 
 describe('RowEditModal', () => {
   let testApp = null
@@ -39,6 +41,51 @@ describe('RowEditModal', () => {
     await flushPromises()
     return wrapper
   }
+
+  test('Escape saves the focused rich text field before closing the row', async () => {
+    const field = populateField(
+      {
+        id: 1,
+        type: 'long_text',
+        name: 'Notes',
+        long_text_enable_rich_text: true,
+      },
+      testApp.getRegistry()
+    )
+    const editedRow = { ...row, field_1: 'Previous' }
+    const wrapper = await testApp.mount(RowEditModal, {
+      props: {
+        database,
+        table,
+        view,
+        allFieldsInTable: [field],
+        visibleFields: [field],
+        rows: [editedRow],
+        readOnly: false,
+      },
+      global: { stubs: { Teleport: false, RowEditModalSidebar: true } },
+    })
+    wrapper.vm.show(row.id)
+    await flushPromises()
+    const editor = wrapper.getComponent(RichTextEditor)
+    const input = testApp.body.get('.field-rich-text .tiptap')
+    input.element.focus()
+    editor.vm.editor.commands.setContent('<p><strong>Edited</strong></p>')
+    await input.trigger('keydown', { key: 'Escape', keyCode: 27 })
+
+    expect(wrapper.emitted('hidden')).toHaveLength(1)
+    expect(wrapper.emitted('update')).toEqual([
+      [
+        {
+          table,
+          row: editedRow,
+          field,
+          oldValue: 'Previous',
+          value: '**Edited**',
+        },
+      ],
+    ])
+  })
 
   test('closes when the backend hides its row', async () => {
     const wrapper = await openModal()

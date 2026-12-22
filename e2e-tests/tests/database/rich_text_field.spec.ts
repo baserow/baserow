@@ -173,7 +173,16 @@ test.describe("Rich text field", () => {
         await expect(target).toHaveText(extensionCase.text);
       }
 
+      // A selected node or link can open the formatting menu on entry.
       await grid.cancelEdit();
+      if (await grid.activeRichTextEditor().isVisible()) {
+        await expect(
+          page.locator(".rich-text-editor__bubble-menu"),
+        ).toBeHidden();
+        await expect(grid.activeRichTextEditor()).toBeFocused();
+        await grid.cancelEdit();
+      }
+      await expect(grid.activeRichTextEditor()).toBeHidden();
     }
 
     const rows = await listRows(g.user, g.table);
@@ -183,6 +192,107 @@ test.describe("Rich text field", () => {
         `stored value for "${extensionCase.name}" must not change on reopen`,
       ).toBe(extensionCase.markdown);
     }
+  });
+
+  test("Escape dismisses mentions before leaving the cell editor", async ({
+    page,
+  }) => {
+    await resetRows(g, [{ Name: "Edit", Notes: "" }]);
+    const grid = new GridPage(page, g.user);
+    await grid.goTo(g.database, g.table);
+    await grid.startEditingRichTextField(0, NOTES_FIELD_INDEX);
+    await page.keyboard.type("@");
+    const mentions = page.locator(".rich-text-editor__mention-list");
+    await expect(mentions).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(mentions).toBeHidden();
+    await expect(grid.activeRichTextEditor()).toBeFocused();
+    await grid.cancelEdit();
+  });
+
+  test("Escape saves rich text in the expanded cell", async ({ page }) => {
+    await resetRows(g, [{ Name: "Edit", Notes: "" }]);
+    const grid = new GridPage(page, g.user);
+    await grid.goTo(g.database, g.table);
+
+    await grid.startEditingRichTextField(0, NOTES_FIELD_INDEX);
+    await page.keyboard.type("Cell");
+    await page.locator(".grid-field-rich-text__textarea-expand-icon").click();
+    const expanded = page.locator(".rich-text-modal").getByRole("textbox");
+    await expect(expanded).toBeFocused();
+    await page.keyboard.type(" edit");
+    await page.keyboard.press("Escape");
+    await expect(expanded).toBeHidden();
+    await expect
+      .poll(async () => (await listRows(g.user, g.table))[0].Notes)
+      .toBe("Cell edit");
+  });
+
+  test("Escape saves rich text in the expanded row", async ({ page }) => {
+    await resetRows(g, [{ Name: "Edit", Notes: "Original" }]);
+    const grid = new GridPage(page, g.user);
+    await grid.goTo(g.database, g.table);
+    await grid.openRowModalFromContext(0);
+    const notes = grid
+      .rowEditModal()
+      .locator(".field-rich-text")
+      .getByRole("textbox");
+    await notes.click();
+    await page.keyboard.press("End");
+    await page.keyboard.type(" in row");
+    await page.keyboard.press("Escape");
+    await grid.expectRowModalClosed();
+    await expect
+      .poll(async () => (await listRows(g.user, g.table))[0].Notes)
+      .toBe("Original in row");
+  });
+
+  test("Escape dismisses rich text menus before closing the row", async ({
+    page,
+  }) => {
+    await resetRows(g, [{ Name: "Edit", Notes: "Select me" }]);
+    const grid = new GridPage(page, g.user);
+    await grid.goTo(g.database, g.table);
+    await grid.openRowModalFromContext(0);
+    const notes = grid
+      .rowEditModal()
+      .locator(".field-rich-text")
+      .getByRole("textbox");
+    await notes.click();
+    const blockMenu = page.locator(
+      ".rich-text-editor__floating-menu--expanded",
+    );
+    const blockButton = page.locator(
+      ".rich-text-editor__floating-menu--collapsed button",
+    );
+    await blockButton.click();
+    await expect(blockMenu).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(blockMenu).toBeHidden();
+    await expect(notes).toBeFocused();
+
+    await page.keyboard.press("End");
+    await page.keyboard.press("Shift+Home");
+    const toolbar = page.locator(".rich-text-editor__bubble-menu");
+    await toolbar.locator(".iconoir-link").click();
+    const link = page.locator(".rich-text-editor__bubble-menu-link-edit-input");
+    await expect(link).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(link).toBeHidden();
+    await expect(notes).toBeFocused();
+
+    await page.keyboard.press("End");
+    await page.keyboard.press("Shift+Home");
+    await expect(toolbar).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(toolbar).toBeHidden();
+    await expect(notes).toBeFocused();
+    expect(await page.evaluate(() => window.getSelection()?.toString())).toBe(
+      "Select me",
+    );
+
+    await page.keyboard.press("Escape");
+    await grid.expectRowModalClosed();
   });
 
   test("typed multi-line content is stored and re-rendered correctly", async ({

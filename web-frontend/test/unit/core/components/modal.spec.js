@@ -2,6 +2,7 @@ import { h } from 'vue'
 import { flushPromises } from '@vue/test-utils'
 import AIProviderModelCombobox from '@baserow/modules/core/components/ai/AIProviderModelCombobox'
 import Dropdown from '@baserow/modules/core/components/Dropdown'
+import RichTextEditor from '@baserow/modules/core/components/editor/RichTextEditor'
 import Modal from '@baserow/modules/core/components/Modal'
 import { TestApp } from '@baserow/test/helpers/testApp'
 
@@ -32,6 +33,8 @@ describe('Modal Escape handling', () => {
       document.activeElement.dispatchEvent(
         new KeyboardEvent(type, {
           key: 'Escape',
+          // ProseMirror checks the native key code when handling Escape.
+          keyCode: 27,
           bubbles: true,
           cancelable: true,
           ...options,
@@ -169,6 +172,58 @@ describe('Modal Escape handling', () => {
     await pressEscape()
     expect(combobox.attributes('aria-expanded')).toBe('false')
     expect(document.activeElement).toBe(input.element)
+    await pressEscape()
+    expect(testApp.body.find('.modal__wrapper').exists()).toBe(false)
+  })
+
+  test('a comment mention takes Escape before the dialog around the editor', async () => {
+    const dialog = await openModal(() =>
+      h(RichTextEditor, {
+        modelValue: '',
+        enterStopEdit: true,
+        mentionableUsers: [{ user_id: 1, name: 'Ada' }],
+      })
+    )
+    const editor = dialog.getComponent(RichTextEditor)
+    const input = testApp.body.get('.tiptap')
+    input.element.focus()
+    editor.vm.editor.commands.insertContent('@')
+    await flushPromises()
+    expect(testApp.body.find('.rich-text-editor__mention-list').exists()).toBe(
+      true
+    )
+
+    await pressEscape({ isComposing: true })
+    expect(testApp.body.find('.rich-text-editor__mention-list').exists()).toBe(
+      true
+    )
+    await pressEscape()
+    expect(testApp.body.find('.rich-text-editor__mention-list').exists()).toBe(
+      false
+    )
+    expect(document.activeElement).toBe(input.element)
+    expect(input.text()).toBe('@')
+
+    await pressEscape({ repeat: true })
+    expect(testApp.body.find('.modal__wrapper').exists()).toBe(true)
+    await pressEscape()
+    expect(testApp.body.find('.modal__wrapper').exists()).toBe(false)
+    expect(editor.emitted('stop-edit')).toBeUndefined()
+  })
+
+  test('a mention with no matching users leaves Escape to the dialog', async () => {
+    const dialog = await openModal(() =>
+      h(RichTextEditor, {
+        modelValue: '',
+        mentionableUsers: [{ user_id: 1, name: 'Ada' }],
+      })
+    )
+    testApp.body.get('.tiptap').element.focus()
+    dialog.getComponent(RichTextEditor).vm.editor.commands.insertContent('@xyz')
+    await flushPromises()
+    expect(testApp.body.find('.rich-text-editor__mention-list').exists()).toBe(
+      false
+    )
     await pressEscape()
     expect(testApp.body.find('.modal__wrapper').exists()).toBe(false)
   })

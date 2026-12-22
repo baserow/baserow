@@ -428,6 +428,15 @@ export default {
       this.getRootModal().show(...args)
     },
     hidden(...args) {
+      // Escape can close the dialog while a field still has focus. Let its
+      // blur handler validate and save the edit before clearing the row.
+      const active = document.activeElement
+      if (
+        !this.rowHiddenByBackend &&
+        this.getTeleportedElement()?.contains(active)
+      ) {
+        active.blur()
+      }
       this.clearPresenceFocus()
       if (this.canSubscribeToRowUpdates) {
         this.$realtime.unsubscribe('row', {
