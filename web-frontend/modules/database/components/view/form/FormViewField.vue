@@ -73,7 +73,7 @@
           ref="field"
           :slug="view.slug"
           :workspace-id="database.workspace.id"
-          :field="preparedFieldForEditInputComponent"
+          :field="questionField"
           :value="value"
           :read-only="readOnly"
           :lazy-load="true"
@@ -248,11 +248,14 @@ export default {
   },
   computed: {
     preparedFieldForEditInputComponent() {
+      return this.getFieldType().prepareFormViewFieldForFormEditInput(
+        this.field,
+        this.fieldOptions
+      )
+    },
+    questionField() {
       return {
-        ...this.getFieldType().prepareFormViewFieldForFormEditInput(
-          this.field,
-          this.fieldOptions
-        ),
+        ...this.preparedFieldForEditInputComponent,
         name: this.fieldOptions.name || this.field.name,
       }
     },

@@ -1,5 +1,7 @@
+import flushPromises from 'flush-promises'
 import { TestApp } from '@baserow/test/helpers/testApp'
 import FormViewField from '@baserow/modules/database/components/view/form/FormViewField'
+import FormViewFieldSingleSelectRadios from '@baserow/modules/database/components/view/form/FormViewFieldSingleSelectRadios'
 
 // Stub the description editor: the toggle/save behavior is covered by
 // formViewDescription.spec.js, here we only check how FormViewField wires it up.
@@ -14,7 +16,7 @@ const FormViewDescriptionStub = {
   template: '<div class="form-view-description-stub"></div>',
 }
 
-describe('FormViewField description', () => {
+describe('FormViewField', () => {
   let testApp = null
 
   beforeEach(() => {
@@ -32,13 +34,13 @@ describe('FormViewField description', () => {
     _: { type: { iconClass: '' } },
   }
 
-  const mountComponent = (fieldOptions = {}) =>
+  const mountComponent = (fieldOptions = {}, fieldValues = {}) =>
     testApp.mount(FormViewField, {
       props: {
         database: { workspace: { id: 1 } },
         table: { id: 1 },
         view: { slug: 'abc' },
-        field,
+        field: { ...field, ...fieldValues },
         fields: [field],
         fieldOptions: {
           description: '**bold**',
@@ -78,5 +80,53 @@ describe('FormViewField description', () => {
     expect(events[events.length - 1][0]).toEqual({
       description: 'See [docs](https://baserow.io)',
     })
+  })
+
+  const changeFieldOptions = async (wrapper, values) => {
+    const fieldOptions = { ...wrapper.props('fieldOptions'), ...values }
+    await wrapper.setProps({ fieldOptions })
+    await flushPromises()
+  }
+
+  test('renaming a question keeps its sample answer', async () => {
+    const wrapper = await mountComponent({}, { type: 'boolean' })
+    const checkbox = wrapper.find('input[type="checkbox"]')
+    await checkbox.setValue(true)
+    await changeFieldOptions(wrapper, { name: 'Do you agree?' })
+
+    expect(checkbox.attributes('aria-label')).toBe('Do you agree?')
+    expect(checkbox.element.checked).toBe(true)
+  })
+
+  test('moving a question keeps its sample answer', async () => {
+    const wrapper = await mountComponent({ order: 1 })
+    const input = wrapper.find('.form-view__field-inner input[type="text"]')
+    await input.trigger('focus')
+    await input.setValue('Sample')
+    await input.trigger('blur')
+    await changeFieldOptions(wrapper, { order: 2 })
+
+    expect(input.element.value).toBe('Sample')
+  })
+
+  test('taking the picked option off the question clears its sample answer', async () => {
+    const options = [
+      { id: 1, value: 'Small', color: 'blue' },
+      { id: 2, value: 'Large', color: 'red' },
+    ]
+    const wrapper = await mountComponent(
+      { field_component: 'radios', include_all_select_options: true },
+      { type: 'single_select', select_options: options }
+    )
+    const radios = wrapper.findComponent(FormViewFieldSingleSelectRadios)
+    radios.vm.$emit('update', options[1])
+    await flushPromises()
+    expect(radios.props('value')).toEqual(options[1])
+    await changeFieldOptions(wrapper, {
+      include_all_select_options: false,
+      allowed_select_options: [1],
+    })
+
+    expect(radios.props('value')).toBeNull()
   })
 })
