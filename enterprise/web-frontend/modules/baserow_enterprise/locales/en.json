@@ -99,6 +99,8 @@
     "microsoftTeamsMissingMessage": "Write the message to send."
   },
   "coreCodeServiceForm": {
+    "injectionName": "Injection {number} name",
+    "injectionValue": "Injection {number} value",
     "codeLabel": "Code",
     "codeHelperText": "Baserow calls the main(context) function when the action runs. Use context to read injected values and return an object whose properties can be used by later actions.",
     "codePlaceholder": "Enter the code to execute",

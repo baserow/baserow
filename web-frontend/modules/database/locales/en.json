@@ -20,8 +20,6 @@
     "unreachable": "Server unreachable"
   },
   "webhookForm": {
-    "headerName": "Header {number} name",
-    "headerValue": "Header {number} value",
     "inputLabels": {
       "name": "Name",
       "value": "Value",
@@ -362,6 +360,7 @@
     "changePrimaryField": "Change primary field"
   },
   "fieldForm": {
+    "type": "Field type",
     "name": "Name",
     "description": "Description",
     "fieldAlreadyExists": "A field with this name already exists.",

@@ -5,9 +5,99 @@ import { renderToString } from 'vue/server-renderer'
 import FormElement from '@baserow/modules/core/components/FormElement.vue'
 import FormInput from '@baserow/modules/core/components/FormInput.vue'
 import FormTextarea from '@baserow/modules/core/components/FormTextarea.vue'
+import Context from '@baserow/modules/core/components/Context'
+import Dropdown from '@baserow/modules/core/components/Dropdown'
 import FormGroup from '@baserow/modules/core/components/FormGroup.vue'
 
 describe('FormGroup.vue', () => {
+  it('includes the visible optional marker until the field becomes required', async () => {
+    const wrapper = await mountSuspended(FormGroup, {
+      props: { label: 'Username' },
+      slots: { default: () => h(FormInput), 'after-label': 'Edit' },
+    })
+    const input = wrapper.get('input')
+    const name = () =>
+      input
+        .attributes('aria-labelledby')
+        .split(' ')
+        .map((id) => wrapper.get('#' + id).text())
+    expect(name()).toEqual([
+      'Username',
+      wrapper.get('.control__required').text(),
+    ])
+    await wrapper.setProps({ required: true })
+    expect(name()).toEqual(['Username'])
+  })
+
+  it('does not leave a label pointing to an absent editor', async () => {
+    const visible = ref(false)
+    const wrapper = await mountSuspended(FormGroup, {
+      props: { label: 'Password' },
+      slots: { default: () => visible.value && h(FormInput) },
+    })
+    const label = wrapper.get('label')
+    expect(label.attributes('for')).toBeUndefined()
+    visible.value = true
+    await nextTick()
+    expect(label.attributes('for')).toBe(wrapper.get('input').attributes('id'))
+    visible.value = false
+    await nextTick()
+    expect(label.attributes('for')).toBeUndefined()
+  })
+
+  it('isolates a teleported menu from the opener’s label, hint and error', async () => {
+    const context = ref(null)
+    const wrapper = await mountSuspended(FormGroup, {
+      props: {
+        label: 'Website',
+        helperText: 'Use a URL',
+        errorMessage: 'Invalid URL',
+      },
+      slots: {
+        default: () => [
+          h(FormInput),
+          h(
+            Context,
+            { ref: context },
+            {
+              default: () => [
+                h(FormGroup, null, {
+                  default: () => h(FormInput, { 'aria-label': 'Name' }),
+                }),
+                h(FormGroup, null, {
+                  default: () => h(Dropdown, { 'aria-label': 'Field type' }),
+                }),
+              ],
+            }
+          ),
+        ],
+      },
+      global: { stubs: { Teleport: false } },
+    })
+    const opener = wrapper.get('input')
+    await context.value.show(opener.element)
+    await nextTick()
+    const menu = document.body.querySelector('.context')
+    expect(wrapper.element.contains(menu)).toBe(false)
+    const name = menu.querySelector('.form-input__input')
+    const type = menu.querySelector('.dropdown')
+    name.focus()
+    expect(document.activeElement).toBe(name)
+    expect(name.getAttribute('aria-label')).toBe('Name')
+    type.focus()
+    await nextTick()
+    const search = menu.querySelector('.select__search-input')
+    expect(document.activeElement).toBe(search)
+    expect(search.getAttribute('aria-label')).toBe('Field type')
+    for (const input of [name, type, search]) {
+      expect(input.hasAttribute('aria-labelledby')).toBe(false)
+      expect(input.hasAttribute('aria-invalid')).toBe(false)
+      expect(input.hasAttribute('aria-describedby')).toBe(false)
+    }
+    expect(opener.attributes('aria-invalid')).toBe('true')
+    wrapper.unmount()
+  })
+
   it('renders the helper text when provided', async () => {
     const wrapper = await mountSuspended(FormGroup, {
       props: {

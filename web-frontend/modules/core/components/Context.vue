@@ -16,6 +16,7 @@
 </template>
 
 <script>
+import { isolateFormGroup } from '@baserow/modules/core/composables/useFormControl'
 import { clamp } from '@baserow/modules/core/utils/number'
 import {
   collectTeleportRootsForOutsideClick,
@@ -86,6 +87,7 @@ export default {
     },
   },
   emits: ['hidden', 'shown'],
+  setup: isolateFormGroup,
   data() {
     return {
       open: false,

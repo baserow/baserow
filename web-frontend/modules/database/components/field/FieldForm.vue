@@ -15,6 +15,7 @@
             <FormInput
               ref="name"
               v-model="v$.values.name.$model"
+              :aria-label="$t('fieldForm.name')"
               :error="fieldHasErrors('name')"
               :placeholder="$t('fieldForm.name')"
               @blur="v$.values.name.$touch()"
@@ -30,6 +31,7 @@
             <Dropdown
               ref="fieldTypesDropdown"
               v-model="v$.values.type.$model"
+              :aria-label="$t('fieldForm.type')"
               :error="fieldHasErrors('type')"
               :fixed-items="true"
               :disabled="

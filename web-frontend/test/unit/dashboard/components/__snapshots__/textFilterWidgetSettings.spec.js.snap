@@ -60,7 +60,7 @@ exports[`TextFilterWidgetSettings > renders literal settings and saves clearing 
   </section>
   <section class="text-filter-widget-settings__section">
     <h3 class="text-filter-widget-settings__title margin-bottom-2">textFilterWidget.howItLooks</h3>
-    <div data-form-error="false" class="control margin-bottom-2"><label for="v-0-0-2" class="control__label control__label--small"><span id="v-0-0-2-label">textFilterWidget.filterType</span>
+    <div data-form-error="false" class="control margin-bottom-2"><label class="control__label control__label--small"><span id="v-0-0-2-label">textFilterWidget.filterType</span>
         <!--v-if-->
         <!--v-if-->
         <!--v-if-->
@@ -79,7 +79,7 @@ exports[`TextFilterWidgetSettings > renders literal settings and saves clearing 
         <!--v-if-->
       </div>
     </div>
-    <div data-form-error="false" class="control margin-bottom-2"><label for="v-0-0-3" class="control__label control__label--small"><span id="v-0-0-3-label">textFilterWidget.inputFormat</span>
+    <div data-form-error="false" class="control margin-bottom-2"><label class="control__label control__label--small"><span id="v-0-0-3-label">textFilterWidget.inputFormat</span>
         <!--v-if-->
         <!--v-if-->
         <!--v-if-->

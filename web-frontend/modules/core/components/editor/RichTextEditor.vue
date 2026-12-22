@@ -377,7 +377,6 @@ export default {
         contentType: this.getContentType(this.modelValue),
         editable: this.editable,
         editorProps: {
-          attributes: this.editorAttributes,
           // Open links in a new tab when the user clicks on them while holding Cmd/Ctrl.
           handleClickOn: (view, pos, node, nodePos, event, direct) => {
             if (
@@ -484,6 +483,7 @@ export default {
             }
             return false
           },
+          attributes: this.editorAttributes,
         },
         extensions,
         onUpdate: () => {

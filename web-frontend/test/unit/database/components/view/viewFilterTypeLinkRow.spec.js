@@ -26,7 +26,6 @@ describe('ViewFilterTypeLinkRow', () => {
             template: '<div class="picker" />',
             methods: { show() {} },
           },
-          PaginatedDropdown: true,
         },
       },
     })
@@ -67,8 +66,8 @@ describe('ViewFilterTypeLinkRow', () => {
       view: { id: 9 },
     })
     expect(wrapper.find('button').exists()).toBe(false)
-    expect(
-      wrapper.get('paginated-dropdown-stub').attributes('aria-label')
-    ).toBe('Destination has')
+    expect(wrapper.get('.dropdown').attributes('aria-label')).toBe(
+      'Destination has'
+    )
   })
 })

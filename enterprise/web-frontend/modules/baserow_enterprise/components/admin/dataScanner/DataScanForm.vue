@@ -99,6 +99,7 @@
               :value="selectedWorkspaceId"
               :fetch-page="fetchWorkspaces"
               :empty-item-display-name="$t('dataScanner.selectWorkspace')"
+              :aria-label="$t('dataScanner.selectWorkspace')"
               :not-selected-text="$t('dataScanner.selectWorkspace')"
               @input="onWorkspaceSelected"
             />
@@ -107,6 +108,7 @@
             <Dropdown
               v-model="selectedDatabaseId"
               :show-search="true"
+              :aria-label="$t('dataScanner.selectDatabase')"
               :placeholder="$t('dataScanner.selectDatabase')"
               :disabled="databases.length === 0"
             >
@@ -124,6 +126,7 @@
             <Dropdown
               v-model="values.source_table_id"
               :show-search="true"
+              :aria-label="$t('dataScanner.selectTable')"
               :placeholder="$t('dataScanner.selectTable')"
               :disabled="tables.length === 0"
             >
@@ -139,6 +142,7 @@
             <Dropdown
               v-model="v$.values.source_field_id.$model"
               :show-search="true"
+              :aria-label="$t('dataScanner.selectField')"
               :placeholder="$t('dataScanner.selectField')"
               :disabled="tableFields.length === 0"
               :error="v$.values.source_field_id.$error"
@@ -225,6 +229,7 @@
           :value="null"
           :fetch-page="fetchWorkspaces"
           :empty-item-display-name="$t('dataScanner.addWorkspace')"
+          :aria-label="$t('dataScanner.addWorkspace')"
           :not-selected-text="$t('dataScanner.addWorkspace')"
           :include-display-name-in-selected-event="true"
           @input="addWorkspace"

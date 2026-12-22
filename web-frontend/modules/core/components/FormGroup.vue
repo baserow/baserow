@@ -20,7 +20,7 @@
     >
       <span v-if="hasSlot.label" :id="labelId"><slot name="label" /></span>
       <span v-else :id="labelId">{{ label }}</span>
-      <span v-if="!required && !hasSlot.label" class="control__required">
+      <span v-if="showOptional" :id="optionalId" class="control__required">
         {{ $t('common.optional') }}
       </span>
       <template v-if="showTooltip">
@@ -138,6 +138,7 @@ const emit = defineEmits(['enabled-protected-edit', 'disable-protected-edit'])
 
 const id = useId()
 const labelId = `${id}-label`
+const optionalId = `${id}-optional`
 const helperId = `${id}-helper`
 const tooltipId = `${id}-tooltip`
 const errorId = `${id}-error`
@@ -165,6 +166,7 @@ function updateSlots() {
 updateSlots()
 onBeforeUpdate(updateSlots)
 
+const showOptional = computed(() => !props.required && !hasSlot.label)
 const showTooltip = computed(
   () => props.label && !hasSlot.label && props.helpIconTooltip
 )
@@ -177,7 +179,10 @@ const hasMessages = computed(
 )
 
 const forInput = provideFormGroup(id, () => ({
-  labelId: props.label || hasSlot.label ? labelId : undefined,
+  labelId:
+    props.label || hasSlot.label
+      ? [labelId, showOptional.value && optionalId].filter(Boolean).join(' ')
+      : undefined,
   invalid: hasError.value,
   describedBy: [showTooltip.value && tooltipId, showHelper.value && helperId]
     .filter(Boolean)

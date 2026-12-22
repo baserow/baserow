@@ -187,7 +187,6 @@ exports[`Preview exportTableModal > Modal with no view 1`] = `
               
               <label
                 class="control__label control__label--small"
-                for="v-0-0-11"
               >
                 <span
                   id="v-0-0-11-label"
@@ -1683,7 +1682,6 @@ exports[`Preview exportTableModal > Modal with no view 1`] = `
                 
                 <label
                   class="control__label control__label--small"
-                  for="v-0-0-14"
                 >
                   <span
                     id="v-0-0-14-label"
@@ -1799,7 +1797,6 @@ exports[`Preview exportTableModal > Modal with no view 1`] = `
                 
                 <label
                   class="control__label control__label--small"
-                  for="v-0-0-16"
                 >
                   <span
                     id="v-0-0-16-label"
@@ -1911,7 +1908,6 @@ exports[`Preview exportTableModal > Modal with no view 1`] = `
                 
                 <label
                   class="control__label control__label--small"
-                  for="v-0-0-18"
                 >
                   <span
                     id="v-0-0-18-label"
@@ -2250,7 +2246,6 @@ exports[`Preview exportTableModal > Modal with view 1`] = `
               
               <label
                 class="control__label control__label--small"
-                for="v-0-0-11"
               >
                 <span
                   id="v-0-0-11-label"
@@ -3746,7 +3741,6 @@ exports[`Preview exportTableModal > Modal with view 1`] = `
                 
                 <label
                   class="control__label control__label--small"
-                  for="v-0-0-14"
                 >
                   <span
                     id="v-0-0-14-label"
@@ -3862,7 +3856,6 @@ exports[`Preview exportTableModal > Modal with view 1`] = `
                 
                 <label
                   class="control__label control__label--small"
-                  for="v-0-0-16"
                 >
                   <span
                     id="v-0-0-16-label"
@@ -3974,7 +3967,6 @@ exports[`Preview exportTableModal > Modal with view 1`] = `
                 
                 <label
                   class="control__label control__label--small"
-                  for="v-0-0-18"
                 >
                   <span
                     id="v-0-0-18-label"

@@ -35,7 +35,7 @@ exports[`Google integration and Gmail forms > Gmail composer follows SMTP labels
     </div>
   </div>
   <!--v-if-->
-  <div data-form-error="false" class="control margin-bottom-2"><label for="v-0-0-1" class="control__label control__label--small"><span id="v-0-0-1-label">smtpEmailForm.toEmails</span>
+  <div data-form-error="false" class="control margin-bottom-2"><label class="control__label control__label--small"><span id="v-0-0-1-label">smtpEmailForm.toEmails</span>
       <!--v-if-->
       <!--v-if-->
       <!--v-if-->
@@ -48,7 +48,7 @@ exports[`Google integration and Gmail forms > Gmail composer follows SMTP labels
       <!--v-if-->
     </div>
   </div>
-  <div data-form-error="false" class="control margin-bottom-2"><label for="v-0-0-2" class="control__label control__label--small"><span id="v-0-0-2-label">smtpEmailForm.ccEmails</span><span class="control__required">common.optional</span>
+  <div data-form-error="false" class="control margin-bottom-2"><label class="control__label control__label--small"><span id="v-0-0-2-label">smtpEmailForm.ccEmails</span><span id="v-0-0-2-optional" class="control__required">common.optional</span>
       <!--v-if-->
       <!--v-if-->
     </label>
@@ -60,7 +60,7 @@ exports[`Google integration and Gmail forms > Gmail composer follows SMTP labels
       <!--v-if-->
     </div>
   </div>
-  <div data-form-error="false" class="control margin-bottom-2"><label for="v-0-0-3" class="control__label control__label--small"><span id="v-0-0-3-label">smtpEmailForm.bccEmails</span><span class="control__required">common.optional</span>
+  <div data-form-error="false" class="control margin-bottom-2"><label class="control__label control__label--small"><span id="v-0-0-3-label">smtpEmailForm.bccEmails</span><span id="v-0-0-3-optional" class="control__required">common.optional</span>
       <!--v-if-->
       <!--v-if-->
     </label>
@@ -72,7 +72,7 @@ exports[`Google integration and Gmail forms > Gmail composer follows SMTP labels
       <!--v-if-->
     </div>
   </div>
-  <div data-form-error="false" class="control margin-bottom-2"><label for="v-0-0-4" class="control__label control__label--small"><span id="v-0-0-4-label">smtpEmailForm.subject</span><span class="control__required">common.optional</span>
+  <div data-form-error="false" class="control margin-bottom-2"><label class="control__label control__label--small"><span id="v-0-0-4-label">smtpEmailForm.subject</span><span id="v-0-0-4-optional" class="control__required">common.optional</span>
       <!--v-if-->
       <!--v-if-->
     </label>
@@ -84,14 +84,14 @@ exports[`Google integration and Gmail forms > Gmail composer follows SMTP labels
       <!--v-if-->
     </div>
   </div>
-  <div data-form-error="false" class="control margin-bottom-2"><label for="v-0-0-5" class="control__label control__label--small"><span id="v-0-0-5-label">smtpEmailForm.bodyType</span><span class="control__required">common.optional</span>
+  <div data-form-error="false" class="control margin-bottom-2"><label for="v-0-0-5" class="control__label control__label--small"><span id="v-0-0-5-label">smtpEmailForm.bodyType</span><span id="v-0-0-5-optional" class="control__required">common.optional</span>
       <!--v-if-->
       <!--v-if-->
     </label>
     <div class="control__wrapper">
       <div class="control__elements">
         <div class="control__elements-wrapper">
-          <div id="v-0-0-5" aria-labelledby="v-0-0-5-label" class="dropdown" tabindex="0" role="list"><a class="dropdown__selected">
+          <div id="v-0-0-5" aria-labelledby="v-0-0-5-label v-0-0-5-optional" class="dropdown" tabindex="0" role="list"><a class="dropdown__selected">
               <!--v-if-->
               <!--v-if--><span class="dropdown__selected-text" title="smtpEmailForm.bodyTypePlain">smtpEmailForm.bodyTypePlain</span><i class="dropdown__toggle-icon iconoir-nav-arrow-down"></i>
             </a>
@@ -129,7 +129,7 @@ exports[`Google integration and Gmail forms > Gmail composer follows SMTP labels
       <!--v-if-->
     </div>
   </div>
-  <div data-form-error="false" class="control margin-bottom-2"><label for="v-0-0-6" class="control__label control__label--small"><span id="v-0-0-6-label">smtpEmailForm.body</span><span class="control__required">common.optional</span>
+  <div data-form-error="false" class="control margin-bottom-2"><label class="control__label control__label--small"><span id="v-0-0-6-label">smtpEmailForm.body</span><span id="v-0-0-6-optional" class="control__required">common.optional</span>
       <!--v-if-->
       <!--v-if-->
     </label>
@@ -193,7 +193,7 @@ exports[`Google integration and Gmail forms > custom client is offered before sa
       </div>
     </div>
   </div>
-  <div data-form-error="false" class="control control--messages margin-bottom-2"><label for="v-0-0-2" class="control__label control__label--small"><span id="v-0-0-2-label">googleIntegration.redirectUri</span>
+  <div data-form-error="false" class="control control--messages margin-bottom-2"><label class="control__label control__label--small"><span id="v-0-0-2-label">googleIntegration.redirectUri</span>
       <!--v-if-->
       <!--v-if-->
       <!--v-if-->
@@ -214,7 +214,7 @@ exports[`Google integration and Gmail forms > custom client is offered before sa
       </div>
     </div>
   </div>
-  <div data-form-error="false" class="control"><label for="v-0-0-3" class="control__label control__label--small"><span id="v-0-0-3-label">googleIntegration.account</span>
+  <div data-form-error="false" class="control"><label class="control__label control__label--small"><span id="v-0-0-3-label">googleIntegration.account</span>
       <!--v-if-->
       <!--v-if-->
       <!--v-if-->
@@ -234,7 +234,7 @@ exports[`Google integration and Gmail forms > custom client is offered before sa
 
 exports[`Google integration and Gmail forms > saved installation client can switch to custom after global configuration is removed 1`] = `
 "<div class="oauth-client-form">
-  <div data-form-error="false" class="control margin-bottom-2"><label for="v-0-0-0" class="control__label control__label--small"><span id="v-0-0-0-label">googleIntegration.signInThrough</span>
+  <div data-form-error="false" class="control margin-bottom-2"><label class="control__label control__label--small"><span id="v-0-0-0-label">googleIntegration.signInThrough</span>
       <!--v-if-->
       <!--v-if-->
       <!--v-if-->
@@ -279,7 +279,7 @@ exports[`Google integration and Gmail forms > saved installation client can swit
     </div>
   </div>
   <!--v-if-->
-  <div data-form-error="false" class="control"><label for="v-0-0-3" class="control__label control__label--small"><span id="v-0-0-3-label">googleIntegration.account</span>
+  <div data-form-error="false" class="control"><label class="control__label control__label--small"><span id="v-0-0-3-label">googleIntegration.account</span>
       <!--v-if-->
       <!--v-if-->
       <!--v-if-->

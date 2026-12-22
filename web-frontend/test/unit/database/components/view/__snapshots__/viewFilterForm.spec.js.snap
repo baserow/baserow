@@ -1411,7 +1411,6 @@ exports[`ViewFilterForm match snapshots > rating filter 1`] = `
             class="filters__type"
           >
             <div
-              aria-label="viewFieldConditionItem.condition"
               class="dropdown"
               role="list"
               tabindex=""
@@ -1446,6 +1445,7 @@ exports[`ViewFilterForm match snapshots > rating filter 1`] = `
                     class="select__search-icon iconoir-search"
                   />
                   <input
+                    aria-label="viewFieldConditionItem.condition"
                     class="select__search-input"
                     placeholder="action.search"
                     tabindex="0"

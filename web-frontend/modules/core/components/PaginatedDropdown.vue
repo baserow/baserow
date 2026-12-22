@@ -1,5 +1,7 @@
 <template>
   <div
+    v-bind="getTriggerAttrs(open && showSearch)"
+    role="group"
     class="dropdown"
     :class="{
       'dropdown--floating': !showInput,
@@ -33,6 +35,7 @@
       <div v-if="showSearch" class="select__search">
         <i class="select__search-icon iconoir-search"></i>
         <input
+          v-bind="open ? searchAttrs : undefined"
           ref="search"
           v-model="query"
           type="text"
@@ -83,12 +86,17 @@
 </template>
 
 <script>
+import {
+  dropdownControlProps,
+  useDropdownControl,
+} from '@baserow/modules/core/composables/useDropdownControl'
 import paginatedDropdown from '@baserow/modules/core/mixins/paginatedDropdown'
 
 export default {
   name: 'PaginatedDropdown',
   mixins: [paginatedDropdown],
   props: {
+    ...dropdownControlProps,
     fetchPage: {
       type: Function,
       required: true,
@@ -104,6 +112,7 @@ export default {
       default: null,
     },
   },
+  setup: useDropdownControl,
   methods: {
     getResultName(result) {
       return typeof this.valueName === 'function'

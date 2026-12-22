@@ -2,6 +2,8 @@ import {
   computed,
   inject,
   onBeforeUnmount,
+  onMounted,
+  ref,
   provide,
   shallowReactive,
   useId,
@@ -69,7 +71,18 @@ export function provideFormGroup(id, getState) {
       return fallback
     },
   })
-  return computed(() => (targets.size ? first.value : id))
+  // Before hydration the label renders first. Once mounted, only point at
+  // a registered target, including when a conditional editor is removed.
+  const initialId = ref(id)
+  onMounted(() => {
+    initialId.value = undefined
+  })
+  return computed(() => first.value || initialId.value)
+}
+
+// Teleport changes the DOM parent, but Vue still inherits the opener's group.
+export function isolateFormGroup() {
+  provide(formGroup, null)
 }
 
 export function useFormLabelId() {
@@ -80,8 +93,7 @@ export function useFormLabelId() {
 /** Bind these attributes to the interactive element, never its layout wrapper. */
 export function useFormControl(props, errorId) {
   const group = inject(formGroup, null)
-  // Controls inside a popup or suffix belong to their own field.
-  provide(formGroup, null)
+  isolateFormGroup()
   const id = computed(() => props.id || fallbackId)
   const fallbackId = group && (group.register(id) || useId())
 

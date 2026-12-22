@@ -1,7 +1,8 @@
-import { defineComponent } from 'vue'
+import { defineComponent, h } from 'vue'
 import { DOMWrapper } from '@vue/test-utils'
 
 import PaginatedDropdown from '@baserow/modules/core/components/PaginatedDropdown'
+import FormGroup from '@baserow/modules/core/components/FormGroup'
 import { TestApp } from '@baserow/test/helpers/testApp'
 import flushPromises from 'flush-promises'
 
@@ -22,6 +23,41 @@ describe('PaginatedDropdown component', () => {
   ]
   const fetchPage = () =>
     Promise.resolve({ data: { results, count: results.length } })
+
+  test('carries the group metadata to the focused search without duplicating the trigger ID', async () => {
+    const wrapper = await testApp.mount(FormGroup, {
+      props: {
+        label: 'Timezone',
+        required: true,
+        helperText: 'Local time',
+        errorMessage: 'Choose a zone',
+      },
+      slots: {
+        default: () => h(PaginatedDropdown, { id: 'timezone', fetchPage }),
+      },
+    })
+    const trigger = wrapper.get('.dropdown')
+    expect(trigger.attributes('id')).toBe('timezone')
+    trigger.element.focus()
+    await flushPromises()
+    const input = wrapper.get('input')
+    expect(document.activeElement).toBe(input.element)
+    expect(wrapper.findAll('#timezone')).toHaveLength(1)
+    expect(trigger.attributes('aria-describedby')).toBeUndefined()
+    expect(wrapper.get('#' + input.attributes('aria-labelledby')).text()).toBe(
+      'Timezone'
+    )
+    const descriptions = () =>
+      input
+        .attributes('aria-describedby')
+        .split(' ')
+        .map((id) => wrapper.get('#' + id).text())
+    expect(descriptions()).toEqual(['Local time', 'Choose a zone'])
+    expect(input.attributes('aria-invalid')).toBe('true')
+    await wrapper.setProps({ errorMessage: '' })
+    expect(input.attributes('aria-invalid')).toBeUndefined()
+    expect(descriptions()).toEqual(['Local time'])
+  })
 
   const labelFn = (row) => (row.value === '' ? `Unnamed ${row.id}` : row.value)
 
