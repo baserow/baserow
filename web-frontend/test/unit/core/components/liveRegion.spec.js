@@ -5,12 +5,13 @@ import { TestApp } from '@baserow/test/helpers/testApp'
 import Alert from '@baserow/modules/core/components/Alert'
 import Toasts from '@baserow/modules/core/components/toasts/Toasts'
 import LiveRegion from '@baserow/modules/core/components/LiveRegion'
-import { announce } from '@baserow/modules/core/utils/announcement'
+import { createAnnouncer } from '@baserow/modules/core/utils/announcement'
 
 describe('Action announcements', () => {
-  let region, app
+  let region, app, announce
   beforeEach(() => {
     app = new TestApp()
+    announce = app.nuxtApp.$announcer.announce
     region = mount(LiveRegion)
   })
   afterEach(async () => {
@@ -35,6 +36,39 @@ describe('Action announcements', () => {
     expect(region.get('[role=status]').element).toBe(status.element)
   })
 
+  test('a result cannot leak into a new dialog or another app', async () => {
+    vi.useFakeTimers()
+    const other = createAnnouncer()
+    const messages = { status: '', alert: '' }
+    const unregister = other.register(messages, null)
+    announce('Page results')
+    other.announce('Other app')
+    const dialog = mount(LiveRegion)
+    await vi.advanceTimersByTimeAsync(60)
+    expect(dialog.text()).toBe('')
+    expect(region.text()).toBe('')
+    expect(messages.status).toBe('Other app')
+    dialog.unmount()
+    unregister()
+  })
+
+  test('suppresses late background results and clears the last pending timer', async () => {
+    vi.useFakeTimers()
+    const announcer = createAnnouncer()
+    const dialog = document.createElement('div')
+    const messages = { status: '', alert: '' }
+    const unregister = announcer.register(messages, dialog)
+    announcer.announce('Old search', { source: document.body })
+    announcer.announce('Failure', { source: dialog })
+    announcer.announce('Failure', { source: dialog, urgent: true })
+    await vi.advanceTimersByTimeAsync(60)
+    expect(messages).toEqual({ status: '', alert: 'Failure' })
+    announcer.announce('Pending')
+    unregister()
+    await vi.advanceTimersByTimeAsync(60)
+    expect(messages.status).toBe('')
+  })
+
   test('only the innermost mounted region announces, even as a dialog closes', async () => {
     vi.useFakeTimers()
     const dialog = mount(LiveRegion)
@@ -51,6 +85,7 @@ describe('Action announcements', () => {
   test('skips static hints, loading and unrelated renders, excluding actions', async () => {
     vi.useFakeTimers()
     const alert = mount(Alert, {
+      global: { mocks: { $announcer: app.nuxtApp.$announcer } },
       props: { type: 'info-neutral' },
       slots: { title: 'Profile', default: 'Saved', actions: 'Dismiss' },
     })
@@ -66,6 +101,18 @@ describe('Action announcements', () => {
     expect(region.text()).toBe('Profile Saved')
     expect(region.get('[role=alert]').text()).toBe('')
     alert.unmount()
+  })
+
+  test('withdraws a transient alert that disappeared before delivery', async () => {
+    vi.useFakeTimers()
+    const alert = mount(Alert, {
+      global: { mocks: { $announcer: app.nuxtApp.$announcer } },
+      props: { type: 'error' },
+      slots: { default: 'Invalid' },
+    })
+    alert.unmount()
+    await vi.advanceTimersByTimeAsync(60)
+    expect(region.text()).toBe('')
   })
 
   test('ordinary toasts stay polite and errors interrupt without stealing focus', async () => {

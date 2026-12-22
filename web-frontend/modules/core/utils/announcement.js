@@ -1,64 +1,75 @@
 import { shallowRef } from 'vue'
 
-export const activeDialog = shallowRef(null)
+// Each Nuxt app owns its live regions, including the timer and pending text.
+// Keep DOM references out of the serialized store.
+export function createAnnouncer() {
+  const regions = []
+  const activeDialog = shallowRef(null)
+  const pending = new Set()
+  let timer
 
-// Only mounted components register here. Server renders never share messages.
-// A dialog can make the rest of the document inert, including the app region.
-const regions = []
-const pending = new Map()
-let timer
-
-export function registerLiveRegion(messages, dialog) {
-  const region = { messages, dialog }
-  const previous = regions.at(-1)
-  if (previous) {
-    previous.messages.status = ''
-    previous.messages.alert = ''
+  function clearPending() {
+    clearTimeout(timer)
+    timer = null
+    pending.clear()
   }
-  regions.push(region)
-  activeDialog.value = dialog
-  return () => {
-    regions.splice(regions.indexOf(region), 1)
-    activeDialog.value = regions.at(-1)?.dialog ?? null
-    if (!regions.length) {
-      clearTimeout(timer)
-      timer = null
-      pending.clear()
+
+  function register(messages, dialog) {
+    const previous = regions.at(-1)
+    if (previous) {
+      // A newly opened dialog must not read the previous screen's results.
+      clearPending()
+      previous.messages.status = ''
+      previous.messages.alert = ''
+    }
+    const region = { messages, dialog }
+    regions.push(region)
+    activeDialog.value = dialog
+    return () => {
+      regions.splice(regions.indexOf(region), 1)
+      activeDialog.value = regions.at(-1)?.dialog ?? null
+      // When an action closes its own dialog, deliver its result to the parent.
+      if (!regions.length) {
+        clearPending()
+      }
     }
   }
-}
 
-/**
- * Pass localized text once the user's action succeeds. Only blocking failures
- * should interrupt speech. Never put focusable controls in the live region.
- */
-export function announce(message, { urgent = false } = {}) {
-  const region = regions.at(-1)
-  if (!region || !message) {
-    return
+  function flush() {
+    const { messages } = regions.at(-1)
+    const batch = new Map()
+    for (const { message, urgent } of pending) {
+      if (urgent || !batch.has(message)) {
+        batch.set(message, urgent ? 'alert' : 'status')
+      }
+    }
+    for (const [message, role] of batch) {
+      messages[role] = [messages[role], message].filter(Boolean).join(' ')
+    }
+    clearPending()
   }
 
-  // Clear in a separate render so two successive actions with the same result
-  // are audible. Coalesce duplicate notifications from a single update.
-  const channel = urgent ? 'alert' : 'status'
-  region.messages[channel] = ''
-  if (urgent || !pending.has(message)) {
-    pending.set(message, channel)
+  /**
+   * Announce localized text after an action completes. Only blocking failures
+   * should interrupt speech. Call the returned function to retract a stale
+   * result before the next live region update.
+   */
+  function announce(message, { urgent = false, source } = {}) {
+    const region = regions.at(-1)
+    if (!region || !message) {
+      return
+    }
+    // Async work in a covered view can finish after a dialog takes over.
+    if (source && region.dialog && !region.dialog.contains(source)) {
+      return
+    }
+    // A separate empty render lets consecutive identical results be heard.
+    region.messages[urgent ? 'alert' : 'status'] = ''
+    const entry = { message, urgent }
+    pending.add(entry)
+    timer ??= setTimeout(flush, 50)
+    return () => pending.delete(entry)
   }
-  if (timer == null) {
-    timer = setTimeout(() => {
-      const active = regions.at(-1).messages
-      const batch = { status: [], alert: [] }
-      for (const [text, role] of pending) {
-        batch[role].push(text)
-      }
-      for (const role of ['status', 'alert']) {
-        if (batch[role].length) {
-          active[role] = batch[role].join(' ')
-        }
-      }
-      pending.clear()
-      timer = null
-    }, 50)
-  }
+
+  return { register, announce, activeDialog }
 }

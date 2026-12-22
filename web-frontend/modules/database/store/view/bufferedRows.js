@@ -806,7 +806,7 @@ export default ({ service, customPopulateRow, fieldOptions }) => {
       { commit, dispatch, getters },
       { table, view, row, fields, values, oldValues, updateRequestValues }
     ) {
-      const { $client, $registry, $i18n } = this
+      const { $client, $registry } = this
       await dispatch('afterExistingRowUpdated', {
         view,
         fields,
@@ -854,7 +854,7 @@ export default ({ service, customPopulateRow, fieldOptions }) => {
 
           const hiddenRowIds = reportRowSave(data, {
             dispatch,
-            i18n: $i18n,
+            app: this.app,
             tableId: table.id,
           })
           if (hiddenRowIds.has(row.id)) {

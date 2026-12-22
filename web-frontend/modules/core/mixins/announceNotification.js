@@ -1,5 +1,3 @@
-import { announce } from '@baserow/modules/core/utils/announcement'
-
 /**
  * Read the rendered title and message, excluding dismiss and action buttons.
  * Slot content can change in place, e.g. an undo toast finishing its work.
@@ -18,15 +16,20 @@ export default {
   updated() {
     this.announceNotification()
   },
+  beforeUnmount() {
+    this.cancelAnnouncement?.()
+  },
   methods: {
     announceNotification() {
       const mode = this.announcement ?? this.defaultAnnouncement
       if (
         mode === 'off' ||
         this.loading ||
+        this.$el.closest('[hidden], [inert], [aria-hidden="true"]') ||
         this.$attrs['aria-live'] ||
         ['status', 'alert'].includes(this.$attrs.role)
       ) {
+        this.cancelAnnouncement?.()
         this.lastAnnouncement = ''
         return
       }
@@ -34,10 +37,14 @@ export default {
         .map((el) => el?.textContent.trim())
         .filter(Boolean)
         .join(' ')
-      if (message && message !== this.lastAnnouncement) {
-        announce(message, { urgent: mode === 'assertive' })
+      if (message !== this.lastAnnouncement) {
+        this.cancelAnnouncement?.()
+        this.cancelAnnouncement = this.$announcer?.announce(message, {
+          urgent: mode === 'assertive',
+          source: this.$el,
+        })
+        this.lastAnnouncement = message
       }
-      this.lastAnnouncement = message
     },
   },
 }

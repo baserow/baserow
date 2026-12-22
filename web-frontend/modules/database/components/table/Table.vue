@@ -285,7 +285,6 @@
 </template>
 
 <script>
-import { announce } from '@baserow/modules/core/utils/announcement'
 import { mapGetters } from 'vuex'
 
 import { RefreshCancelledError } from '@baserow/modules/core/errors'
@@ -596,6 +595,7 @@ export default {
   },
   beforeUnmount() {
     this.filterRequest++
+    this.retractFilterResult?.()
     this.$bus.$off('table-refresh', this.refresh)
     if (this.$el?.resizeObserver) {
       this.$el.resizeObserver.unobserve(this.$el)
@@ -679,6 +679,7 @@ export default {
       }
     },
     refreshAfterFilter() {
+      this.retractFilterResult?.()
       const request = ++this.filterRequest
       const viewId = this.view.id
       this.refresh({
@@ -690,10 +691,11 @@ export default {
             this.$store.getters[
               `${this.storePrefix}view/${this.view.type}/getCount`
             ]
-          announce(
+          this.retractFilterResult = this.$announcer.announce(
             count == null
               ? this.$t('viewFilter.updated')
-              : this.$t('viewFilter.results', { count }, count)
+              : this.$t('viewFilter.results', { count }, count),
+            { source: this.$el }
           )
         },
       })

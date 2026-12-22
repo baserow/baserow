@@ -6,16 +6,17 @@
     max-height-if-outside-viewport
     @shown="focus"
   >
-    <form class="context__form" @submit.prevent="searchIfChanged">
+    <form class="context__form" @submit.prevent>
       <div class="header__search-form">
         <FormInput
           ref="activeSearchTermInput"
-          v-model="activeSearchTerm"
+          :model-value="activeSearchTerm"
           size="large"
           icon-left="iconoir-search"
           :placeholder="$t('viewSearchContext.searchInRows')"
           class="margin-bottom-2"
           :can-clear="true"
+          @update:model-value="setActiveSearchTerm($event, false)"
         ></FormInput>
       </div>
       <div
@@ -25,7 +26,7 @@
         <SwitchInput
           v-model="hideRowsNotMatchingSearch"
           small
-          @input="searchIfChanged"
+          @input="search()"
         >
           {{ $t('viewSearchContext.hideNotMatching') }}
         </SwitchInput>
@@ -35,10 +36,10 @@
 </template>
 
 <script>
-import debounce from 'lodash/debounce'
-
-import { announce } from '@baserow/modules/core/utils/announcement'
 import context from '@baserow/modules/core/mixins/context'
+
+const SEARCH_DELAY = 400
+const HIGHLIGHT_DELAY = 10
 
 export default {
   name: 'ViewSearchContext',
@@ -70,61 +71,39 @@ export default {
   data() {
     return {
       activeSearchTerm: '',
-      lastSearch: '',
       hideRowsNotMatchingSearch: true,
-      lastHide: true,
+      loadingUnfilteredRows: false,
       searchRequest: 0,
     }
+  },
+  computed: {
+    searchStore() {
+      return `${this.storePrefix}view/${this.view.type}/`
+    },
   },
   watch: {
     'view.id'() {
       this.cancelSearch()
+      this.loadingUnfilteredRows = false
     },
-    activeSearchTerm() {
-      this.searchIfChanged()
-    },
-  },
-  created() {
-    this.queueServerSearch = debounce(this.serverSearchRefresh, 400)
-    // Highlight locally without reading a new count on every keystroke.
-    this.queueClientSearch = debounce(this.clientSideSearchRefresh, 10)
-    this.queueAnnouncement = debounce(this.announceResults, 400)
   },
   beforeUnmount() {
     this.cancelSearch()
   },
   methods: {
     focus() {
-      this.$nextTick(function () {
-        this.$refs.activeSearchTermInput.focus()
-      })
+      this.$nextTick(() => this.$refs.activeSearchTermInput?.focus())
     },
-    setActiveSearchTerm(value) {
-      this.lastSearch = value
-      this.lastHide = this.hideRowsNotMatchingSearch
+    // The toolbar clears immediately. Typing batches the server requests.
+    setActiveSearchTerm(value, immediate = true) {
       this.activeSearchTerm = value
-      this.$emit('search-changed', this.activeSearchTerm)
-      this.search(true)
-    },
-    searchIfChanged() {
-      this.$emit('search-changed', this.activeSearchTerm)
-      if (
-        this.lastSearch === this.activeSearchTerm &&
-        this.lastHide === this.hideRowsNotMatchingSearch
-      ) {
-        return
-      }
-
-      this.search()
-
-      this.lastSearch = this.activeSearchTerm
-      this.lastHide = this.hideRowsNotMatchingSearch
+      this.$emit('search-changed', value)
+      this.search(immediate)
     },
     cancelSearch() {
       this.searchRequest++
-      this.queueServerSearch.cancel()
-      this.queueClientSearch.cancel()
-      this.queueAnnouncement.cancel()
+      clearTimeout(this.pendingSearch)
+      this.retractResult?.()
     },
     search(immediate = false) {
       this.cancelSearch()
@@ -133,62 +112,67 @@ export default {
         return
       }
 
-      // Turning off hiding first requires fetching the unfiltered rows.
-      const wasHidingRows =
-        this.$store.getters[
-          `${this.storePrefix}view/${this.view.type}/isHidingRowsNotMatchingSearch`
-        ]
-      if (this.hideRowsNotMatchingSearch || wasHidingRows) {
-        return immediate ? this.serverSearchRefresh() : this.queueServerSearch()
+      // Vuex changes the search mode before the server returns the hidden rows.
+      // Until they arrive a local count would only cover the previous subset.
+      const local =
+        !this.hideRowsNotMatchingSearch &&
+        !this.loadingUnfilteredRows &&
+        !this.$store.getters[this.searchStore + 'isHidingRowsNotMatchingSearch']
+      if (immediate) {
+        return this.refreshSearch(local)
       }
-      return immediate
-        ? this.clientSideSearchRefresh()
-        : this.queueClientSearch()
-    },
-    updateSearch(refreshMatchesOnClient) {
-      return this.$store.dispatch(
-        `${this.storePrefix}view/${this.view.type}/updateSearch`,
-        {
-          activeSearchTerm: this.activeSearchTerm,
-          hideRowsNotMatchingSearch: this.hideRowsNotMatchingSearch,
-          refreshMatchesOnClient,
-          fields: this.fields,
-        }
+      this.pendingSearch = setTimeout(
+        () => this.refreshSearch(local),
+        local ? HIGHLIGHT_DELAY : SEARCH_DELAY
       )
     },
-    async serverSearchRefresh() {
-      const request = this.searchRequest
-      await this.updateSearch(false)
-      if (request === this.searchRequest) {
+    async refreshSearch(refreshMatchesOnClient) {
+      const { activeSearchTerm, hideRowsNotMatchingSearch, searchRequest } =
+        this
+      this.loadingUnfilteredRows =
+        !refreshMatchesOnClient && !hideRowsNotMatchingSearch
+      await this.$store.dispatch(this.searchStore + 'updateSearch', {
+        activeSearchTerm,
+        hideRowsNotMatchingSearch,
+        refreshMatchesOnClient,
+        fields: this.fields,
+      })
+      if (searchRequest !== this.searchRequest) {
+        return
+      }
+      if (refreshMatchesOnClient) {
+        // Highlight immediately, but wait for a pause before reading the count.
+        this.pendingSearch = setTimeout(
+          () => this.announceResults(),
+          SEARCH_DELAY
+        )
+      } else {
         this.$emit('refresh', {
-          activeSearchTerm: this.activeSearchTerm,
-          onSuccess: () => this.announceResults(request),
+          activeSearchTerm,
+          onSuccess: () => {
+            if (searchRequest === this.searchRequest) {
+              this.loadingUnfilteredRows = false
+              this.announceResults()
+            }
+          },
         })
       }
     },
-    async clientSideSearchRefresh() {
-      const request = this.searchRequest
-      await this.updateSearch(true)
-      if (request === this.searchRequest) {
-        this.queueAnnouncement(request)
-      }
-    },
-    announceResults(request) {
-      if (request !== this.searchRequest) {
-        return
-      }
-      const prefix = `${this.storePrefix}view/${this.view.type}/`
-      if (!this.hideRowsNotMatchingSearch && this.activeSearchTerm) {
-        // Highlight-only searches cover the loaded buffer, not the whole table.
-        const rows = this.$store.getters[prefix + 'getAllRows']
-        const count = rows.filter(
-          (row) => row._.fieldSearchMatches.length > 0
-        ).length
-        announce(this.$t('viewSearchContext.loadedResults', { count }, count))
-      } else {
-        const count = this.$store.getters[prefix + 'getCount']
-        announce(this.$t('viewSearchContext.results', { count }, count))
-      }
+    announceResults() {
+      const { getters } = this.$store
+      const highlight = !this.hideRowsNotMatchingSearch && this.activeSearchTerm
+      const count = highlight
+        ? getters[this.searchStore + 'getAllRows'].filter(
+            (row) => row._.fieldSearchMatches.length > 0
+          ).length
+        : getters[this.searchStore + 'getCount']
+      const key = highlight
+        ? 'viewSearchContext.loadedResults'
+        : 'viewSearchContext.results'
+      this.retractResult = this.$announcer.announce(
+        this.$t(key, { count }, count),
+        { source: this.$el }
+      )
     },
   },
 }

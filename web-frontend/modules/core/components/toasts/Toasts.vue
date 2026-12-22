@@ -55,7 +55,6 @@
 <script>
 import { mapGetters, mapState } from 'vuex'
 
-import { activeDialog } from '@baserow/modules/core/utils/announcement'
 import Toast from '@baserow/modules/core/components/toasts/Toast'
 import ConnectingToast from '@baserow/modules/core/components/toasts/ConnectingToast'
 import FailedConnectingToast from '@baserow/modules/core/components/toasts/FailedConnectingToast'
@@ -92,10 +91,10 @@ export default {
     UserSessionExpiredToast,
     UserPasswordChangedToast,
   },
-  setup() {
-    return { activeDialog }
-  },
   computed: {
+    activeDialog() {
+      return this.$announcer.activeDialog.value
+    },
     undoRedoIsNotHidden() {
       return this.undoRedoState !== UNDO_REDO_STATES.HIDDEN
     },

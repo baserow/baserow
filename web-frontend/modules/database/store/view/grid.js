@@ -5124,7 +5124,7 @@ export const actions = {
       isRowOpenedInModal = undefined,
     }
   ) {
-    const { $registry, $client, $i18n, $config } = this
+    const { $registry, $client, $config } = this
     // Closing the row modal clears its store entry, so a late blur-save gets an empty row.
     if (row?.id === undefined) {
       return
@@ -5323,7 +5323,7 @@ export const actions = {
 
         const hiddenRowIds = reportRowSave(batchResponse.data, {
           dispatch,
-          i18n: $i18n,
+          app: this.app,
           tableId: table.id,
         })
         // Covers a row edited outside the buffer, e.g. opened from a link.

@@ -988,7 +988,7 @@ export const actions = {
     { commit, dispatch, getters },
     { view, table, row, field, fields, value, oldValue }
   ) {
-    const { $client, $registry, $i18n } = this
+    const { $client, $registry } = this
     const { newRowValues, oldRowValues, updateRequestValues } =
       prepareNewOldAndUpdateRequestValues(
         row,
@@ -1034,7 +1034,7 @@ export const actions = {
         )
         const hiddenRowIds = reportRowSave(data, {
           dispatch,
-          i18n: $i18n,
+          app: this.app,
           tableId: table.id,
         })
         if (hiddenRowIds.has(row.id)) {

@@ -7,13 +7,14 @@
 
 <script setup>
 import { onBeforeUnmount, onMounted, reactive, ref } from 'vue'
-import { registerLiveRegion } from '@baserow/modules/core/utils/announcement'
+import { useNuxtApp } from '#app'
 
+const { $announcer } = useNuxtApp()
 const root = ref(null)
 const messages = reactive({ status: '', alert: '' })
 let unregister
 onMounted(() => {
-  unregister = registerLiveRegion(messages, root.value.closest('.modal__box'))
+  unregister = $announcer.register(messages, root.value.closest('.modal__box'))
 })
 onBeforeUnmount(() => unregister?.())
 </script>

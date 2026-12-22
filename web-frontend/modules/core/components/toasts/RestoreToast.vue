@@ -24,7 +24,6 @@
 </template>
 
 <script>
-import { announce } from '@baserow/modules/core/utils/announcement'
 import autoCloseToast from '@baserow/modules/core/mixins/autoCloseToast'
 import Button from '@baserow/modules/core/components/Button'
 import TrashService from '@baserow/modules/core/services/trash'
@@ -53,7 +52,9 @@ export default {
     },
   },
   mounted() {
-    announce(this.$t('restoreToast.deleted', { type: this.itemType }))
+    this.$announcer.announce(
+      this.$t('restoreToast.deleted', { type: this.itemType })
+    )
     if (this.toast.returnFocus && document.activeElement === document.body) {
       this.$el.focus()
     }
@@ -74,7 +75,9 @@ export default {
       this.loading = true
       try {
         await TrashService(this.$client).restore(this.toast.data)
-        announce(this.$t('restoreToast.restored', { type: this.itemType }))
+        this.$announcer.announce(
+          this.$t('restoreToast.restored', { type: this.itemType })
+        )
       } catch (error) {
         notifyIf(error, 'trash')
       } finally {
