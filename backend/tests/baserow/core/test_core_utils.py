@@ -27,7 +27,6 @@ from baserow.core.utils import (
     get_all_ips,
     get_baserow_saas_base_url,
     get_embedded_share_url,
-    get_value_at_path,
     grouper,
     is_hostname_safe,
     is_storable_string,
@@ -45,7 +44,6 @@ from baserow.core.utils import (
     stream_size,
     to_camel_case,
     to_pascal_case,
-    to_path,
     to_snake_case,
     truncate_middle,
     unique_dicts_in_list,
@@ -591,108 +589,6 @@ def test_find_intermediate_with_equal_order():
         find_intermediate_order(
             Decimal("1.0100000000000000000"), Decimal("1.02000000000000000000"), 10
         )
-
-
-@pytest.mark.parametrize(
-    "path, expected_result",
-    [
-        ("a[0].b.c", ["a", "0", "b", "c"]),
-        ("a[0].b..c", ["a", "0", "b", "", "c"]),
-        ("a[1 2].b.c", ["a", "1 2", "b", "c"]),
-        ("a[0].b[abc].c", ["a", "0", "b", "abc", "c"]),
-        ("a[0].b['abc'].c", ["a", "0", "b", "'abc'", "c"]),
-        ('a["abc"].b', ["a", '"abc"', "b"]),
-        ("a[one.two].b", ["a", "one.two", "b"]),
-        ("a['one.two'].b", ["a", "'one", "two'", "b"]),
-        ("a[][].b.", ["a", "", "", "b", ""]),
-        ("a['abc", ["a", "'abc"]),
-        (r"a['x\2]", ["a", r"'x\2"]),
-        ("person.name.first", ["person", "name", "first"]),
-        (".person.name.first", ["", "person", "name", "first"]),
-        ("person name.first", ["person name", "first"]),
-        ("person  . name  .  first", ["person", "name", "first"]),
-        ("person.friends[0].name.last", ["person", "friends", "0", "name", "last"]),
-    ],
-)
-def test_to_path(path, expected_result):
-    if isinstance(expected_result, type):
-        with expected_result:
-            to_path(path)
-    else:
-        result = to_path(path)
-        assert result == expected_result
-
-
-@pytest.fixture(name="obj")
-def obj():
-    """A sample nested structure to test the `get_value_at_path` utility function."""
-
-    return {
-        "a": {"b": {"c": 123}},
-        "list": [
-            {"d": 456},
-            {"d": 789, "e": 111},
-        ],
-        "nested": [
-            {"nested": [{"a": 1}, {"a": 2}]},
-            {"nested": [{"a": 3}]},
-        ],
-        "b": ["1", "2", "3"],
-        "empty_list": [],
-    }
-
-
-@pytest.mark.parametrize(
-    "path, expected_result",
-    [
-        ("a.b.c", 123),
-        ("list.1.d", 789),
-        ("list[1]d", 789),
-        ("a.b.x", None),
-        ("list.5.d", None),
-        (
-            "",
-            {
-                "a": {"b": {"c": 123}},
-                "list": [
-                    {"d": 456},
-                    {"d": 789, "e": 111},
-                ],
-                "nested": [
-                    {"nested": [{"a": 1}, {"a": 2}]},
-                    {"nested": [{"a": 3}]},
-                ],
-                "b": ["1", "2", "3"],
-                "empty_list": [],
-            },
-        ),
-        ("a.b", {"c": 123}),
-        ("a[b]", {"c": 123}),
-        ("list", [{"d": 456}, {"d": 789, "e": 111}]),
-        ("list.*", [{"d": 456}, {"d": 789, "e": 111}]),
-        ("list.*.c", None),
-        ("list.*.d", [456, 789]),
-        ("list.*.e", [111]),
-        ("nested.*.nested.*.a", [[1, 2], [3]]),
-        ("nested[*].nested[*].a", [[1, 2], [3]]),
-        ("nested.*.nested.0.a", [1, 3]),
-        ("nested.*.nested.1.a", [2]),
-        ["b", ["1", "2", "3"]],
-        ["b.*", ["1", "2", "3"]],
-        ["b.0", "1"],
-        ["empty_list", []],
-        ["empty_list.*", []],
-        ["empty_list.*.0", None],
-    ],
-)
-def test_get_value_at_path(obj, path, expected_result):
-    result = get_value_at_path(obj, path)
-    assert result == expected_result
-
-
-def test_get_value_at_path_default():
-    obj = {}
-    assert get_value_at_path(obj, "does.not.exist", "test") == "test"
 
 
 @pytest.mark.parametrize(

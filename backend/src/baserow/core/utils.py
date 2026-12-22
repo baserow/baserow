@@ -49,18 +49,6 @@ from .exceptions import CannotCalculateIntermediateOrder
 if TYPE_CHECKING:
     from django.http import HttpRequest
 
-RE_ESCAPE_CHAR = re.compile(r"\\(\\)?")
-RE_PROP_NAME = re.compile(
-    # Match anything that isn't a dot or bracket.
-    r"[^.[\]]+"
-    # Quoted keys are ordinary tokens, including their quotes. Only unquoted
-    # expressions group dots inside brackets. Keep the repeated part bounded
-    # by the next opening bracket to avoid rescanning the rest of the path.
-    r"""|\[([^"'][^[]*)\]"""
-    # Match the empty key between consecutive dots or empty brackets.
-    r"|(?=(?:\.|\[\])(?:\.|\[\]|$))"
-)
-
 
 def flatten(nested_list: List[Any]):
     """
@@ -355,43 +343,33 @@ def dict_to_object(values, name="Struct"):
     return namedtuple(name, values.keys())(*values.values())
 
 
-# This function has been adapted from js lodash stringToPath function.
-# See https://github.com/lodash/lodash/blob/master/.internal/stringToPath.js
-# for more information.
-# The idea is to be as close as possible to the frontend version.
-def to_path(path):
+# Keep the repeated part of a bracketed key bounded by the next opening bracket.
+_PATH_PART = re.compile(
+    r"""
+      [^.\[\]]+                        # Plain key, including any quotes
+    | \[(?P<bracketed>[^"'][^\[]*)\]   # Unquoted key, possibly containing dots
+    | (?=(?:\.|\[\])(?:\.|\[\]|$))     # Empty key between separators or at the end
+    """,
+    re.VERBOSE,
+)
+
+
+def to_path(path: str) -> list[str]:
+    """Split a Lodash-style path into trimmed keys, preserving literal quotes.
+
+    >>> to_path("a[0].b.c")
+    ['a', '0', 'b', 'c']
+    >>> to_path("a[one.two]['key']")
+    ['a', 'one.two', "'key'"]
     """
-    Generate an array of path parts from a string path.
-
-    The function splits the input path string into individual parts,
-    including attribute names and indexed access. It returns an array
-    containing the path parts in the order they appear in the input path.
-
-    Args:
-        path (str): The string path to be split into parts.
-
-    Returns:
-        list: A list of path parts.
-
-    Example:
-        >>> path = 'a[0].b.c'
-        >>> result = to_path(path)
-        >>> print(result)
-        ['a', '0', 'b', 'c']
-    """
-
     if not path:
         return []
 
-    result = []
-
-    if path[0] == ".":
-        result.append("")
-
-    for match in RE_PROP_NAME.finditer(path):
-        result.append((match.group(1) or match.group(0)).strip())
-
-    return result
+    parts = [""] if path.startswith(".") else []
+    for match in _PATH_PART.finditer(path):
+        key = match["bracketed"] or match[0]
+        parts.append(key.strip())
+    return parts
 
 
 def get_value_at_path(obj: Any, path: Union[str | List[str]], default=None) -> Any:
