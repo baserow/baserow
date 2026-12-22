@@ -81,13 +81,7 @@ exports[`Public View Page Tests > Can see a publicly shared grid view 1`] = `
               <span
                 class="header__filter-name header__filter-name--forced"
               >
-                <span
-                  class=""
-                  contenteditable="false"
-                  placeholder=""
-                >
-                  my public grid view name
-                </span>
+                my public grid view name
               </span>
               <!--v-if-->
               

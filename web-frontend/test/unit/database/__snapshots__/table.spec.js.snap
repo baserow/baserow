@@ -7,7 +7,7 @@ exports[`Table Component Tests > Adding a row to a table increases the row count
       <!--v-if-->
       <ul class="header__filter">
         <!--v-if-->
-        <li class="header__filter-item header__filter-item--grids"><button type="button" class="header__filter-link active" data-highlight="views"><i class="header__filter-icon header-filter-icon--view color-primary iconoir-menu"></i><span class="header__filter-name header__filter-name--forced"><span contenteditable="false" placeholder="" class="">mock_view_1</span></span><i class="header__sub-icon iconoir-nav-arrow-down"></i></button>
+        <li class="header__filter-item header__filter-item--grids"><button type="button" class="header__filter-link active" data-highlight="views"><i class="header__filter-icon header-filter-icon--view color-primary iconoir-menu"></i><span class="header__filter-name header__filter-name--forced">mock_view_1</span><i class="header__sub-icon iconoir-nav-arrow-down"></i></button>
           <teleport-stub to="body">
             <div class="select context visibility-hidden" header-overflow="false">
               <!--v-if-->
@@ -359,7 +359,7 @@ exports[`Table Component Tests > Adding a row to a table increases the row count
       <!--v-if-->
       <ul class="header__filter">
         <!--v-if-->
-        <li class="header__filter-item header__filter-item--grids"><button type="button" class="header__filter-link active" data-highlight="views"><i class="header__filter-icon header-filter-icon--view color-primary iconoir-menu"></i><span class="header__filter-name header__filter-name--forced"><span contenteditable="false" placeholder="" class="">mock_view_1</span></span><i class="header__sub-icon iconoir-nav-arrow-down"></i></button>
+        <li class="header__filter-item header__filter-item--grids"><button type="button" class="header__filter-link active" data-highlight="views"><i class="header__filter-icon header-filter-icon--view color-primary iconoir-menu"></i><span class="header__filter-name header__filter-name--forced">mock_view_1</span><i class="header__sub-icon iconoir-nav-arrow-down"></i></button>
           <teleport-stub to="body">
             <div class="select context visibility-hidden" header-overflow="false">
               <!--v-if-->

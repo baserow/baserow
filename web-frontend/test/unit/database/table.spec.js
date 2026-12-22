@@ -2,6 +2,7 @@ import { TestApp, UIHelpers } from '@baserow/test/helpers/testApp'
 import flushPromises from 'flush-promises'
 
 import Table from '@baserow/modules/database/pages/table'
+import TableComponent from '@baserow/modules/database/components/table/Table'
 import { RefreshCancelledError } from '@baserow/modules/core/errors'
 import { registerRealtimeEvents } from '@baserow/modules/database/realtime'
 import { test, vi } from 'vitest'
@@ -126,6 +127,46 @@ describe('Table Component Tests', () => {
 
     expect(tableComponent.html()).not.toContain(
       'gridViewRow.rowNotMatchingSearch'
+    )
+  })
+
+  test('the view button yields to the editor without opening the view list on click', async () => {
+    const { tableComponent: wrapper } = await givenAMountedTable()
+    const button = 'button[data-highlight="views"]'
+    expect(wrapper.get(button).attributes('type')).toBe('button')
+
+    wrapper.getComponent({ name: 'ViewContext' }).vm.$emit('enable-rename')
+    await flushPromises()
+    const editor = wrapper.get(
+      '[data-highlight="views"] [contenteditable="true"]'
+    )
+    expect(editor.element.closest('button')).toBeNull()
+    expect(document.activeElement).toBe(editor.element)
+    await editor.trigger('click')
+    const views = wrapper.getComponent({ name: 'ViewsContext' })
+    expect(views.vm.getRootContext().open).toBe(false)
+
+    await editor.trigger('keydown', { key: 'Enter' })
+    await flushPromises()
+    expect(document.activeElement).toBe(wrapper.get(button).element)
+    await wrapper.get(button).trigger('click')
+    expect(views.vm.getRootContext().open).toBe(true)
+  })
+
+  test('removing the view while renaming leaves a working view selector', async () => {
+    const { tableComponent: page } = await givenAMountedTable()
+    const props = page.getComponent(TableComponent).props()
+    page.unmount()
+    const table = await testApp.mount(TableComponent, { props })
+    table.getComponent({ name: 'ViewContext' }).vm.$emit('enable-rename')
+    await flushPromises()
+    expect(table.find('[contenteditable="true"]').exists()).toBe(true)
+
+    await table.setProps({ view: undefined })
+    expect(table.find('[contenteditable="true"]').exists()).toBe(false)
+    await table.setProps({ view: props.view })
+    expect(table.get('button[data-highlight="views"]').text()).toBe(
+      props.view.name
     )
   })
 
