@@ -17,7 +17,7 @@ from mcp.server.fastmcp import FastMCP
 from opentelemetry.sdk.trace import TracerProvider
 from opentelemetry.sdk.trace.export import SimpleSpanProcessor
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
-from pydantic_ai import Agent, ConversationTypeAdapter
+from pydantic_ai import Agent, ConversationTypeAdapter, ModelRetry
 from pydantic_ai.exceptions import ModelHTTPError, UnexpectedModelBehavior
 from pydantic_ai.messages import (
     FunctionToolCallEvent,
@@ -242,6 +242,43 @@ def test_output_retry_budget_follows_provider_validator(
     assert len(calls) == attempts
 
 
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    "chunk", ["", {0: DeltaThinkingPart(content="Still thinking.")}]
+)
+def test_a_model_that_never_answers_ends_as_an_empty_reply(reply_run, mocker, chunk):
+    async def stream(messages, info):
+        yield chunk
+
+    mocker.patch(
+        "baserow.contrib.agent.chat_run_type.create_reply_model",
+        return_value=(FunctionModel(stream_function=stream), {}),
+    )
+
+    run_reply(reply_run)
+
+    assert reply_state(reply_run.context["reply_id"]) == ("failed", "empty_reply", "")
+
+
+@pytest.mark.django_db
+def test_an_answer_rejected_every_time_is_not_an_empty_reply(reply_run, mocker):
+    def reject(ctx, output):
+        raise ModelRetry("Please correct the answer.")
+
+    agent = AgentConversation.objects.get(id=reply_run.chat_id).agent
+    mocker.patch.object(
+        generative_ai_model_type_registry.get(agent.provider_type),
+        "get_output_validator",
+        create=True,
+        return_value=reject,
+    )
+    respond(mocker)
+
+    run_reply(reply_run)
+
+    assert reply_state(reply_run.context["reply_id"])[:2] == ("failed", "failed")
+
+
 def tool_call(tool_name: str, call_id: str, **arguments: object) -> DeltaToolCall:
     return DeltaToolCall(
         name=tool_name, json_args=json.dumps(arguments), tool_call_id=call_id
@@ -291,8 +328,6 @@ def test_failed_input_summary_keeps_the_call_without_logging_payloads(
 def test_provider_output_validator_is_used_without_agent_provider_rules(
     data_fixture, configured_agent, mocker
 ):
-    from pydantic_ai import ModelRetry
-
     user = data_fixture.create_user()
     agent = configured_agent(user=user)
     validated = []

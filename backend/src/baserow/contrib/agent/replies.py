@@ -21,6 +21,8 @@ from pydantic_ai.exceptions import (
     ApprovalRequired,
     ModelEmptyResponseError,
     ModelHTTPError,
+    ToolRetryError,
+    UnexpectedModelBehavior,
 )
 from pydantic_ai.messages import (
     AgentStreamEvent,
@@ -34,6 +36,7 @@ from pydantic_ai.messages import (
     PartDeltaEvent,
     PartEndEvent,
     PartStartEvent,
+    RetryFeedbackPart,
     TextPart,
     TextPartDelta,
     ToolCallPart,
@@ -316,6 +319,23 @@ def create_reply_model(request: AgentReplyRequest) -> tuple[Model, dict]:
         reference_id=str(request.reply_id),
     )
     return UsageReportingModel(model, usage_scope), model_settings
+
+
+def _sent_no_answer(error: BaseException | None) -> bool:
+    """
+    :param error: What ended the reply, if anything was raised.
+    :return: Whether the model sent neither text nor a tool call, in an empty
+        response or in every attempt it was given.
+    """
+
+    if isinstance(error, ModelEmptyResponseError):
+        return True
+    cause = error.__cause__ if isinstance(error, UnexpectedModelBehavior) else None
+    return (
+        isinstance(cause, ToolRetryError)
+        and isinstance(cause.tool_retry, RetryFeedbackPart)
+        and cause.tool_retry.retry.cause == "no_output"
+    )
 
 
 def _step_text(value: object) -> str | None:
@@ -999,9 +1019,7 @@ class AgentResponder:
             other errors, else a plain failure.
         """
 
-        if isinstance(error, ModelEmptyResponseError) or (
-            error is None and self._result is not None
-        ):
+        if _sent_no_answer(error) or (error is None and self._result is not None):
             return AGENT_EMPTY_REPLY
         if error is None:
             return ChatRunErrorCode.FAILED
