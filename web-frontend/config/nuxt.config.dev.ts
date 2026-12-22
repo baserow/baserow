@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url'
 import { defineNuxtConfig } from 'nuxt/config'
 import baseConfig from './nuxt.config.base.ts'
 
@@ -32,6 +33,14 @@ export default defineNuxtConfig({
   },
   nitro: {
     ...baseConfig.nitro,
+    // A container readiness probe should not compile the Vue application.
+    handlers: [
+      ...(baseConfig.nitro?.handlers || []),
+      {
+        route: '/_health',
+        handler: fileURLToPath(new URL('./devHealth.ts', import.meta.url)),
+      },
+    ],
     // Keep locale JSON out of the server entry. Otherwise Rollup generates
     // high resolution source maps for several MB of translations on rebuild.
     inlineDynamicImports: false,
