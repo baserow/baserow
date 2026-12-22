@@ -36,12 +36,7 @@ describe('GridViewGroupByRows component', () => {
     await testApp.afterEach()
   })
 
-  async function mountRows({
-    layout,
-    canAddRow = false,
-    includeRowDetails = true,
-    display,
-  }) {
+  test('continues column group boundaries across row cells only in Columns', async () => {
     const rowsA = [makeRow(1, 'A'), makeRow(2, 'A')]
     const rowsB = [makeRow(3, 'B')]
     store.commit('page/view/grid/APPLY_GROUP_BY_STATE', {
@@ -49,7 +44,7 @@ describe('GridViewGroupByRows component', () => {
       count: 3,
       groupBy: {
         treeNodes: [
-          { path: { field_1: 'A' }, display, depth: 0, row_count: 2 },
+          { path: { field_1: 'A' }, depth: 0, row_count: 2 },
           { path: { field_1: 'B' }, depth: 0, row_count: 1 },
         ],
         pages: {},
@@ -71,9 +66,9 @@ describe('GridViewGroupByRows component', () => {
       },
     })
     store.commit('page/view/grid/SET_WINDOW_HEIGHT', 1000)
-    await store.dispatch('page/view/grid/setGroupByLayout', layout)
+    await store.dispatch('page/view/grid/setGroupByLayout', 'column')
 
-    return testApp.mount(GridViewGroupByRows, {
+    const wrapper = await testApp.mount(GridViewGroupByRows, {
       props: {
         renderedFields: fields,
         visibleFields: fields,
@@ -87,77 +82,16 @@ describe('GridViewGroupByRows component', () => {
           sortings: [],
           row_identifier_type: 'count',
         },
-        includeRowDetails,
-        canAddRow,
+        includeRowDetails: true,
         readOnly: false,
         workspaceId: 1,
         storePrefix: 'page/',
       },
       global: {
-        mocks: { $t: (key, params) => params?.group ?? key },
         stubs: { GridViewRow: true, GridViewGroupByBanner: true },
       },
     })
-  }
 
-  test('the fixed section exposes one add button per group and forwards the right path once', async () => {
-    const wrapper = await mountRows({ layout: 'section', canAddRow: true })
-    const buttons = wrapper.findAll('button.grid-view__add-row')
-    expect(buttons).toHaveLength(2)
-    expect(buttons[1].attributes()).toMatchObject({
-      type: 'button',
-      'aria-label': 'B',
-    })
-    await buttons[1].trigger('click')
-    expect(wrapper.emitted('add-row')).toEqual([
-      [{ groupPath: { field_1: 'B' } }],
-    ])
-    await buttons[0].trigger('contextmenu', { button: 2 })
-    expect(wrapper.emitted('add-rows')).toEqual([
-      [
-        {
-          groupPath: { field_1: 'A' },
-          event: expect.objectContaining({ preventFieldCellUnselect: true }),
-        },
-      ],
-    ])
-  })
-
-  test.each([
-    ['Team name', 'Team name'],
-    [null, 'gridViewGroupByBanner.emptyValue'],
-  ])(
-    'uses the banner display value %s instead of the raw key',
-    async (value, label) => {
-      const wrapper = await mountRows({
-        layout: 'section',
-        canAddRow: true,
-        display: { field_1: value },
-      })
-      const button = wrapper.get(`button[aria-label="${label}"]`)
-      await button.trigger('click')
-      expect(wrapper.emitted('add-row')).toEqual([
-        [{ groupPath: { field_1: 'A' } }],
-      ])
-    }
-  )
-
-  test('the scrolling section extends the click target without a second tab stop', async () => {
-    const wrapper = await mountRows({
-      layout: 'section',
-      canAddRow: true,
-      includeRowDetails: false,
-    })
-    expect(wrapper.find('button.grid-view__add-row').exists()).toBe(false)
-    await wrapper.get('.grid-view__add-row').trigger('click')
-    expect(wrapper.emitted('add-row')).toEqual([
-      [{ groupPath: { field_1: 'A' } }],
-    ])
-  })
-
-  test('continues column group boundaries across row cells only in Columns', async () => {
-    const wrapper = await mountRows({ layout: 'column' })
-    expect(wrapper.find('.grid-view__group-by-rows-add').exists()).toBe(false)
     expect(wrapper.findAll('.grid-view__group-by-rows-row')).toHaveLength(3)
     expect(
       wrapper.findAll('.grid-view__group-by-rows-row--group-end')

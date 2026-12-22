@@ -5,12 +5,9 @@ exports[`GalleryView component with decoration > Default component with first_ce
   class="gallery-view"
 >
   <button
-    aria-label="gridView.addRow"
     class="button-floating button-floating--absolute button-floating--primary button-floating--regular"
-    type="button"
   >
     <i
-      aria-hidden="true"
       class="button-floating__icon iconoir-plus"
     />
   </button>
@@ -111,12 +108,9 @@ exports[`GalleryView component with decoration > Default component with row wrap
   class="gallery-view"
 >
   <button
-    aria-label="gridView.addRow"
     class="button-floating button-floating--absolute button-floating--primary button-floating--regular"
-    type="button"
   >
     <i
-      aria-hidden="true"
       class="button-floating__icon iconoir-plus"
     />
   </button>
@@ -219,12 +213,9 @@ exports[`GalleryView component with decoration > Default component with unavaila
   class="gallery-view"
 >
   <button
-    aria-label="gridView.addRow"
     class="button-floating button-floating--absolute button-floating--primary button-floating--regular"
-    type="button"
   >
     <i
-      aria-hidden="true"
       class="button-floating__icon iconoir-plus"
     />
   </button>

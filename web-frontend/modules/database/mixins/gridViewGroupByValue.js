@@ -1,38 +1,3 @@
-// Reference fields (selects, links, collaborators) supply display values.
-// A null display is an empty group, not a request to render its raw ID.
-export function getGroupRowValue(field, fieldType, path, display) {
-  const key = `field_${field.id}`
-  return display?.[key] !== undefined
-    ? display[key]
-    : fieldType.getRowValueFromGroupValue(field, path[key])
-}
-
-export function getGroupValueText(field, fieldType, value) {
-  if (value === null || value === undefined) {
-    return ''
-  }
-  if (typeof value === 'boolean') {
-    return value ? 'true' : 'false'
-  }
-  if (fieldType?.toHumanReadableString) {
-    try {
-      const text = fieldType.toHumanReadableString(field, value)
-      if (typeof text === 'string') {
-        return text
-      }
-    } catch (_) {
-      // Fall back to the generic object/string rendering below.
-    }
-  }
-  if (typeof value === 'object') {
-    if ('value' in value) {
-      return value.value
-    }
-    return JSON.stringify(value)
-  }
-  return String(value)
-}
-
 // Host components provide the `groupByField`, `groupPath` and `groupDisplay` computeds.
 export default {
   computed: {
@@ -42,16 +7,32 @@ export default {
       }
       return this.$registry.get('field', this.groupByField.type)
     },
-    rowValueForGroup() {
-      if (!this.groupByField || !this.fieldType) {
+    groupValue() {
+      const field = this.groupByField
+      if (!field) {
         return null
       }
-      return getGroupRowValue(
-        this.groupByField,
-        this.fieldType,
-        this.groupPath,
-        this.groupDisplay
-      )
+      return this.groupPath[`field_${field.id}`]
+    },
+    displayValue() {
+      const field = this.groupByField
+      const display = this.groupDisplay
+      if (!field || !display) {
+        return undefined
+      }
+      const key = `field_${field.id}`
+      return key in display ? display[key] : undefined
+    },
+    rowValueForGroup() {
+      const field = this.groupByField
+      if (!field || !this.fieldType) {
+        return null
+      }
+      // Reference fields (selects, links, collaborators) only render from `display`.
+      if (this.displayValue !== undefined) {
+        return this.displayValue
+      }
+      return this.fieldType.getRowValueFromGroupValue(field, this.groupValue)
     },
     isEmptyValue() {
       if (!this.groupByField || !this.fieldType) {
@@ -72,11 +53,33 @@ export default {
       return this.fieldType.getGroupByComponent(this.groupByField)
     },
     fallbackValueText() {
-      return getGroupValueText(
-        this.groupByField,
-        this.fieldType,
-        this.rowValueForGroup
-      )
+      const value = this.rowValueForGroup
+      if (value === null || value === undefined) {
+        return ''
+      }
+      if (typeof value === 'boolean') {
+        return value ? 'true' : 'false'
+      }
+      if (this.fieldType?.toHumanReadableString) {
+        try {
+          const text = this.fieldType.toHumanReadableString(
+            this.groupByField,
+            value
+          )
+          if (typeof text === 'string') {
+            return text
+          }
+        } catch (_) {
+          // Fall back to the generic object/string rendering below.
+        }
+      }
+      if (typeof value === 'object') {
+        if ('value' in value) {
+          return value.value
+        }
+        return JSON.stringify(value)
+      }
+      return String(value)
     },
   },
 }

@@ -823,13 +823,7 @@ export function renderViewport({
   const bottom = viewport.scrollTop + viewport.clientHeight
   const geometry = layoutGeometryOf(layout)
 
-  // A nested add button also needs the display values of ancestors that
-  // have scrolled out of the viewport (e.g. the name of a linked row).
-  const groupDisplays = []
   for (const item of layout.items) {
-    if (item.type === 'header') {
-      groupDisplays[item.depth] = item.display
-    }
     const itemBottom = item.y + item.height
     if (itemBottom <= top) {
       continue
@@ -873,7 +867,6 @@ export function renderViewport({
         type: 'addRow',
         depth: item.depth,
         path: item.path,
-        display: Object.assign({}, ...groupDisplays.slice(0, item.depth + 1)),
         y: item.y,
         height: item.height,
       })

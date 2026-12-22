@@ -291,7 +291,7 @@ test.describe("7.2 Group-by refresh", () => {
   });
 });
 
-test("7.2.2 keyboard toolbar actions and adding one row to a specific group", async ({
+test("7.2.2 keyboard toolbar actions and search with a selected cell", async ({
   page,
 }) => {
   const g = await setupGrid({
@@ -339,24 +339,8 @@ test("7.2.2 keyboard toolbar actions and adding one row to a specific group", as
   await expect(button("Search")).toBeFocused();
   await grid.expectRowCount(2);
 
-  const creates: Request[] = [];
-  const isCreate = (request: Request) =>
-    request.method() === "POST" &&
-    new URL(request.url()).pathname.startsWith(
-      `/api/database/rows/table/${g.table.id}/`
-    );
-  page.on("request", (request) => {
-    if (isCreate(request)) creates.push(request);
-  });
-  const created = page.waitForResponse((response) =>
-    isCreate(response.request())
-  );
-  await button("Add row to Marketing").press("Space");
-  expect((await created).ok()).toBe(true);
   await grid.expectGroupByBanner("Design", 1);
-  await grid.expectGroupByBanner("Marketing", 2);
-  await grid.expectRowCount(3);
-  expect(creates).toHaveLength(1);
+  await grid.expectGroupByBanner("Marketing", 1);
 });
 
 // -----------------------------------------------------------------------------

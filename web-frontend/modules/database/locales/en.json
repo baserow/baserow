@@ -791,8 +791,6 @@
   "gridView": {
     "addField": "Add field",
     "rowIdentifier": "Choose row identifier",
-    "addRow": "Add row",
-    "addRowToGroup": "Add row to {group}",
     "selectRow": "Select row",
     "insertRowAbove": "Insert row above",
     "insertRowBelow": "Insert row below",

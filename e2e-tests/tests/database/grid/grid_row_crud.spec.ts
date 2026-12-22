@@ -182,37 +182,6 @@ test.describe("1.1 Basic add row", () => {
     await addRowAndWaitForCreatedRow(grid, 2);
     await grid.expectPrimarySelected(1);
   });
-
-  test("1.1.4 Enter on the inline add button creates one row with a cell selected", async ({
-    page,
-  }) => {
-    const grid = new GridPage(page, g.user);
-    await grid.selectFieldCell(0, 0);
-    await grid.expectFieldSelected(0, 0);
-    const add = page.locator(".grid-view__add-row").and(
-      page.getByRole("button", { name: "Add row", exact: true })
-    );
-    await expect(add).toHaveCount(1);
-    await add.press("Enter");
-    await grid.expectRowCount(2);
-    await grid.expectRowNotLoading(1);
-    await grid.expectPrimarySelected(1);
-    await grid.expectPrimaryText(0, "Alice");
-    await grid.expectPrimaryEmpty(1);
-  });
-
-  test("1.1.5 clicking the inline button leaves the new cell ready to edit", async ({
-    page,
-  }) => {
-    const grid = new GridPage(page, g.user);
-    await page.locator("button.grid-view__add-row").click();
-    await grid.expectRowCount(2);
-    await grid.expectRowNotLoading(1);
-    await grid.expectPrimarySelected(1);
-    await page.keyboard.press("Enter");
-    await expect(grid.activeEditor()).toBeFocused();
-    await grid.expectRowCount(2);
-  });
 });
 
 // -----------------------------------------------------------------------------

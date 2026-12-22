@@ -100,7 +100,6 @@
             database.workspace.id
           ))
       "
-      :aria-label="$t('gridView.addRow')"
       icon="iconoir-plus"
       position="absolute"
       @click="$refs.rowCreateModal.show()"

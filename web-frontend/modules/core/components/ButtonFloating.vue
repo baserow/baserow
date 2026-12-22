@@ -3,15 +3,9 @@
     class="button-floating"
     :class="classes"
     :disabled="disabled || loading"
-    type="button"
-    @keydown.enter.stop
+    v-bind="$attrs"
   >
-    <i
-      v-if="!loading"
-      aria-hidden="true"
-      class="button-floating__icon"
-      :class="icon"
-    />
+    <i v-if="!loading" class="button-floating__icon" :class="icon" />
   </button>
 </template>
 

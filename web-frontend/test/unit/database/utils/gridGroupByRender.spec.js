@@ -462,43 +462,6 @@ describe('gridGroupByRender', () => {
     expect(headers[1].aggregationRowCount).toBe(1)
   })
 
-  test('a nested add row retains the names of groups above the viewport', () => {
-    const fields = [textField(1), textField(2)]
-    const path = { field_1: 1, field_2: 2 }
-    const layout = buildLayout({
-      nodes: [
-        {
-          path: { field_1: 1 },
-          depth: 0,
-          row_count: 1,
-          display: { field_1: { id: 1, value: 'Design' } },
-        },
-        {
-          path,
-          depth: 1,
-          row_count: 1,
-          display: { field_2: { id: 2, value: 'Ready' } },
-        },
-      ],
-      collapse: { mode: 'expand', paths: [] },
-      fields,
-    })
-    const [item] = renderViewport({
-      layout,
-      sectionRows: new Map(),
-      viewport: {
-        scrollTop: layout.totalHeight - ADD_ROW_HEIGHT,
-        clientHeight: ADD_ROW_HEIGHT,
-      },
-      fields,
-    })
-    expect(item).toMatchObject({
-      type: 'addRow',
-      path,
-      display: { field_1: { value: 'Design' }, field_2: { value: 'Ready' } },
-    })
-  })
-
   test('renderViewport preserves header aggregations', () => {
     const fields = [textField(1)]
     const layout = buildLayout({

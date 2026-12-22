@@ -262,7 +262,6 @@
     </Context>
     <ButtonFloating
       v-if="canCreateRow"
-      :aria-label="$t('gridView.addRow')"
       class="grid-view__add-row-button"
       icon="iconoir-plus"
       position="absolute"

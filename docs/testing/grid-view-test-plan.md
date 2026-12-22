@@ -143,17 +143,6 @@ optimistic) and any-formula (deferred) configurations.
 - Row count returns to its original value.
 - Error toast is visible.
 
-### 1.1.4 Keyboard activation of the inline add button
-
-- Select a cell, focus the inline Add row button and press Enter.
-- Only one button is exposed across the fixed and scrolling sections.
-- One empty row is appended and its primary cell is selected. The original row stays unchanged.
-
-### 1.1.5 Pointer activation of the inline add button
-
-- Click the inline Add row button in the fixed section.
-- Press Enter. The primary cell editor opens and the row count stays unchanged.
-
 ### 1.2.1a Add row that does not match an active simple-field filter and keep it selected
 
 These simple-field filter cases run in both flat and expanded Sections group-by
@@ -876,12 +865,10 @@ flat/group-by runs, the same way filters and sorts do.
 - New nested group banners and their counters are visible after the refresh.
 - Total row count is unchanged.
 
-### 7.2.2 Keyboard toolbar actions and grouped row creation
+### 7.2.2 Keyboard toolbar actions and search with a selected cell
 
 - Enter and Space open and close Filter and Sort, with Tab moving between them.
 - Select a cell. Tab from Height to Search, then press Space. Search focuses the input without opening the selected row. Clearing restores the rows and focuses Search.
-- Space on the second group's add button creates one row in that group. The first
-  group's count stays the same.
 
 ### 7.3.1 Sections group headers show per-column aggregation summaries
 

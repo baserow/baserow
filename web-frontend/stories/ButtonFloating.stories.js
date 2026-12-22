@@ -35,7 +35,6 @@ export default {
   },
   args: {
     icon: 'iconoir-plus',
-    'aria-label': 'Add',
     type: 'primary',
     size: 'regular',
     position: 'relative',
@@ -58,7 +57,6 @@ export const Secondary = {
   args: {
     type: 'secondary',
     icon: 'iconoir-edit-pencil',
-    'aria-label': 'Edit',
   },
   render: (args) => ({
     components: { ButtonFloating },
@@ -73,7 +71,6 @@ export const Small = {
   args: {
     size: 'small',
     icon: 'iconoir-search',
-    'aria-label': 'Search',
   },
   render: (args) => ({
     components: { ButtonFloating },
@@ -89,9 +86,9 @@ export const States = {
     components: { ButtonFloating },
     template: `
       <div style="display: flex; gap: 10px;">
-        <ButtonFloating aria-label="Add" icon="iconoir-plus" />
-        <ButtonFloating aria-label="Add" icon="iconoir-plus" loading />
-        <ButtonFloating aria-label="Add" icon="iconoir-plus" disabled />
+        <ButtonFloating icon="iconoir-plus" />
+        <ButtonFloating icon="iconoir-plus" loading />
+        <ButtonFloating icon="iconoir-plus" disabled />
       </div>
     `,
   }),

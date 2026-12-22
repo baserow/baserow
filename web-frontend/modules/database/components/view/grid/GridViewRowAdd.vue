@@ -4,25 +4,28 @@
       class="grid-view__column"
       :style="{ width: width + 'px', height: '33px' }"
     >
-      <GridViewRowAddButton
-        :include-row-details="includeRowDetails"
+      <a
+        class="grid-view__add-row"
         :class="{ hover: addHover }"
         @mouseover="setHover(true)"
         @mouseleave="setHover(false)"
         @click="addRow"
-        @contextmenu.prevent="addRows"
-      />
+        @click.right.prevent="addRows"
+      >
+        <i
+          v-if="includeRowDetails"
+          class="grid-view__add-row-icon iconoir-plus"
+        ></i>
+      </a>
     </div>
   </div>
 </template>
 
 <script>
-import GridViewRowAddButton from '@baserow/modules/database/components/view/grid/GridViewRowAddButton'
 import gridViewHelpers from '@baserow/modules/database/mixins/gridViewHelpers'
 
 export default {
   name: 'GridViewRowAdd',
-  components: { GridViewRowAddButton },
   mixins: [gridViewHelpers],
   props: {
     visibleFields: {

@@ -94,13 +94,11 @@
           @mouseleave="addRowHover = false"
           @click="$emit('add-row')"
         >
-          <button
-            type="button"
+          <a
             class="simple-grid__cell simple-grid__cell--single simple-grid__add-row"
-            :aria-label="$t('gridView.addRow')"
           >
             <i class="iconoir-plus" />
-          </button>
+          </a>
         </div>
         <div v-if="withFooter" class="simple-grid__foot">
           <slot name="footLeft"></slot>

@@ -119,7 +119,6 @@
     <ButtonFloating
       v-if="!loading"
       v-tooltip="$t('inviteModal.linkAdd')"
-      :aria-label="$t('inviteModal.linkAdd')"
       type="secondary"
       position="absolute"
       icon="iconoir-plus"

@@ -1,6 +1,6 @@
 {
     "type": "bug",
-    "message": "Makes view controls, icon buttons and adding rows accessible by keyboard",
+    "message": "Makes view toolbar actions and icon buttons accessible by keyboard",
     "issue_origin": "github",
     "issue_number": 7213,
     "domain": "core",

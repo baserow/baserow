@@ -891,6 +891,10 @@
 }
 
 .grid-view__group-by-rows-add {
+  display: block;
+  box-sizing: border-box;
+  padding: 0;
+  border: 0;
   border-right: 1px solid $palette-neutral-400;
   border-bottom: 1px solid $palette-neutral-400;
   background: $palette-neutral-0;
@@ -1204,10 +1208,6 @@
 }
 
 .grid-view__add-row {
-  @extend %button-focus;
-  @extend %button-reset;
-
-  width: 100%;
   color: $palette-neutral-600;
   background-color: $white;
   padding-left: 8px;
