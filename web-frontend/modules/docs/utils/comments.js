@@ -21,9 +21,6 @@ export const registerCommentRealtimeEvents = (realtime) => {
   realtime.registerEvent('docs_comment_thread_updated', (context, data) => {
     openPages.get(data.page_id)?.upsert(data.thread)
   })
-  realtime.registerEvent('docs_comment_thread_deleted', (context, data) => {
-    openPages.get(data.page_id)?.remove(data.thread_id)
-  })
 }
 
 /**
@@ -37,6 +34,8 @@ export function isEmptyMessage(message) {
   return !message || typeof message !== 'object' || !hasContent(message)
 }
 
+const hasComments = (thread) => thread.comments.length > 0
+
 /**
  * The comment threads of a page: loads them, keeps them up to date with what
  * others do, and highlights the text they're on in the editor.
@@ -47,9 +46,11 @@ export function isEmptyMessage(message) {
  * @param {Function} options.onComment Called by the comment shortcut.
  */
 export function useDocsComments({ page, editor, onComment = () => false }) {
-  const { $client } = useNuxtApp()
+  const { $client, $store: store } = useNuxtApp()
   const service = DocsService($client)
-  const threads = ref([])
+  // Every thread this browser knows, also those without comments left.
+  const allThreads = ref([])
+  const threads = computed(() => allThreads.value.filter(hasComments))
   const loaded = ref(false)
   const loadFailed = ref(false)
   // The thread shown open in the panel and highlighted in the page.
@@ -57,40 +58,31 @@ export function useDocsComments({ page, editor, onComment = () => false }) {
   // The text a new thread is about, while its first comment is written.
   const draft = ref(null)
 
-  // Changes arrive both as responses and as realtime events, in any order,
-  // so a thread deleted here doesn't come back and an older copy of a thread
-  // doesn't replace a newer one.
-  const deletedIds = new Set()
-  // A copy sent before a comment was deleted here can still arrive later,
-  // and it's newer than the thread this browser has.
-  const deletedCommentIds = new Set()
-
+  // Changes arrive both as responses and as realtime events, in any order, so
+  // an older copy of a thread doesn't replace a newer one. A thread whose
+  // comments were all deleted is kept, or an older copy would bring it back.
   function upsert(thread) {
-    if (deletedIds.has(thread.id)) return
-    if (thread.comments.some((c) => deletedCommentIds.has(c.id))) {
-      thread = {
-        ...thread,
-        comments: thread.comments.filter((c) => !deletedCommentIds.has(c.id)),
-      }
-    }
-    const index = threads.value.findIndex((t) => t.id === thread.id)
+    const index = allThreads.value.findIndex((t) => t.id === thread.id)
     if (index === -1) {
-      threads.value = [...threads.value, thread]
+      allThreads.value = [...allThreads.value, thread]
     } else if (
-      new Date(thread.updated_on) >= new Date(threads.value[index].updated_on)
+      new Date(thread.updated_on) >=
+      new Date(allThreads.value[index].updated_on)
     ) {
-      threads.value = threads.value.map((t, i) => (i === index ? thread : t))
+      allThreads.value = allThreads.value.map((t, i) =>
+        i === index ? thread : t
+      )
     }
-  }
-
-  function remove(threadId) {
-    deletedIds.add(threadId)
-    threads.value = threads.value.filter((t) => t.id !== threadId)
-    if (activeId.value === threadId) activeId.value = null
+    if (
+      activeId.value === thread.id &&
+      !threads.value.some((t) => t.id === thread.id)
+    ) {
+      activeId.value = null
+    }
   }
 
   // Only in the browser: a server render never unmounts, so it would stay.
-  onMounted(() => openPages.set(page.id, { upsert, remove }))
+  onMounted(() => openPages.set(page.id, { upsert }))
   onBeforeUnmount(() => openPages.delete(page.id))
 
   // Resolved threads leave the page, like in Notion.
@@ -105,7 +97,7 @@ export function useDocsComments({ page, editor, onComment = () => false }) {
   async function load() {
     try {
       const { data } = await service.getCommentThreads(page.id)
-      threads.value = data
+      allThreads.value = data
       loaded.value = true
     } catch (error) {
       loadFailed.value = true
@@ -169,20 +161,14 @@ export function useDocsComments({ page, editor, onComment = () => false }) {
     }
   }
 
-  async function deleteComment(thread, comment) {
-    try {
-      await service.deleteComment(comment.id)
-    } catch (error) {
-      notifyIf(error, 'docs')
-      return
-    }
-    deletedCommentIds.add(comment.id)
-    const comments = thread.comments.filter((c) => c.id !== comment.id)
-    // The last comment takes the thread with it.
-    if (comments.length === 0) {
-      remove(thread.id)
-    } else {
-      upsert({ ...thread, comments })
+  // The comment goes to the trash, so it can be restored from the toast, the
+  // trash or with undo.
+  async function deleteComment(comment) {
+    if (await run(service.deleteComment(comment.id))) {
+      store.dispatch('toast/restore', {
+        trash_item_type: 'docs_comment',
+        trash_item_id: comment.id,
+      })
     }
   }
 
@@ -256,6 +242,5 @@ export function useDocsComments({ page, editor, onComment = () => false }) {
     isOnPage,
     sortByPosition,
     upsert,
-    remove,
   }
 }

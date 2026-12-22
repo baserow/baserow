@@ -69,7 +69,7 @@
           "
           @select="comments.open(thread.id)"
           @resolve="comments.setResolved(thread, $event)"
-          @delete="comments.deleteComment(thread, $event)"
+          @delete="comments.deleteComment($event)"
         />
         <div
           v-if="!shownThreads.length && !comments.draft.value"

@@ -156,7 +156,8 @@
     "addSort": "Choose a field to sort by"
   },
   "trashType": {
-    "docs_page": "page"
+    "docs_page": "page",
+    "docs_comment": "comment"
   },
   "docsPresence": {
     "unknownUser": "Unknown"

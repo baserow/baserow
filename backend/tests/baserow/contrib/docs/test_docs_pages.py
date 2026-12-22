@@ -764,7 +764,7 @@ def test_role_changes_on_trashed_docs_close_their_pages(data_fixture):
     TrashHandler.trash(user, workspace, docs, docs)
 
     # The role task closes table pages first, then docs pages.
-    with patch("baserow.contrib.docs.tasks.send_messages_to_channel_group") as send:
+    with patch("baserow.ws.unsubscribe.send_messages_to_channel_group") as send:
         for unsubscribe in (
             unsubscribe_subject_from_tables_currently_subscribed_to,
             unsubscribe_subject_from_docs,

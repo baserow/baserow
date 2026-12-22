@@ -5,6 +5,7 @@ import pytest
 from rest_framework.status import HTTP_200_OK, HTTP_401_UNAUTHORIZED
 
 from baserow.contrib.docs.models import DocsCommentThread, DocsPage
+from baserow.core.trash.handler import TrashHandler
 from baserow_enterprise.role.handler import RoleAssignmentHandler
 from baserow_enterprise.role.models import Role
 
@@ -63,6 +64,17 @@ def test_docs_comments_follow_the_workspace_role(
     ]
     expected = HTTP_200_OK if can_comment else HTTP_401_UNAUTHORIZED
     assert [r.status_code for r in responses] == [expected] * 3
+
+    # Someone who may no longer comment can't bring a deleted comment back either.
+    own = thread.comments.create(user=member, message=message("Mine"))
+    TrashHandler.trash(member, workspace, docs, own)
+    response = api_client.patch(
+        reverse("api:trash:restore"),
+        {"trash_item_type": "docs_comment", "trash_item_id": own.id},
+        format="json",
+        **headers,
+    )
+    assert response.status_code == (204 if can_comment else HTTP_401_UNAUTHORIZED)
 
     # Commenting doesn't let anyone change the page itself.
     response = api_client.patch(

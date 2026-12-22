@@ -1,13 +1,12 @@
 from django.contrib.auth.models import AbstractUser
-from django.db.models import Prefetch, QuerySet
+from django.db.models import Exists, OuterRef, Prefetch, QuerySet
 from django.utils import timezone
 
 from pycrdt import Doc, XmlElement, XmlFragment, get_update
 
 from baserow.core.exceptions import IdDoesNotExist
-from baserow.core.handler import CoreHandler
 from baserow.core.prosemirror.utils import (
-    extract_mentioned_user_ids,
+    extract_mentioned_users_in_workspace,
     is_valid_prosemirror_document,
 )
 from baserow.core.storage import get_default_storage
@@ -28,6 +27,9 @@ from .exceptions import (
     InvalidDocsPageUpdate,
 )
 from .models import Docs, DocsComment, DocsCommentThread, DocsPage
+
+# Hides the threads whose comments are all in the trash.
+THREAD_HAS_COMMENTS = Exists(DocsComment.objects.filter(thread=OuterRef("pk")))
 
 # The largest Yjs state a page may hold. Every update rewrites the whole state,
 # so a much larger page would make each keystroke slow to save.
@@ -430,7 +432,7 @@ class DocsHandler:
         :param base_queryset: Optional queryset to select the thread from, for
             example one that locks the row.
         :raises DocsCommentThreadDoesNotExist: If the thread doesn't exist, or
-            its page or docs is trashed.
+            its page, docs or all of its comments are trashed.
         :return: The thread with its page, docs and workspace, without the page
             content.
         """
@@ -441,7 +443,11 @@ class DocsHandler:
             return (
                 base_queryset.select_related("page__docs__workspace")
                 .defer("page__content", "page__text")
-                .get(id=thread_id, **self._comment_thread_filters())
+                .get(
+                    THREAD_HAS_COMMENTS,
+                    id=thread_id,
+                    **self._comment_thread_filters(),
+                )
             )
         except DocsCommentThread.DoesNotExist:
             raise DocsCommentThreadDoesNotExist
@@ -449,7 +455,7 @@ class DocsHandler:
     def get_comment(self, comment_id: int) -> DocsComment:
         """
         :param comment_id: The id of the comment.
-        :raises DocsCommentDoesNotExist: If the comment doesn't exist, or its
+        :raises DocsCommentDoesNotExist: If the comment doesn't exist, or it, its
             page or docs is trashed.
         :return: The comment with its thread, page, docs and workspace, without
             the page content.
@@ -476,33 +482,27 @@ class DocsHandler:
             Prefetch("comments", queryset=DocsComment.objects.select_related("user"))
         )
 
-    def _get_mentioned_users(
-        self, message: dict, workspace, allowed_ids: set[int] = frozenset()
-    ) -> list[AbstractUser]:
+    def _get_mentioned_users(self, message: dict, workspace) -> list[AbstractUser]:
         """
         :param message: The ProseMirror document of a comment.
         :param workspace: The workspace of the docs.
-        :param allowed_ids: Mentioned users who may be outside the workspace,
-            like members who left after an edited comment mentioned them.
         :raises InvalidDocsComment: If the message isn't a valid ProseMirror
-            document, or mentions someone outside the workspace.
-        :return: The mentioned users who are in the workspace.
+            document, or has nothing in it.
+        :return: The mentioned users who are in the workspace. Others stay in the
+            message as a name, like in row comments.
         """
 
-        if not isinstance(message, dict) or not is_valid_prosemirror_document(message):
+        if (
+            not isinstance(message, dict)
+            or message.get("type") != "doc"
+            or not message.get("content")
+            or not is_valid_prosemirror_document(message)
+        ):
             raise InvalidDocsComment
         try:
-            mentioned_ids = {int(i) for i in extract_mentioned_user_ids(message)}
+            return list(extract_mentioned_users_in_workspace(message, workspace))
         except (TypeError, ValueError):
             raise InvalidDocsComment
-        users = list(
-            CoreHandler()
-            .get_workspace_collaborators(workspace, include_identities=True)
-            .filter(id__in=mentioned_ids, profile__to_be_deleted=False)
-        )
-        if mentioned_ids - {user.id for user in users} - set(allowed_ids):
-            raise InvalidDocsComment
-        return users
 
     def create_comment_thread(
         self,
@@ -581,13 +581,12 @@ class DocsHandler:
         previous_ids = set(mentions_manager.values_list("id", flat=True))
         message = _clean_message(message)
         mentions = self._get_mentioned_users(
-            message, comment.thread.page.docs.workspace, allowed_ids=previous_ids
+            message, comment.thread.page.docs.workspace
         )
         comment.message = message
         comment.edited_on = timezone.now()
         comment.save(update_fields=["message", "edited_on", "updated_on"])
-        kept_ids = previous_ids & {int(i) for i in extract_mentioned_user_ids(message)}
-        mentions_manager.set({user.id for user in mentions} | kept_ids)
+        mentions_manager.set(mentions)
         return comment, [user for user in mentions if user.id not in previous_ids]
 
     def resolve_comment_thread(
@@ -606,20 +605,3 @@ class DocsHandler:
             thread.resolved_by = None
         thread.save(update_fields=["resolved_on", "resolved_by", "updated_on"])
         return thread
-
-    def delete_comment(self, comment: DocsComment) -> bool:
-        """
-        Deletes a comment, and its thread when it was the last comment in it.
-
-        :param comment: The comment to delete.
-        :return: Whether the thread was deleted too.
-        """
-
-        # Locks the thread, so a reply can't be added to a thread that is being
-        # deleted because its last comment is.
-        thread = DocsCommentThread.objects.select_for_update().get(id=comment.thread_id)
-        comment.delete()
-        if thread.comments.exists():
-            return False
-        thread.delete()
-        return True

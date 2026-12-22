@@ -79,7 +79,7 @@ test.describe("Docs comments", () => {
     await expect(content.locator(".docs-comment")).toHaveText("10k");
   });
 
-  test("7.5 the author edits and deletes their comment", async ({
+  test("7.5 the author edits, deletes and restores their comment", async ({
     docsPagePage,
   }) => {
     const { page, content } = docsPagePage;
@@ -101,6 +101,10 @@ test.describe("Docs comments", () => {
     // The only comment takes its thread and highlight with it.
     await expect(card).toHaveCount(0);
     await expect(content.locator(".docs-comment")).toHaveCount(0);
+
+    await page.getByRole("button", { name: "Restore deleted comment" }).click();
+    await expect(card).toContainText("Should be 8:30");
+    await expect(content.locator(".docs-comment")).toHaveText("9");
   });
 
   test.describe("with another member", () => {

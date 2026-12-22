@@ -66,6 +66,7 @@ class Migration(migrations.Migration):
             name='DocsComment',
             fields=[
                 ('id', models.AutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
+                ('trashed', models.BooleanField(db_index=True, default=False)),
                 ('created_on', models.DateTimeField(auto_now_add=True)),
                 ('updated_on', baserow.core.fields.SyncedDateTimeField(auto_now=True)),
                 ('message', models.JSONField(help_text='The comment as a ProseMirror document.')),

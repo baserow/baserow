@@ -242,6 +242,7 @@ from baserow.contrib.docs.operations import (
     OrderDocsPagesOperationType,
     ReadDocsCommentsOperationType,
     ReadDocsPagesOperationType,
+    RestoreDocsCommentOperationType,
     RestoreDocsPageOperationType,
     UpdateDocsCommentOperationType,
     UpdateDocsPageOperationType,
@@ -504,6 +505,7 @@ default_roles[COMMENTER_ROLE_UID].extend(
         CreateDocsCommentOperationType,
         UpdateDocsCommentOperationType,
         DeleteDocsCommentOperationType,
+        RestoreDocsCommentOperationType,
     ]
 )
 default_roles[EDITOR_ROLE_UID].extend(

@@ -2,6 +2,7 @@ import base64
 from typing import TYPE_CHECKING
 
 from django.contrib.auth import get_user_model
+from django.contrib.auth.models import AbstractUser
 from django.core.files.storage import Storage
 from django.db import transaction
 from django.db.models import Prefetch
@@ -148,16 +149,12 @@ class DocsApplicationType(ApplicationType):
         return self.enhance_queryset(queryset)
 
     def pre_delete(self, application: Docs):
-        from baserow.contrib.docs.notification_types import (
-            DocsPageMentionNotificationType,
-            delete_comment_notifications,
-        )
+        from baserow.contrib.docs.notification_types import delete_page_notifications
 
         page_ids = list(
             application.pages(manager="objects_and_trash").values_list("id", flat=True)
         )
-        DocsPageMentionNotificationType.delete_page_notifications(page_ids)
-        delete_comment_notifications(page_ids=page_ids)
+        delete_page_notifications(page_ids)
 
     def is_enabled_for_user(self, user) -> bool:
         return feature_flag_is_enabled(FF_DOCS, user=user)
@@ -239,6 +236,9 @@ class DocsApplicationType(ApplicationType):
 
         serialized = []
         for thread in page.comment_threads.all():
+            # Its comments are all in the trash.
+            if not thread.comments.all():
+                continue
             mentions = {}
             serialized_comments = []
             for comment in thread.comments.all():
@@ -392,21 +392,7 @@ class DocsApplicationType(ApplicationType):
             )
             id_mapping["docs_pages"][serialized_page["id"]] = page.id
             pages.append(page)
-        emails = {
-            email
-            for serialized_page in serialized_pages
-            for email in serialized_page.get("mentions", {}).values()
-        }
-        members = (
-            {
-                user.email: user.id
-                for user in CoreHandler()
-                .get_workspace_collaborators(workspace, include_identities=True)
-                .filter(email__in=emails)
-            }
-            if emails
-            else {}
-        )
+        members = self._get_members_by_email(workspace, serialized_pages)
         for page, serialized_page in zip(pages, serialized_pages):
             page.content = self._import_page_content(
                 serialized_page,
@@ -418,16 +404,46 @@ class DocsApplicationType(ApplicationType):
             )
             page.text = get_page_text(page.content)
         DocsPage.objects.bulk_update(pages, ["content", "text"])
-        self._import_comment_threads(workspace, pages, serialized_pages)
+        self._import_comment_threads(members, pages, serialized_pages)
         return docs
 
+    def _get_members_by_email(
+        self, workspace: Workspace, serialized_pages: list[dict]
+    ) -> dict[str, AbstractUser]:
+        """
+        :return: The members of the workspace among the users the pages and their
+            comments refer to, by e-mail.
+        """
+
+        emails = set()
+        for serialized_page in serialized_pages:
+            emails.update(serialized_page.get("mentions", {}).values())
+            for thread in serialized_page.get("comment_threads", []):
+                emails.update(thread.get("mentions", {}).values())
+                emails.update([thread.get("created_by"), thread.get("resolved_by")])
+                emails.update(comment.get("user") for comment in thread["comments"])
+        emails.discard(None)
+        if not emails:
+            return {}
+        return {
+            user.email: user
+            for user in CoreHandler()
+            .get_workspace_collaborators(workspace, include_identities=True)
+            .filter(email__in=emails)
+        }
+
     def _import_comment_threads(
-        self, workspace: Workspace, pages: list[DocsPage], serialized_pages: list
+        self,
+        users: dict[str, AbstractUser],
+        pages: list[DocsPage],
+        serialized_pages: list[dict],
     ):
         """
-        Creates the comment threads of the imported pages with their dates. Users are found by e-mail
-        among the members of the workspace, and become unknown when they aren't
-        in it. Older exports have no comments.
+        Creates the comment threads of the imported pages with their dates. Older
+        exports have no comments.
+
+        :param users: The members of the workspace by e-mail. Anyone else becomes
+            unknown.
         """
 
         serialized_threads = [
@@ -437,20 +453,6 @@ class DocsApplicationType(ApplicationType):
         ]
         if not serialized_threads:
             return
-
-        emails = set()
-        for _, serialized_thread in serialized_threads:
-            emails.update(serialized_thread.get("mentions", {}).values())
-            emails.update(
-                [serialized_thread.get("created_by"), serialized_thread["resolved_by"]]
-            )
-            emails.update(c.get("user") for c in serialized_thread["comments"])
-        users = {
-            user.email: user
-            for user in CoreHandler()
-            .get_workspace_collaborators(workspace, include_identities=True)
-            .filter(email__in=[e for e in emails if e])
-        }
 
         threads = DocsCommentThread.objects.bulk_create(
             [
@@ -512,7 +514,7 @@ class DocsApplicationType(ApplicationType):
     def _import_page_content(
         self,
         serialized_page: dict,
-        members: dict[str, int],
+        members: dict[str, AbstractUser],
         id_mapping: dict,
         import_export_config: ImportExportConfig,
         files_zip: ExportZipFile | None = None,
@@ -550,8 +552,8 @@ class DocsApplicationType(ApplicationType):
             elif element.tag == "mention":
                 # Someone outside the workspace keeps their name, without a link.
                 email = mention_emails.get(str(_mention_user_id(element)))
-                user_id = members.get(email)
-                element.attributes["id"] = None if user_id is None else float(user_id)
+                user = members.get(email)
+                element.attributes["id"] = None if user is None else float(user.id)
             elif element.tag == "pageLink":
                 # Links only point at pages of the same docs, so a page that
                 # wasn't exported, like a trashed one, is gone in the copy.

@@ -88,15 +88,6 @@ class DocsPageMentionNotificationType(EmailNotificationTypeMixin, NotificationTy
             )
 
     @classmethod
-    def delete_page_notifications(cls, page_ids: list[int]):
-        """
-        Removes the mentions of pages that are gone for good, so no notification
-        points at a page that can't be opened anymore.
-        """
-
-        Notification.objects.filter(type=cls.type, data__page_id__in=page_ids).delete()
-
-    @classmethod
     def get_notification_title_for_email(cls, notification, context):
         return _("%(sender)s mentioned you in %(page_title)s in %(docs_name)s.") % {
             "sender": notification.sender.first_name
@@ -221,25 +212,27 @@ DOCS_COMMENT_NOTIFICATION_TYPES = [
 ]
 
 
-def delete_comment_notifications(
-    comment_id: int | None = None,
-    thread_id: int | None = None,
-    page_ids: list[int] | None = None,
-):
+def delete_comment_notifications(comment_id: int):
     """
-    Removes the notifications about comments that are gone, so none points at a
-    comment that can't be found anymore.
-
-    :param comment_id: The id of a deleted comment.
-    :param thread_id: The id of a deleted thread.
-    :param page_ids: The ids of pages deleted for good.
+    Removes the notifications about a deleted comment, so none points at a comment
+    that can't be found anymore.
     """
 
-    queryset = Notification.objects.filter(type__in=DOCS_COMMENT_NOTIFICATION_TYPES)
-    if comment_id is not None:
-        queryset = queryset.filter(data__comment_id=comment_id)
-    elif thread_id is not None:
-        queryset = queryset.filter(data__thread_id=thread_id)
-    else:
-        queryset = queryset.filter(data__page_id__in=page_ids)
-    queryset.delete()
+    Notification.objects.filter(
+        type__in=DOCS_COMMENT_NOTIFICATION_TYPES, data__comment_id=comment_id
+    ).delete()
+
+
+def delete_page_notifications(page_ids: list[int]):
+    """
+    Removes the notifications about pages that are gone for good and their
+    comments, so none points at a page that can't be opened anymore.
+    """
+
+    Notification.objects.filter(
+        type__in=[
+            DocsPageMentionNotificationType.type,
+            *DOCS_COMMENT_NOTIFICATION_TYPES,
+        ],
+        data__page_id__in=page_ids,
+    ).delete()

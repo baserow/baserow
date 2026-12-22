@@ -53,3 +53,9 @@ class DeleteDocsCommentOperationType(DocsOperationType):
     """Deletes one's own comments."""
 
     type = "docs.delete_comment"
+
+
+class RestoreDocsCommentOperationType(DocsOperationType):
+    """Restores one's own comments from the trash."""
+
+    type = "docs.restore_comment"

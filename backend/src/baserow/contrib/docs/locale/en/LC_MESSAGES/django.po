@@ -58,6 +58,57 @@ msgstr ""
 msgid "Pages ordered"
 msgstr ""
 
+#: src/baserow/contrib/docs/actions.py
+#, python-format
+msgid ""
+"on page \"%(page_title)s\" (%(page_id)s) in docs \"%(docs_name)s\" (%(docs_id)s)."
+msgstr ""
+
+#: src/baserow/contrib/docs/actions.py
+msgid "Start comment thread"
+msgstr ""
+
+#: src/baserow/contrib/docs/actions.py
+#, python-format
+msgid "Comment thread (%(thread_id)s) started"
+msgstr ""
+
+#: src/baserow/contrib/docs/actions.py
+msgid "Resolve or reopen comment thread"
+msgstr ""
+
+#: src/baserow/contrib/docs/actions.py
+#, python-format
+msgid "Comment thread (%(thread_id)s) updated, resolved: %(resolved)s"
+msgstr ""
+
+#: src/baserow/contrib/docs/actions.py
+msgid "Reply to comment"
+msgstr ""
+
+#: src/baserow/contrib/docs/actions.py
+#, python-format
+msgid "Comment (%(comment_id)s) added to comment thread (%(thread_id)s)"
+msgstr ""
+
+#: src/baserow/contrib/docs/actions.py
+msgid "Edit comment"
+msgstr ""
+
+#: src/baserow/contrib/docs/actions.py
+#, python-format
+msgid "Comment (%(comment_id)s) edited in comment thread (%(thread_id)s)"
+msgstr ""
+
+#: src/baserow/contrib/docs/actions.py
+msgid "Delete comment"
+msgstr ""
+
+#: src/baserow/contrib/docs/actions.py
+#, python-format
+msgid "Comment (%(comment_id)s) deleted from comment thread (%(thread_id)s)"
+msgstr ""
+
 #: src/baserow/contrib/docs/notification_types.py:101
 #, python-format
 msgid "%(sender)s mentioned you in %(page_title)s in %(docs_name)s."

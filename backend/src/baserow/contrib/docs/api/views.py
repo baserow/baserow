@@ -14,9 +14,14 @@ from baserow.api.errors import ERROR_USER_NOT_IN_GROUP
 from baserow.api.schemas import CLIENT_SESSION_ID_SCHEMA_PARAMETER, get_error_schema
 from baserow.api.trash.errors import ERROR_CANNOT_DELETE_ALREADY_DELETED_ITEM
 from baserow.contrib.docs.actions import (
+    CreateDocsCommentActionType,
+    CreateDocsCommentThreadActionType,
     CreateDocsPageActionType,
+    DeleteDocsCommentActionType,
     DeleteDocsPageActionType,
     OrderDocsPagesActionType,
+    UpdateDocsCommentActionType,
+    UpdateDocsCommentThreadActionType,
     UpdateDocsPageActionType,
 )
 from baserow.contrib.docs.exceptions import (
@@ -231,6 +236,7 @@ COMMENT_ERROR_RESPONSES = {
             "ERROR_REQUEST_BODY_VALIDATION",
             "ERROR_INVALID_DOCS_COMMENT",
             "ERROR_USER_NOT_DOCS_COMMENT_AUTHOR",
+            "ERROR_CANNOT_DELETE_ALREADY_DELETED_ITEM",
         ]
     ),
     404: get_error_schema(
@@ -264,6 +270,7 @@ class DocsPageCommentThreadsView(APIView):
     @extend_schema(
         tags=["Docs"],
         operation_id="create_docs_page_comment_thread",
+        parameters=[CLIENT_SESSION_ID_SCHEMA_PARAMETER],
         description="Starts a comment thread on a page with its first comment, "
         "and notifies the members it mentions.",
         request=CreateDocsCommentThreadSerializer,
@@ -273,7 +280,7 @@ class DocsPageCommentThreadsView(APIView):
     @map_exceptions(DOCS_ERRORS)
     @validate_body(CreateDocsCommentThreadSerializer, return_validated=True)
     def post(self, request, page_id: int, data: dict):
-        thread = DocsService().create_comment_thread(
+        thread = action_type_registry.get_by_type(CreateDocsCommentThreadActionType).do(
             request.user,
             page_id,
             data["message"],
@@ -289,6 +296,7 @@ class DocsCommentThreadView(APIView):
     @extend_schema(
         tags=["Docs"],
         operation_id="update_docs_comment_thread",
+        parameters=[CLIENT_SESSION_ID_SCHEMA_PARAMETER],
         description="Resolves or reopens a comment thread.",
         request=UpdateDocsCommentThreadSerializer,
         responses={200: DocsCommentThreadSerializer, **COMMENT_ERROR_RESPONSES},
@@ -297,7 +305,7 @@ class DocsCommentThreadView(APIView):
     @map_exceptions(DOCS_ERRORS)
     @validate_body(UpdateDocsCommentThreadSerializer, return_validated=True)
     def patch(self, request, thread_id: int, data: dict):
-        thread = DocsService().resolve_comment_thread(
+        thread = action_type_registry.get_by_type(UpdateDocsCommentThreadActionType).do(
             request.user, thread_id, data["resolved"]
         )
         return Response(DocsCommentThreadSerializer(thread).data)
@@ -309,6 +317,7 @@ class DocsCommentThreadCommentsView(APIView):
     @extend_schema(
         tags=["Docs"],
         operation_id="create_docs_comment",
+        parameters=[CLIENT_SESSION_ID_SCHEMA_PARAMETER],
         description="Replies to a comment thread, and notifies the members it "
         "mentions and the others taking part in the thread.",
         request=DocsCommentMessageSerializer,
@@ -318,7 +327,9 @@ class DocsCommentThreadCommentsView(APIView):
     @map_exceptions(DOCS_ERRORS)
     @validate_body(DocsCommentMessageSerializer, return_validated=True)
     def post(self, request, thread_id: int, data: dict):
-        thread = DocsService().create_comment(request.user, thread_id, data["message"])
+        thread = action_type_registry.get_by_type(CreateDocsCommentActionType).do(
+            request.user, thread_id, data["message"]
+        )
         return Response(DocsCommentThreadSerializer(thread).data)
 
 
@@ -328,6 +339,7 @@ class DocsCommentView(APIView):
     @extend_schema(
         tags=["Docs"],
         operation_id="update_docs_comment",
+        parameters=[CLIENT_SESSION_ID_SCHEMA_PARAMETER],
         description="Changes the message of one's own comment.",
         request=DocsCommentMessageSerializer,
         responses={200: DocsCommentThreadSerializer, **COMMENT_ERROR_RESPONSES},
@@ -336,18 +348,24 @@ class DocsCommentView(APIView):
     @map_exceptions(DOCS_ERRORS)
     @validate_body(DocsCommentMessageSerializer, return_validated=True)
     def patch(self, request, comment_id: int, data: dict):
-        thread = DocsService().update_comment(request.user, comment_id, data["message"])
+        thread = action_type_registry.get_by_type(UpdateDocsCommentActionType).do(
+            request.user, comment_id, data["message"]
+        )
         return Response(DocsCommentThreadSerializer(thread).data)
 
     @extend_schema(
         tags=["Docs"],
         operation_id="delete_docs_comment",
-        description="Deletes one's own comment. Deleting the last comment of a "
-        "thread deletes the thread.",
-        responses={204: None, **COMMENT_ERROR_RESPONSES},
+        parameters=[CLIENT_SESSION_ID_SCHEMA_PARAMETER],
+        description="Moves one's own comment to the trash, and returns its thread "
+        "with the comments left. A thread without comments is hidden until one "
+        "is restored.",
+        responses={200: DocsCommentThreadSerializer, **COMMENT_ERROR_RESPONSES},
     )
     @transaction.atomic
     @map_exceptions(DOCS_ERRORS)
     def delete(self, request, comment_id: int):
-        DocsService().delete_comment(request.user, comment_id)
-        return Response(status=204)
+        thread = action_type_registry.get_by_type(DeleteDocsCommentActionType).do(
+            request.user, comment_id
+        )
+        return Response(DocsCommentThreadSerializer(thread).data)

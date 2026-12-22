@@ -52,7 +52,7 @@ ERROR_DOCS_COMMENT_DOES_NOT_EXIST = (
 ERROR_INVALID_DOCS_COMMENT = (
     "ERROR_INVALID_DOCS_COMMENT",
     HTTP_400_BAD_REQUEST,
-    "The comment is not valid, or mentions a user outside the workspace.",
+    "The comment is not a valid ProseMirror document.",
 )
 ERROR_USER_NOT_DOCS_COMMENT_AUTHOR = (
     "ERROR_USER_NOT_DOCS_COMMENT_AUTHOR",

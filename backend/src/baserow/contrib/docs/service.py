@@ -4,6 +4,7 @@ from django.contrib.auth.models import AbstractUser
 from django.db import transaction
 from django.db.models import DateTimeField, Func
 
+from baserow.core.action.handler import is_replaying_action
 from baserow.core.feature_flags import FF_DOCS, feature_flag_is_enabled
 from baserow.core.handler import CoreHandler
 from baserow.core.models import Workspace
@@ -13,7 +14,7 @@ from baserow.ws.registries import page_registry
 from baserow.ws.tasks import broadcast_to_channel_group
 
 from .exceptions import DocsLastPageCannotBeDeleted, UserNotDocsCommentAuthor
-from .handler import DocsHandler
+from .handler import THREAD_HAS_COMMENTS, DocsHandler
 from .models import Docs, DocsComment, DocsCommentThread, DocsPage
 from .notification_types import (
     DocsCommentMentionNotificationType,
@@ -32,7 +33,7 @@ from .operations import (
     UpdateDocsCommentOperationType,
     UpdateDocsPageOperationType,
 )
-from .trash_types import DocsPageTrashableItemType
+from .trash_types import DocsCommentTrashableItemType, DocsPageTrashableItemType
 
 
 class DocsService:
@@ -163,33 +164,23 @@ class DocsService:
 
     # Comments
 
-    def _broadcast(self, user: AbstractUser, docs_id: int, payload: dict):
-        """
-        Sends a comment change to everyone else who has the docs open, once the
-        change is saved.
-        """
-
-        web_socket_id = getattr(user, "web_socket_id", None)
-        group_name = page_registry.get("docs").get_group_name(docs_id=docs_id)
-        transaction.on_commit(
-            lambda: broadcast_to_channel_group.delay(group_name, payload, web_socket_id)
-        )
-
-    def _thread_changed(
-        self, user: AbstractUser, thread: DocsCommentThread
+    def thread_changed(
+        self, user: AbstractUser | None, thread: DocsCommentThread
     ) -> DocsCommentThread:
         """
         Loads the thread with its comments, as the API returns it, and sends it
-        to everyone else who has the docs open.
+        to everyone else who has the docs open, once the change is saved. A
+        thread without comments left is gone.
 
+        :param user: The user who changed it. Without one, everybody gets it.
         :param thread: The changed thread, with its page.
-
-        :return: The thread with its comments.
+        :return: The thread with its comments and page.
         """
 
         from .api.serializers import DocsCommentThreadSerializer
 
-        docs_id = thread.page.docs_id
+        page = thread.page
+        docs_id = page.docs_id
         # Every change moves `updated_on` on. The update waits for the row lock
         # of any other change to the thread, and takes the time after it, so
         # clients can tell an older copy that arrives late from a newer one.
@@ -197,23 +188,25 @@ class DocsService:
             updated_on=Func(function="CLOCK_TIMESTAMP", output_field=DateTimeField())
         )
         thread = self.handler.get_comment_threads().get(id=thread.id)
-        self._broadcast(
-            user,
-            docs_id,
-            {
-                "type": "docs_comment_thread_updated",
-                "docs_id": docs_id,
-                "page_id": thread.page_id,
-                "thread": DocsCommentThreadSerializer(thread).data,
-            },
+        thread.page = page
+        payload = {
+            "type": "docs_comment_thread_updated",
+            "docs_id": docs_id,
+            "page_id": page.id,
+            "thread": DocsCommentThreadSerializer(thread).data,
+        }
+        web_socket_id = getattr(user, "web_socket_id", None)
+        group_name = page_registry.get("docs").get_group_name(docs_id=docs_id)
+        transaction.on_commit(
+            lambda: broadcast_to_channel_group.delay(group_name, payload, web_socket_id)
         )
         return thread
 
     def _get_comment_thread(
         self, user: AbstractUser, thread_id: int, operation: str
     ) -> DocsCommentThread:
-        # Locked, so a reply can't land in a thread being deleted with its last
-        # comment.
+        # Locked, so a reply can't land in a thread that's being deleted for good
+        # with its last comment.
         thread = self.handler.get_comment_thread(
             thread_id,
             base_queryset=DocsCommentThread.objects.select_for_update(of=("self",)),
@@ -245,7 +238,9 @@ class DocsService:
         """
 
         page = self._get_page(user, page_id, ReadDocsCommentsOperationType.type)
-        return list(self.handler.get_comment_threads().filter(page=page))
+        return list(
+            self.handler.get_comment_threads().filter(THREAD_HAS_COMMENTS, page=page)
+        )
 
     def create_comment_thread(
         self,
@@ -268,16 +263,16 @@ class DocsService:
         DocsCommentMentionNotificationType.notify_users(
             user, comment, {mention.id for mention in mentions}
         )
-        return self._thread_changed(user, thread)
+        return self.thread_changed(user, thread)
 
     def create_comment(
         self, user: AbstractUser, thread_id: int, message: dict
-    ) -> DocsCommentThread:
+    ) -> tuple[DocsCommentThread, DocsComment]:
         """
         Replies to a comment thread. The users the reply mentions get a mention
         notification, and the others taking part in the thread a reply one.
 
-        :return: The thread with all its comments.
+        :return: The thread with all its comments, and the reply.
         """
 
         thread = self._get_comment_thread(
@@ -294,26 +289,28 @@ class DocsService:
         DocsCommentNotificationType.notify_users(
             user, comment, participant_ids - mentioned_ids
         )
-        return self._thread_changed(user, thread)
+        return self.thread_changed(user, thread), comment
 
     def update_comment(
         self, user: AbstractUser, comment_id: int, message: dict
-    ) -> DocsCommentThread:
+    ) -> tuple[DocsCommentThread, DocsComment]:
         """
         Changes the message of one's own comment, and notifies only the users
         the edit newly mentions.
 
-        :return: The thread with all its comments.
+        :return: The thread with all its comments, and the edited one.
         """
 
         comment = self._get_own_comment(
             user, comment_id, UpdateDocsCommentOperationType.type
         )
         comment, new_mentions = self.handler.update_comment(comment, message)
-        DocsCommentMentionNotificationType.notify_users(
-            user, comment, {mention.id for mention in new_mentions}
-        )
-        return self._thread_changed(user, comment.thread)
+        # Undo and redo bring back mentions that were already notified.
+        if not is_replaying_action():
+            DocsCommentMentionNotificationType.notify_users(
+                user, comment, {mention.id for mention in new_mentions}
+            )
+        return self.thread_changed(user, comment.thread), comment
 
     def resolve_comment_thread(
         self, user: AbstractUser, thread_id: int, resolved: bool
@@ -328,35 +325,30 @@ class DocsService:
             user, thread_id, UpdateDocsCommentOperationType.type
         )
         thread = self.handler.resolve_comment_thread(user, thread, resolved)
-        return self._thread_changed(user, thread)
+        return self.thread_changed(user, thread)
 
-    def delete_comment(self, user: AbstractUser, comment_id: int) -> None:
+    def delete_comment(
+        self, user: AbstractUser, comment_id: int
+    ) -> tuple[DocsCommentThread, DocsComment]:
         """
-        Deletes one's own comment with its notifications. Deleting the last
-        comment of a thread deletes the thread.
+        Moves one's own comment to the trash and deletes its notifications.
+
+        :return: The thread with the comments left in it, and the deleted one.
         """
 
         comment = self._get_own_comment(
             user, comment_id, DeleteDocsCommentOperationType.type
         )
-        thread = comment.thread
-        comment_id = comment.id
-        thread_id = thread.id
-        thread_deleted = self.handler.delete_comment(comment)
-        if not thread_deleted:
-            delete_comment_notifications(comment_id=comment_id)
-            self._thread_changed(user, thread)
-            return
+        docs = comment.thread.page.docs
+        TrashHandler.trash(user, docs.workspace, docs, comment)
+        delete_comment_notifications(comment.id)
+        return self.thread_changed(user, comment.thread), comment
 
-        delete_comment_notifications(thread_id=thread_id)
-        docs_id = thread.page.docs_id
-        self._broadcast(
-            user,
-            docs_id,
-            {
-                "type": "docs_comment_thread_deleted",
-                "docs_id": docs_id,
-                "page_id": thread.page_id,
-                "thread_id": thread_id,
-            },
-        )
+    def restore_comment(self, user: AbstractUser, comment_id: int) -> None:
+        """
+        Restores one's own comment from the trash, for undo and redo. The trash
+        checks the restore permission and the author.
+        """
+
+        feature_flag_is_enabled(FF_DOCS, user=user, raise_if_disabled=True)
+        TrashHandler.restore_item(user, DocsCommentTrashableItemType.type, comment_id)

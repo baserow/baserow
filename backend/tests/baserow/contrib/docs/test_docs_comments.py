@@ -7,19 +7,29 @@ from django.urls import reverse
 import pytest
 from rest_framework.status import (
     HTTP_200_OK,
-    HTTP_204_NO_CONTENT,
     HTTP_400_BAD_REQUEST,
     HTTP_403_FORBIDDEN,
     HTTP_404_NOT_FOUND,
 )
 
+from baserow.contrib.docs.actions import (
+    CreateDocsCommentThreadActionType,
+    UpdateDocsCommentActionType,
+    UpdateDocsCommentThreadActionType,
+)
 from baserow.contrib.docs.application_types import DocsApplicationType
 from baserow.contrib.docs.models import DocsComment, DocsCommentThread, DocsPage
+from baserow.core.action.handler import ActionHandler
+from baserow.core.action.scopes import ApplicationActionScopeType
 from baserow.core.handler import CoreHandler
-from baserow.core.models import WorkspaceUser
+from baserow.core.models import TrashEntry, WorkspaceUser
 from baserow.core.notifications.models import Notification, NotificationRecipient
 from baserow.core.notifications.registries import notification_type_registry
 from baserow.core.registries import ImportExportConfig
+from baserow.core.trash.exceptions import (
+    CannotRestoreChildBeforeParent,
+    CannotRestoreItemNotOwnedByUser,
+)
 from baserow.core.trash.handler import TrashHandler
 from baserow.core.user_templates.handler import user_template_copy_config
 
@@ -157,6 +167,8 @@ def test_comment_thread_flow(api_client, data_fixture):
     deeply_nested["type"] = "doc"
     for invalid in [
         {"type": "nope"},
+        {"type": "doc"},
+        {"type": "doc", "content": []},
         {"foo": 1},
         {"type": "doc", "content": [1]},
         {
@@ -227,15 +239,13 @@ def test_comment_thread_flow(api_client, data_fixture):
     assert response.json()["resolved_on"] is None
     assert response.json()["resolved_by"] is None
 
-    assert delete(api_client, member_token, reply_id).status_code == (
-        HTTP_204_NO_CONTENT
-    )
-    assert DocsCommentThread.objects.filter(id=thread["id"]).exists()
-    assert delete(api_client, author_token, first_comment["id"]).status_code == (
-        HTTP_204_NO_CONTENT
-    )
-    # The thread went with its last comment.
-    assert not DocsCommentThread.objects.filter(id=thread["id"]).exists()
+    response = delete(api_client, member_token, reply_id)
+    assert response.status_code == HTTP_200_OK
+    assert [c["id"] for c in response.json()["comments"]] == [first_comment["id"]]
+    response = delete(api_client, author_token, first_comment["id"])
+    assert response.status_code == HTTP_200_OK
+    # The thread is gone with its last comment.
+    assert response.json()["comments"] == []
     assert list_threads(api_client, author_token, page.id).json() == []
     response = reply(api_client, member_token, thread["id"], message("Late"))
     assert response.status_code == HTTP_404_NOT_FOUND
@@ -335,12 +345,13 @@ def test_mentioned_members_are_notified(api_client, data_fixture):
     outsider = data_fixture.create_user()
     page = DocsPage.objects.create(docs=docs, title="Plan", order=1)
 
-    # Someone mentioned outside the workspace makes the comment invalid.
+    # Someone mentioned outside the workspace isn't notified, like in row comments.
     response = create_thread(
         api_client, author_token, page.id, {"message": message("Hi ", outsider)}
     )
-    assert response.status_code == HTTP_400_BAD_REQUEST
-    assert response.json()["error"] == "ERROR_INVALID_DOCS_COMMENT"
+    assert response.status_code == HTTP_200_OK
+    assert not DocsComment.objects.get().mentions.exists()
+    assert not Notification.objects.exists()
 
     from baserow.core.handler import CoreHandler as RealCoreHandler
 
@@ -446,7 +457,7 @@ def test_replies_notify_the_others_in_the_thread(api_client, data_fixture):
     )
 
     # Deleting the reply deletes its notifications, but not the thread's others.
-    assert delete(api_client, replier_token, comment_id).status_code == 204
+    assert delete(api_client, replier_token, comment_id).status_code == 200
     assert not Notification.objects.filter(data__comment_id=comment_id).exists()
     assert Notification.objects.filter(type="docs_comment").exists()
 
@@ -474,7 +485,7 @@ def test_comment_changes_are_broadcast_to_the_docs(
         ) as broadcast:
             with django_capture_on_commit_callbacks(execute=True):
                 response = request()
-        assert response.status_code in (HTTP_200_OK, HTTP_204_NO_CONTENT)
+        assert response.status_code == HTTP_200_OK
         return response, [call.args for call in broadcast.delay.call_args_list]
 
     # The sender's own tab already shows the change.
@@ -505,32 +516,178 @@ def test_comment_changes_are_broadcast_to_the_docs(
         lambda: reply(api_client, token, thread["id"], message("Two")),
         lambda: resolve(api_client, token, thread["id"], True),
         lambda: edit(api_client, token, thread["comments"][0]["id"], message("One")),
+        lambda: delete(api_client, token, thread["comments"][0]["id"]),
     ):
         response, calls = broadcasts(request)
         [(name, payload, _)] = calls
         assert name == group
         assert payload["type"] == "docs_comment_thread_updated"
         assert payload["thread"] == response.json()
-    comments = response.json()["comments"]
+    [left] = response.json()["comments"]
 
-    response, calls = broadcasts(lambda: delete(api_client, token, comments[0]["id"]))
+    # Without comments left the thread is gone.
+    response, calls = broadcasts(lambda: delete(api_client, token, left["id"]))
     [(_, payload, _)] = calls
-    assert payload["type"] == "docs_comment_thread_updated"
-    assert [c["id"] for c in payload["thread"]["comments"]] == [comments[1]["id"]]
+    assert payload["thread"]["comments"] == []
 
-    response, calls = broadcasts(lambda: delete(api_client, token, comments[1]["id"]))
-    assert calls == [
-        (
-            group,
-            {
-                "type": "docs_comment_thread_deleted",
-                "docs_id": docs.id,
-                "page_id": page.id,
-                "thread_id": thread["id"],
-            },
-            None,
+    # Restoring it from the trash brings it back for everyone.
+    with patch("baserow.contrib.docs.service.broadcast_to_channel_group") as broadcast:
+        with django_capture_on_commit_callbacks(execute=True):
+            TrashHandler.restore_item(user, "docs_comment", left["id"])
+    [(name, payload, web_socket_id)] = [c.args for c in broadcast.delay.call_args_list]
+    assert (name, web_socket_id) == (group, None)
+    assert payload["type"] == "docs_comment_thread_updated"
+    assert [c["id"] for c in payload["thread"]["comments"]] == [left["id"]]
+
+
+@pytest.mark.django_db
+@pytest.mark.undo_redo
+def test_comment_changes_can_be_undone_and_redone(api_client, data_fixture):
+    session_id = "session"
+    user, token = data_fixture.create_user_and_token(session_id=session_id)
+    docs = data_fixture.create_docs_application(user=user, name="Handbook")
+    page = DocsPage.objects.create(docs=docs, title="Plan", order=1)
+    headers = {**auth(token), "HTTP_CLIENTSESSIONID": session_id}
+    scope = [ApplicationActionScopeType.value(docs.id)]
+
+    def state():
+        return [
+            (thread["resolved"], [c["message"] for c in thread["comments"]])
+            for thread in list_threads(api_client, token, page.id).json()
+        ]
+
+    def request(method, name, kwargs, body=None):
+        response = getattr(api_client, method)(
+            reverse(f"api:docs:{name}", kwargs=kwargs), body, format="json", **headers
         )
+        assert response.status_code == HTTP_200_OK
+        return response.json()
+
+    states = [state()]
+    thread = request(
+        "post",
+        "page_comment_threads",
+        {"page_id": page.id},
+        {"message": message("One")},
+    )
+    states.append(state())
+    in_thread = {"thread_id": thread["id"]}
+    thread = request(
+        "post", "comment_thread_comments", in_thread, {"message": message("Two")}
+    )
+    states.append(state())
+    first, second = [{"comment_id": c["id"]} for c in thread["comments"]]
+    request("patch", "comment", second, {"message": message("Three")})
+    states.append(state())
+    request("patch", "comment_thread", in_thread, {"resolved": True})
+    states.append(state())
+    request("delete", "comment", first)
+    states.append(state())
+    request("delete", "comment", second)
+    states.append(state())
+    assert states == [
+        [],
+        [(False, [message("One")])],
+        [(False, [message("One"), message("Two")])],
+        [(False, [message("One"), message("Three")])],
+        [(True, [message("One"), message("Three")])],
+        [(True, [message("Three")])],
+        [],
     ]
+
+    for expected in reversed(states[:-1]):
+        ActionHandler.undo(user, scope, session_id)
+        assert state() == expected
+    for expected in states[1:]:
+        ActionHandler.redo(user, scope, session_id)
+        assert state() == expected
+
+
+@pytest.mark.django_db
+@pytest.mark.undo_redo
+def test_undo_leaves_what_others_did_alone(api_client, data_fixture):
+    user, token = data_fixture.create_user_and_token(session_id="session")
+    docs = data_fixture.create_docs_application(user=user)
+    member, member_token = data_fixture.create_user_and_token(workspace=docs.workspace)
+    page = DocsPage.objects.create(docs=docs, order=1)
+    scope = [ApplicationActionScopeType.value(docs.id)]
+    thread = create_thread(
+        api_client, member_token, page.id, {"message": message("Hi")}
+    ).json()
+
+    # Both resolve the thread at the same time, so the second changes nothing.
+    resolve(api_client, member_token, thread["id"], True)
+    UpdateDocsCommentThreadActionType.do(user, thread["id"], True)
+    ActionHandler.undo(user, scope, "session")
+    assert DocsCommentThread.objects.get(id=thread["id"]).resolved_by == member
+
+    # Bringing back an old mention doesn't notify the member again.
+    comment_id = (
+        CreateDocsCommentThreadActionType.do(user, page.id, message("Hi ", member))
+        .comments.get()
+        .id
+    )
+    UpdateDocsCommentActionType.do(user, comment_id, message("Hi"))
+    ActionHandler.undo(user, scope, "session")
+    assert DocsComment.objects.get(id=comment_id).message == message("Hi ", member)
+    assert notified(member, "docs_comment_mention") == [comment_id]
+
+
+@pytest.mark.django_db
+def test_deleted_comments_are_in_the_trash_of_their_author(api_client, data_fixture):
+    author, author_token = data_fixture.create_user_and_token()
+    docs = data_fixture.create_docs_application(user=author)
+    admin, admin_token = data_fixture.create_user_and_token(workspace=docs.workspace)
+    page = DocsPage.objects.create(docs=docs, title="Plan", order=1)
+    DocsPage.objects.create(docs=docs, order=2)
+    thread = create_thread(
+        api_client, author_token, page.id, {"message": message("Mine")}
+    ).json()
+    reply(api_client, author_token, thread["id"], message("Also mine"))
+    comments = list(DocsComment.objects.order_by("id"))
+    for comment in comments:
+        delete(api_client, author_token, comment.id)
+
+    def trashed_comments(user):
+        return list(
+            TrashHandler.get_trash_contents(user, docs.workspace_id, docs.id)
+            .order_by("id")
+            .values_list("trash_item_id", "name")
+        )
+
+    # Named without their text, which others could otherwise read once the
+    # author's account is deleted.
+    assert trashed_comments(author) == [(comment.id, "") for comment in comments]
+    assert trashed_comments(admin) == []
+    with pytest.raises(CannotRestoreItemNotOwnedByUser):
+        TrashHandler.restore_item(admin, "docs_comment", comments[0].id)
+
+    # A copy leaves out what's in the trash.
+    duplicate = CoreHandler().duplicate_application(author, docs).specific
+    assert not DocsCommentThread.objects.filter(page__docs=duplicate).exists()
+
+    # Deleting one for good keeps the thread for the other.
+    TrashHandler.permanently_delete(comments[0])
+    TrashHandler.restore_item(author, "docs_comment", comments[1].id)
+    [restored] = list_threads(api_client, admin_token, page.id).json()
+    assert [c["message"] for c in restored["comments"]] == [message("Also mine")]
+
+    # With its page in the trash too, the page has to be restored first.
+    delete(api_client, author_token, comments[1].id)
+    TrashHandler.trash(author, docs.workspace, docs, page)
+    with pytest.raises(CannotRestoreChildBeforeParent):
+        TrashHandler.restore_item(author, "docs_comment", comments[1].id)
+    TrashHandler.restore_item(author, "docs_page", page.id)
+
+    # Nobody else can restore it once the account of its author is deleted.
+    DocsComment.trash.filter(id=comments[1].id).update(user=None)
+    TrashEntry.objects.update(trash_item_owner=None)
+    with pytest.raises(CannotRestoreItemNotOwnedByUser):
+        TrashHandler.restore_item(admin, "docs_comment", comments[1].id)
+
+    # The thread goes for good with its last comment.
+    TrashHandler.permanently_delete(DocsComment.trash.get(id=comments[1].id))
+    assert not DocsCommentThread.objects.filter(id=thread["id"]).exists()
 
 
 def export_threads(page: DocsPage):

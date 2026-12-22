@@ -85,7 +85,7 @@ yet.
 - 7.4 Mentioning a member in a comment sends them a notification that opens
   the page with the thread shown.
 - 7.5 The author can edit and delete their own comment; deleting the last
-  comment removes the thread.
+  comment removes the thread, and restoring it brings the thread back.
 
 ## 8. Dashboard block
 

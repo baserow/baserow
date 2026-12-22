@@ -3,7 +3,7 @@ from dataclasses import dataclass
 from django.contrib.auth.models import AbstractUser
 from django.utils.translation import gettext_lazy as _
 
-from baserow.contrib.docs.models import Docs, DocsPage
+from baserow.contrib.docs.models import Docs, DocsComment, DocsCommentThread, DocsPage
 from baserow.contrib.docs.service import DocsService
 from baserow.core.action.models import Action
 from baserow.core.action.registries import (
@@ -14,6 +14,9 @@ from baserow.core.action.registries import (
 from baserow.core.action.scopes import ApplicationActionScopeType
 
 DOCS_ACTION_CONTEXT = _('in docs "%(docs_name)s" (%(docs_id)s).')
+DOCS_PAGE_ACTION_CONTEXT = _(
+    'on page "%(page_title)s" (%(page_id)s) in docs "%(docs_name)s" (%(docs_id)s).'
+)
 
 
 class DocsActionType(UndoableActionType):
@@ -176,3 +179,201 @@ class OrderDocsPagesActionType(DocsActionType):
     @classmethod
     def redo(cls, user: AbstractUser, params: Params, action_to_redo: Action):
         DocsService().order_pages(user, params.docs_id, params.pages_order)
+
+
+class DocsCommentActionType(DocsActionType):
+    analytics_params = ["docs_id", "page_id", "thread_id"]
+
+    @dataclass
+    class Params:
+        docs_id: int
+        docs_name: str
+        page_id: int
+        page_title: str
+        thread_id: int
+
+    @classmethod
+    def register_for_thread(
+        cls, user: AbstractUser, thread: DocsCommentThread, **params
+    ):
+        page = thread.page
+        docs = page.docs
+        cls.register(
+            user,
+            docs,
+            cls.Params(docs.id, docs.name, page.id, page.title, thread.id, **params),
+        )
+
+
+class CreateDocsCommentThreadActionType(DocsCommentActionType):
+    type = "create_docs_comment_thread"
+    description = ActionTypeDescription(
+        _("Start comment thread"),
+        _("Comment thread (%(thread_id)s) started"),
+        DOCS_PAGE_ACTION_CONTEXT,
+    )
+
+    @dataclass
+    class Params(DocsCommentActionType.Params):
+        comment_id: int
+
+    @classmethod
+    def do(
+        cls,
+        user: AbstractUser,
+        page_id: int,
+        message: dict,
+        quote: str = "",
+        anchor: str = "",
+    ) -> DocsCommentThread:
+        thread = DocsService().create_comment_thread(
+            user, page_id, message, quote=quote, anchor=anchor
+        )
+        [comment] = thread.comments.all()
+        cls.register_for_thread(user, thread, comment_id=comment.id)
+        return thread
+
+    @classmethod
+    def undo(cls, user: AbstractUser, params: Params, action_to_undo: Action):
+        DocsService().delete_comment(user, params.comment_id)
+
+    @classmethod
+    def redo(cls, user: AbstractUser, params: Params, action_to_redo: Action):
+        DocsService().restore_comment(user, params.comment_id)
+
+
+class UpdateDocsCommentThreadActionType(DocsCommentActionType):
+    type = "update_docs_comment_thread"
+    description = ActionTypeDescription(
+        _("Resolve or reopen comment thread"),
+        _("Comment thread (%(thread_id)s) updated, resolved: %(resolved)s"),
+        DOCS_PAGE_ACTION_CONTEXT,
+    )
+
+    @dataclass
+    class Params(DocsCommentActionType.Params):
+        resolved: bool
+        original_resolved: bool
+
+    @classmethod
+    def do(
+        cls, user: AbstractUser, thread_id: int, resolved: bool
+    ) -> DocsCommentThread:
+        # Read before the change, which checks the permissions. Someone else may
+        # have resolved it already, and undo then keeps it resolved.
+        original_resolved = DocsCommentThread.objects.filter(
+            id=thread_id, resolved_on__isnull=False
+        ).exists()
+        thread = DocsService().resolve_comment_thread(user, thread_id, resolved)
+        cls.register_for_thread(
+            user, thread, resolved=resolved, original_resolved=original_resolved
+        )
+        return thread
+
+    @classmethod
+    def undo(cls, user: AbstractUser, params: Params, action_to_undo: Action):
+        DocsService().resolve_comment_thread(
+            user, params.thread_id, params.original_resolved
+        )
+
+    @classmethod
+    def redo(cls, user: AbstractUser, params: Params, action_to_redo: Action):
+        DocsService().resolve_comment_thread(user, params.thread_id, params.resolved)
+
+
+class CreateDocsCommentActionType(DocsCommentActionType):
+    type = "create_docs_comment"
+    description = ActionTypeDescription(
+        _("Reply to comment"),
+        _("Comment (%(comment_id)s) added to comment thread (%(thread_id)s)"),
+        DOCS_PAGE_ACTION_CONTEXT,
+    )
+
+    @dataclass
+    class Params(DocsCommentActionType.Params):
+        comment_id: int
+
+    @classmethod
+    def do(cls, user: AbstractUser, thread_id: int, message: dict) -> DocsCommentThread:
+        thread, comment = DocsService().create_comment(user, thread_id, message)
+        cls.register_for_thread(user, thread, comment_id=comment.id)
+        return thread
+
+    @classmethod
+    def undo(cls, user: AbstractUser, params: Params, action_to_undo: Action):
+        DocsService().delete_comment(user, params.comment_id)
+
+    @classmethod
+    def redo(cls, user: AbstractUser, params: Params, action_to_redo: Action):
+        DocsService().restore_comment(user, params.comment_id)
+
+
+class UpdateDocsCommentActionType(DocsCommentActionType):
+    type = "update_docs_comment"
+    description = ActionTypeDescription(
+        _("Edit comment"),
+        _("Comment (%(comment_id)s) edited in comment thread (%(thread_id)s)"),
+        DOCS_PAGE_ACTION_CONTEXT,
+    )
+
+    @dataclass
+    class Params(DocsCommentActionType.Params):
+        comment_id: int
+        message: dict
+        original_message: dict
+
+    @classmethod
+    def do(
+        cls, user: AbstractUser, comment_id: int, message: dict
+    ) -> DocsCommentThread:
+        # Read before the edit, which checks the permissions and raises if the
+        # comment doesn't exist.
+        original_message = (
+            DocsComment.objects.filter(id=comment_id)
+            .values_list("message", flat=True)
+            .first()
+        )
+        thread, comment = DocsService().update_comment(user, comment_id, message)
+        cls.register_for_thread(
+            user,
+            thread,
+            comment_id=comment.id,
+            message=comment.message,
+            original_message=original_message,
+        )
+        return thread
+
+    @classmethod
+    def undo(cls, user: AbstractUser, params: Params, action_to_undo: Action):
+        DocsService().update_comment(user, params.comment_id, params.original_message)
+
+    @classmethod
+    def redo(cls, user: AbstractUser, params: Params, action_to_redo: Action):
+        DocsService().update_comment(user, params.comment_id, params.message)
+
+
+class DeleteDocsCommentActionType(DocsCommentActionType):
+    type = "delete_docs_comment"
+    description = ActionTypeDescription(
+        _("Delete comment"),
+        _("Comment (%(comment_id)s) deleted from comment thread (%(thread_id)s)"),
+        DOCS_PAGE_ACTION_CONTEXT,
+    )
+
+    @dataclass
+    class Params(DocsCommentActionType.Params):
+        comment_id: int
+
+    @classmethod
+    def do(cls, user: AbstractUser, comment_id: int) -> DocsCommentThread:
+        thread, comment = DocsService().delete_comment(user, comment_id)
+        cls.register_for_thread(user, thread, comment_id=comment.id)
+        return thread
+
+    @classmethod
+    def undo(cls, user: AbstractUser, params: Params, action_to_undo: Action):
+        DocsService().restore_comment(user, params.comment_id)
+
+    @classmethod
+    def redo(cls, user: AbstractUser, params: Params, action_to_redo: Action):
+        DocsService().delete_comment(user, params.comment_id)

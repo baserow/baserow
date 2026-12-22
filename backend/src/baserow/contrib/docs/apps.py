@@ -22,6 +22,7 @@ class DocsConfig(AppConfig):
             OrderDocsPagesOperationType,
             ReadDocsCommentsOperationType,
             ReadDocsPagesOperationType,
+            RestoreDocsCommentOperationType,
             RestoreDocsPageOperationType,
             UpdateDocsCommentOperationType,
             UpdateDocsPageOperationType,
@@ -41,6 +42,7 @@ class DocsConfig(AppConfig):
         operation_type_registry.register(CreateDocsCommentOperationType())
         operation_type_registry.register(UpdateDocsCommentOperationType())
         operation_type_registry.register(DeleteDocsCommentOperationType())
+        operation_type_registry.register(RestoreDocsCommentOperationType())
         page_registry.register(DocsPageType())
         presence_focus_type_registry.register(DocsPageFocusType())
 
@@ -48,18 +50,32 @@ class DocsConfig(AppConfig):
         from baserow.core.trash.registries import trash_item_type_registry
 
         from .actions import (
+            CreateDocsCommentActionType,
+            CreateDocsCommentThreadActionType,
             CreateDocsPageActionType,
+            DeleteDocsCommentActionType,
             DeleteDocsPageActionType,
             OrderDocsPagesActionType,
+            UpdateDocsCommentActionType,
+            UpdateDocsCommentThreadActionType,
             UpdateDocsPageActionType,
         )
-        from .trash_types import DocsPageTrashableItemType
+        from .trash_types import (
+            DocsCommentTrashableItemType,
+            DocsPageTrashableItemType,
+        )
 
         trash_item_type_registry.register(DocsPageTrashableItemType())
+        trash_item_type_registry.register(DocsCommentTrashableItemType())
         action_type_registry.register(CreateDocsPageActionType())
         action_type_registry.register(UpdateDocsPageActionType())
         action_type_registry.register(DeleteDocsPageActionType())
         action_type_registry.register(OrderDocsPagesActionType())
+        action_type_registry.register(CreateDocsCommentThreadActionType())
+        action_type_registry.register(UpdateDocsCommentThreadActionType())
+        action_type_registry.register(CreateDocsCommentActionType())
+        action_type_registry.register(UpdateDocsCommentActionType())
+        action_type_registry.register(DeleteDocsCommentActionType())
 
         from baserow.core.notifications.registries import notification_type_registry
 

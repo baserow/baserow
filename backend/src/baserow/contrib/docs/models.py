@@ -54,7 +54,8 @@ class DocsCommentThread(CreatedAndUpdatedOnMixin, models.Model):
     """
     A discussion about a part of a page, or about the whole page. The editor
     remembers which text it's about with `anchor`, so the page content doesn't
-    refer to comments.
+    refer to comments. A thread whose comments are all in the trash is hidden, and
+    comes back when one of them is restored.
     """
 
     page = models.ForeignKey(
@@ -80,7 +81,7 @@ class DocsCommentThread(CreatedAndUpdatedOnMixin, models.Model):
         ordering = ("created_on", "id")
 
 
-class DocsComment(CreatedAndUpdatedOnMixin, models.Model):
+class DocsComment(TrashableModelMixin, CreatedAndUpdatedOnMixin, models.Model):
     thread = models.ForeignKey(
         DocsCommentThread, on_delete=models.CASCADE, related_name="comments"
     )

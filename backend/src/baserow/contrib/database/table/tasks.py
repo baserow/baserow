@@ -1,5 +1,3 @@
-from collections import defaultdict
-
 from django.db import transaction
 
 from baserow.config.celery import app
@@ -9,17 +7,10 @@ from baserow.contrib.database.table.operations import (
 )
 from baserow.contrib.database.table.signals import table_usage_updated
 from baserow.contrib.database.ws.pages import TablePageType
-from baserow.core.exceptions import PermissionException
-from baserow.core.models import Workspace
 from baserow.core.object_scopes import WorkspaceObjectScopeType
-from baserow.core.registries import (
-    PermissionManagerType,
-    object_scope_type_registry,
-    subject_type_registry,
-)
+from baserow.core.registries import PermissionManagerType
 from baserow.core.subjects import UserSubjectType
-from baserow.ws.tasks import send_messages_to_channel_group
-from baserow.ws.types import ChannelGroupMessage
+from baserow.ws.unsubscribe import unsubscribe_subject_from_pages
 
 
 def unsubscribe_subject_from_tables_currently_subscribed_to(
@@ -43,58 +34,17 @@ def unsubscribe_subject_from_tables_currently_subscribed_to(
     :param permission_manager: Optional parameter used to check permissions
     """
 
-    from asgiref.sync import async_to_sync
-    from channels.layers import get_channel_layer
-
-    workspace = Workspace.objects.get(pk=workspace_id)
-
-    subject_type = subject_type_registry.get(subject_type_name)
-    scope_type = object_scope_type_registry.get(scope_type_name)
-
-    subject = subject_type_registry.get_subject(
-        subject_type_name, subject_id, include_trash=True
+    unsubscribe_subject_from_pages(
+        subject_id,
+        subject_type_name,
+        scope_id,
+        scope_type_name,
+        workspace_id,
+        get_objects=DatabaseTableObjectScopeType().get_all_context_objects_in_scope,
+        page_type=TablePageType(),
+        operation_type_name=ListenToAllDatabaseTableEventsOperationType.type,
+        permission_manager=permission_manager,
     )
-    model = scope_type.model_class
-    # The scope may have been trashed since the role changed, like docs that
-    # have no tables.
-    scope = getattr(model, "objects_and_trash", model.objects).get(pk=scope_id)
-
-    users = subject_type.get_users_included_in_subject(subject)
-    tables = DatabaseTableObjectScopeType().get_all_context_objects_in_scope(scope)
-
-    channel_group_names_users_dict = defaultdict(set)
-    for user in users:
-        for table in tables:
-            channel_group_name = TablePageType().get_permission_channel_group_name(
-                table.id
-            )
-            if permission_manager is None:
-                channel_group_names_users_dict[channel_group_name].add(user.id)
-            else:
-                try:
-                    permission_manager.check_permissions(
-                        user,
-                        ListenToAllDatabaseTableEventsOperationType.type,
-                        workspace=workspace,
-                        context=table,
-                    )
-                except PermissionException:
-                    channel_group_names_users_dict[channel_group_name].add(user.id)
-
-    channel_layer = get_channel_layer()
-
-    messages = [
-        ChannelGroupMessage(
-            channel_group_name,
-            {
-                "type": "users_removed_from_permission_group",
-                "user_ids_to_remove": list(user_ids),
-                "permission_group_name": channel_group_name,
-            },
-        )
-        for channel_group_name, user_ids in channel_group_names_users_dict.items()
-    ]
-    async_to_sync(send_messages_to_channel_group)(channel_layer, messages)
 
 
 @app.task(bind=True)

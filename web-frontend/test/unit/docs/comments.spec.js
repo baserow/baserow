@@ -2,6 +2,8 @@ import { afterEach, describe, expect, test } from 'vitest'
 import { Editor } from '@tiptap/core'
 import { Collaboration } from '@tiptap/extension-collaboration'
 import { TextSelection } from '@tiptap/pm/state'
+import { mountSuspended } from '@nuxt/test-utils/runtime'
+import { defineComponent, ref } from 'vue'
 import * as Y from 'yjs'
 
 import { createRichTextContentExtensions } from '@baserow/modules/core/editor/richTextExtensions'
@@ -9,6 +11,10 @@ import {
   getSelectionAnchor,
   resolveAnchor,
 } from '@baserow/modules/docs/editor/comments'
+import {
+  registerCommentRealtimeEvents,
+  useDocsComments,
+} from '@baserow/modules/docs/utils/comments'
 
 let editor = null
 
@@ -86,4 +92,51 @@ describe('comment anchors', () => {
     expect(getSelectionAnchor(editor.state)).toBeNull()
     expect(resolveAnchor(editor.state, 'not json')).toBeNull()
   })
+})
+
+test('threads follow the newest change, whatever order changes arrive in', async () => {
+  let receive
+  registerCommentRealtimeEvents({
+    registerEvent: (name, handler) => {
+      receive = (second, ...ids) =>
+        handler(null, {
+          page_id: 1,
+          thread: {
+            id: 5,
+            updated_on: `2026-01-01T10:00:0${second}Z`,
+            comments: ids.map((id) => ({ id })),
+          },
+        })
+    },
+  })
+  let comments
+  const wrapper = await mountSuspended(
+    defineComponent({
+      setup() {
+        comments = useDocsComments({ page: { id: 1 }, editor: ref(null) })
+        return () => null
+      },
+    })
+  )
+  const shown = () =>
+    comments.threads.value.map((t) => t.comments.map((c) => c.id))
+
+  receive(1, 10)
+  comments.activeId.value = 5
+  // Someone replies while the first comment is being deleted.
+  receive(3, 11)
+  receive(2, 10, 11)
+  expect(shown()).toEqual([[11]])
+
+  // The last comment takes the thread with it, and a late copy doesn't bring
+  // it back.
+  receive(5)
+  receive(4, 11)
+  expect(shown()).toEqual([])
+  expect(comments.activeId.value).toBeNull()
+
+  // Restored from the trash.
+  receive(6, 11)
+  expect(shown()).toEqual([[11]])
+  wrapper.unmount()
 })

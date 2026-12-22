@@ -39,10 +39,7 @@ class DocsCommentDoesNotExist(Exception):
 
 
 class InvalidDocsComment(Exception):
-    """
-    Raised when a comment isn't a valid ProseMirror document, or mentions
-    someone outside the workspace.
-    """
+    """Raised when a comment isn't a valid ProseMirror document."""
 
 
 class UserNotDocsCommentAuthor(Exception):
