@@ -53,18 +53,12 @@ RE_ESCAPE_CHAR = re.compile(r"\\(\\)?")
 RE_PROP_NAME = re.compile(
     # Match anything that isn't a dot or bracket.
     r"[^.[\]]+"
-    + "|"
-    # Or match property names within brackets.
-    + r"\[(?:"
-    # Match a non-string expression.
-    + r'([^"\'][^[]*)'
-    + "|"
-    # Or match strings (supports escaping characters)
-    + r'(["\'])((?:(?!\\2)[^\\\\]|\\\\.)*?)\\2'
-    + r")\]"
-    + "|"
-    # Or match "" as the space between consecutive dots or empty brackets.
-    + r"(?=(?:\.|\[\])(?:\.|\[\]|$))"
+    # Quoted keys are ordinary tokens, including their quotes. Only unquoted
+    # expressions group dots inside brackets. Keep the repeated part bounded
+    # by the next opening bracket to avoid rescanning the rest of the path.
+    r"""|\[([^"'][^[]*)\]"""
+    # Match the empty key between consecutive dots or empty brackets.
+    r"|(?=(?:\.|\[\])(?:\.|\[\]|$))"
 )
 
 
@@ -394,15 +388,9 @@ def to_path(path):
     if path[0] == ".":
         result.append("")
 
-    def replace(match):
-        expression, *rest = match.groups()
-        key = match.group(0)
-        if expression:
-            key = expression
+    for match in RE_PROP_NAME.finditer(path):
+        result.append((match.group(1) or match.group(0)).strip())
 
-        result.append(key.strip())
-
-    RE_PROP_NAME.sub(replace, path)
     return result
 
 
