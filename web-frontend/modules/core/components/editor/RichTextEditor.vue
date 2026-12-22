@@ -34,7 +34,10 @@
 
 <script>
 import _ from 'lodash'
-import { setEditorAttributes } from '@baserow/modules/core/editor/setEditorAttributes'
+import {
+  getEditorAttributes,
+  setEditorAttributes,
+} from '@baserow/modules/core/editor/setEditorAttributes'
 import { mapGetters } from 'vuex'
 import { Editor, EditorContent } from '@tiptap/vue-3'
 import { Placeholder } from '@tiptap/extension-placeholder'
@@ -483,7 +486,7 @@ export default {
             }
             return false
           },
-          attributes: this.editorAttributes,
+          attributes: getEditorAttributes(this.editorAttributes),
         },
         extensions,
         onUpdate: () => {

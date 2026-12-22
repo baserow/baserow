@@ -353,6 +353,18 @@ describe('FormulaInputField mode changes', () => {
     return wrapper
   }
 
+  it('keeps the formula textbox role when field metadata is removed', async () => {
+    const wrapper = await mountField()
+    await flushPromises()
+    const editor = wrapper.get('.tiptap')
+    expect(editor.attributes('role')).toBe('textbox')
+    await wrapper.setProps({ 'aria-label': 'Notes' })
+    expect(editor.attributes('aria-label')).toBe('Notes')
+    await wrapper.setProps({ 'aria-label': undefined })
+    expect(editor.attributes('aria-label')).toBeUndefined()
+    expect(editor.attributes('role')).toBe('textbox')
+  })
+
   it('keeps the caller ID and accessible name on a single textbox across modes', async () => {
     const wrapper = await mountField({
       id: 'formula-value',

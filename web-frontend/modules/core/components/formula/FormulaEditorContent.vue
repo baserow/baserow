@@ -20,9 +20,7 @@ const props = defineProps({
 const attrs = useFormControl(props)
 watch(
   [() => props.editor, attrs],
-  ([editor, attributes]) => {
-    setEditorAttributes(editor, { role: 'textbox', ...attributes })
-  },
+  ([editor, attributes]) => setEditorAttributes(editor, attributes),
   { immediate: true }
 )
 </script>

@@ -8,7 +8,6 @@
       ref="input"
       v-model="richCopy"
       :editor-attributes="{
-        role: 'textbox',
         'aria-multiline': 'true',
         ...controlAttrs,
       }"

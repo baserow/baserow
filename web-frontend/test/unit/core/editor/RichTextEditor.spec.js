@@ -28,6 +28,30 @@ describe('RichTextEditor Markdown persistence', () => {
       },
     })
 
+  test('keeps the textbox role when field metadata is added and removed', async () => {
+    const wrapper = await mountEditor('Cell')
+    const editor = wrapper.get('.tiptap')
+    expect(editor.attributes('role')).toBe('textbox')
+
+    const keydown = vi.fn(() => false)
+    const tiptap = wrapper.vm.editor
+    tiptap.setOptions({
+      editorProps: {
+        ...tiptap.options.editorProps,
+        handleDOMEvents: { keydown },
+      },
+    })
+    await wrapper.setProps({ editorAttributes: { 'aria-label': 'Notes' } })
+    expect(editor.attributes('role')).toBe('textbox')
+    expect(editor.attributes('aria-label')).toBe('Notes')
+    await wrapper.setProps({ editorAttributes: {} })
+    expect(editor.attributes('role')).toBe('textbox')
+    expect(editor.attributes('aria-label')).toBeUndefined()
+    expect(editor.text()).toBe('Cell')
+    await editor.trigger('keydown', { key: 'Escape' })
+    expect(keydown).toHaveBeenCalledOnce()
+  })
+
   test('renders and saves empty lines from Markdown', async () => {
     const wrapper = await mountEditor('A\n\n\n\nB')
     const paragraphs = wrapper.findAll('.tiptap p')
