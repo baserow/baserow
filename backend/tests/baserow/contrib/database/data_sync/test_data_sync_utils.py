@@ -20,23 +20,34 @@ from baserow.contrib.database.data_sync.utils import (
     get_data_sync_request_function,
     get_data_sync_session,
 )
-from tests.baserow.core.test_http_client import answer, local_server, trickle
+from tests.baserow.core.test_http_client import answer, local_server, stall, trickle
 
 
 @override_settings(BASEROW_DATA_SYNC_ALLOW_PRIVATE_ADDRESS=True)
-def test_data_sync_session_bounds_each_page_and_recovers_after_timeout(monkeypatch):
+def test_data_sync_session_bounds_each_read_and_recovers_after_timeout(monkeypatch):
     base = "http://example.test/"
-    routes = {base: answer(), base + "slow": trickle(length=30)}
+    routes = {
+        base: answer(),
+        base + "slow": trickle(length=10),
+        base + "stalled": stall(seconds=3),
+    }
     with local_server(routes) as (proxy, seen), get_data_sync_session() as session:
         monkeypatch.setenv("http_proxy", proxy)
         monkeypatch.setenv("no_proxy", "")
         assert session.get(base, timeout=1).json() == {}
+        # Takes a second in total, but never half a second without a byte.
+        assert session.get(base + "slow", timeout=0.5).content == b"x" * 10
         start = time.monotonic()
         with pytest.raises(requests.Timeout):
-            session.get(base + "slow", timeout=0.5)
+            session.get(base + "stalled", timeout=0.5)
         assert time.monotonic() - start < 2
         assert session.get(base, timeout=1).json() == {}
-        assert seen == [("GET", base), ("GET", base + "slow"), ("GET", base)]
+        assert [path for _, path in seen] == [
+            base,
+            base + "slow",
+            base + "stalled",
+            base,
+        ]
 
 
 @override_settings(BASEROW_DATA_SYNC_ALLOW_PRIVATE_ADDRESS=True)

@@ -12,6 +12,8 @@ import time
 from collections.abc import Iterator
 from typing import Optional
 
+from django.conf import settings
+
 import requests
 from loguru import logger
 from requests import exceptions as request_exceptions
@@ -401,8 +403,16 @@ class _DeadlineMixin:
     def request_page(
         self, method, url, *, timeout: float, **kwargs
     ) -> requests.Response:
-        """Buffer one page and release pooled sockets before the next deadline."""
-        deadline = time.monotonic() + timeout
+        """
+        Buffer one page and release its pooled sockets.
+
+        :param timeout: The longest a single connect or read may wait. The whole
+            request is bounded by the job and task limits, so a large page that
+            keeps arriving isn't cut off.
+        """
+
+        self.operation_timeout = timeout
+        deadline = time.monotonic() + settings.BASEROW_JOB_SOFT_TIME_LIMIT
         with self._stream_request(method, url, deadline, **kwargs) as response:
             # Load the body before closing the session and disarming the watchdog.
             _ = response.content

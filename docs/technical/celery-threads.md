@@ -126,8 +126,8 @@ Keep the feature's address, proxy and credential policies when choosing a helper
 
 | Caller | Helper and limits |
 | --- | --- |
-| GitHub and HubSpot | `request_provider_page` buffers a page from a fixed provider URL with a total timeout. |
-| GitLab, iCal and Jira | `get_data_sync_request_function()` or `get_data_sync_session()` validates direct connections on each redirect. An allowed proxy must enforce its own address restrictions. Use one session per caller. |
+| GitHub and HubSpot | `request_provider_page` buffers a page from a fixed provider URL. `timeout` caps each connect or read, and the remaining task time caps the request. |
+| GitLab, iCal and Jira | `get_data_sync_request_function()` or `get_data_sync_session()` validates direct connections on each redirect. An allowed proxy must enforce its own address restrictions. The same limits as above apply. Use one session per caller. |
 | Other SDKs | Pass `task_timeout(10)` if the client accepts seconds. Check whether it applies per read or to the whole call. Test internal retries against a slow server. |
 
 ### A partial download can look complete
