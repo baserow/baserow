@@ -161,8 +161,9 @@ The outer context discards partial data on failure. Count decoded bytes
 because compressed responses can exceed their advertised size. Use the
 feature's validator. Passing `None` allows private addresses.
 
-Airtable uses this pattern for attachments. It caps each request at 180
-seconds or the remaining task time. The initial share page and JSON parser
+Airtable uses this pattern for attachments. It caps each read at 180
+seconds and each request at the remaining task time, so a large file that
+keeps arriving is not cut off. The initial share page and JSON parser
 fallback can still consume memory proportional to the response.
 
 ### A CPU-heavy loop can delay every other task

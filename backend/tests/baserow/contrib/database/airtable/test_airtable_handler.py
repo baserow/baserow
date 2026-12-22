@@ -2,6 +2,7 @@ import gzip
 import json
 import os
 from collections import defaultdict
+from dataclasses import replace
 from io import BytesIO
 from pathlib import Path
 from unittest.mock import patch
@@ -50,7 +51,7 @@ from baserow.core.jobs.exceptions import JobDoesNotExist, MaxJobCountExceeded
 from baserow.core.jobs.handler import JobHandler
 from baserow.core.user_files.models import UserFile
 from baserow.core.utils import Progress
-from tests.baserow.core.test_http_client import local_server, trickle
+from tests.baserow.core.test_http_client import local_server, stall, trickle
 
 STUB_AIRTABLE_FETCH_DOWNLOAD_FILE = DownloadFile(
     url="https://example.com/file.pdf",
@@ -1853,7 +1854,7 @@ def test_download_airtable_file_partial_content_range():
 
 
 @responses.activate
-def test_download_airtable_file_exceeds_size_limit():
+def test_download_airtable_file_exceeds_size_limit(settings):
     file_content = b"x" * 100
     responses.add(
         responses.GET,
@@ -1863,20 +1864,19 @@ def test_download_airtable_file_exceeds_size_limit():
         headers={"Content-Length": str(len(file_content))},
     )
 
-    with patch("baserow.contrib.database.airtable.handler.settings") as mock_settings:
-        mock_settings.BASEROW_FILE_UPLOAD_SIZE_LIMIT_MB = 50
-        with pytest.raises(FileDownloadFailed, match="exceeds the size limit"):
-            download_airtable_file(
-                name="big.bin",
-                download_file=STUB_AIRTABLE_FETCH_DOWNLOAD_FILE,
-                init_data={},
-                request_id="req1",
-                cookies={},
-            )
+    settings.BASEROW_FILE_UPLOAD_SIZE_LIMIT_MB = 50
+    with pytest.raises(FileDownloadFailed, match="exceeds the size limit"):
+        download_airtable_file(
+            name="big.bin",
+            download_file=STUB_AIRTABLE_FETCH_DOWNLOAD_FILE,
+            init_data={},
+            request_id="req1",
+            cookies={},
+        )
 
 
 @responses.activate
-def test_download_airtable_file_chunked_exceeds_size_limit():
+def test_download_airtable_file_chunked_exceeds_size_limit(settings):
     file_content = b"x" * 100
     responses.add(
         responses.GET,
@@ -1886,16 +1886,15 @@ def test_download_airtable_file_chunked_exceeds_size_limit():
         headers={"Transfer-Encoding": "chunked"},
     )
 
-    with patch("baserow.contrib.database.airtable.handler.settings") as mock_settings:
-        mock_settings.BASEROW_FILE_UPLOAD_SIZE_LIMIT_MB = 50
-        with pytest.raises(FileDownloadFailed, match="exceeds the size limit"):
-            download_airtable_file(
-                name="big.bin",
-                download_file=STUB_AIRTABLE_FETCH_DOWNLOAD_FILE,
-                init_data={},
-                request_id="req1",
-                cookies={},
-            )
+    settings.BASEROW_FILE_UPLOAD_SIZE_LIMIT_MB = 50
+    with pytest.raises(FileDownloadFailed, match="exceeds the size limit"):
+        download_airtable_file(
+            name="big.bin",
+            download_file=STUB_AIRTABLE_FETCH_DOWNLOAD_FILE,
+            init_data={},
+            request_id="req1",
+            cookies={},
+        )
 
 
 @responses.activate
@@ -1969,8 +1968,29 @@ def test_airtable_rejects_an_oversized_decoded_attachment(settings):
     assert destination.getvalue() == b""
 
 
-def test_airtable_table_stream_is_bounded_until_parsing_finishes(monkeypatch):
-    monkeypatch.setattr(handler, "AIRTABLE_REQUEST_TIMEOUT_SECONDS", 0.4)
+def test_airtable_read_timeout_bounds_each_read_not_the_download(monkeypatch):
+    monkeypatch.setattr(handler, "AIRTABLE_REQUEST_TIMEOUT_SECONDS", 0.3)
+    routes = {"/slow": trickle(length=10), "/stalled": stall(seconds=2)}
+    with local_server(routes) as (base, _):
+        slow = replace(STUB_AIRTABLE_FETCH_DOWNLOAD_FILE, url=f"{base}/slow")
+        stalled = replace(STUB_AIRTABLE_FETCH_DOWNLOAD_FILE, url=f"{base}/stalled")
+        destination = BytesIO()
+        assert (
+            download_airtable_file(
+                "slow.bin", slow, {}, "req1", {}, destination=destination
+            )
+            == 10
+        )
+        assert destination.getvalue() == b"x" * 10
+        with pytest.raises(FileDownloadFailed, match="could not be downloaded"):
+            download_airtable_file(
+                "stalled.bin", stalled, {}, "req1", {}, destination=BytesIO()
+            )
+    assert not _pending_deadlines()
+
+
+def test_airtable_table_stream_is_bounded_until_parsing_finishes(monkeypatch, settings):
+    settings.BASEROW_JOB_SOFT_TIME_LIMIT = 0.4
     data = {
         "rawApplications": {"app": {}},
         "pageLoadId": "page",

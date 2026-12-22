@@ -543,17 +543,20 @@ def stream_http_request(
     *,
     deadline: float,
     validator: advocate.AddrValidator | None,
+    operation_timeout: float | None = None,
     **kwargs,
 ) -> Iterator[requests.Response]:
     """
     Stream a response within one monotonic deadline including redirects.
     Supply the caller's address validator, or explicitly pass None for plain
     Requests. Consume the body and enforce the caller's byte limit in the block.
+    A single connect or read waits at most `operation_timeout` when given.
     """
     session = (
         DeadlineAdvocateSession(validator=validator)
         if validator is not None
         else DeadlineSession()
     )
+    session.operation_timeout = operation_timeout
     with session._stream_request(method, url, deadline, **kwargs) as response:
         yield response

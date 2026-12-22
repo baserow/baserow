@@ -99,7 +99,8 @@ def _airtable_request(url: str, **kwargs) -> AbstractContextManager[Response]:
     return stream_http_request(
         "GET",
         url,
-        deadline=time.monotonic() + AIRTABLE_REQUEST_TIMEOUT_SECONDS,
+        deadline=time.monotonic() + settings.BASEROW_JOB_SOFT_TIME_LIMIT,
+        operation_timeout=AIRTABLE_REQUEST_TIMEOUT_SECONDS,
         validator=None,
         **kwargs,
     )
