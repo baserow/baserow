@@ -257,6 +257,32 @@ def test_stream_socket_timeout_before_watchdog_is_still_a_timeout():
         assert not _pending_deadlines()
 
 
+def status_line_trickle(handler):
+    try:
+        for _ in range(20):
+            handler.wfile.write(b"x")
+            handler.wfile.flush()
+            time.sleep(0.1)
+    except OSError:
+        pass
+
+
+@pytest.mark.parametrize("route", [header_trickle(), status_line_trickle])
+def test_a_request_the_watchdog_hangs_up_on_keeps_its_request(route):
+    with local_server({"/": route}) as (base, _):
+        with pytest.raises(request_exceptions.Timeout) as error:
+            with stream_http_request(
+                "POST",
+                base + "/",
+                deadline=time.monotonic() + 0.5,
+                validator=None,
+                json={"a": 1},
+            ):
+                pass
+    assert error.value.request.method == "POST"
+    assert error.value.request.body == b'{"a": 1}'
+
+
 def test_stream_deadline_does_not_accept_a_watchdog_shutdown_as_eof():
     def no_length(handler):
         handler.send_response(200)

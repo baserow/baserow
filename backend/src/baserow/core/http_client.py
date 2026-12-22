@@ -432,7 +432,9 @@ class _DeadlineMixin:
     def send(self, request, **kwargs):
         remaining = self.request_deadline.deadline - time.monotonic()
         if remaining <= 0:
-            raise request_exceptions.Timeout("The request did not finish in time.")
+            raise request_exceptions.Timeout(
+                "The request did not finish in time.", request=request
+            )
         # `resolve_redirects` calls `send` again for every hop, so each one
         # gets what is left rather than the whole budget. No single socket
         # operation waits longer than `operation_timeout`, however much of
@@ -449,12 +451,14 @@ class _DeadlineMixin:
             # instead of as a response with the flag below to check.
             if self.request_deadline.hung_up:
                 raise request_exceptions.Timeout(
-                    "The request did not finish in time."
+                    "The request did not finish in time.", request=request
                 ) from e
             raise
         if self.request_deadline.hung_up:
             response.close()
-            raise request_exceptions.Timeout("The request did not finish in time.")
+            raise request_exceptions.Timeout(
+                "The request did not finish in time.", request=request
+            )
         return response
 
 
@@ -530,7 +534,7 @@ def watch_request(request_deadline: RequestDeadline) -> Iterator[None]:
             exc, request_exceptions.Timeout
         ):
             raise request_exceptions.Timeout(
-                "The request did not finish in time."
+                "The request did not finish in time.", request=exc.request
             ) from exc
         raise
     finally:
