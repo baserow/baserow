@@ -47,6 +47,8 @@ from baserow.contrib.database.tools.tables import get_table
 from baserow.core.tools import ToolContext, tool_execution
 from baserow.core.tools.errors import ToolInputError
 
+MAX_ORDER_BY_FIELDS = 3
+
 
 class RowUpdate(BaseModel):
     """A row to update: its id, and its new values by field name."""
@@ -106,7 +108,8 @@ def _order_rows(queryset: TableModelQuerySet, order_by: str) -> TableModelQueryS
     """
     Orders rows by ID, or by fields like the REST API's ``order_by`` does.
 
-    :raises ToolInputError: When a field is missing or can't be sorted by.
+    :raises ToolInputError: When a field is missing or can't be sorted by, or
+        when there are too many fields.
     """
 
     if order_by in ("id", "-id"):
@@ -115,8 +118,13 @@ def _order_rows(queryset: TableModelQuerySet, order_by: str) -> TableModelQueryS
         ordered = queryset.order_by_fields_string(order_by, user_field_names=True)
     except (OrderByFieldNotFound, OrderByFieldNotPossible) as exc:
         raise ToolInputError(user_error_message(exc)) from exc
+    fields = [key for key in ordered.query.order_by if key not in ("order", "id")]
+    if len(fields) > MAX_ORDER_BY_FIELDS:
+        raise ToolInputError(
+            f"Rows can be sorted by at most {MAX_ORDER_BY_FIELDS} fields."
+        )
     # Equal values go by ID alone, as moving a row between calls changes its order.
-    return ordered.order_by(*(key for key in ordered.query.order_by if key != "order"))
+    return ordered.order_by(*fields, "id")
 
 
 def _listed_rows(queryset: TableModelQuerySet, search: str | None) -> QuerySet:
@@ -142,9 +150,9 @@ def list_table_rows(
     order_by: Annotated[
         str,
         Field(
-            description="Field names to sort by, separated by commas, each with a "
-            "leading - to sort descending. Or id for the oldest rows first, and -id "
-            "for the newest first."
+            description=f"Up to {MAX_ORDER_BY_FIELDS} field names to sort by, "
+            "separated by commas, each with a leading - to sort descending. Or id "
+            "for the oldest rows first, and -id for the newest first."
         ),
     ] = "id",
     after_id: Annotated[

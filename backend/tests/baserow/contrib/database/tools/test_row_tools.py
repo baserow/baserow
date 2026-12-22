@@ -209,6 +209,9 @@ def test_list_rows_names_an_order_or_a_position_it_cannot_use(data_fixture):
         rows.list_table_rows(ctx, table.id, order_by="Missing")
     with pytest.raises(ToolInputError, match="not possible to order by Files"):
         rows.list_table_rows(ctx, table.id, order_by="Files")
+    rows.list_table_rows(ctx, table.id, order_by="Name,-Name,Name")
+    with pytest.raises(ToolInputError, match="at most 3 fields"):
+        rows.list_table_rows(ctx, table.id, order_by="Name,-Name,Name,-Name")
     with pytest.raises(ToolInputError, match="Row 99 no longer exists") as error:
         rows.list_table_rows(ctx, table.id, order_by="Name", after_id=99)
     assert error.value.hint == "List again without after_id."
