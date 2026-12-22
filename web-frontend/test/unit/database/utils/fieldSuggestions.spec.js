@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest'
 import {
   canSwitchFilterOperator,
+  createSampler,
   viewConditionSuggestions,
 } from '@baserow/modules/database/utils/fieldSuggestions'
 
@@ -42,7 +43,8 @@ test('view and color suggestions pair the displayed option with its ID', () => {
     candidates,
     [{ field: 3 }],
     types,
-    t
+    t,
+    createSampler()
   )
   expect(suggestions).toHaveLength(1)
   const [{ label, values }] = suggestions
@@ -58,7 +60,13 @@ test('view and color suggestions pair the displayed option with its ID', () => {
 })
 
 test('relative dates and checkboxes use the displayed condition and field timezone', () => {
-  const [date] = viewConditionSuggestions([fields[2]], [], types, t)
+  const [date] = viewConditionSuggestions(
+    [fields[2]],
+    [],
+    types,
+    t,
+    createSampler()
+  )
   const operator = {
     thisWeek: 'this_week',
     thisMonth: 'this_month',
@@ -69,7 +77,8 @@ test('relative dates and checkboxes use the displayed condition and field timezo
     [{ id: 5, type: 'boolean', name: 'Active' }],
     [],
     types,
-    t
+    t,
+    createSampler()
   )
   expect(flag.values.value).toBe(
     String(flag.label === 'fieldSuggestions.checked Active')
@@ -86,5 +95,36 @@ test('only offers an operator change between multiple active top-level condition
   expect(canSwitchFilterOperator(view)).toBe(true)
   expect(canSwitchFilterOperator({ ...view, filters_disabled: true })).toBe(
     false
+  )
+})
+
+test('suggestions stay the same while filters are edited', () => {
+  const texts = [10, 11, 12, 13, 14].map((id) => ({
+    id,
+    type: 'text',
+    name: 'Text ' + id,
+    text_default: 'Default',
+  }))
+  const pick = createSampler()
+  const labels = (filters) =>
+    viewConditionSuggestions(
+      [...texts, ...fields],
+      filters,
+      types,
+      t,
+      pick
+    ).map(({ label }) => label)
+  const [first, ...rest] = viewConditionSuggestions(
+    [...texts, ...fields],
+    [],
+    types,
+    t,
+    pick
+  )
+  for (let i = 0; i < 20; i++) {
+    expect(labels([])).toEqual([first, ...rest].map(({ label }) => label))
+  }
+  expect(labels([{ field: first.field.id }]).slice(0, 2)).toEqual(
+    rest.map(({ label }) => label)
   )
 })

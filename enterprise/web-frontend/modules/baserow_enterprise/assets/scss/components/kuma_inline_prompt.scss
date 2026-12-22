@@ -274,10 +274,6 @@
   z-index: $z-index-modal + 1;
 }
 
-[data-editor-prompt-host] > .kuma-inline-prompt__card {
-  margin-top: 8px;
-}
-
 .kuma-inline-prompt__link--icon {
   margin-inline-start: auto;
   border: 0;
@@ -289,6 +285,16 @@
 }
 
 [data-editor-prompt-host] {
+  > .kuma-inline-prompt__card,
+  > .kuma-inline-prompt__done {
+    contain: inline-size;
+    overflow-wrap: anywhere;
+  }
+
+  > .kuma-inline-prompt__card {
+    margin-top: 8px;
+  }
+
   .kuma-inline-prompt__card {
     border-color: $palette-neutral-300;
     box-shadow: none;

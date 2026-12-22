@@ -122,7 +122,7 @@ describe('KumaInlinePrompt', () => {
       .trigger('click')
     expect(mocks.dispatch).toHaveBeenCalledWith('undoRedo/undo', {
       showLoadingToast: true,
-      expectedActionGroupId: 'switch',
+      untilActionGroupId: 'switch',
     })
   })
 
@@ -166,8 +166,11 @@ describe('KumaInlinePrompt', () => {
     )
   })
 
-  test('undoes the change', async () => {
-    mocks.dispatch = vi.fn()
+  test('keeps offering Undo until its own change is undone', async () => {
+    mocks.dispatch = vi
+      .fn()
+      .mockResolvedValueOnce({ actions: [{ action_group: 'newer' }] })
+      .mockResolvedValueOnce({ actions: [{ action_group: 'reply-group' }] })
     mocks.runAction.mockResolvedValue({
       changed: true,
       actionGroupId: 'reply-group',
@@ -178,15 +181,19 @@ describe('KumaInlinePrompt', () => {
     await submitButton(wrapper).trigger('click')
     await flushPromises()
 
-    await wrapper
-      .find('.kuma-inline-prompt__done-actions button')
-      .trigger('click')
-
+    for (const isStillOffered of [true, false]) {
+      await wrapper
+        .find('.kuma-inline-prompt__done-actions button')
+        .trigger('click')
+      await flushPromises()
+      expect(wrapper.find('.kuma-inline-prompt__done').exists()).toBe(
+        isStillOffered
+      )
+    }
     expect(mocks.dispatch).toHaveBeenCalledWith('undoRedo/undo', {
       showLoadingToast: true,
-      expectedActionGroupId: 'reply-group',
+      untilActionGroupId: 'reply-group',
     })
-    expect(wrapper.find('.kuma-inline-prompt__done').exists()).toBe(false)
   })
 
   test('waits for the editor to save a prepared result and undoes that save', async () => {
@@ -204,7 +211,7 @@ describe('KumaInlinePrompt', () => {
     await openAndType(wrapper, 'highlight urgent rows')
     await submitButton(wrapper).trigger('click')
     await flushPromises()
-    expect(saveResult).toHaveBeenCalledWith(result)
+    expect(saveResult).toHaveBeenCalledWith(result, { table_id: 3 })
     expect(wrapper.find('.kuma-inline-prompt__done').exists()).toBe(false)
     save.resolve({
       changed: true,
@@ -220,7 +227,7 @@ describe('KumaInlinePrompt', () => {
       .trigger('click')
     expect(mocks.dispatch).toHaveBeenCalledWith('undoRedo/undo', {
       showLoadingToast: true,
-      expectedActionGroupId: 'save',
+      untilActionGroupId: 'save',
     })
   })
 

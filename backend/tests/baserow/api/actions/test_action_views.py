@@ -19,12 +19,14 @@ User = get_user_model()
 
 @pytest.mark.django_db
 @pytest.mark.undo_redo
-def test_response_undo_only_applies_to_the_latest_group(api_client, data_fixture):
+def test_undo_until_a_group_undoes_newer_actions_first_and_nothing_older(
+    api_client, data_fixture
+):
     _, token = data_fixture.create_user_and_token()
     headers = {"HTTP_AUTHORIZATION": f"JWT {token}", "HTTP_CLIENTSESSIONID": "test"}
-    group = uuid.uuid4()
+    older, group, newer = uuid.uuid4(), uuid.uuid4(), uuid.uuid4()
     ids = []
-    for group_id in (group, uuid.uuid4()):
+    for group_id in (older, group, newer):
         response = api_client.post(
             reverse("api:workspaces:list"),
             {"name": "Test"},
@@ -34,20 +36,19 @@ def test_response_undo_only_applies_to_the_latest_group(api_client, data_fixture
         )
         ids.append(response.json()["id"])
 
-    def undo(url):
+    url = reverse("api:user:undo") + f"?until_group_id={group}"
+    for remaining, undone_group in ((2, newer), (1, group), (1, None)):
         response = api_client.patch(
             url, {"scopes": {"root": True}}, format="json", **headers
         )
-        assert response.status_code == 200
-        return response.json()["result_code"]
-
-    url = reverse("api:user:undo") + f"?expected_group_id={group}"
-    assert undo(url) == UndoRedoResultCodeField.NOTHING_TO_DO
-    assert Workspace.objects.filter(id__in=ids).count() == 2
-    assert undo(reverse("api:user:undo")) == UndoRedoResultCodeField.SUCCESS
-    assert Workspace.objects.filter(id=ids[0]).exists()
-    assert undo(url) == UndoRedoResultCodeField.SUCCESS
-    assert not Workspace.objects.filter(id__in=ids).exists()
+        assert response.status_code == HTTP_200_OK
+        assert [action["action_group"] for action in response.json()["actions"]] == (
+            [str(undone_group)] if undone_group else []
+        )
+        assert set(
+            Workspace.objects.filter(id__in=ids).values_list("id", flat=True)
+        ) == set(ids[:remaining])
+    assert response.json()["result_code"] == UndoRedoResultCodeField.NOTHING_TO_DO
 
 
 @pytest.mark.django_db
@@ -115,6 +116,7 @@ def test_can_undo_an_action_and_get_correct_response_code(api_client, data_fixtu
         "actions": [
             {
                 "action_scope": CreateWorkspaceActionType.scope(),
+                "action_group": None,
                 "action_type": CreateWorkspaceActionType.type,
             }
         ],
@@ -154,6 +156,7 @@ def test_undoing_an_action_which_fails_returns_correct_result_code(
         "actions": [
             {
                 "action_scope": CreateWorkspaceActionType.scope(),
+                "action_group": None,
                 "action_type": CreateWorkspaceActionType.type,
             }
         ],
@@ -237,6 +240,7 @@ def test_can_redo_an_action_and_get_correct_response_code(api_client, data_fixtu
         "actions": [
             {
                 "action_scope": CreateWorkspaceActionType.scope(),
+                "action_group": None,
                 "action_type": CreateWorkspaceActionType.type,
             }
         ],
@@ -284,6 +288,7 @@ def test_redoing_an_action_which_fails_returns_correct_result_code(
         "actions": [
             {
                 "action_scope": CreateWorkspaceActionType.scope(),
+                "action_group": None,
                 "action_type": CreateWorkspaceActionType.type,
             }
         ],
@@ -342,10 +347,12 @@ def test_can_undo_an_action_group_and_get_correct_response_code(
         "actions": [
             {
                 "action_scope": CreateWorkspaceActionType.scope(),
+                "action_group": same_action_group,
                 "action_type": CreateWorkspaceActionType.type,
             },
             {
                 "action_scope": CreateWorkspaceActionType.scope(),
+                "action_group": same_action_group,
                 "action_type": CreateWorkspaceActionType.type,
             },
         ],
@@ -415,10 +422,12 @@ def test_can_redo_an_action_group_and_get_correct_response_code(
         "actions": [
             {
                 "action_scope": CreateWorkspaceActionType.scope(),
+                "action_group": same_action_group_id,
                 "action_type": CreateWorkspaceActionType.type,
             },
             {
                 "action_scope": CreateWorkspaceActionType.scope(),
+                "action_group": same_action_group_id,
                 "action_type": CreateWorkspaceActionType.type,
             },
         ],

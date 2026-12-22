@@ -18,15 +18,14 @@
         <EditorPrompt
           v-if="!readOnly"
           :key="view.id"
-          action="add_row_color"
+          action="edit_row_colors"
           :link-label="$t('viewEditor.colorsTooltip')"
           :title="$t('viewEditor.colors')"
           :placeholder="$t('viewEditor.colorsPlaceholder')"
-          :submit-label="$t('conditionalColorValueProviderForm.addColorRule')"
           :suggestions="suggestions"
           :label="view.name"
           :workspace-id="database.workspace?.id ?? database.workspace_id"
-          :parameters="{ view_id: view.id }"
+          :parameters="{ view_id: view.id, colors: options.colors || [] }"
           :save-result="saveColorRule"
         />
         <div
@@ -135,10 +134,14 @@
 </template>
 
 <script>
-import sample from 'lodash/sample'
+import isEqual from 'lodash/isEqual'
+import upperFirst from 'lodash/upperFirst'
 import { createNewUndoRedoActionGroupId } from '@baserow/modules/database/utils/action'
 import { uuid } from '@baserow/modules/core/utils/string'
-import { viewConditionSuggestions } from '@baserow/modules/database/utils/fieldSuggestions'
+import {
+  createSampler,
+  viewConditionSuggestions,
+} from '@baserow/modules/database/utils/fieldSuggestions'
 import EditorPrompt from '@baserow/modules/core/components/EditorPrompt'
 
 import ViewFieldConditionsForm from '@baserow/modules/database/components/view/ViewFieldConditionsForm'
@@ -190,17 +193,25 @@ export default {
         this.fields,
         used,
         filterTypes,
-        this.$t
+        this.$t,
+        this.pickSuggestion
       )
       const conditions = fresh.length
         ? fresh
-        : viewConditionSuggestions(this.fields, [], filterTypes, this.$t)
-      return conditions.map(({ label, values }) => {
-        const [color, key] = sample([
-          ['green', 'colorGreen'],
-          ['orange', 'colorOrange'],
-          ['blue', 'colorBlue'],
+        : viewConditionSuggestions(
+            this.fields,
+            [],
+            filterTypes,
+            this.$t,
+            this.pickSuggestion
+          )
+      return conditions.map(({ label, field, values }) => {
+        const color = this.pickSuggestion(field.id + ':color', [
+          'green',
+          'orange',
+          'blue',
         ])
+        const key = 'color' + upperFirst(color)
         return {
           label: this.$t('fieldSuggestions.' + key, { condition: label }),
           apply: () => ({
@@ -218,20 +229,41 @@ export default {
       })
     },
   },
+  created() {
+    this.pickSuggestion = createSampler()
+  },
   methods: {
-    async saveColorRule(result) {
+    async saveColorRule(result, parameters = {}) {
       const rule = result.color_rule
+      const ruleId = rule?.id ?? result.removed_color_rule_id
+      const byId = ({ id }) => String(id) === ruleId
+      const colors = this.options.colors || []
+      const requested = parameters.colors?.find(byId)
+      if (requested && !isEqual(requested, colors.find(byId))) {
+        return {
+          result: {},
+          changed: false,
+          summary: this.$t('viewEditor.colorChangedMeanwhile'),
+        }
+      }
+
+      let newColors = [rule, ...colors]
+      let summary = 'viewEditor.colorAdded'
+      if (!rule) {
+        newColors = colors.filter((color) => !byId(color))
+        summary = 'viewEditor.colorRemoved'
+      } else if (requested) {
+        newColors = colors.map((color) => (byId(color) ? rule : color))
+        summary = 'viewEditor.colorUpdated'
+      }
       const actionGroupId = createNewUndoRedoActionGroupId()
-      await this.saveOptions(
-        { colors: [rule, ...(this.options.colors || [])] },
-        actionGroupId
-      )
-      this.highlightedColorId = rule.id
+      await this.saveOptions({ colors: newColors }, actionGroupId)
+      this.highlightedColorId = ruleId
       return {
         result,
         changed: true,
         actionGroupId,
-        summary: this.$t('viewEditor.colorAdded'),
+        summary: this.$t(summary),
       }
     },
     orderColor(colorIds) {

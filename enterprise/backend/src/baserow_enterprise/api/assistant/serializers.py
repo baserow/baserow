@@ -14,6 +14,9 @@ from baserow_enterprise.assistant.types import (
     AssistantMessageType,
     AssistantMessageUnion,
 )
+from baserow_premium.views.serializers import (
+    ConditionalColorValueProviderConfColorSerializer,
+)
 
 
 class AssistantChatsRequestSerializer(serializers.Serializer):
@@ -504,10 +507,17 @@ class ViewActionParameters(serializers.Serializer):
     previous_turns = DraftTurnSerializer(many=True, max_length=4, required=False)
 
 
+class RowColorActionParameters(ViewActionParameters):
+    colors = ConditionalColorValueProviderConfColorSerializer(
+        many=True,
+        help_text="The decoration's current color rules, in the order they apply.",
+    )
+
+
 ACTION_PARAMETERS = {
     "update_service_filters": ServiceFiltersRequestSerializer,
     "edit_view_filters": ViewActionParameters,
-    "add_row_color": ViewActionParameters,
+    "edit_row_colors": RowColorActionParameters,
 }
 
 

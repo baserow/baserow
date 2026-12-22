@@ -226,7 +226,7 @@ const props = defineProps({
   /** Shown while Kuma works on the request. */
   workingLabel: { type: String, default: '' },
   suggestions: { type: Array, default: () => [] },
-  // An editor can persist a prepared result and return the final action response.
+  /** Persists a prepared result, called with it and the request's parameters. */
   saveResult: { type: Function, default: null },
   /** Why the request can't be sent yet. Disables the submit button. */
   blockedMessage: { type: String, default: '' },
@@ -473,7 +473,7 @@ async function submit(text = prompt.value, apply = null) {
         )
     if (current !== revision) return
     if (props.saveResult) {
-      result = await props.saveResult(result.result)
+      result = await props.saveResult(result.result, parameters)
       if (current !== revision) return
     }
     emit('completed', result.result || {})
@@ -499,14 +499,18 @@ async function submit(text = prompt.value, apply = null) {
   }
 }
 
+/** Newer changes are undone first, so Undo stays until Kuma's own change is undone. */
 async function undo() {
-  const expectedActionGroupId = undoGroup.value
-  undoGroup.value = null
-  if (!sidebar.value) state.value = 'idle'
-  await store.dispatch('undoRedo/undo', {
+  const group = undoGroup.value
+  const data = await store.dispatch('undoRedo/undo', {
     showLoadingToast: true,
-    expectedActionGroupId,
+    untilActionGroupId: group,
   })
+  if (!data || undoGroup.value !== group) return
+  const { actions } = data
+  if (actions.length && !actions.some((a) => a.action_group === group)) return
+  undoGroup.value = null
+  dismiss()
 }
 
 defineExpose({ dismiss })

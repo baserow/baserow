@@ -119,24 +119,40 @@ class ActionHandler:
         user: AbstractUser,
         scopes: List[ActionScopeStr],
         session: str,
-        expected_group_id: UUID | None = None,
+        until_group_id: UUID | None = None,
     ) -> List[Action]:
+        """
+        Undoes the latest action, or action group, of the user in the given scopes.
+
+        :param user: The user whose action is undone.
+        :param scopes: The scopes to look for the latest action in.
+        :param session: The client session the action was performed in.
+        :param until_group_id: Only undo while this action group is still to be
+            undone. Repeated calls undo newer actions first, then the group itself,
+            and never anything older.
+        :return: The undone actions, empty when there was nothing to undo.
+        """
+
         # Un-set the web_socket_id so the user doing this undo will receive any
         # events triggered by the action.
         user.web_socket_id = None
 
         scopes = action_scope_registry.resolve(user, scopes)
+        not_undone_actions = Action.objects.filter(
+            user=user, undone_at__isnull=True, session=session
+        ).filter(scopes_to_q_filter(scopes))
+        if (
+            until_group_id is not None
+            and not not_undone_actions.filter(action_group=until_group_id).exists()
+        ):
+            return []
+
         latest_not_undone_action = (
-            Action.objects.filter(user=user, undone_at__isnull=True, session=session)
-            .filter(scopes_to_q_filter(scopes))
-            .order_by("-created_on", "-id")
+            not_undone_actions.order_by("-created_on", "-id")
             .select_for_update(of=("self",))
             .first()
         )
-        if latest_not_undone_action is None or (
-            expected_group_id is not None
-            and latest_not_undone_action.action_group != expected_group_id
-        ):
+        if latest_not_undone_action is None:
             return []
 
         if latest_not_undone_action.action_group is None:

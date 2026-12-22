@@ -268,7 +268,6 @@
     "chooseAColor": "Which single select field should the row be colored by?"
   },
   "conditionalColorValueProviderForm": {
-    "addColorRule": "Add color rule",
     "addCondition": "Add condition",
     "addConditionGroup": "Add condition group",
     "colorAlwaysApplyTitle": "This color applies by default.",

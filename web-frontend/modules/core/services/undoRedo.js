@@ -1,11 +1,11 @@
 export default (client) => {
   return {
-    undo(scopes, expectedGroupId) {
+    undo(scopes, untilGroupId) {
       return client.patch(
         '/user/undo/',
         { scopes },
         {
-          params: { expected_group_id: expectedGroupId },
+          params: { until_group_id: untilGroupId },
         }
       )
     },

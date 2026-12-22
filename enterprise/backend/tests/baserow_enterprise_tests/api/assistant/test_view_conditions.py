@@ -8,6 +8,9 @@ from baserow_enterprise.assistant import view_conditions
 from baserow_enterprise.assistant.view_conditions import (
     FilterChanges,
     FilterEdit,
+    RowColorEdit,
+    RowColorFilterEdit,
+    RowColorRemoval,
     RowColorRule,
 )
 
@@ -91,7 +94,7 @@ def test_row_color_uses_current_views_fields_without_filtering_its_rows(editor):
         ],
     )
     with patch.object(view_conditions, "generate", return_value=design):
-        response = post("add_row_color", view_id=view.id)
+        response = post("edit_row_colors", view_id=view.id, colors=[])
     assert response.status_code == 200, response.data
     rule = response.data["result"]["color_rule"]
     assert rule["color"] == "red"
@@ -102,3 +105,76 @@ def test_row_color_uses_current_views_fields_without_filtering_its_rows(editor):
         "urgent",
     )
     assert not ViewFilter.objects.filter(view=view).exists()
+
+
+@pytest.fixture
+def color_rule(editor):
+    _, field, _, _ = editor
+    return {
+        "id": "rule",
+        "color": "green",
+        "operator": "AND",
+        "filters": [
+            {
+                "id": condition_id,
+                "field": field.id,
+                "type": "contains",
+                "value": condition_id,
+                "group": "group",
+            }
+            for condition_id in ("web", "app")
+        ],
+        "filter_groups": [{"id": "group", "filter_type": "OR", "parent_group": None}],
+    }
+
+
+def test_row_color_edit_keeps_what_was_not_asked_to_change(editor, color_rule):
+    _, field, view, post = editor
+    web = color_rule["filters"][0]
+    edit = RowColorEdit(
+        rule_id="rule",
+        color="orange",
+        update=[
+            RowColorFilterEdit(
+                filter_id="web",
+                condition=ViewFilterItemCreate(
+                    field_id=field.id, type="text", operator="equal", value="site"
+                ),
+            )
+        ],
+        remove=["app"],
+    )
+    with patch.object(view_conditions, "generate", return_value=edit) as generate:
+        response = post("edit_row_colors", view_id=view.id, colors=[color_rule])
+    assert response.status_code == 200, response.data
+    assert generate.call_args.kwargs["color_rules"] == [color_rule]
+    assert response.data["result"]["color_rule"] == {
+        **color_rule,
+        "color": "orange",
+        "filters": [{**web, "type": "equal", "value": "site"}],
+    }
+
+
+def test_row_color_removal_names_the_rule(editor, color_rule):
+    _, _, view, post = editor
+    removal = RowColorRemoval(rule_id="rule")
+    with patch.object(view_conditions, "generate", return_value=removal):
+        response = post("edit_row_colors", view_id=view.id, colors=[color_rule])
+    assert response.data["result"] == {"removed_color_rule_id": "rule"}
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        RowColorRemoval(rule_id="unknown"),
+        RowColorEdit(rule_id="unknown", color="red"),
+        RowColorEdit(rule_id="rule", remove=["unknown"]),
+        RowColorEdit(rule_id="rule", remove=["web", "web"]),
+        RowColorEdit(rule_id="rule", color="green"),
+    ],
+)
+def test_rejects_an_unusable_row_color_change(editor, color_rule, change):
+    _, _, view, post = editor
+    with patch.object(view_conditions, "generate", return_value=change):
+        response = post("edit_row_colors", view_id=view.id, colors=[color_rule])
+    assert response.status_code == 400

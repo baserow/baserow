@@ -107,6 +107,7 @@
 import { computed } from 'vue'
 import {
   canSwitchFilterOperator,
+  createSampler,
   viewConditionSuggestions,
   undoableViewSuggestion,
 } from '@baserow/modules/database/utils/fieldSuggestions'
@@ -172,7 +173,8 @@ export default {
         fields,
         view.filters,
         filterTypes,
-        $t
+        $t,
+        this.pickSuggestion
       ).map(({ label, field, values }) =>
         undoableViewSuggestion(
           label,
@@ -266,6 +268,9 @@ export default {
       )
       return ownershipType.getFilterContextComponent(this.view, this.database)
     },
+  },
+  created() {
+    this.pickSuggestion = createSampler()
   },
   methods: {
     sortableUid: ulid,

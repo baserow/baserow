@@ -24,9 +24,9 @@ describe('undoRedo scopes', () => {
     testApp.mock
       .onPatch('/user/undo/')
       .reply(200, { result_code: 'NOTHING_TO_DO' })
-    await store.dispatch('undoRedo/undo', { expectedActionGroupId: group })
+    await store.dispatch('undoRedo/undo', { untilActionGroupId: group })
     const [request] = testApp.mock.history.patch
-    expect(request.params).toEqual({ expected_group_id: group })
+    expect(request.params).toEqual({ until_group_id: group })
     expect(JSON.parse(request.data)).toEqual({ scopes: { application: 9 } })
   })
 

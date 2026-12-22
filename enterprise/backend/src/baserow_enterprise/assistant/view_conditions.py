@@ -1,4 +1,5 @@
-from typing import Literal
+from copy import deepcopy
+from typing import Any, Literal
 from uuid import uuid4
 
 from django.core.exceptions import ValidationError
@@ -133,21 +134,109 @@ def _edit_filters(ctx, prompt, view_id, profile):
 
 
 class RowColorRule(BaseModel):
+    """Add a new color rule."""
+
     color: OptionColor
     operator: Literal["AND", "OR"] = "AND"
     filters: list[ViewFilterItemCreate]
 
 
-row_color_agent = Agent(
-    name="add_row_color",
-    output_type=RowColorRule,
+class RowColorFilterEdit(BaseModel):
+    filter_id: str
+    condition: ViewFilterItemCreate
+
+
+class RowColorEdit(BaseModel):
+    """Change an existing color rule. Whatever is left out stays as it is."""
+
+    rule_id: str
+    color: OptionColor | None = None
+    operator: Literal["AND", "OR"] | None = None
+    add: list[ViewFilterItemCreate] = Field(default_factory=list)
+    update: list[RowColorFilterEdit] = Field(default_factory=list)
+    remove: list[str] = Field(
+        default_factory=list, description="IDs of the conditions to remove."
+    )
+
+
+class RowColorRemoval(BaseModel):
+    """Remove an existing color rule."""
+
+    rule_id: str
+
+
+row_colors_agent = Agent(
+    name="edit_row_colors",
+    output_type=[RowColorRule, RowColorEdit, RowColorRemoval],
     retries=3,
-    instructions="Design one new conditional row color rule. Only return an empty filters list "
-    "if the user explicitly requests a color for every row. " + FILTER_FORMAT,
+    instructions="Add, change or remove one conditional row color rule. The first "
+    "matching rule in color_rules colors a row. Change an existing rule when the "
+    "request refers to one, e.g. the rule made in previous_turns; otherwise add a "
+    "new one. Only leave a rule without conditions if the user explicitly requests a "
+    "color for every row. " + FILTER_FORMAT,
 )
 
 
-def row_color(ctx, prompt, view_id, profile):
+def _edit_color_rule(
+    rule: dict[str, Any],
+    edit: RowColorEdit,
+    fields: dict[int, Any],
+    timezone: str | None,
+) -> dict[str, Any]:
+    """
+    Applies an edit to a copy of a color rule. Edited conditions keep their group.
+
+    :param rule: The current color rule.
+    :param edit: The changes to make.
+    :param fields: Mapping of field ID to field instance for the table.
+    :param timezone: The timezone of date conditions.
+    :return: The changed rule.
+    :raises EditorGenerationFailed: If the edit names unknown or repeated conditions,
+        or changes nothing.
+    """
+
+    edited = deepcopy(rule)
+    conditions = {condition["id"]: condition for condition in edited["filters"]}
+    touched = [item.filter_id for item in edit.update] + edit.remove
+    if len(set(touched)) != len(touched) or not set(touched).issubset(conditions):
+        raise EditorGenerationFailed()
+    edited["color"] = edit.color or edited["color"]
+    edited["operator"] = edit.operator or edited["operator"]
+    for item in edit.update:
+        conditions[item.filter_id].update(
+            _color_condition(fields, item.condition, timezone)
+        )
+    edited["filters"] = [
+        condition
+        for condition in edited["filters"]
+        if condition["id"] not in edit.remove
+    ] + _new_color_conditions(fields, edit.add, timezone)
+    if edited == rule:
+        raise EditorGenerationFailed()
+    return edited
+
+
+def _color_condition(
+    fields: dict[int, Any], condition: ViewFilterItemCreate, timezone: str | None
+) -> dict[str, Any]:
+    field, op, value = resolve_view_filter(fields, condition, timezone)
+    return {"field": field.id, "type": op, "value": value}
+
+
+def _new_color_conditions(
+    fields: dict[int, Any], conditions: list[ViewFilterItemCreate], timezone: str | None
+) -> list[dict[str, Any]]:
+    return [
+        {
+            "id": str(uuid4()),
+            "group": None,
+            **_color_condition(fields, condition, timezone),
+        }
+        for condition in conditions
+    ]
+
+
+def _edit_row_colors(ctx, prompt, view_id, colors, profile):
     view = get_view(ctx, view_id)
     CoreHandler().check_permissions(
         ctx.user,
@@ -155,29 +244,34 @@ def row_color(ctx, prompt, view_id, profile):
         workspace=ctx.workspace,
         context=view,
     )
-    rule = generate(
-        row_color_agent, profile, prompt, table=table_schema(ctx, view.table_id)
+    change = generate(
+        row_colors_agent,
+        profile,
+        prompt,
+        table=table_schema(ctx, view.table_id),
+        color_rules=colors,
     )
     fields = {f.id: f for f in view.table.field_set.all()}
-    filters = []
-    for condition in rule.filters:
-        field, op, value = resolve_view_filter(fields, condition, ctx.timezone)
-        filters.append(
-            {
-                "id": str(uuid4()),
-                "field": field.id,
-                "type": op,
-                "value": value,
-                "group": None,
-            }
+    if isinstance(change, (RowColorEdit, RowColorRemoval)):
+        rule = next((rule for rule in colors if rule["id"] == change.rule_id), None)
+        if rule is None:
+            raise EditorGenerationFailed()
+        if isinstance(change, RowColorRemoval):
+            return editor_result(
+                _("Prepared the removal of a row color rule."),
+                removed_color_rule_id=rule["id"],
+            )
+        return editor_result(
+            _("Prepared a change to a row color rule."),
+            color_rule=_edit_color_rule(rule, change, fields, ctx.timezone),
         )
     return editor_result(
         _("Prepared a conditional row color rule."),
         color_rule={
             "id": str(uuid4()),
-            "color": rule.color,
-            "operator": rule.operator,
-            "filters": filters,
+            "color": change.color,
+            "operator": change.operator,
+            "filters": _new_color_conditions(fields, change.filters, ctx.timezone),
             "filter_groups": [],
         },
     )
@@ -190,8 +284,10 @@ def run_view_action(action, ctx, prompt, parameters, profile):
         "previous_turns": parameters.get("previous_turns", []),
     }
     try:
-        if action == "add_row_color":
-            return row_color(ctx, request, view_id, profile)
+        if action == "edit_row_colors":
+            return _edit_row_colors(
+                ctx, request, view_id, parameters["colors"], profile
+            )
         if action == "edit_view_filters":
             return _edit_filters(ctx, request, view_id, profile)
     except (

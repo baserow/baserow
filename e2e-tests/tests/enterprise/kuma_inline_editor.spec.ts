@@ -143,7 +143,7 @@ test("Undo removes the suggested row color and keeps the fallback", async ({
   );
   await page.locator(".header__filter-icon.iconoir-palette").first().click();
   await page
-    .getByRole("button", { name: "Ask Kuma to add a row color rule" })
+    .getByRole("button", { name: "Ask Kuma to set row colors" })
     .click();
   await page
     .getByRole("button", { name: /when Name (is empty|has a value)/ })

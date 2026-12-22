@@ -73,7 +73,10 @@ describe('ConditionalColorValueProviderForm', () => {
       },
     })
     const prompt = wrapper.getComponent({ name: 'EditorPrompt' })
-    expect(prompt.props('parameters')).toEqual({ view_id: viewId })
+    expect(prompt.props('parameters')).toEqual({
+      view_id: viewId,
+      colors: [fallback],
+    })
     const [suggestion] = prompt.props('suggestions')
     const { color_rule: direct } = suggestion.apply().result
     expect(direct.filters).toEqual([
@@ -111,6 +114,53 @@ describe('ConditionalColorValueProviderForm', () => {
     expect(colors[1].classes()).not.toContain('filters__change-highlight')
     await wrapper.setProps({ readOnly: true })
     expect(wrapper.findComponent({ name: 'EditorPrompt' }).exists()).toBe(false)
+  })
+
+  test('changes or removes the requested color unless it was edited meanwhile', async () => {
+    const saveOptions = vi.fn()
+    const color = { id: 'web', operator: 'AND', color: 'green', filters: [] }
+    const other = { ...color, id: 'other' }
+    const wrapper = await testApp.mount(ConditionalColorValueProviderForm, {
+      propsData: {
+        ...basePropsData,
+        saveOptions,
+        view: testView,
+        options: { colors: [other, color] },
+      },
+    })
+    const parameters = { view_id: viewId, colors: [other, color] }
+    const orange = { ...color, color: 'orange' }
+
+    const updated = await wrapper.vm.saveColorRule(
+      { color_rule: orange },
+      parameters
+    )
+    expect(updated.summary).toBe('viewEditor.colorUpdated')
+    expect(saveOptions).toHaveBeenLastCalledWith(
+      { colors: [other, orange] },
+      updated.actionGroupId
+    )
+
+    const removed = await wrapper.vm.saveColorRule(
+      { removed_color_rule_id: 'web' },
+      parameters
+    )
+    expect(removed.summary).toBe('viewEditor.colorRemoved')
+    expect(saveOptions).toHaveBeenLastCalledWith(
+      { colors: [other] },
+      removed.actionGroupId
+    )
+
+    saveOptions.mockClear()
+    await wrapper.setProps({
+      options: { colors: [other, { ...color, color: 'red' }] },
+    })
+    const stale = await wrapper.vm.saveColorRule(
+      { color_rule: orange },
+      parameters
+    )
+    expect(stale.changed).toBe(false)
+    expect(saveOptions).not.toHaveBeenCalled()
   })
 
   test('can add a condition', async () => {

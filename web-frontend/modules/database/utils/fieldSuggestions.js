@@ -1,5 +1,6 @@
+import range from 'lodash/range'
 import sample from 'lodash/sample'
-import sampleSize from 'lodash/sampleSize'
+import sortBy from 'lodash/sortBy'
 import { prepareMultiStepDateValue } from '@baserow/modules/database/utils/date'
 import { createNewUndoRedoActionGroupId } from '@baserow/modules/database/utils/action'
 import { createFiltersTree } from '@baserow/modules/database/utils/view'
@@ -26,19 +27,37 @@ export function canSwitchFilterOperator(view) {
   return root.filters.length + groups.length > 1
 }
 
+/** Remembers each random choice, so suggestions don't change while they are shown. */
+export function createSampler() {
+  const picked = new Map()
+  return (key, choices) => {
+    if (!choices.includes(picked.get(key))) picked.set(key, sample(choices))
+    return picked.get(key)
+  }
+}
+
+const RANKS = range(1000)
 const relativeDates = {
   thisWeek: 'this_week',
   thisMonth: 'this_month',
   today: 'today',
 }
 
-function filterSuggestions(fields, filters, filterTypes, t) {
+function filterSuggestions(fields, filters, filterTypes, t, pick) {
   const used = new Set(filters.map(({ field }) => field))
   const examples = []
   const fallback = []
   for (const field of fields) {
     if (field.trashed || used.has(field.id)) continue
     const choices = []
+    const pickFor = (name, values) => pick(field.id + ':' + name, values)
+    const pickChoice = () => {
+      const type = pickFor(
+        'operator',
+        choices.map(({ values }) => values.type)
+      )
+      return choices.find(({ values }) => values.type === type)
+    }
     const add = (operator, key, value = '', display = value) => {
       const type = filterTypes[operator]
       if (type && !type.isDeprecated() && type.fieldIsCompatible(field)) {
@@ -60,29 +79,42 @@ function filterSuggestions(fields, filters, filterTypes, t) {
       }
     }
     const options = field.select_options?.filter(({ value }) => value?.trim())
-    for (const option of sampleSize(options, 1)) {
+    const optionId = pickFor(
+      'option',
+      (options || []).map(({ id }) => id)
+    )
+    const option = options?.find(({ id }) => id === optionId)
+    if (option) {
       add('single_select_equal', 'isOption', option.id, option.value)
       add('multiple_select_has', 'hasOption', option.id, option.value)
     }
     if (field.type === 'text' && field.text_default?.trim()) {
       add('equal', 'isOption', field.text_default)
     }
-    add('date_is', sample(Object.keys(relativeDates)))
-    const checked = sample([true, false])
+    add('date_is', pickFor('date', Object.keys(relativeDates)))
+    const checked = pickFor('checked', [true, false])
     add('boolean', checked ? 'checked' : 'unchecked', checked, '')
-    add('higher_than', 'over', sample([0, 10, 100]))
+    add('higher_than', 'over', pickFor('over', [0, 10, 100]))
     if (choices.length) {
-      examples.push(sample(choices))
+      examples.push(pickChoice())
     } else {
       add('not_empty', 'notEmpty')
       add('empty', 'empty')
-      if (choices.length) fallback.push(sample(choices))
+      if (choices.length) fallback.push(pickChoice())
     }
   }
-  return [...sampleSize(examples, 3), ...sampleSize(fallback, 3)].slice(0, 3)
+  const shuffled = (items) =>
+    sortBy(items, ({ field }) => pick(field.id + ':rank', RANKS))
+  return [...shuffled(examples), ...shuffled(fallback)].slice(0, 3)
 }
 
-export function viewConditionSuggestions(fields, filters, filterTypes, t) {
+export function viewConditionSuggestions(
+  fields,
+  filters,
+  filterTypes,
+  t,
+  pick
+) {
   const supported = fields.filter((field) => {
     if (['single_select', 'multiple_select'].includes(field.type)) {
       return field.select_options?.some(({ value }) => value?.trim())
@@ -94,5 +126,5 @@ export function viewConditionSuggestions(fields, filters, filterTypes, t) {
     }
     return ['text', 'number', 'boolean', 'date'].includes(field.type)
   })
-  return filterSuggestions(supported, filters, filterTypes, t)
+  return filterSuggestions(supported, filters, filterTypes, t, pick)
 }

@@ -923,7 +923,7 @@ class UndoView(APIView):
             request.user,
             data,
             session_id,
-            expected_group_id=query_params.get("expected_group_id"),
+            until_group_id=query_params.get("until_group_id"),
         )
         serializer = UndoRedoResponseSerializer({"actions": undone_actions})
         return Response(serializer.data, status=200)
