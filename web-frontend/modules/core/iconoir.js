@@ -1,6 +1,8 @@
 import { readFileSync, readdirSync, existsSync } from 'node:fs'
 import pathe from 'pathe'
 
+const iconRule = /\.iconoir-([a-z0-9 -]+)::before\{[^}]*\}/g
+
 /**
  * Changes the stroke-width of the iconoir svg files because this way, we don't
  * have to fork the repository and change it there.
@@ -58,8 +60,21 @@ export function findUsedIconoirIcons(directories, ignoredDirectory) {
  * Iconoir inlines an SVG for each icon. Keep only the icon rules the app uses.
  */
 export function removeUnusedIconoirIcons(css, usedIcons) {
-  return css.replace(
-    /\.iconoir-([a-z0-9 -]+)::before\{[^}]*\}/g,
-    (rule, name) => (usedIcons.has(name) ? rule : '')
+  return css.replace(iconRule, (rule, name) =>
+    usedIcons.has(name) ? rule : ''
   )
+}
+
+export function splitIconoirCss(source) {
+  const license = source.match(/\/\*![\s\S]*?\*\//)?.[0]
+  const icons = [license]
+  const scss = source.replace(iconRule, (rule, name) => {
+    // Both date pickers extend the navigation arrows and the shared icon selectors.
+    if (name.startsWith('nav-arrow-')) {
+      return rule
+    }
+    icons.push(rule)
+    return ''
+  })
+  return { scss, css: icons.join('\n') }
 }
