@@ -383,6 +383,10 @@ just b uv sync
 just f yarn
 ```
 
+### Nuxt Dev Server Uses Too Much Memory
+
+Set `BASEROW_FRONTEND_LOW_MEMORY=true` in `.env.local` and restart the frontend. See [what it turns off](running-the-dev-env-with-docker.md#nuxt-dev-server-uses-too-much-memory).
+
 ### Database Connection Errors
 
 ```bash
