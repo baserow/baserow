@@ -709,14 +709,26 @@ export default {
         return
       }
       event.preventDefault()
-      if (mustFetch && !this.loading) {
-        await this.fetch('click')
+      if (mustFetch) {
+        if (this.loading) {
+          await new Promise((resolve) =>
+            this.$watch('loading', resolve, { once: true })
+          )
+        } else {
+          await this.fetch('click')
+        }
         await this.$nextTick()
+        if (this.getFocusedCardRowId() !== row.id) {
+          return
+        }
       }
-      if (next < this.stack.results.length) {
-        this.scrollToCard(next)
+      const current = this.stack.results.findIndex(({ id }) => id === row.id)
+      const target =
+        current < 0 ? undefined : this.stack.results[current + step]
+      if (target) {
+        this.scrollToCard(current + step)
         await this.$nextTick()
-        this.findCard(this.stack.results[next].id).focus(step < 0)
+        this.findCard(target.id)?.focus(step < 0)
       }
     },
     /**

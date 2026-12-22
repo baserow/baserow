@@ -75,10 +75,15 @@ describe('KanbanView cards by keyboard', () => {
       ?.querySelector('.card__field-value')
       .textContent.trim()
   const pressTab = async (shiftKey) => {
-    document.activeElement.dispatchEvent(
-      new KeyboardEvent('keydown', { key: 'Tab', shiftKey, bubbles: true })
-    )
+    const event = new KeyboardEvent('keydown', {
+      key: 'Tab',
+      shiftKey,
+      bubbles: true,
+      cancelable: true,
+    })
+    document.activeElement.dispatchEvent(event)
     await flushPromises()
+    return event
   }
   const shownCards = (wrapper) =>
     wrapper
@@ -143,5 +148,75 @@ describe('KanbanView cards by keyboard', () => {
     testApp.store.commit('page/view/kanban/STOP_ROW_DRAG', { row })
     await flushPromises()
     expectOnScreenOrder()
+  })
+
+  const focusLastLoadedCard = async () => {
+    const wrapper = await mountKanban()
+    const answers = []
+    testApp.mock
+      .onGet(/views\/kanban\/.+/)
+      .reply(() => new Promise((resolve) => answers.push(resolve)))
+    shownCards(wrapper)[0].find('button').element.focus()
+    for (let i = 1; i < 6; i++) {
+      await pressTab(false)
+    }
+    expect(focusedCardText()).toBe('row 6')
+    const { vm } = wrapper.findAllComponents(KanbanViewStack)[1]
+    return { wrapper, vm, answers }
+  }
+  const nextPage = [
+    200,
+    {
+      field_options: fieldOptions,
+      rows_metadata: {},
+      rows: stacks(rows.slice(6)),
+    },
+  ]
+
+  test('Tab waits for a page that is already loading and moves one card', async () => {
+    const { vm, answers } = await focusLastLoadedCard()
+    vm.fetch('scroll')
+    await pressTab(false)
+    await pressTab(false)
+    expect(answers).toHaveLength(1)
+
+    answers[0](nextPage)
+    await flushPromises()
+    expect(focusedCardText()).toBe('row 7')
+  })
+
+  test('Tab does not take back a focus that moved elsewhere while the page loads', async () => {
+    const { wrapper, answers } = await focusLastLoadedCard()
+    await pressTab(false)
+    shownCards(wrapper)[0].find('button').element.focus()
+    const elsewhere = focusedCardText()
+
+    answers[0](nextPage)
+    await flushPromises()
+    expect(focusedCardText()).toBe(elsewhere)
+  })
+
+  test('closing the view while Tab waits for the page raises no error', async () => {
+    const { wrapper, vm, answers } = await focusLastLoadedCard()
+    const moved = vm.focusNeighbourCard({
+      row: vm.stack.results[5],
+      event: new KeyboardEvent('keydown', { key: 'Tab' }),
+    })
+    await flushPromises()
+    wrapper.unmount()
+
+    answers[0](nextPage)
+    await expect(moved).resolves.toBeUndefined()
+  })
+
+  test('Tab is left to the browser after the page failed to load', async () => {
+    testApp.dontFailOnErrorResponses()
+    const { answers } = await focusLastLoadedCard()
+    expect((await pressTab(false)).defaultPrevented).toBe(true)
+    answers[0]([500, {}])
+    await flushPromises()
+
+    expect(focusedCardText()).toBe('row 6')
+    expect((await pressTab(false)).defaultPrevented).toBe(false)
   })
 })

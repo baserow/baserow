@@ -16,7 +16,8 @@ export default {
     },
     /**
      * After the next render, focuses the card of the row when it is still rendered
-     * but lost the focus, or blurs a card whose slot now shows another row.
+     * but nothing has the focus anymore, or blurs a card whose slot now shows another
+     * row.
      */
     restoreCardFocus(rowId) {
       if (rowId === undefined) {
@@ -25,7 +26,7 @@ export default {
       this.$nextTick(() => {
         const active = document.activeElement
         const card = this.findCard(rowId)
-        if (card && !card.$el.contains(active)) {
+        if (card && active === document.body) {
           card.focus()
         } else if (!card && this.getFocusedCardRowId() !== undefined) {
           active.blur()

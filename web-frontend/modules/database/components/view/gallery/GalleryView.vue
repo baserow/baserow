@@ -231,6 +231,9 @@ export default {
     ...mapGetters({
       row: 'rowModalNavigation/getRow',
     }),
+    fetching() {
+      return this.$store.getters[this.storePrefix + 'view/gallery/getFetching']
+    },
     allRows() {
       return this.$store.getters[this.storePrefix + 'view/gallery/getRows']
     },
@@ -481,7 +484,8 @@ export default {
     },
     /**
      * Moves the focus from a card the user tabs out of to the next or previous row
-     * of the view. At the first or last row the browser's own Tab runs.
+     * of the view, waiting for that row when it is still loading. At the first or
+     * last row, or when the row failed to load, the browser's own Tab runs.
      */
     async focusNeighbourCard({ row, event }) {
       const step = event.shiftKey ? -1 : 1
@@ -490,11 +494,28 @@ export default {
       if (index < 0 || next === undefined) {
         return
       }
-      event.preventDefault()
       this.scrollToCard(index + step)
-      await this.$nextTick()
-      if (next !== null) {
-        this.findCard(next.id).focus(step < 0)
+      if (next === null && !this.fetching) {
+        return
+      }
+      event.preventDefault()
+      if (next === null) {
+        await new Promise((resolve) =>
+          this.$watch('fetching', resolve, { once: true })
+        )
+        const focusMoved =
+          document.activeElement !== document.body &&
+          this.getFocusedCardRowId() !== row.id
+        if (focusMoved) {
+          return
+        }
+      }
+      const current = this.allRows.findIndex((other) => other?.id === row.id)
+      const target = current < 0 ? null : this.allRows[current + step]
+      if (target) {
+        this.scrollToCard(current + step)
+        await this.$nextTick()
+        this.findCard(target.id)?.focus(step < 0)
       }
     },
     async createRow({ row, callback }) {
