@@ -5,6 +5,7 @@
       v-model="copy"
       size="large"
       type="tel"
+      autocomplete="tel"
       :error="touched && !valid"
       :disabled="readOnly"
       @keyup.enter="$refs.input.blur()"

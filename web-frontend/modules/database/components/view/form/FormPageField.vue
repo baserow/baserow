@@ -18,7 +18,7 @@
           ref="field"
           :workspace-id="0"
           :slug="slug"
-          :field="field.field"
+          :field="questionField"
           :value="value"
           :read-only="false"
           :required="field.required"
@@ -56,6 +56,9 @@ export default {
   },
   emits: ['focussed', 'input'],
   computed: {
+    questionField() {
+      return { ...this.field.field, name: this.field.name }
+    },
     selectedFieldComponent() {
       const components = this.$registry
         .get('field', this.field.field.type)

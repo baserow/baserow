@@ -19,7 +19,7 @@
             @change="select($event)"
           />
           <Button
-            tag="a"
+            button-type="button"
             type="upload"
             size="large"
             :loading="state !== null"

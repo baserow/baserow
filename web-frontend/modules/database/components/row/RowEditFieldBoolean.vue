@@ -1,12 +1,19 @@
 <template>
   <div class="control__elements">
-    <div
+    <label
       class="field-boolean__checkbox"
       :class="{ active: value, 'field-boolean__checkbox--disabled': readOnly }"
-      @click="toggle(value)"
     >
+      <input
+        class="field-boolean__checkbox-native"
+        type="checkbox"
+        :checked="!!value"
+        :disabled="readOnly"
+        :aria-label="field.name"
+        @change="toggle(value)"
+      />
       <i class="iconoir-check check field-boolean__checkbox-icon"></i>
-    </div>
+    </label>
     <div v-show="touched && !valid" class="error">
       {{ error }}
     </div>

@@ -248,10 +248,13 @@ export default {
   },
   computed: {
     preparedFieldForEditInputComponent() {
-      return this.getFieldType().prepareFormViewFieldForFormEditInput(
-        this.field,
-        this.fieldOptions
-      )
+      return {
+        ...this.getFieldType().prepareFormViewFieldForFormEditInput(
+          this.field,
+          this.fieldOptions
+        ),
+        name: this.fieldOptions.name || this.field.name,
+      }
     },
     allowedConditionalFields() {
       const index = this.fields.findIndex((f) => f.id === this.field.id)

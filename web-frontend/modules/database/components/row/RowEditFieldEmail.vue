@@ -4,6 +4,8 @@
       ref="input"
       v-model="copy"
       size="large"
+      type="email"
+      autocomplete="email"
       :error="touched && !valid"
       :disabled="readOnly"
       @keyup.enter="$refs.input.blur()"

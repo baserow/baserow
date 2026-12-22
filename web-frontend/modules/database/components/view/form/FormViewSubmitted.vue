@@ -1,7 +1,9 @@
 <template>
   <div class="form-view__submitted">
     <template v-if="isRedirect">
-      <div class="form-view__submitted-message">{{ defaultActionMessage }}</div>
+      <h1 ref="message" tabindex="-1" class="form-view__submitted-message">
+        {{ defaultActionMessage }}
+      </h1>
       <div class="form-view__redirecting-description">
         You're being redirected to {{ submitActionRedirectUrl }}.
       </div>
@@ -10,7 +12,7 @@
       </div>
     </template>
     <!-- prettier-ignore -->
-    <div v-else class="form-view__submitted-message whitespace-pre-wrap">{{ submitActionMessageOrDefault }}</div>
+    <h1 v-else ref="message" tabindex="-1" class="form-view__submitted-message whitespace-pre-wrap">{{ submitActionMessageOrDefault }}</h1>
     <FormViewFooterLinks
       :show-logo="showLogo"
       show-report-abuse
@@ -52,6 +54,9 @@ export default {
     submitActionMessageOrDefault() {
       return this.submitActionMessage || this.defaultActionMessage
     },
+  },
+  mounted() {
+    this.$refs.message.focus()
   },
 }
 </script>
