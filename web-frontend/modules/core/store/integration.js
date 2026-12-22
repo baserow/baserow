@@ -15,6 +15,17 @@ const updateContext = {
   lastUpdatedValues: null,
 }
 
+/** Preserve references held by open editors while applying server list membership. */
+const reconcileIntegrations = (existing = [], incoming) => {
+  const byId = new Map(
+    existing.map((integration) => [integration.id, integration])
+  )
+  return incoming.map((values) => {
+    const integration = byId.get(values.id)
+    return integration ? Object.assign(integration, values) : values
+  })
+}
+
 const mutations = {
   BUMP_GENERATION(state, { application }) {
     state.generation = {
@@ -73,6 +84,12 @@ const mutations = {
   CLEAR_ITEMS(state, { application }) {
     application.integrations = []
   },
+  SET_ITEMS(state, { application, integrations }) {
+    application.integrations = reconcileIntegrations(
+      application.integrations,
+      integrations
+    )
+  },
   /**
    * Replaces the application's integrations of the given types, and keeps the
    * others.
@@ -82,12 +99,16 @@ const mutations = {
       ...application.integrations.filter(
         (integration) => integration.type && !types.includes(integration.type)
       ),
-      ...integrations,
+      ...reconcileIntegrations(application.integrations, integrations),
     ]
   },
 }
 
 const actions = {
+  invalidate({ commit }, { application }) {
+    commit('BUMP_GENERATION', { application })
+  },
+
   forceCreate({ commit }, { application, integration, beforeId = null }) {
     commit('ADD_ITEM', { application, integration, beforeId })
     commit('BUMP_GENERATION', { application })
@@ -357,10 +378,7 @@ const actions = {
       // Committed rather than dispatched through `forceCreate`: writing the
       // answer is not a change to back off from, and a bump here would make
       // the next attempt back off from this one.
-      commit('CLEAR_ITEMS', { application: current })
-      integrations.forEach((integration) =>
-        commit('ADD_ITEM', { application: current, integration })
-      )
+      commit('SET_ITEMS', { application: current, integrations })
 
       return integrations
     }

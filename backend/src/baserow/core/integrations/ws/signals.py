@@ -4,7 +4,6 @@ from django.contrib.auth.models import AbstractUser
 from django.db import transaction
 from django.dispatch import receiver
 
-from baserow.api.integrations.serializers import IntegrationSerializer
 from baserow.core.integrations import signals as integration_signals
 from baserow.core.integrations.handler import IntegrationHandler
 from baserow.core.integrations.models import Integration
@@ -13,7 +12,6 @@ from baserow.core.integrations.operations import (
     ListIntegrationsApplicationOperationType,
     ReadIntegrationOperationType,
 )
-from baserow.core.integrations.registries import integration_type_registry
 from baserow.core.integrations.tasks import broadcast_to_workspace_integration_users
 from baserow.core.models import Application
 from baserow.core.object_scopes import ApplicationObjectScopeType
@@ -83,17 +81,17 @@ def _broadcast_on_commit(
 def integration_created(
     sender, integration: Integration, user: AbstractUser, before_id=None, **kwargs
 ):
-    serializer = integration_type_registry.get_serializer(
-        integration, IntegrationSerializer
-    )
+    payload = {
+        "type": "integration_invalidated",
+        "change_type": "created",
+        "integration_id": integration.id,
+        "application_id": integration.application_id,
+        "workspace_id": integration.application.workspace_id,
+    }
     _broadcast_on_commit(
         integration.application,
         user,
-        lambda: {
-            "type": "integration_created",
-            "integration": serializer.data,
-            "before_id": before_id,
-        },
+        lambda: payload,
         ReadIntegrationOperationType.type,
         IntegrationObjectScopeType.type,
         integration.id,
@@ -108,16 +106,19 @@ def integration_updated(
     previous_application: Application | None = None,
     **kwargs,
 ):
-    serializer = integration_type_registry.get_serializer(
-        integration, IntegrationSerializer
-    )
+    payload = {
+        "type": "integration_invalidated",
+        "change_type": "updated",
+        "integration_id": integration.id,
+        "application_id": integration.application_id,
+        "workspace_id": integration.application.workspace_id,
+    }
+    if previous_application is not None:
+        payload["previous_application_id"] = previous_application.id
     _broadcast_on_commit(
         integration.application,
         user,
-        lambda: {
-            "type": "integration_updated",
-            "integration": serializer.data,
-        },
+        lambda: payload,
         ReadIntegrationOperationType.type,
         IntegrationObjectScopeType.type,
         integration.id,
@@ -138,9 +139,11 @@ def integration_deleted(
         application,
         user,
         lambda: {
-            "type": "integration_deleted",
+            "type": "integration_invalidated",
+            "change_type": "deleted",
             "integration_id": integration_id,
             "application_id": application.id,
+            "workspace_id": application.workspace_id,
         },
         ListIntegrationsApplicationOperationType.type,
         ApplicationObjectScopeType.type,
@@ -151,7 +154,7 @@ def integration_deleted(
 
 @receiver(integration_signals.integration_changed)
 def broadcast_integration_changed(sender, change_type: str, **kwargs):
-    """Keep existing websocket payloads while sharing the lifecycle notification."""
+    """Invalidate integration lists without broadcasting their configuration."""
     handlers = {
         "created": integration_created,
         "updated": integration_updated,

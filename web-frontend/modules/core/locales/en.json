@@ -2262,7 +2262,7 @@
     "selfExclusionTitle": "You must keep edit access",
     "selfExclusionMessage": "Include yourself in the selection or allow everyone with edit access.",
     "title": "Who can use it?",
-    "description": "Workspace admins and anyone who can edit this integration can always use it. Existing associations and access to their data are unaffected.",
+    "description": "Choose who can associate this identity with an application or service. Existing associations and access to their data are unaffected. Workspace administrators always have access.",
     "everyone": "Everyone in the workspace",
     "everyoneDescription": "All current and future workspace members.",
     "search": "Search by name or email",

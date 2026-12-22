@@ -20,8 +20,10 @@ test('edits HTML source in the inline and expanded editors with shared text and 
     },
   })
 
-  await vi.waitFor(() =>
-    expect(wrapper.find('.code-editor .tiptap').exists()).toBe(true)
+  // Syntax modules load on demand and can exceed the default wait under CI coverage.
+  await vi.waitFor(
+    () => expect(wrapper.find('.code-editor .tiptap').exists()).toBe(true),
+    { timeout: 10000 }
   )
   expect(
     wrapper.get('.code-editor .is-editor-empty').attributes('data-placeholder')

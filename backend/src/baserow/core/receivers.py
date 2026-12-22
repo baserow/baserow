@@ -4,6 +4,7 @@ from django.db.models.signals import post_delete, post_save
 from django.dispatch import receiver
 
 from baserow.core.cache import invalidate_cached_settings, local_cache
+from baserow.core.identities.models import IdentityUsagePermissions
 from baserow.core.models import Settings, UserProfile, WorkspaceUser
 from baserow.core.user.cache import invalidate_cached_user
 
@@ -47,3 +48,11 @@ def invalidate_usage_membership_data(sender, instance, **kwargs):
             UserSubjectType.type, instance.user_id, instance.workspace_id
         )
     )
+    local_cache.delete(f"usage_memberships_{instance.user_id}")
+
+
+@receiver(post_save, sender=IdentityUsagePermissions)
+@receiver(post_delete, sender=IdentityUsagePermissions)
+def invalidate_identity_usage_policy(sender, instance, **kwargs):
+    """Membership reads include the identity's policy, even when it was absent."""
+    local_cache.delete(f"usage_memberships_{instance.identity_id}")
