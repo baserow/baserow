@@ -182,8 +182,10 @@ row_colors_agent = Agent(
     instructions="Add, change or remove one conditional row color rule. The first "
     "matching rule in color_rules colors a row. Change an existing rule when the "
     "request refers to one, e.g. the rule made in previous_turns; otherwise add a "
-    "new one. Only leave a rule without conditions if the user explicitly requests a "
-    "color for every row. " + FILTER_FORMAT,
+    "new one. An existing rule without conditions is the default color of all other "
+    "rows, not an empty rule to fill in: keep it and add a new rule, unless the "
+    "request is about the default color. Only leave a rule without conditions if the "
+    "user explicitly requests a color for every row. " + FILTER_FORMAT,
 )
 
 
