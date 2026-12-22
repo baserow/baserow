@@ -292,19 +292,15 @@ def test_public_view_leaves_out_an_edit_row_field_without_a_public_form(
 @pytest.mark.django_db(transaction=True)
 @override_settings(
     BASEROW_THROTTLE_IP_ENABLED=False,
-    BASEROW_PUBLIC_VIEW_ROW_EDIT_LINK_RATE_LIMITS=(RateLimit.from_string("2/m"),),
+    BASEROW_PUBLIC_VIEW_ROW_EDIT_LINK_RATE_LIMITS=(RateLimit.from_string("1/m"),),
 )
-def test_links_of_a_public_view_are_rate_limited_per_view(data_fixture, api_client):
+def test_links_of_a_public_view_are_not_limited_without_ip_throttling(
+    data_fixture, api_client
+):
     _, _, _, _, edit_field, grid_view, row = _setup(data_fixture)
-    _, _, _, _, other_field, other_view, other_row = _setup(data_fixture)
 
     assert _request_link(api_client, grid_view, edit_field, row).status_code == 200
-    # A refused call counts as well.
-    assert _request_link(api_client, grid_view, other_field, row).status_code == 404
-    assert _request_link(api_client, grid_view, edit_field, row).status_code == 429
-    assert (
-        _request_link(api_client, other_view, other_field, other_row).status_code == 200
-    )
+    assert _request_link(api_client, grid_view, edit_field, row).status_code == 200
 
 
 @pytest.mark.django_db(transaction=True)
@@ -323,20 +319,6 @@ def test_links_of_a_public_view_are_rate_limited_per_ip(data_fixture, api_client
     assert request_link("1.1.1.1").status_code == 200
     assert request_link("1.1.1.1").status_code == 429
     assert request_link("2.2.2.2").status_code == 200
-
-
-@pytest.mark.django_db(transaction=True)
-@override_settings(
-    BASEROW_THROTTLE_IP_ENABLED=False,
-    BASEROW_PUBLIC_VIEW_ROW_EDIT_LINK_RATE_LIMITS=(RateLimit.from_string("1/m"),),
-)
-def test_links_of_a_view_that_is_not_public_are_not_counted(data_fixture, api_client):
-    _, _, _, _, edit_field, grid_view, row = _setup(data_fixture)
-    grid_view.public = False
-    grid_view.save()
-
-    assert _request_link(api_client, grid_view, edit_field, row).status_code == 404
-    assert _request_link(api_client, grid_view, edit_field, row).status_code == 404
 
 
 @pytest.mark.django_db

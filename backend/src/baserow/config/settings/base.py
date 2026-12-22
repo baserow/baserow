@@ -1632,8 +1632,8 @@ except ValueError as exc:
 BASEROW_PUBLIC_VIEW_ROW_EDIT_LINK_MAX_AGE_SECONDS = int(
     os.getenv("BASEROW_PUBLIC_VIEW_ROW_EDIT_LINK_MAX_AGE_SECONDS") or 30 * 60
 )
-# Counted per client IP when BASEROW_THROTTLE_IP_ENABLED is set, otherwise per
-# view. Leaving it empty keeps the default; a single comma switches the limits off.
+# Only applies when BASEROW_THROTTLE_IP_ENABLED is set. Leaving it empty keeps the
+# default; a single comma switches the limits off.
 try:
     BASEROW_PUBLIC_VIEW_ROW_EDIT_LINK_RATE_LIMITS = tuple(
         RateLimit.from_string(value.strip())

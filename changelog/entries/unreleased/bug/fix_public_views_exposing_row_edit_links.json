@@ -1,9 +1,0 @@
-{
-    "type": "bug",
-    "message": "Fixed publicly shared views, their exports, live updates and calendar feeds handing out the row edit links of an edit-row field to anonymous visitors.",
-    "issue_origin": "github",
-    "issue_number": null,
-    "domain": "database",
-    "bullet_points": [],
-    "created_at": "2026-12-18"
-}

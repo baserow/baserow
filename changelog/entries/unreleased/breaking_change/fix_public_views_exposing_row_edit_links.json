@@ -1,0 +1,13 @@
+{
+    "type": "breaking_change",
+    "message": "Publicly shared views no longer contain the row edit links of an edit row field. The public rows API, live updates, anonymous exports and calendar feeds leave them out.",
+    "issue_origin": "github",
+    "issue_number": null,
+    "domain": "database",
+    "bullet_points": [
+        "Scripts, embeds and calendar apps that read the edit link from a public view stop getting it, and no setting brings it back. Use the API with a database token to read the links instead.",
+        "Edit row fields already shown in a public view with a public form keep working for visitors: they get an \"Edit row\" button that opens the form with a link that expires after 30 minutes. New edit row fields need \"Allow editing from shared views\" switched on.",
+        "Edit links that were already sent out, for example by email, keep working."
+    ],
+    "created_at": "2026-12-18"
+}
