@@ -2,7 +2,6 @@ import {
   defineNuxtModule,
   addPlugin,
   extendPages,
-  addLayout,
   createResolver,
   addRouteMiddleware,
 } from '@nuxt/kit'
@@ -117,12 +116,6 @@ export default defineNuxtModule({
         dir: resolve('static'),
       })
     })
-
-    addLayout({ src: resolve('layouts/app.vue'), filename: 'app.vue' }, 'app')
-    addLayout(
-      { src: resolve('layouts/login.vue'), filename: 'login.vue' },
-      'login'
-    )
 
     addPlugin(resolve('plugins/store.js'))
     addPlugin(resolve('plugins/filters.js'))
