@@ -21,7 +21,7 @@ For direct package-manager use, backend commands run through `uv` and frontend c
 
 ## Coding Style & Naming Conventions
 
-Python targets Python 3.14, uses 4-space indentation, and is formatted and linted with Ruff (`just b lint`, `just b fix`) with an 88-character line length. Follow existing Django app/module naming and keep new tests in `test_*.py` or `*_test.py` files. Frontend code uses ESLint, Stylelint, and Prettier (`just f lint`, `just f fix`); SCSS should follow BEM-style naming already used in `web-frontend/modules`. Put frontend styles in a dedicated SCSS file and import it through the appropriate SCSS bundle; do not add `<style>` or `<style scoped>` blocks to Vue single-file components. Use `$palette-*` color variables in CSS; `$color-*` variables are legacy compatibility aliases and should not be used for new styles.
+Python targets Python 3.14, uses 4-space indentation, and is formatted and linted with Ruff (`just b lint`, `just b fix`) with an 88-character line length. Follow existing Django app/module naming and keep new tests in `test_*.py` or `*_test.py` files. Frontend code uses ESLint, Stylelint, and Prettier (`just f lint`, `just f fix`); SCSS should follow BEM-style naming already used in `web-frontend/modules`. Put frontend styles in a dedicated SCSS file and import it through the appropriate SCSS bundle; do not add `<style>` or `<style scoped>` blocks to Vue single-file components. Use `$palette-*` color variables in CSS; `$color-*` variables are legacy compatibility aliases and should not be used for new styles. Every UI change must work in both the light and the dark theme: see the `dark-mode` skill.
 
 ## Localization
 
@@ -56,6 +56,7 @@ Reusable skills live in `.agents/skills/`. Each subdirectory is a self-contained
 | `add-update-builder-element-type` | Adding or updating an Application Builder element type across backend, frontend, migrations, registration, translations, icons, and targeted tests                   |
 | `manage-backend-layers`           | Adding or changing backend model, handler, service, undoable action, and API view layers using the newer automation modules as the preferred pattern                 |
 | `review-pr`                       | Reviewing a pull request, branch, or diff against its actual base: functional verification, conventions, security, compatibility, and a severity-ranked report with ready-to-post comments |
+| `dark-mode`                       | Building or restyling any frontend UI: keep it correct in light and dark (palette roles, colours painted from JS, dark image variants, dark-only exceptions) |
 
 ## Security & Configuration Tips
 
