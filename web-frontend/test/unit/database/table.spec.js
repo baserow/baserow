@@ -107,6 +107,44 @@ describe('Table Component Tests', () => {
     }
   })
 
+  test.each([
+    ['search', 'viewSearchContext.results - 1'],
+    ['filter', 'viewFilter.results - 1'],
+  ])(
+    'a replacement refresh announces the pending %s once',
+    async (action, message) => {
+      const { gridView, tableComponent } = await givenAMountedTable()
+      const region = mount(LiveRegion)
+      try {
+        const { resolveFirstCount, getRequestCount } =
+          setupGridRefreshMocks(gridView)
+        const table = tableComponent.getComponent({ name: 'Table' })
+        if (action === 'search') {
+          await tableComponent.get('i.header__search-icon').trigger('click')
+          await tableComponent
+            .get('input[placeholder*="viewSearchContext.searchInRows"]')
+            .setValue('name')
+        } else {
+          table.getComponent({ name: 'ViewFilter' }).vm.$emit('changed')
+        }
+        await vi.waitFor(() => expect(getRequestCount()).toBe(1))
+        const replacement = table.vm.refresh({})
+        expect(region.text()).toBe('')
+        resolveFirstCount()
+        await replacement
+        await vi.waitFor(() =>
+          expect(region.get('[role=status]').text()).toBe(message)
+        )
+        await table.vm.refresh({})
+        await flushPromises()
+        // Repeating a message first empties the status. A later background refresh must leave it alone.
+        expect(region.text()).toBe(message)
+      } finally {
+        region.unmount()
+      }
+    }
+  )
+
   test('Searching for a cells value highlights it', async () => {
     const { application, table, gridView } =
       await givenASingleSimpleTableInTheServer()

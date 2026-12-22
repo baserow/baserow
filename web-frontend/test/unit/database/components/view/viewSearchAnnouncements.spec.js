@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
 import { createAnnouncer } from '@baserow/modules/core/utils/announcement'
+import { GridViewType } from '@baserow/modules/database/viewTypes'
 import ViewSearchContext from '@baserow/modules/database/components/view/ViewSearchContext'
 
 describe('Search announcements', () => {
@@ -19,6 +20,8 @@ describe('Search announcements', () => {
       getters['page/view/grid/isHidingRowsNotMatchingSearch'] =
         hideRowsNotMatchingSearch
     })
+    const t = (key, params) => (params ? key + ' ' + params.count : key)
+    const grid = new GridViewType({ app: { $i18n: { t } } })
     wrapper = mount(ViewSearchContext, {
       props: {
         view: { id: 1, type: 'grid', _: {} },
@@ -30,7 +33,8 @@ describe('Search announcements', () => {
         mocks: {
           $store: { getters, dispatch },
           $announcer: announcer,
-          $t: (key, params) => (params ? key + ' ' + params.count : key),
+          $t: t,
+          $registry: { get: () => grid },
         },
         stubs: {
           Context: { template: '<div><slot /></div>' },

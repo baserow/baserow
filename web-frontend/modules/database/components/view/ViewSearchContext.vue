@@ -16,7 +16,9 @@
           :placeholder="$t('viewSearchContext.searchInRows')"
           class="margin-bottom-2"
           :can-clear="true"
-          @update:model-value="setActiveSearchTerm($event, false)"
+          @update:model-value="
+            setActiveSearchTerm($event, { immediate: false })
+          "
         ></FormInput>
       </div>
       <div
@@ -72,6 +74,7 @@ export default {
     return {
       activeSearchTerm: '',
       hideRowsNotMatchingSearch: true,
+      pendingSearch: null,
       loadingUnfilteredRows: false,
       searchRequest: 0,
     }
@@ -95,7 +98,7 @@ export default {
       this.$nextTick(() => this.$refs.activeSearchTermInput?.focus())
     },
     // The toolbar clears immediately. Typing batches the server requests.
-    setActiveSearchTerm(value, immediate = true) {
+    setActiveSearchTerm(value, { immediate = true } = {}) {
       this.activeSearchTerm = value
       this.$emit('search-changed', value)
       this.search(immediate)
@@ -166,13 +169,14 @@ export default {
             (row) => row._.fieldSearchMatches.length > 0
           ).length
         : getters[this.searchStore + 'getCount']
-      const key = highlight
-        ? 'viewSearchContext.loadedResults'
-        : 'viewSearchContext.results'
-      this.retractResult = this.$announcer.announce(
-        this.$t(key, { count }, count),
-        { source: this.$el }
-      )
+      const message = highlight
+        ? this.$t('viewSearchContext.loadedResults', { count }, count)
+        : this.$registry
+            .get('view', this.view.type)
+            .getSearchResultMessage(count)
+      this.retractResult = this.$announcer.announce(message, {
+        source: this.$el,
+      })
     },
   },
 }

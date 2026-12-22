@@ -394,6 +394,7 @@ export default {
       // Shows a small spinning loading animation when the view is being refreshed.
       viewLoading: false,
       filterRequest: 0,
+      pendingResults: [],
       // Indicates if the elements within the header are overflowing. In case of true,
       // we can hide certain values to make sure that it fits within the header.
       headerOverflow: false,
@@ -402,6 +403,8 @@ export default {
       // the next starts. Sets viewLoading to false when the queue drains.
       refreshQueue: new TaskQueue({
         doneCallback: () => {
+          // A cancelled refresh without a replacement must leave nothing behind.
+          this.pendingResults = []
           this.$nextTick(() => {
             this.viewLoading = false
           })
@@ -692,9 +695,9 @@ export default {
               `${this.storePrefix}view/${this.view.type}/getCount`
             ]
           this.retractFilterResult = this.$announcer.announce(
-            count == null
-              ? this.$t('viewFilter.updated')
-              : this.$t('viewFilter.results', { count }, count),
+            this.$registry
+              .get('view', this.view.type)
+              .getFilterResultMessage(count),
             { source: this.$el }
           )
         },
@@ -737,7 +740,11 @@ export default {
       const type = this.$registry.get('view', this.view.type)
 
       const taskId = this.refreshQueue.add(async () => {
-        let succeeded = false
+        // An aborted grid refresh hands its result callbacks to the next
+        // queued refresh. Search and filter each discard superseded requests.
+        if (event?.onSuccess) {
+          this.pendingResults.push(event.onSuccess)
+        }
         try {
           await type.refresh(
             { store: this.$store, app: this },
@@ -748,12 +755,12 @@ export default {
             includeFieldOptions,
             event?.sourceEvent
           )
-          succeeded = true
         } catch (error) {
           if (error instanceof RefreshCancelledError) {
             await callCallback()
             return
           }
+          this.pendingResults = []
           notifyIf(error)
         }
         if (typeof this.$refs.view?.refresh === 'function') {
@@ -761,8 +768,8 @@ export default {
         }
         await callCallback()
         // Existing callbacks also run after a failed or cancelled refresh.
-        if (succeeded) {
-          event?.onSuccess?.()
+        for (const onSuccess of this.pendingResults.splice(0)) {
+          onSuccess()
         }
       })
 
