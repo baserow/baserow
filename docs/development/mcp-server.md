@@ -218,27 +218,27 @@ The audit log tools are in their own group (`audit_log_read`), registered by the
 
 Set `enabled = False` on the class if the tool should not be exposed to MCP clients yet.
 
-## Changing a tool's arguments
+## Rolling out a breaking change to a tool
 
-A client reads a tool's arguments when it connects, and the server can't tell it that they changed: `POST /mcp` is stateless, so there is no connection to notify or to close. A client that connected before a deploy keeps calling the tool with the old arguments until it connects again.
+A client reads the tool list when it connects and keeps it. The server can't tell a connected client that a tool changed: `POST /mcp` is stateless, so there is no connection to notify or to close. After a deploy, clients that were already connected keep calling the tool the old way until they connect again, and when that happens is up to the client.
 
-Two clients were checked against a server that changed `list_table_rows` in the middle of a session, Claude Code 2.1 and the MCP Python SDK 1.30:
+What a connected client does, as checked with Claude Code 2.1 and the MCP Python SDK 1.30:
 
-- Neither lists the tools again on its own during the session.
-- Neither checks the arguments it sends against the list it has, so a call with a new argument works before the client has seen it.
-- When a call fails, the model reads the error message and tries again. With a message that names the new argument, Claude Code went on with the new argument and read every row.
+- It doesn't list the tools again on its own during a session.
+- It doesn't check the arguments it sends against the list it has, so a new argument works before the client has seen it.
+- When a call fails, the model reads the error message and tries again.
 
-So a change is rolled out through the tool's answers, not through the tool list:
+So a breaking change reaches connected clients through the tool's error messages, not through the tool list:
 
-1. **Prefer a change old calls survive.** Add an optional argument and keep the old one working.
-2. **Never let a removed argument be ignored.** The original database tools set `ignore_extra_arguments = True`, so an argument they no longer have is dropped and the call returns something else: without step 3, `page=2` would return the first rows again, and a script that reads pages until one is empty would never stop.
-3. **Refuse the old argument with a message that names the new one and says how to use it.** Override `call` on the MCP tool and raise `MCPToolInputError` before the arguments are validated, as `ListRowsMcpTool` does for `page`. Write the message for a model that has only the old arguments in front of it.
-4. **Keep accepting a value that means the same as leaving the argument out**, like `page=1`, so the calls that still work don't fail.
-5. **Test it** with a call that sends the old argument and asserts the message, next to the tool's other MCP tests.
-6. **Update what describes the tool**: the tools table above, the table in [section 3 of the test plan](../testing/mcp-test-plan.md#3-available-tools), and the matching skill in [baserow/baserow-mcp](https://github.com/baserow/baserow-mcp), which clients install separately and which can name arguments.
-7. **Say it in the PR description**, because a script that calls the tool has no model to read the message and has to be changed by hand.
+1. **Prefer a change old calls survive**, like a new optional argument.
+2. **Make an old call fail, never return something else.** A tool with `ignore_extra_arguments = True` drops the arguments it doesn't know, so a removed argument is ignored unless the tool refuses it.
+3. **Say in the error what to do instead**, for a model that only has the old description of the tool. Raise `MCPToolInputError` from the MCP tool's `call`, before the arguments are validated.
+4. **Keep the old calls that still mean the same working.**
+5. **Test the old call**, next to the tool's other MCP tests.
+6. **Update what describes the tool**: the tools table above, the table in [section 3 of the test plan](../testing/mcp-test-plan.md#3-available-tools) and the matching skill in [baserow/baserow-mcp](https://github.com/baserow/baserow-mcp). Say it in the PR description too, as a script has no model to read the error.
+7. **Remove the refusal** once clients have had a release to connect again.
 
-Remove the refusal once clients have had a release to connect again.
+For example, `list_table_rows` replaced `page` with `after_id`. Left alone, `page=2` would have been ignored and returned the first rows again. `ListRowsMcpTool` refuses a `page` above 1 with "The argument page was replaced by after_id. To read the next rows, set after_id to the ID of the last row received.", and still accepts `page=1`. A connected client's first call for a second page fails once, and its model goes on with `after_id`.
 
 ## Testing
 
