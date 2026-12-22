@@ -310,8 +310,9 @@
   color: $palette-neutral-1200;
   cursor: pointer;
 
+  // In a listbox the mouse moves the selection, so only that is highlighted.
   &--selected,
-  &:hover,
+  &[role='menuitem']:hover,
   &:focus-visible {
     background-color: $palette-neutral-100;
   }
@@ -1300,7 +1301,7 @@ $docs-colors: (
 
 .docs-slash-menu__heading {
   padding: 4px 8px;
-  color: $palette-neutral-700;
+  color: $palette-neutral-900;
   font-size: 12px;
   font-weight: 500;
 }

@@ -40,6 +40,7 @@ yet.
 - 2.4 The block handle's "Turn into" changes a paragraph into a heading.
 - 2.5 TODO Text colour from the formatting menu.
 - 2.6 TODO Uploading an image, resizing it and adding a caption.
+- 2.7 Clicking away closes the slash menu, and Enter then starts a new line.
 
 ## 3. Tables
 

@@ -8,6 +8,7 @@ import { createSuggestionPopup } from '@baserow/modules/docs/editor/suggestionPo
 
 // Typing this opens the page picker, like in Notion.
 export const PAGE_LINK_TRIGGER = '[['
+const pluginKey = new PluginKey('docsPageLink')
 
 /**
  * The visible pages of a docs application in sidebar order, read from the
@@ -103,7 +104,7 @@ export const PageLinkNode = Node.create({
       Suggestion({
         editor: this.editor,
         char: PAGE_LINK_TRIGGER,
-        pluginKey: new PluginKey('docsPageLink'),
+        pluginKey,
         allowSpaces: true,
         // Closes once nothing matches, so typing on after `[[` is text.
         allow: ({ state, range }) =>
@@ -129,7 +130,7 @@ export const PageLinkNode = Node.create({
               { type: 'text', text: ' ' },
             ])
             .run(),
-        render: createSuggestionPopup({
+        render: createSuggestionPopup(pluginKey, {
           heading: this.options.i18n?.t('docsPageLink.pickerLabel'),
         }),
       }),

@@ -147,6 +147,8 @@ const filterCommands = (i18n, query) =>
     item.name.toLowerCase().includes(query.toLowerCase())
   )
 
+const pluginKey = new PluginKey('docsSlashCommands')
+
 /**
  * Typing `/` opens a menu of blocks to insert, like in Notion.
  */
@@ -158,7 +160,7 @@ export const createSlashCommands = (i18n) =>
         Suggestion({
           editor: this.editor,
           char: '/',
-          pluginKey: new PluginKey('docsSlashCommands'),
+          pluginKey,
           // Block names have spaces, like "Heading 1".
           allowSpaces: true,
           // Not inside tables: their own controls handle rows and columns.
@@ -172,7 +174,7 @@ export const createSlashCommands = (i18n) =>
           items: ({ query }) => filterCommands(i18n, query),
           command: ({ editor, range, props }) =>
             props.run(editor.chain().focus().deleteRange(range)),
-          render: createSuggestionPopup(),
+          render: createSuggestionPopup(pluginKey),
         }),
       ]
     },

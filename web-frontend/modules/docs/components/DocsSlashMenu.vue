@@ -3,6 +3,7 @@
   <div>
     <ul
       v-if="items.length"
+      :id="id"
       role="listbox"
       class="docs-slash-menu"
       :aria-label="heading ?? $t('docsSlashMenu.label')"
@@ -21,7 +22,7 @@
         :aria-selected="index === selectedIndex"
         class="docs-slash-menu__item"
         :class="{ 'docs-slash-menu__item--selected': index === selectedIndex }"
-        @mouseenter="selectedIndex = index"
+        @mousemove="onMouseMove($event, index)"
         @mousedown.prevent
         @click="command(item)"
       >
@@ -37,16 +38,20 @@
 </template>
 
 <script setup>
-import { nextTick, ref, useId, watch } from 'vue'
+import { nextTick, onBeforeUnmount, ref, watch, watchEffect } from 'vue'
+
+import { uuid } from '@baserow/modules/core/utils/string'
 
 const props = defineProps({
   items: { type: Array, required: true },
   command: { type: Function, required: true },
+  editor: { type: Object, required: true },
   // Shown above the items, and names the list.
   heading: { type: String, default: null },
 })
 
-const id = useId()
+// Not `useId`: it starts over in every popup, so ids would repeat on the page.
+const id = `docs-menu-${uuid()}`
 const selectedIndex = ref(0)
 const itemElements = ref([])
 
@@ -54,6 +59,41 @@ watch(
   () => props.items,
   () => (selectedIndex.value = 0)
 )
+
+// The focus stays in the editor, so it tells screen readers which item is
+// selected.
+function describeMenu(attributes) {
+  const element = props.editor.view.dom
+  for (const [name, value] of Object.entries(attributes)) {
+    if (value === null) element.removeAttribute(name)
+    else element.setAttribute(name, value)
+  }
+}
+watchEffect(
+  () =>
+    describeMenu({
+      'aria-controls': props.items.length ? id : null,
+      'aria-activedescendant': props.items.length
+        ? `${id}-${selectedIndex.value}`
+        : null,
+    }),
+  { flush: 'post' }
+)
+onBeforeUnmount(() => {
+  // Another menu may have opened since and describe itself.
+  if (props.editor.view.dom.getAttribute('aria-controls') === id) {
+    describeMenu({ 'aria-controls': null, 'aria-activedescendant': null })
+  }
+})
+
+// The list scrolling under a resting mouse isn't the mouse choosing an item.
+let mousePosition = null
+function onMouseMove({ screenX, screenY }, index) {
+  const position = `${screenX},${screenY}`
+  if (position === mousePosition) return
+  mousePosition = position
+  selectedIndex.value = index
+}
 
 // Like the mention list, the arrow keys stop at the first and last item.
 function onKeyDown({ event }) {

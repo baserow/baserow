@@ -65,6 +65,23 @@ test.describe("Docs writing and blocks", () => {
     );
   });
 
+  test("2.7 clicking away closes the slash menu and keeps the typed text", async ({
+    docsPagePage,
+  }) => {
+    const { content, page } = docsPagePage;
+    await docsPagePage.typeAtEnd("/call");
+    const menu = page.getByRole("listbox", { name: "Blocks" });
+    await expect(menu.getByRole("option")).toHaveText(["Callout"]);
+
+    // Past the end of the line, so the cursor stays where it is.
+    await content.locator("p").click();
+    await expect(menu).toBeHidden();
+    // A new line, not the block that was selected in the menu.
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("Next line");
+    await expect(content.locator("p")).toHaveText(["/call", "Next line"]);
+  });
+
   test("2.4 the block handle turns a paragraph into a heading", async ({
     docsPagePage,
   }) => {
