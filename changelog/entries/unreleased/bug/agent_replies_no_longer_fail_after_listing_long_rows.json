@@ -1,9 +1,15 @@
 {
     "type": "bug",
-    "message": "Agent replies no longer fail after listing rows with long values, and a failed reply now says when the conversation is too long or the model can't be found.",
+    "message": "Bound the rows an agent lists in one call",
     "issue_origin": "github",
     "issue_number": null,
     "domain": "core",
-    "bullet_points": [],
+    "bullet_points": [
+        "Long values are cut and marked as cut",
+        "Rows can be listed in a chosen order",
+        "MCP list_table_rows: after_id replaces page",
+        "A failed reply says when the chat is too long",
+        "A failed reply says when the model isn't found"
+    ],
     "created_at": "2026-12-03"
 }
