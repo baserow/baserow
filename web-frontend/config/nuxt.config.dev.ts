@@ -1,5 +1,4 @@
 import { defineNuxtConfig } from 'nuxt/config'
-import { viteLazyRegistryComponents } from './viteLazyRegistryComponents.js'
 import baseConfig from './nuxt.config.base.ts'
 
 export default defineNuxtConfig({
@@ -30,7 +29,6 @@ export default defineNuxtConfig({
     // Nuxt's recursive warmup follows dynamic imports, including registry
     // components that the first request may never render.
     warmupEntry: false,
-    plugins: [...(baseConfig.vite?.plugins || []), viteLazyRegistryComponents],
   },
   nitro: {
     ...baseConfig.nitro,
