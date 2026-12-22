@@ -8,6 +8,7 @@
       @mousedown="outside($event)"
     >
       <div class="file-field-modal">
+        <LiveRegion />
         <div class="file-field-modal__head">
           <div class="file-field-modal__name">
             <template v-if="preview">
@@ -133,6 +134,7 @@
 </template>
 
 <script>
+import LiveRegion from '@baserow/modules/core/components/LiveRegion'
 import baseModal from '@baserow/modules/core/mixins/baseModal'
 import { mimetype2icon } from '@baserow/modules/core/utils/fileTypeToIcon'
 import PreviewAny from '@baserow/modules/database/components/preview/PreviewAny'
@@ -144,6 +146,7 @@ import {
 export default {
   name: 'FileFieldModal',
   components: {
+    LiveRegion,
     PreviewAny,
   },
   mixins: [baseModal],

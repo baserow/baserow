@@ -96,7 +96,7 @@
           :aria-disabled="deleteLoading"
           :class="{ 'context__menu-item-link--loading': deleteLoading }"
           class="context__menu-item-link context__menu-item-link--delete"
-          @click="deleteField()"
+          @click="deleteField($event)"
         >
           <i class="context__menu-item-icon iconoir-bin"></i>
           {{ $t('fieldContext.deleteField') }}
@@ -205,7 +205,7 @@ export default {
       const next = menus[index + 1] ?? menus[index - 1]
       return next ? `[data-field-menu="${next.dataset.fieldMenu}"]` : null
     },
-    async deleteField() {
+    async deleteField(event) {
       if (this.deleteLoading) {
         return
       }
@@ -214,7 +214,8 @@ export default {
 
       try {
         const { data } = await this.$store.dispatch('field/deleteCall', field)
-        const returnFocus = this.getReturnFocus()
+        // Keyboard and assistive technology activation have no pointer clicks.
+        const returnFocus = event.detail === 0 ? this.getReturnFocus() : null
         this.$emit('delete')
         this.hide()
         this.deleteLoading = false

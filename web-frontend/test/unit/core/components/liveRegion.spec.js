@@ -1,8 +1,9 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
-import { mount } from '@vue/test-utils'
+import { DOMWrapper, mount } from '@vue/test-utils'
 import { nextTick } from 'vue'
 import { TestApp } from '@baserow/test/helpers/testApp'
 import Alert from '@baserow/modules/core/components/Alert'
+import TrashModal from '@baserow/modules/core/components/trash/TrashModal'
 import Toasts from '@baserow/modules/core/components/toasts/Toasts'
 import LiveRegion from '@baserow/modules/core/components/LiveRegion'
 import { createAnnouncer } from '@baserow/modules/core/utils/announcement'
@@ -67,6 +68,34 @@ describe('Action announcements', () => {
     unregister()
     await vi.advanceTimersByTimeAsync(60)
     expect(messages.status).toBe('')
+  })
+
+  test('a teleported menu can only announce in its own active dialog', async () => {
+    vi.useFakeTimers()
+    const announcer = createAnnouncer()
+    const row = Symbol('row')
+    const viewer = Symbol('viewer')
+    const parent = { status: '', alert: '' }
+    const child = { status: '', alert: '' }
+    const menu = { source: document.body, scope: row }
+    const closeRow = announcer.register(
+      parent,
+      document.createElement('div'),
+      row
+    )
+    const closeViewer = announcer.register(
+      child,
+      document.createElement('div'),
+      viewer
+    )
+    announcer.announce('Covered', menu)
+    await vi.advanceTimersByTimeAsync(60)
+    expect(child.status).toBe('')
+    closeViewer()
+    announcer.announce('Visible', menu)
+    await vi.advanceTimersByTimeAsync(60)
+    expect(parent.status).toBe('Visible')
+    closeRow()
   })
 
   test('only the innermost mounted region announces, even as a dialog closes', async () => {
@@ -156,6 +185,55 @@ describe('Action announcements', () => {
       window.removeEventListener('keydown', closeModal)
       window.removeEventListener('keyup', closeModal)
     }
+  })
+
+  test('restoring from the trash announces in the modal and focuses the next entry', async () => {
+    const entries = [1, 2].map((id) => ({
+      id,
+      trash_item_id: 10 + id,
+      trash_item_type: 'field',
+      user_who_trashed: 'Ada',
+      name: `Notes ${id}`,
+    }))
+    app.mock.onGet('/trash/').reply(200, {
+      workspaces: [{ id: 1, name: 'Events', applications: [], trashed: false }],
+    })
+    app.mock
+      .onGet('/trash/workspace/1/')
+      .reply(200, { count: 2, results: entries })
+    let confirm
+    app.mock
+      .onPatch('/trash/restore/', {
+        trash_item_id: 11,
+        trash_item_type: 'field',
+      })
+      .reply(
+        () =>
+          new Promise((resolve) => {
+            confirm = resolve
+          })
+      )
+    // Use the real Teleport so updates preserve the focused button and region.
+    const trash = await app.mount(TrashModal, {
+      global: { stubs: { Teleport: false } },
+    })
+    await trash.vm.show()
+    const modal = new DOMWrapper(document.body).get('.modal__box')
+    const first = modal.get('[data-restore-entry="1"]')
+    const second = modal.get('[data-restore-entry="2"]')
+    first.element.focus()
+    await first.trigger('click')
+    await vi.waitFor(() => expect(confirm).toBeTypeOf('function'))
+    const status = modal.get('.live-region [role=status]')
+    expect(status.text()).toBe('')
+    expect(document.activeElement).toBe(first.element)
+    confirm([200, {}])
+    await vi.waitFor(() =>
+      expect(status.text()).toContain('restoreToast.restored')
+    )
+    expect(modal.find('[data-restore-entry="1"]').exists()).toBe(false)
+    expect(document.activeElement).toBe(second.element)
+    expect(region.text()).toBe('')
   })
 
   test('restore stays reachable until activated, then returns to the adjacent field', async () => {

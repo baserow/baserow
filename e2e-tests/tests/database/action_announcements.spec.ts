@@ -86,3 +86,19 @@ test("Escape dismisses Restore without closing the row modal", async ({
   await page.keyboard.press("Escape");
   await expect(modal).toHaveCount(0);
 });
+
+test("deleting with the pointer leaves Restore unfocused and lets it expire", async ({
+  page,
+}) => {
+  await page.getByRole("button", { name: "Options for Notes" }).click();
+  await page.getByRole("button", { name: "Delete field" }).click();
+  await page.mouse.move(0, 0);
+  const restore = page.getByRole("button", { name: "Restore deleted field" });
+  await expect(restore).toBeVisible();
+  await expect(restore).not.toBeFocused();
+  await expect(restore).toHaveCount(0);
+  await page.keyboard.press("Enter");
+  await expect(
+    page.getByRole("button", { name: "Options for Notes" })
+  ).toHaveCount(0);
+});

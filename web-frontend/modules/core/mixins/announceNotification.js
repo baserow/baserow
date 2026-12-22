@@ -3,6 +3,9 @@
  * Slot content can change in place, e.g. an undo toast finishing its work.
  */
 export default {
+  inject: {
+    announcementScope: { default: null },
+  },
   props: {
     announcement: {
       type: String,
@@ -42,6 +45,7 @@ export default {
         this.cancelAnnouncement = this.$announcer?.announce(message, {
           urgent: mode === 'assertive',
           source: this.$el,
+          scope: this.announcementScope,
         })
         this.lastAnnouncement = message
       }

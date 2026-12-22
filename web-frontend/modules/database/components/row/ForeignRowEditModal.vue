@@ -26,6 +26,7 @@ import modal from '@baserow/modules/core/mixins/modal'
 import RowEditModal from '@baserow/modules/database/components/row/RowEditModal'
 import FieldService from '@baserow/modules/database/services/field'
 import RowService from '@baserow/modules/database/services/row'
+import { reportRowSave } from '@baserow/modules/database/utils/view'
 import { populateField } from '@baserow/modules/database/store/field'
 import { notifyIf } from '@baserow/modules/core/utils/error'
 import {
@@ -168,6 +169,8 @@ export default {
       // usually called when we receive a real time row update event, this updates
       // the foreign row that's being edited in a real-time manner:
       try {
+        const app = useNuxtApp()
+        const source = app.$announcer.activeDialog.value
         const { data } = await RowService(this.$client).update(
           table.id,
           row.id,
@@ -181,6 +184,12 @@ export default {
         this.$store.dispatch('rowModal/updated', {
           tableId: this.tableId,
           values: readOnlyData,
+        })
+        reportRowSave(data, {
+          dispatch: this.$store.dispatch,
+          app,
+          tableId: table.id,
+          source,
         })
         this.$emit('refresh-row')
         // In case the above fails, previous row values should be restored:

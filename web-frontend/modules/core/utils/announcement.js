@@ -14,7 +14,7 @@ export function createAnnouncer() {
     pending.clear()
   }
 
-  function register(messages, dialog) {
+  function register(messages, dialog, scope) {
     const previous = regions.at(-1)
     if (previous) {
       // A newly opened dialog must not read the previous screen's results.
@@ -22,7 +22,7 @@ export function createAnnouncer() {
       previous.messages.status = ''
       previous.messages.alert = ''
     }
-    const region = { messages, dialog }
+    const region = { messages, dialog, scope }
     regions.push(region)
     activeDialog.value = dialog
     return () => {
@@ -54,13 +54,18 @@ export function createAnnouncer() {
    * should interrupt speech. Call the returned function to retract a stale
    * result before the next live region update.
    */
-  function announce(message, { urgent = false, source } = {}) {
+  function announce(message, { urgent = false, source, scope } = {}) {
     const region = regions.at(-1)
     if (!region || !message) {
       return
     }
     // Async work in a covered view can finish after a dialog takes over.
-    if (source && region.dialog && !region.dialog.contains(source)) {
+    // Menus teleported to body still belong to their Vue parent dialog.
+    if (
+      scope
+        ? scope !== region.scope
+        : source && region.dialog && !region.dialog.contains(source)
+    ) {
       return
     }
     // A separate empty render lets consecutive identical results be heard.

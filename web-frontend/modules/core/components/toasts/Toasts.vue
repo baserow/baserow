@@ -1,6 +1,6 @@
 <template>
   <Teleport :to="activeDialog || 'body'" :disabled="!activeDialog">
-    <div class="toasts__container-top">
+    <div class="toasts__container-top" @mousedown.stop @click.stop>
       <PermissionsUpdatedToast v-if="permissionsUpdated" />
       <UserSessionExpiredToast
         v-if="isUserSessionExpired"
@@ -35,7 +35,7 @@
       </Toast>
     </div>
 
-    <div class="toasts__container-bottom">
+    <div class="toasts__container-bottom" @mousedown.stop @click.stop>
       <UndoRedoToast
         v-if="undoRedoIsNotHidden"
         :state="undoRedoState"
