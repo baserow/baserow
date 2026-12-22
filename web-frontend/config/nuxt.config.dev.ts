@@ -15,6 +15,7 @@ export default defineNuxtConfig({
       ...baseConfig.vite?.optimizeDeps,
       include: [
         ...(baseConfig.vite?.optimizeDeps?.include || []),
+        '@sentry/nuxt',
         '@sentry/replay',
         '@tiptap/extension-code',
         'decamelize',
