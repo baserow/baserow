@@ -3,11 +3,9 @@
     <td>
       <div class="workspace-integrations-table__identity">
         <WorkspaceIntegrationAvatar :subject="integration" aria-hidden="true" />
-        <span
-          class="workspace-integrations-table__name"
-          :title="integration.name"
-          >{{ integration.name }}</span
-        >
+        <span class="workspace-integrations-table__name" :title="name">{{
+          name
+        }}</span>
       </div>
     </td>
     <td>{{ typeName }}</td>
@@ -34,7 +32,17 @@ const props = defineProps({
 
 const nuxtApp = useNuxtApp()
 
-const typeName = computed(
-  () => nuxtApp.$registry.get('integration', props.integration.type).name
+const restricted = computed(
+  () => props.integration.can_associate === false || !props.integration.type
+)
+const name = computed(() =>
+  restricted.value
+    ? nuxtApp.$i18n.t('integrationDropdown.restricted')
+    : props.integration.name
+)
+const typeName = computed(() =>
+  restricted.value
+    ? ''
+    : nuxtApp.$registry.get('integration', props.integration.type).name
 )
 </script>

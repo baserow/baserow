@@ -335,6 +335,18 @@ class UserSubjectType(SubjectType):
 
         return SubjectUserSerializer(model_instance, **kwargs)
 
+    def get_usage_delegate_members(
+        self, subject_ids: set[int], workspace: Workspace, actors: set[Subject]
+    ) -> dict[int, set[int]]:
+        """Match direct grants to human actors. Membership is checked separately."""
+        users = [
+            actor
+            for actor in actors
+            if isinstance(actor, User) and actor.id in subject_ids
+        ]
+        load_user_types(users)
+        return self.get_user_ids_included_in_subjects(users)
+
     def get_users_included_in_subject(
         self, subject: AbstractUser
     ) -> List[AbstractUser]:

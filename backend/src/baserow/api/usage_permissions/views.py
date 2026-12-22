@@ -32,10 +32,14 @@ class UsageSubjectsView(APIView):
     def get(
         self, request: Request, workspace_id: int, query_params: UsageSubjectQueryParams
     ) -> Response:
-        """Offer workspace people and teams to administrators editing delegation."""
+        """List eligible delegates for administrators and integration editors."""
         workspace = CoreHandler().get_workspace(workspace_id)
         queryset = UsagePermissionsService().list_subjects(
-            request.user, workspace, search=query_params["search"]
+            request.user,
+            workspace,
+            search=query_params["search"],
+            application_id=query_params.get("application_id"),
+            integration_id=query_params.get("integration_id"),
         )
         paginator = PageNumberPagination(limit_page_size=200)
         page = paginator.paginate_queryset(queryset, request, view=self)

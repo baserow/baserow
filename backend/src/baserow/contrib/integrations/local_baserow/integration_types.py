@@ -42,6 +42,7 @@ class AuthorizedSubjectSerializerField(serializers.Field):
 class LocalBaserowIntegrationType(IntegrationType):
     type = "local_baserow"
     model_class = LocalBaserowIntegration
+    usage_subject_fields = ("authorized_subject_type", "authorized_subject_id")
 
     class SerializedDict(IntegrationDict):
         authorized_subject_type: Optional[str]

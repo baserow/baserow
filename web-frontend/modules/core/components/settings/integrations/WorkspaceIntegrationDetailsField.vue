@@ -33,11 +33,13 @@ const props = defineProps({
 const nuxtApp = useNuxtApp()
 
 const integrationType = computed(() =>
-  nuxtApp.$registry.get('integration', props.row.type)
+  props.row.can_associate === false || !props.row.type
+    ? null
+    : nuxtApp.$registry.get('integration', props.row.type)
 )
 
 const errorMessage = computed(
-  () => integrationType.value.getErrorMessage(props.row) || null
+  () => integrationType.value?.getErrorMessage(props.row) || null
 )
 
 /**
@@ -45,7 +47,7 @@ const errorMessage = computed(
  * tells which of the two it is.
  */
 const subject = computed(() =>
-  errorMessage.value ? null : integrationType.value.getSubject(props.row)
+  errorMessage.value ? null : integrationType.value?.getSubject(props.row)
 )
 
 const subjectType = computed(() =>
@@ -62,6 +64,6 @@ const subjectTypeName = computed(() =>
  * application: where it's listed already says which they are.
  */
 const details = computed(
-  () => errorMessage.value || integrationType.value.getSummary(props.row)
+  () => errorMessage.value || integrationType.value?.getSummary(props.row)
 )
 </script>

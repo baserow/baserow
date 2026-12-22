@@ -465,32 +465,6 @@ class BasicPermissionManagerType(PermissionManagerType):
         RestoreWorkspaceIntegrationOperationType.type,
     ]
 
-    def get_workspace_role_uids_by_actor(
-        self, actors, workspace: Workspace, include_trash: bool = False
-    ):
-        """Return workspace role UIDs while batching actors by subject type."""
-
-        actors_by_subject_type = defaultdict(list)
-        for actor in actors:
-            actors_by_subject_type[subject_type_registry.get_by_model(actor)].append(
-                actor
-            )
-
-        role_uids_by_actor = {}
-        for subject_type, subjects in actors_by_subject_type.items():
-            role_uids_by_subject_id = subject_type.get_workspace_role_uids(
-                subjects, workspace, include_trash=include_trash
-            )
-            if role_uids_by_subject_id is not None:
-                role_uids_by_actor.update(
-                    {
-                        subject: role_uids_by_subject_id[subject.id]
-                        for subject in subjects
-                        if subject.id in role_uids_by_subject_id
-                    }
-                )
-        return role_uids_by_actor
-
     def check_multiple_permissions(self, checks, workspace=None, include_trash=False):
         if workspace is None:
             return {}
@@ -503,7 +477,7 @@ class BasicPermissionManagerType(PermissionManagerType):
             else:
                 permission_by_check[check] = True
 
-        role_uids_by_actor = self.get_workspace_role_uids_by_actor(
+        role_uids_by_actor = subject_type_registry.get_workspace_role_uids_by_actor(
             actors_to_query, workspace, include_trash=include_trash
         )
 
@@ -523,7 +497,7 @@ class BasicPermissionManagerType(PermissionManagerType):
         if workspace is None:
             return None
 
-        role_uid = self.get_workspace_role_uids_by_actor(
+        role_uid = subject_type_registry.get_workspace_role_uids_by_actor(
             [actor], workspace, include_trash=include_trash
         ).get(actor)
         if role_uid is None:

@@ -268,6 +268,8 @@ describe('Google form in the integration editor', () => {
       })
       expect(wrapper.vm.getFormValues()).toEqual({
         name: 'My account',
+        edit_permissions: null,
+        usage_permissions: null,
         client_mode: 'custom',
         client_id: 'google-client',
       })

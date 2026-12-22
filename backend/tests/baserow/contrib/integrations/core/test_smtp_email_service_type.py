@@ -836,6 +836,7 @@ def test_smtp_email_service_create_update(data_fixture):
     EMAIL_HOST="instance.smtp.example.com",
 )
 def test_smtp_email_service_create_update_with_instance_smtp(data_fixture):
+    user = data_fixture.create_user()
     service_type = CoreSMTPEmailServiceType()
 
     prepared_values = service_type.prepare_values(
@@ -848,7 +849,7 @@ def test_smtp_email_service_create_update_with_instance_smtp(data_fixture):
             "from_email": "''",
             "from_name": "''",
         },
-        data_fixture.create_user(),
+        user,
     )
 
     service = ServiceHandler().create_service(service_type, **prepared_values)
@@ -856,14 +857,14 @@ def test_smtp_email_service_create_update_with_instance_smtp(data_fixture):
     assert service.integration_id is None
     assert service.use_instance_smtp_settings is True
 
-    smtp_integration = data_fixture.create_smtp_integration()
+    smtp_integration = data_fixture.create_smtp_integration(user=user)
     prepared_updates = service_type.prepare_values(
         {
             "use_instance_smtp_settings": False,
             "integration_id": smtp_integration.id,
             "from_email": "'sender@example.com'",
         },
-        data_fixture.create_user(),
+        user,
         service,
     )
 

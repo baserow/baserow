@@ -3,6 +3,7 @@ from typing import TYPE_CHECKING
 from django.contrib.contenttypes.models import ContentType
 from django.db import models
 
+from baserow.core.cache import local_cache
 from baserow.core.mixins import (
     FractionOrderableMixin,
     HierarchicalModelMixin,
@@ -66,6 +67,16 @@ class Integration(
     class Meta:
         ordering = ("order", "id")
 
+    @staticmethod
+    def usage_cache_key(integration_id: int) -> str:
+        """Identify the cached integration shared by all actors in this request."""
+        return f"usage_integration_{integration_id}"
+
+    def save(self, *args, **kwargs):
+        """Invalidate cached access data after binding or application changes."""
+        super().save(*args, **kwargs)
+        local_cache.delete(self.usage_cache_key(self.pk))
+
     def get_parent(self):
         return self.application
 
@@ -73,6 +84,11 @@ class Integration(
     def usage_permissions(self) -> UsagePolicy:
         """Expose the API policy while storing it in a dedicated model."""
         return IntegrationUsagePermissions.objects.get_for(self)
+
+    @property
+    def edit_permissions(self) -> UsagePolicy:
+        """Additional restrictions on existing integration management rights."""
+        return IntegrationEditPermissions.objects.get_for(self)
 
     @property
     def context_data(self):
@@ -112,7 +128,7 @@ class Integration(
 
 
 class IntegrationUsagePermissions(UsagePermissionsPolicy):
-    """A workspace integration's explicit delegates; absence allows everyone."""
+    """An integration's explicit delegates; absence allows everyone."""
 
     owner_field_name = "integration"
 
@@ -120,4 +136,16 @@ class IntegrationUsagePermissions(UsagePermissionsPolicy):
         Integration,
         on_delete=models.CASCADE,
         related_name="usage_permissions_policy",
+    )
+
+
+class IntegrationEditPermissions(UsagePermissionsPolicy):
+    """Restrict editing to selected delegates who already have update rights."""
+
+    owner_field_name = "integration"
+
+    integration = models.OneToOneField(
+        Integration,
+        on_delete=models.CASCADE,
+        related_name="edit_permissions_policy",
     )

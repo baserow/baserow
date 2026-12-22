@@ -408,6 +408,10 @@ export const registerRealtimeEvents = (realtime) => {
   const registerIntegrationEvent = (type, handler) => {
     realtime.registerEvent(type, (context, data) => {
       const { store } = context
+      // A redacted event has no owner. Treating it as a move would remove
+      // the integration even for users who still have access.
+      if (data.integration?.can_associate === false) return
+
       const integrationId = data.integration?.id ?? data.integration_id
       const applicationId =
         data.integration?.application_id ?? data.application_id

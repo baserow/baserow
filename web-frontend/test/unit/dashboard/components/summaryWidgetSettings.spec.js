@@ -1,13 +1,17 @@
 import { DOMWrapper, flushPromises } from '@vue/test-utils'
 import { TestApp } from '@baserow/test/helpers/testApp'
 import WidgetSettings from '@baserow/modules/dashboard/components/widget/WidgetSettings'
+import SummaryWidgetSettings from '@baserow/modules/dashboard/components/widget/SummaryWidgetSettings'
 import AggregateRowsDataSourceForm from '@baserow/modules/dashboard/components/data_source/AggregateRowsDataSourceForm'
 
 let testApp
 beforeEach(() => {
   testApp = new TestApp()
 })
-afterEach(() => testApp.afterEach())
+afterEach(async () => {
+  await testApp.afterEach()
+  vi.restoreAllMocks()
+})
 
 test('summary sources expose the shared filter control and save permanent conditions', async () => {
   const source = {
@@ -295,4 +299,53 @@ test('summary form keeps values saved elsewhere while it is open', async () => {
   updates.forEach(([, { values }]) => {
     expect(values.aggregation_type).toBe('max')
   })
+})
+
+test('restricted summary sources show a placeholder and retain their settings until permitted', async () => {
+  const source = {
+    id: 4,
+    integration_id: 10,
+    type: 'local_baserow_aggregate_rows',
+    table_id: 2,
+    view_id: 7,
+    field_id: 3,
+    filters: [{ field: 3 }],
+  }
+  const widget = { id: 5, type: 'summary', data_source_id: 4 }
+  const store = testApp.store
+  store.commit('dashboardApplication/SET_DASHBOARD_ID', 1)
+  store.commit('dashboardApplication/SET_DATA_SOURCES', [source])
+  store.commit('dashboardApplication/SET_WIDGETS', [widget])
+  store.commit('dashboardApplication/ADD_INTEGRATION', {
+    id: 10,
+    can_associate: false,
+  })
+  const dispatch = vi.spyOn(store, 'dispatch').mockResolvedValue()
+  const wrapper = await testApp.mount(SummaryWidgetSettings, {
+    props: { dashboard: { id: 1 }, widget },
+    global: {
+      stubs: {
+        AggregateRowsDataSourceForm: {
+          name: 'AggregateRowsDataSourceForm',
+          template: '<div class="aggregate-form-stub" />',
+        },
+      },
+    },
+  })
+  expect(wrapper.text()).toBe('integrationDropdown.restricted')
+  expect(wrapper.find('.aggregate-form-stub').exists()).toBe(false)
+  expect(dispatch).not.toHaveBeenCalled()
+  expect(source.table_id).toBe(2)
+  const integration =
+    store.getters['dashboardApplication/getIntegrationById'](10)
+  Object.assign(integration, {
+    can_associate: true,
+    type: 'local_baserow',
+    context_data: { databases: [] },
+  })
+  await flushPromises()
+  expect(wrapper.find('.aggregate-form-stub').exists()).toBe(true)
+  integration.can_associate = false
+  await flushPromises()
+  expect(wrapper.find('.aggregate-form-stub').exists()).toBe(false)
 })

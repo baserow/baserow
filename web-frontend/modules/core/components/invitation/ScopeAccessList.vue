@@ -150,7 +150,8 @@ export default {
   methods: {
     getRole(item) {
       return (
-        this.workspace._.roles.find((role) => role.uid === item.roleUid) || {
+        (item.roles || this.roles).find((role) => role.uid === item.roleUid) ||
+        this.workspace._?.roles?.find((role) => role.uid === item.roleUid) || {
           uid: item.roleUid,
           name: item.roleUid,
         }

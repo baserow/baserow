@@ -132,7 +132,12 @@ class AgentActionService:
         # workspace, so its credentials never reach another workspace.
         service_type.check_integration(agent, {"integration": integration})
         if integration is not None:
-            IntegrationService().check_can_use_integration(user, integration, agent)
+            IntegrationService().check_can_use_integration(
+                user,
+                integration,
+                agent,
+                existing_integration_id=instance.integration_id if instance else None,
+            )
         return prepared
 
     @transaction.atomic

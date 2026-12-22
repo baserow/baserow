@@ -543,7 +543,7 @@ class ElementService:
         )
 
         elements_and_workflow_actions_duplicated = self.handler.duplicate_element(
-            element
+            element, copied_by=user
         )
 
         elements_created.send(
