@@ -119,7 +119,7 @@ The following tools are currently enabled:
 | `list_databases` | List all databases in the workspace |
 | `list_tables` | List tables, optionally filtered by database or table name |
 | `get_table_schema` | Get field names and types for one or more tables |
-| `list_table_rows` | List rows with optional search and pagination |
+| `list_table_rows` | List rows with optional search and sort, continuing after the last row received |
 | `create_rows` | Create one or more rows in a table |
 | `update_rows` | Update existing rows by ID |
 | `delete_rows` | Delete rows by ID |

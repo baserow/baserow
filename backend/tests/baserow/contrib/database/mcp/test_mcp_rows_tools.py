@@ -139,6 +139,35 @@ def test_call_tool_list_rows_pagination(data_fixture):
 
 
 @pytest.mark.django_db
+def test_call_tool_list_rows_names_what_replaced_the_page(data_fixture):
+    endpoint = data_fixture.create_mcp_endpoint()
+    database = data_fixture.create_database_application(workspace=endpoint.workspace)
+    table = data_fixture.create_database_table(database=database)
+    data_fixture.create_text_field(name="Name", table=table, primary=True)
+    table.get_model(attribute_names=True).objects.create(name="Row 1")
+    key_token = current_key.set(endpoint.key)
+
+    async def inner():
+        async with client_session(BaserowMCPServer()._mcp_server) as client:
+            return [
+                await client.call_tool(
+                    "list_table_rows", {"table_id": table.id, "page": page}
+                )
+                for page in (1, 2)
+            ]
+
+    try:
+        with transaction.atomic():
+            first_page, second_page = async_to_sync(inner)()
+    finally:
+        current_key.reset(key_token)
+
+    assert len(json.loads(first_page.content[0].text)["results"]) == 1
+    assert second_page.isError is True
+    assert "page was replaced by after_id" in second_page.content[0].text
+
+
+@pytest.mark.django_db
 @pytest.mark.parametrize("extra_arguments", [{}, {"unknown_argument": True}])
 def test_call_tool_create_rows(data_fixture, extra_arguments):
     endpoint = data_fixture.create_mcp_endpoint()

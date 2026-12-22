@@ -107,7 +107,7 @@ OpenAI verifies the domain of a submitted ChatGPT app by fetching `/.well-known/
 | `list_applications` | `database_read` | on | no | List the workspace's databases, a page at a time (shared with Kuma) |
 | `list_tables` | `database_read` | on | no | List tables, optionally filtered by database or table name (shared with Kuma) |
 | `get_table_schema` | `database_read` | on | no | Get field definitions for one or more tables (shared with Kuma) |
-| `list_table_rows` | `database_read` | on | no | List rows with optional search and pagination |
+| `list_table_rows` | `database_read` | on | no | List rows with optional search and sort, continuing after the last row received |
 | `list_views` | `database_read` | on | no | List the views of a table (shared with Kuma) |
 | `list_row_comments` | `database_read` | on | no | List a row's comments as plain text. Needs premium (shared with Kuma) |
 | `search_row_comments` | `database_read` | on | no | Find the comments of a database, newest first, by table, mentioned user, author and date. Needs premium |
@@ -217,6 +217,28 @@ The audit log tools are in their own group (`audit_log_read`), registered by the
 6. Add it to the tools table above, to the table in [section 3 of the test plan](../testing/mcp-test-plan.md#3-available-tools), and to the matching skill in [baserow/baserow-mcp](https://github.com/baserow/baserow-mcp).
 
 Set `enabled = False` on the class if the tool should not be exposed to MCP clients yet.
+
+## Changing a tool's arguments
+
+A client reads a tool's arguments when it connects, and the server can't tell it that they changed: `POST /mcp` is stateless, so there is no connection to notify or to close. A client that connected before a deploy keeps calling the tool with the old arguments until it connects again.
+
+Two clients were checked against a server that changed `list_table_rows` in the middle of a session, Claude Code 2.1 and the MCP Python SDK 1.30:
+
+- Neither lists the tools again on its own during the session.
+- Neither checks the arguments it sends against the list it has, so a call with a new argument works before the client has seen it.
+- When a call fails, the model reads the error message and tries again. With a message that names the new argument, Claude Code went on with the new argument and read every row.
+
+So a change is rolled out through the tool's answers, not through the tool list:
+
+1. **Prefer a change old calls survive.** Add an optional argument and keep the old one working.
+2. **Never let a removed argument be ignored.** The original database tools set `ignore_extra_arguments = True`, so an argument they no longer have is dropped and the call returns something else: without step 3, `page=2` would return the first rows again, and a script that reads pages until one is empty would never stop.
+3. **Refuse the old argument with a message that names the new one and says how to use it.** Override `call` on the MCP tool and raise `MCPToolInputError` before the arguments are validated, as `ListRowsMcpTool` does for `page`. Write the message for a model that has only the old arguments in front of it.
+4. **Keep accepting a value that means the same as leaving the argument out**, like `page=1`, so the calls that still work don't fail.
+5. **Test it** with a call that sends the old argument and asserts the message, next to the tool's other MCP tests.
+6. **Update what describes the tool**: the tools table above, the table in [section 3 of the test plan](../testing/mcp-test-plan.md#3-available-tools), and the matching skill in [baserow/baserow-mcp](https://github.com/baserow/baserow-mcp), which clients install separately and which can name arguments.
+7. **Say it in the PR description**, because a script that calls the tool has no model to read the message and has to be changed by hand.
+
+Remove the refusal once clients have had a release to connect again.
 
 ## Testing
 
