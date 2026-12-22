@@ -92,6 +92,7 @@
   @extend %button-focus;
   @extend %button-reset;
 
+  text-align: inherit;
   display: flex;
   align-items: center;
   font-weight: 500;
