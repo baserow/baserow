@@ -316,26 +316,27 @@ export default {
     },
     async duplicateView() {
       this.duplicateLoading = true
-      let newView
 
       try {
-        newView = await this.$store.dispatch('view/duplicate', this.view)
+        const newView = await this.$store.dispatch('view/duplicate', this.view)
+
+        if (!this.$.isUnmounted) {
+          // Redirect to the newly created view.
+          this.$router.push({
+            name: 'database-table',
+            params: {
+              databaseId: this.table.database_id,
+              tableId: this.table.id,
+              viewId: newView.id,
+            },
+          })
+        }
       } catch (error) {
         notifyIf(error, 'view')
       }
 
-      this.$refs.context.hide()
+      this.hide()
       this.duplicateLoading = false
-
-      // Redirect to the newly created view.
-      this.$router.push({
-        name: 'database-table',
-        params: {
-          databaseId: this.table.database_id,
-          tableId: this.table.id,
-          viewId: newView.id,
-        },
-      })
     },
     exportView() {
       this.$refs.context.hide()

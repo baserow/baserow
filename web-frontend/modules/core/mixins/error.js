@@ -19,7 +19,8 @@ export default {
   methods: {
     /**
      * Can be called after catching an error. If an handler is available the error
-     * data is populated with the correct error message.
+     * data is populated with the correct error message, or the message is shown as a
+     * toast if the component is already unmounted.
      */
     handleError(
       error,
@@ -33,7 +34,11 @@ export default {
           specificErrorMap,
           requestBodyErrorMap
         )
-        this.showError(message)
+        if (this.$.isUnmounted) {
+          this.$store.dispatch('toast/error', message)
+        } else {
+          this.showError(message)
+        }
         error.handler.handled()
       } else {
         throw error
