@@ -325,10 +325,13 @@ test("7.2.2 keyboard toolbar actions and adding one row to a specific group", as
   await page.keyboard.press("Enter");
   await expect(page.getByText("You have not yet created a sort")).toBeHidden();
 
+  // A selected cell also listens for Tab and Space on the document.
+  await grid.selectFieldCell(0, 0);
+  await grid.expectFieldSelected(0, 0);
   await button("Height").press("Tab");
   await expect(button("Search")).toBeFocused();
-  await page.keyboard.press("Enter");
-  const search = page.locator(searchInputSelector).first();
+  await page.keyboard.press("Space");
+  const search = page.getByPlaceholder("Search in all rows", { exact: true });
   await expect(search).toBeFocused();
   await search.fill("Alice");
   await grid.expectRowCount(1);

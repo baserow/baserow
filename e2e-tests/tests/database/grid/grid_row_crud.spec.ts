@@ -200,6 +200,19 @@ test.describe("1.1 Basic add row", () => {
     await grid.expectPrimaryText(0, "Alice");
     await grid.expectPrimaryEmpty(1);
   });
+
+  test("1.1.5 clicking the inline button leaves the new cell ready to edit", async ({
+    page,
+  }) => {
+    const grid = new GridPage(page, g.user);
+    await page.locator("button.grid-view__add-row").click();
+    await grid.expectRowCount(2);
+    await grid.expectRowNotLoading(1);
+    await grid.expectPrimarySelected(1);
+    await page.keyboard.press("Enter");
+    await expect(grid.activeEditor()).toBeFocused();
+    await grid.expectRowCount(2);
+  });
 });
 
 // -----------------------------------------------------------------------------

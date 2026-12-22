@@ -1,3 +1,10 @@
+/** Native buttons and links handle their own keyboard activation. */
+export function isButtonOrLinkEvent({ target }) {
+  return (
+    target instanceof HTMLButtonElement || target instanceof HTMLAnchorElement
+  )
+}
+
 /*
   This function is a helper which determines whether the pressed key
   is 'not a Control Key Character'

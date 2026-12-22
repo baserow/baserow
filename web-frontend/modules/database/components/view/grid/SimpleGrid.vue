@@ -186,6 +186,7 @@
 </template>
 
 <script>
+import { isButtonOrLinkEvent } from '@baserow/modules/core/utils/events'
 import _ from 'lodash'
 import {
   filterVisibleFieldsFunction,
@@ -291,6 +292,10 @@ export default {
   },
   mounted() {
     this.keydownEvent = (event) => {
+      if (isButtonOrLinkEvent(event)) {
+        return
+      }
+
       if (
         // If we allow row hovering, we also want to allow keyboard navigation.
         this.showHoveredRow &&

@@ -6,7 +6,7 @@
     type="button"
     class="grid-view__add-row"
     :aria-label="label || $t('gridView.addRow')"
-    @keydown.enter.space.tab.stop
+    @mousedown.left.prevent
   >
     <i class="grid-view__add-row-icon iconoir-plus"></i>
   </button>

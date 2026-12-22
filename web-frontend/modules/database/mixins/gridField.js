@@ -1,3 +1,4 @@
+import { isButtonOrLinkEvent } from '@baserow/modules/core/utils/events'
 import {
   getElementFromRef,
   onClickOutside,
@@ -118,9 +119,9 @@ export default {
 
       // Event that is called when a key is pressed while the field is selected.
       this.keyDownEventListener = (event) => {
-        // When for example a related modal is open all the key combinations must be
-        // ignored because the focus is not in the cell.
-        if (!this.canKeyDown(event)) {
+        // A cell can stay selected while the user tabs through the toolbar
+        // or interacts with a field-specific modal.
+        if (isButtonOrLinkEvent(event) || !this.canKeyDown(event)) {
           return
         }
 
@@ -174,6 +175,8 @@ export default {
           event.preventDefault()
           this.$emit('edit-modal')
         }
+
+        this.onCellKeyDown(event)
       }
       document.body.addEventListener('keydown', this.keyDownEventListener)
 
@@ -293,6 +296,8 @@ export default {
      * on the field. This is the moment to register event listeners if they are needed.
      */
     select() {},
+    // Field-specific keys share the selected cell's listener and focus checks.
+    onCellKeyDown() {},
     /**
      * Method that is called when the column is unselected. For example when clicked
      * outside the field. This is the moment to remove any event listeners.

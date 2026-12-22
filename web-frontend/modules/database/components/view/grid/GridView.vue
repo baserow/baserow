@@ -344,6 +344,7 @@
 </template>
 
 <script>
+import { isButtonOrLinkEvent } from '@baserow/modules/core/utils/events'
 import { mapGetters } from 'vuex'
 
 import { notifyIf } from '@baserow/modules/core/utils/error'
@@ -1761,6 +1762,10 @@ export default {
       }
     },
     async keyDownEvent(event) {
+      if (isButtonOrLinkEvent(event)) {
+        return
+      }
+
       const arrowKeys = ['ArrowRight', 'ArrowLeft', 'ArrowUp', 'ArrowDown']
       const arrowShiftKeysMapping = {
         ArrowLeft: 'previous',
