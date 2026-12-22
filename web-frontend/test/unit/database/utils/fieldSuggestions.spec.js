@@ -2,6 +2,7 @@ import { expect, test } from 'vitest'
 import {
   canSwitchFilterOperator,
   viewConditionSuggestions,
+  viewOrderingSuggestions,
 } from '@baserow/modules/database/utils/fieldSuggestions'
 
 const t = (key, values) => [key, ...Object.values(values || {})].join(' ')
@@ -87,4 +88,63 @@ test('only offers an operator change between multiple active top-level condition
   expect(canSwitchFilterOperator({ ...view, filters_disabled: true })).toBe(
     false
   )
+})
+
+test('sorts numbers and dates descending and text ascending', () => {
+  const sorts = viewOrderingSuggestions(fields.slice(1), [], t, {
+    grouping: false,
+  })
+  expect(sorts).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({
+        label: 'fieldSuggestions.sortHighest Score',
+        order: 'DESC',
+      }),
+      expect.objectContaining({
+        label: 'fieldSuggestions.sortNewest Deadline',
+        order: 'DESC',
+      }),
+      expect.objectContaining({
+        label: 'fieldSuggestions.sortAscending Slug',
+        order: 'ASC',
+      }),
+    ])
+  )
+})
+
+test('reverses an existing group at the limit and leaves formula creation to Kuma', () => {
+  const rule = { field: 2, order: 'ASC' }
+  const options = {
+    grouping: true,
+    canCreateField: true,
+    canUpdate: () => true,
+  }
+  const scoped = fields.slice(1, 3)
+  const reverse = {
+    label: 'fieldSuggestions.reverseGroup Score',
+    field: fields[1],
+    rule,
+    order: 'DESC',
+  }
+  const examples = viewOrderingSuggestions(scoped, [rule], t, options)
+  expect(examples).toEqual(
+    expect.arrayContaining([
+      reverse,
+      expect.objectContaining({
+        label: 'fieldSuggestions.groupField Deadline',
+        order: 'ASC',
+      }),
+      'fieldSuggestions.groupMonth Deadline',
+    ])
+  )
+  expect(
+    viewOrderingSuggestions(scoped, [rule], t, { ...options, atLimit: true })
+  ).toEqual([reverse])
+  expect(
+    viewOrderingSuggestions(scoped, [rule], t, {
+      ...options,
+      atLimit: true,
+      canUpdate: () => false,
+    })
+  ).toEqual([])
 })
