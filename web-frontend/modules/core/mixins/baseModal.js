@@ -1,21 +1,10 @@
 import { getModalTeleportedElement } from '@baserow/modules/core/utils/dom'
+import { listenForPopupKeys } from '@baserow/modules/core/utils/popupKeyboard'
 
-// Modals can be siblings in the component tree even when one covers another.
-const openModals = new Set()
-
-function onKeydown(event) {
-  // A dropdown can consume this keydown before it reaches the window.
-  if (event.key !== 'Escape' || event.defaultPrevented || event.repeat) {
-    return
-  }
-  const modal = [...openModals].at(-1)
-  if (modal?.canClose) {
-    modal.hide()
-  }
-}
+// Keep scrolling locked until the last modal closes.
+const openModals = new Map()
 
 export default {
-  mixins: [],
   provide() {
     return {
       registerChild: this.registerChild,
@@ -89,16 +78,25 @@ export default {
      * Show the modal.
      */
     show() {
-      this.open = true
-      openModals.add(this)
-      window.addEventListener('keydown', onKeydown)
-      // File and video previews navigate on arrow key release.
-      if (this.onModalKeyup) {
-        window.addEventListener('keyup', this.onModalKeyup)
+      if (openModals.has(this)) {
+        return
       }
+
+      this.open = true
+      const stopListening = listenForPopupKeys(window, {
+        keydown: this.onModalKeydown,
+        keyup: this.onModalKeyup,
+      })
+      openModals.set(this, stopListening)
       document.body.classList.add('prevent-scroll')
       document.body.addEventListener('mousedown', this.onBodyMousedown)
       this.$emit('show')
+    },
+    onModalKeydown(event) {
+      if (event.key === 'Escape' && this.canClose) {
+        event.preventDefault()
+        this.hide()
+      }
     },
     onBodyMousedown(event) {
       this.downElement = event.target
@@ -107,7 +105,7 @@ export default {
      * Hide the modal.
      */
     hide(emit = true) {
-      if (!this.open) {
+      if (!openModals.has(this)) {
         return
       }
 
@@ -116,12 +114,8 @@ export default {
         return
       }
 
-      // This is a temporary fix. What happens is the modal is opened by a context menu
-      // item and the user closes the modal, the element is first deleted and then the
-      // click outside event of the context is fired. It then checks if the click was
-      // inside one of his children, but because the modal element doesn't exists
-      // anymore it thinks it was outside, so is closes the context menu which we don't
-      // want automatically.
+      // Leave the DOM in place until the parent context's outside click
+      // handler has checked whether the click was inside this modal.
       setTimeout(() => {
         if (!openModals.has(this)) {
           this.open = false
@@ -134,16 +128,15 @@ export default {
       }
     },
     removeModalListeners() {
-      if (!openModals.delete(this)) {
+      const stopListening = openModals.get(this)
+      if (!stopListening) {
         return
       }
+      stopListening()
+      openModals.delete(this)
       document.body.removeEventListener('mousedown', this.onBodyMousedown)
-      if (this.onModalKeyup) {
-        window.removeEventListener('keyup', this.onModalKeyup)
-      }
       if (openModals.size === 0) {
         document.body.classList.remove('prevent-scroll')
-        window.removeEventListener('keydown', onKeydown)
       }
     },
     registerChild(child) {

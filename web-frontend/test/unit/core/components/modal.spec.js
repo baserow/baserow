@@ -1,6 +1,7 @@
 import { h } from 'vue'
 import { flushPromises } from '@vue/test-utils'
 import AIProviderModelCombobox from '@baserow/modules/core/components/ai/AIProviderModelCombobox'
+import Dropdown from '@baserow/modules/core/components/Dropdown'
 import Modal from '@baserow/modules/core/components/Modal'
 import { TestApp } from '@baserow/test/helpers/testApp'
 
@@ -48,6 +49,8 @@ describe('Modal Escape handling', () => {
     await flushPromises()
     expect(document.activeElement).toBe(dropdown.get('input').element)
 
+    await pressEscape({ isComposing: true })
+    expect(dropdown.get('.dropdown__items').classes()).not.toContain('hidden')
     await pressEscape()
     expect(testApp.body.get('.dropdown__items').classes()).toContain('hidden')
     expect(document.activeElement).toBe(dropdown.element)
@@ -73,6 +76,48 @@ describe('Modal Escape handling', () => {
     )
   })
 
+  test('closes a nested dropdown before the list containing it', async () => {
+    await openModal(`
+      <Dropdown :show-search="false" show-footer>
+        <template #footer><Dropdown /></template>
+      </Dropdown>
+    `)
+    const [outer, inner] = testApp.body.findAll('.dropdown')
+    outer.element.focus()
+    await flushPromises()
+    inner.element.focus()
+    await flushPromises()
+    expect(document.activeElement).toBe(inner.get('input').element)
+
+    await pressEscape()
+    expect(inner.get('.dropdown__items').classes()).toContain('hidden')
+    expect(outer.get('.dropdown__items').classes()).not.toContain('hidden')
+    expect(document.activeElement).toBe(inner.element)
+
+    await pressEscape()
+    expect(outer.get('.dropdown__items').classes()).toContain('hidden')
+    expect(document.activeElement).toBe(outer.element)
+  })
+
+  test('a covered dropdown cannot take Escape from a newer modal', async () => {
+    await openModal('<Dropdown :show-search="false" />')
+    const dropdown = testApp.body.get('.dropdown')
+    dropdown.element.focus()
+    await flushPromises()
+    const dialog = await openModal('<p>Second</p>', { canClose: false })
+
+    await pressEscape()
+    expect(dropdown.get('.dropdown__items').classes()).not.toContain('hidden')
+    expect(testApp.body.findAll('.modal__wrapper')).toHaveLength(2)
+
+    await dialog.setProps({ canClose: true })
+    await pressEscape()
+    expect(testApp.body.findAll('.modal__wrapper')).toHaveLength(1)
+    expect(dropdown.get('.dropdown__items').classes()).not.toContain('hidden')
+    await pressEscape()
+    expect(dropdown.get('.dropdown__items').classes()).toContain('hidden')
+  })
+
   test('a non-closable modal stays open after its dropdown closes', async () => {
     await openModal('<Dropdown :show-search="false" />', { canClose: false })
     const dropdown = testApp.body.get('.dropdown')
@@ -84,6 +129,33 @@ describe('Modal Escape handling', () => {
     expect(dropdown.get('.dropdown__items').classes()).toContain('hidden')
     await pressEscape()
     expect(testApp.body.find('.modal__wrapper').exists()).toBe(true)
+  })
+
+  test('disabling an open dropdown gives Escape back to the modal', async () => {
+    await openModal('<p>Content</p>')
+    const dropdown = await testApp.mount(Dropdown)
+    dropdown.element.focus()
+    await flushPromises()
+    expect(dropdown.get('.dropdown__items').classes()).not.toContain('hidden')
+    await dropdown.setProps({ disabled: true })
+
+    await pressEscape()
+    expect(testApp.body.find('.modal__wrapper').exists()).toBe(false)
+  })
+
+  test('a dropdown unmounted while loading never takes the keyboard', async () => {
+    await openModal('<p>Content</p>')
+    const loading = Promise.withResolvers()
+    const dropdown = await testApp.mount(Dropdown, {
+      props: { beforeShow: () => loading.promise, showSearch: false },
+    })
+    const opening = dropdown.vm.show()
+    dropdown.unmount()
+    loading.resolve()
+    await opening
+
+    await pressEscape()
+    expect(testApp.body.find('.modal__wrapper').exists()).toBe(false)
   })
 
   test('dismisses teleported suggestions without closing the dialog', async () => {
@@ -110,6 +182,24 @@ describe('Modal Escape handling', () => {
     expect(document.body.classList.contains('prevent-scroll')).toBe(true)
     await pressEscape()
     expect(document.body.classList.contains('prevent-scroll')).toBe(false)
+  })
+
+  test('a modal consumes Escape once, even when reopened before removal', async () => {
+    const dialog = await openModal('<p>Content</p>')
+    const event = new KeyboardEvent('keydown', {
+      key: 'Escape',
+      cancelable: true,
+    })
+    window.dispatchEvent(event)
+    dialog.vm.hide()
+    dialog.vm.show()
+    await new Promise((resolve) => setTimeout(resolve))
+
+    expect(dialog.emitted('hidden')).toHaveLength(1)
+    expect(event.defaultPrevented).toBe(true)
+    expect(testApp.body.find('.modal__wrapper').exists()).toBe(true)
+    await pressEscape()
+    expect(dialog.emitted('hidden')).toHaveLength(2)
   })
 
   test('closes a teleported child before its parent', async () => {

@@ -1,4 +1,5 @@
 import GuidedTourVideoModal from '@baserow/modules/core/components/guidedTour/GuidedTourVideoModal'
+import Modal from '@baserow/modules/core/components/Modal'
 import { TestApp } from '@baserow/test/helpers/testApp'
 import { createYouTubePlayer } from '@baserow/modules/core/utils/youtube'
 
@@ -79,6 +80,18 @@ describe('GuidedTourVideoModal component', () => {
 
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
     expect(player.destroy).toHaveBeenCalledTimes(1)
+  })
+
+  test('an open dialog suspends video navigation until it unmounts', async () => {
+    await mountAndShow(['abc', 'def'])
+    const dialog = await testApp.mount(Modal)
+    dialog.vm.show()
+    window.dispatchEvent(new KeyboardEvent('keyup', { key: 'ArrowRight' }))
+    expect(player.loadVideoById).not.toHaveBeenCalled()
+
+    dialog.unmount()
+    window.dispatchEvent(new KeyboardEvent('keyup', { key: 'ArrowRight' }))
+    expect(player.loadVideoById).toHaveBeenCalledWith('def')
   })
 
   test('the navigation does not wrap around', async () => {
