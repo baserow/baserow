@@ -1,15 +1,52 @@
 import { fileURLToPath } from 'node:url'
 import { defineNuxtConfig } from 'nuxt/config'
+import { devCompiler } from './devCompiler.js'
+import { collectGarbageWhenIdle } from './idleGarbageCollection.js'
 import baseConfig from './nuxt.config.base.ts'
+
+const lowMemory = process.env.BASEROW_FRONTEND_LOW_MEMORY === 'true'
+const sentryEnabled =
+  process.env.SENTRY_DSN || process.env.NUXT_PUBLIC_SENTRY_DSN
+
+const modules = (baseConfig.modules || []).filter(
+  (mod) => mod !== '@sentry/nuxt/module' || sentryEnabled || !lowMemory
+)
+if (!lowMemory) {
+  modules.push('@nuxt/eslint')
+}
+
+const skipDevSourcemaps = {
+  name: 'baserow:skip-dev-sourcemaps',
+  apply: 'serve',
+  enforce: 'pre',
+  transform(code) {
+    return { code, map: { mappings: '' } }
+  },
+}
 
 export default defineNuxtConfig({
   ...baseConfig,
-  modules: [...(baseConfig.modules || []), '@nuxt/eslint'],
-  devtools: { enabled: true },
+  modules,
+  // Server rendering compiles and keeps every module a second time.
+  ssr: !lowMemory,
+  devtools: { enabled: !lowMemory },
   vite: {
     ...baseConfig.vite,
+    ...(lowMemory
+      ? {
+          css: {
+            ...baseConfig.vite?.css,
+            preprocessorMaxWorkers: 0,
+            devSourcemap: false,
+          },
+          // Nuxt's server stack trace mapper needs source maps, so only skip them on the client.
+          $client: {
+            vue: { compiler: devCompiler },
+            plugins: [skipDevSourcemaps],
+          },
+        }
+      : {}),
     // Nuxt clears optimizeDeps.include if the client config has an ssr block.
-    // Nuxt's build.transpile already covers both chart packages on the server.
     ssr: undefined,
     optimizeDeps: {
       ...baseConfig.vite?.optimizeDeps,
@@ -28,12 +65,16 @@ export default defineNuxtConfig({
         'marked',
       ],
     },
-    // Nuxt's recursive warmup follows dynamic imports, including registry
-    // components that the first request may never render.
+    // Nuxt's warmup follows dynamic imports the first request may never render.
     warmupEntry: false,
+    server: {
+      ...baseConfig.vite?.server,
+      ...(lowMemory ? { preTransformRequests: false } : {}),
+    },
   },
   nitro: {
     ...baseConfig.nitro,
+    ...(lowMemory ? { sourceMap: false } : {}),
     // A container readiness probe should not compile the Vue application.
     handlers: [
       ...(baseConfig.nitro?.handlers || []),
@@ -42,10 +83,10 @@ export default defineNuxtConfig({
         handler: fileURLToPath(new URL('./devHealth.ts', import.meta.url)),
       },
     ],
-    // Keep locale JSON out of the server entry. Otherwise Rollup generates
-    // high resolution source maps for several MB of translations on rebuild.
+    // Otherwise each rebuild maps several MB of locale JSON in the server entry.
     inlineDynamicImports: false,
     rollupConfig: {
+      ...(lowMemory ? { cache: false } : {}),
       output: {
         manualChunks(id) {
           if (id.startsWith('\0i18n-json-parse/')) {
@@ -56,8 +97,12 @@ export default defineNuxtConfig({
     },
   },
   hooks: {
-    // Nuxt Kit adds the package root of each local module to build.transpile.
-    // For our modules this also matches every dependency in node_modules.
+    listen() {
+      if (lowMemory) {
+        collectGarbageWhenIdle()
+      }
+    },
+    // Nuxt Kit adds our root to build.transpile, which matches all node_modules.
     ready(nuxt) {
       nuxt.options.build.transpile = nuxt.options.build.transpile.filter(
         (entry) => entry !== nuxt.options.rootDir

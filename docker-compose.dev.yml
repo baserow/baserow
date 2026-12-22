@@ -75,6 +75,8 @@ services:
     command: "nuxt-dev"
     # The interactive shell that wraps the dev server ignores SIGTERM.
     stop_signal: SIGHUP
+    environment:
+      BASEROW_FRONTEND_LOW_MEMORY:
     ports:
       - "${BASEROW_HOST_PUBLISH_IP:-127.0.0.1}:${BASEROW_WEB_FRONTEND_DEV_PORT:-3000}:3000"
     volumes:
