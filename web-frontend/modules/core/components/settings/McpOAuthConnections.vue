@@ -79,7 +79,11 @@
         <MarkdownIt
           class="mcp-oauth-connections__instructions"
           data-test="mcp-oauth-claude"
-          :content="$t('mcpOAuthConnections.claudeInstructions')"
+          :content="
+            claudeInstallUrl
+              ? $t('mcpOAuthConnections.claudeInstructions')
+              : $t('mcpOAuthConnections.claudeNeedsHttps')
+          "
         ></MarkdownIt>
       </Tab>
       <Tab title="Claude Code">
@@ -321,8 +325,8 @@ const copied = ref(null)
 
 const docsUrl = 'https://baserow.io/user-docs/mcp-server'
 
-// The published ChatGPT plugin always connects to baserow.io, so it's only
-// offered there.
+// The published ChatGPT plugin always connects to baserow.io, so it's not
+// offered on any other instance, staging included.
 const hostedMcpUrl = 'https://api.baserow.io/mcp'
 const chatGptPluginUrl =
   'https://chatgpt.com/plugins/plugin_asdk_app_6ad1e88b30448191a7c737bf94273c9e'

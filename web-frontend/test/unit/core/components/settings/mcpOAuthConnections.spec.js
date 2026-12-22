@@ -171,13 +171,15 @@ describe('McpOAuthConnections', () => {
     })
   })
 
-  test('shows only the Claude steps when the instance has no HTTPS', async () => {
+  test('asks for HTTPS instead of the Claude button on a plain HTTP instance', async () => {
     const wrapper = await mount({
       mcp_url: 'http://localhost:8000/mcp',
       connections: [],
     })
     await wrapper.findAll('.tabs__link')[1].trigger('click')
-    expect(wrapper.find('[data-test="mcp-oauth-claude"]').exists()).toBe(true)
+    expect(wrapper.find('[data-test="mcp-oauth-claude"]').text()).toBe(
+      'mcpOAuthConnections.claudeNeedsHttps'
+    )
     expect(
       wrapper.find('[data-test="mcp-oauth-claude-install"]').exists()
     ).toBe(false)
