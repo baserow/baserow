@@ -161,6 +161,12 @@ $dashboard-resources-row-min-width: 1044px;
   @include absolute(auto, 32px, 0, auto);
 }
 
+// The light image is see-through ink made for white, so dark has its own.
+:root:not([data-theme='dark']) .dashboard__help-image--dark,
+:root[data-theme='dark'] .dashboard__help-image--light {
+  display: none;
+}
+
 .dashboard-widget-filters {
   color: $palette-neutral-1200;
 }

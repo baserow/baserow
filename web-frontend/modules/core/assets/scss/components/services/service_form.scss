@@ -140,7 +140,7 @@
   background: with-alpha($palette-blue-1000, 0.12);
 
   .chips__icon {
-    color: #4653e5;
+    color: $palette-accent-ink;
   }
 }
 
@@ -153,7 +153,7 @@
   padding: 0 5px;
   box-sizing: border-box;
   border-radius: 9px;
-  background-color: $palette-blue-700;
+  background-color: palette-raw($palette-blue-700);
   color: $white;
   font-size: 11px;
   font-weight: 600;

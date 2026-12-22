@@ -31,7 +31,7 @@
   @extend %mcp-client-avatar;
 
   &--baserow {
-    background-color: $palette-blue-700;
+    background-color: palette-raw($palette-blue-700);
 
     img {
       width: 20px;

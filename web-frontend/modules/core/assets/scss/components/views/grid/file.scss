@@ -57,7 +57,7 @@
 }
 
 %grid-field-file-border {
-  border: solid 1px $color-neutral-400;
+  border: solid 1px $palette-line-strong;
 
   @include rounded($rounded);
 

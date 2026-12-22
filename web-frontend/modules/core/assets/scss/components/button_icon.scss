@@ -9,21 +9,21 @@
   gap: 8px;
   flex-shrink: 0;
   border: 1px solid $palette-neutral-400;
-  background: $palette-neutral-0;
+  background: $palette-surface-raised;
   color: $palette-neutral-1200;
 
   @include rounded($rounded-md);
   @include elevation($elevation-low);
 
   &:hover:not(.button-icon--loading):not([disabled]) {
-    background: $palette-neutral-25;
+    background: $palette-surface-raised-hover;
     color: $palette-blue-600;
     text-decoration: none;
   }
 
   &.active,
   &:active:not(.button-icon--loading):not([disabled]) {
-    background: $palette-neutral-50;
+    background: $palette-surface-raised-active;
     color: $palette-blue-700;
     box-shadow: none !important;
   }

@@ -17,7 +17,7 @@
   justify-content: center;
   width: 100%;
   height: 108px;
-  border: dashed 2px $color-neutral-400;
+  border: dashed 2px $palette-line-strong;
   user-select: none;
   color: $color-neutral-500;
   margin-bottom: 30px;
@@ -83,7 +83,7 @@
 }
 
 .upload-files__icon {
-  border: solid 1px $color-neutral-400;
+  border: solid 1px $palette-line-strong;
   color: $color-neutral-600;
   overflow: hidden;
 

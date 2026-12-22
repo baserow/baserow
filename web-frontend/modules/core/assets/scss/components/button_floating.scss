@@ -6,7 +6,7 @@
   justify-content: center;
   align-items: center;
   border: 1px solid $palette-neutral-400;
-  background: $palette-neutral-0;
+  background: $palette-surface-raised;
   flex-shrink: 0;
   position: relative;
   cursor: pointer;
@@ -15,13 +15,13 @@
   @include elevation($elevation-low);
 
   &:hover:not(.button-floating--loading):not([disabled]) {
-    background: $palette-neutral-25;
+    background: $palette-surface-raised-hover;
     color: $palette-blue-600;
     text-decoration: none;
   }
 
   &:active:not(.button-floating--loading):not([disabled]) {
-    background: $palette-neutral-50;
+    background: $palette-surface-raised-active;
     color: $palette-blue-700;
     box-shadow: none;
   }

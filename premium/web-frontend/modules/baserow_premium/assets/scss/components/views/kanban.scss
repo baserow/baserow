@@ -27,7 +27,7 @@
 }
 
 .kanban-view__collapsed-stack {
-  background-color: rgba(0, 0, 0, 0.05);
+  background-color: with-alpha($palette-ink, 0.05);
   white-space: nowrap;
   display: flex;
   align-items: center;
@@ -41,7 +41,7 @@
 
   &:hover {
     text-decoration: none;
-    background-color: rgba(0, 0, 0, 0.075);
+    background-color: with-alpha($palette-ink, 0.075);
   }
 }
 
@@ -71,7 +71,7 @@
   flex: 0 0 12px;
   height: 16px;
   cursor: grab;
-  background-image: radial-gradient($color-neutral-400 40%, transparent 40%);
+  background-image: radial-gradient($palette-line-strong 40%, transparent 40%);
   background-size: 4px 4px;
   background-repeat: repeat;
   margin-right: 10px;
@@ -194,8 +194,8 @@
 
 .kanban-view__add-stack {
   margin: 20px;
-  background-color: $palette-neutral-0;
-  border: solid 1px $color-neutral-400;
+  background-color: $palette-surface-raised;
+  border: solid 1px $palette-line-strong;
   border-radius: 100%;
   color: $color-neutral-900;
   width: 28px;
@@ -208,7 +208,7 @@
 
   &:hover {
     text-decoration: none;
-    background-color: $color-neutral-50;
+    background-color: $palette-surface-raised-hover;
   }
 }
 

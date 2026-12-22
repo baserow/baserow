@@ -9,7 +9,7 @@
   box-sizing: border-box;
   gap: 8px;
   margin: 0;
-  background: $palette-neutral-0;
+  background: $palette-surface-raised;
   border: 1px solid $palette-neutral-400;
   cursor: pointer;
 
@@ -46,11 +46,11 @@
   }
 
   .chips--active:not(.chips--disabled) & {
-    color: #4653e5;
+    color: $palette-accent-ink;
   }
 
   .chips:hover:not(.chips--disabled) & {
-    color: #4653e5;
+    color: $palette-accent-ink;
   }
 }
 

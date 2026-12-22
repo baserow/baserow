@@ -1,7 +1,7 @@
 .element-preview__menu {
   display: flex;
   flex-wrap: nowrap;
-  border: solid 1px $color-neutral-400;
+  border: solid 1px $palette-line-strong;
   z-index: 2;
 
   @include absolute(5px, 5px, auto, auto);
@@ -22,7 +22,7 @@
   line-height: 0px;
   padding: 8px;
   border-radius: 100%;
-  border: solid 1px $color-neutral-400;
+  border: solid 1px $palette-line-strong;
   box-shadow: 0 2px 4px 0 rgba(0, 0, 0, 0.16);
   color: $color-neutral-900;
   background-color: $white;

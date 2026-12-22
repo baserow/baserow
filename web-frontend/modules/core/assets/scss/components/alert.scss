@@ -66,7 +66,7 @@
 
 .alert--blank {
   @include alert-style(
-    $palette-neutral-0,
+    $palette-surface-raised,
     $palette-neutral-1100,
     $palette-neutral-1300,
     $palette-neutral-400
@@ -123,7 +123,7 @@
     $palette-neutral-25,
     $palette-neutral-1100,
     $palette-neutral-1300,
-    $palette-neutral-600
+    $palette-line-strong
   );
 }
 

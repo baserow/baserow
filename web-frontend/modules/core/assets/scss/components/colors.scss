@@ -1,7 +1,8 @@
 // Generate color and background classes for each defined color
 @each $color, $value in $colors {
   .background-color--#{$color} {
-    background-color: $value;
+    // Only the dark theme sets the tag property, see $tag-dark-hues.
+    background-color: var(--palette-tag-#{$color}, #{$value});
   }
 
   .color--#{$color} {

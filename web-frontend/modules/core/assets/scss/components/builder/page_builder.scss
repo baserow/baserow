@@ -25,7 +25,7 @@
 
   display: block;
   border-radius: 100%;
-  border: solid 1px $color-neutral-400;
+  border: solid 1px $palette-line-strong;
   box-shadow: 0 2px 4px 0 rgba(0, 0, 0, 0.16);
   color: $color-neutral-900;
   background-color: $white;
@@ -40,7 +40,7 @@
   display: flex;
   flex-flow: column nowrap;
   width: 26px;
-  border: solid 1px $color-neutral-400;
+  border: solid 1px $palette-line-strong;
 
   @include rounded($rounded);
 }
@@ -187,7 +187,7 @@
     text-decoration: none;
 
     &::after {
-      border-bottom-color: $color-neutral-400;
+      border-bottom-color: $palette-line-strong;
     }
   }
 

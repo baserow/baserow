@@ -23,3 +23,8 @@
     text-align: center;
   }
 }
+
+// Tree lines as visible as the ones in the sidebar.
+:root[data-theme='dark'] .elements-list .elements-list {
+  border-left-color: $palette-neutral-200;
+}

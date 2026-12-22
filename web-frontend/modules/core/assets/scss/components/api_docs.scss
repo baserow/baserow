@@ -11,6 +11,13 @@
     background-color: $color-neutral-600;
     z-index: $api-docs-background-z-index;
 
+    // A mid grey panel in light. neutral-800 does not change in dark, so
+    // dark gets its own panel: one step above the page, like the nav on the
+    // left, with the code samples set into it (see api_docs/example.scss).
+    :root[data-theme='dark'] & {
+      background-color: $palette-surface-raised;
+    }
+
     @include absolute(0, 0, 0, auto);
 
     @media screen and (max-width: $api-docs-breakpoint) {

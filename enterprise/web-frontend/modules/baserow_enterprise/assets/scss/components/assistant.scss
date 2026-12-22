@@ -30,7 +30,7 @@
   }
 
   &::-webkit-scrollbar-thumb {
-    background: rgba(0, 0, 0, 0.3);
+    background: with-alpha($palette-ink, 0.3);
     border-radius: 3px;
   }
 }
@@ -223,7 +223,7 @@
   color: $palette-neutral-900;
 
   &.is-running {
-    color: #16829c;
+    color: $palette-running-ink;
     background-color: $palette-cyan-50;
   }
 }
@@ -336,7 +336,7 @@
   }
 
   &--disabled {
-    background: $palette-neutral-600;
+    background: $palette-line-strong;
     cursor: not-allowed;
 
     i {

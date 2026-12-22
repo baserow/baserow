@@ -164,7 +164,7 @@
   display: flex;
   flex-direction: column;
   height: 100%;
-  border-right: solid 1px $color-neutral-400;
+  border-right: solid 1px $palette-line-strong;
 
   .simple-grid__cell,
   .simple-grid__field {
@@ -186,7 +186,7 @@
   background: $palette-neutral-25;
   height: 44px;
   bottom: 0;
-  border-top: solid 1px #d9dbde;
+  border-top: solid 1px $palette-hairline;
   width: 100%;
 }
 

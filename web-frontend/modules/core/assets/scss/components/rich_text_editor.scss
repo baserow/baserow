@@ -157,7 +157,7 @@
 .rich-text-editor__mention,
 span[data-type='mention'] {
   padding: 0 2px;
-  background-color: rgba(6, 46, 71, 0.08);
+  background-color: with-alpha($palette-mention, 0.08);
   font-weight: 600;
 
   @include rounded($rounded);
@@ -200,7 +200,7 @@ span[data-type='mention'] {
 .rich-text-editor__bubble-menu {
   @include elevation($elevation-medium);
 
-  background-color: $palette-neutral-0;
+  background-color: $palette-surface-raised;
   padding: 4px;
   gap: 2px;
   border-radius: 6px;
@@ -332,8 +332,8 @@ ul.rich-text-editor__bubble-menu {
   padding: 0.2rem;
   position: relative;
   border-radius: 0.5rem;
-  background: $palette-neutral-0;
-  color: rgba(0, 0, 0, 0.8);
+  background: $palette-surface-raised;
+  color: with-alpha($palette-ink, 0.8);
   overflow: hidden;
   font-size: 0.9rem;
   box-shadow:

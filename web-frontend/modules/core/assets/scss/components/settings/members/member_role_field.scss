@@ -16,4 +16,14 @@
   .button__icon {
     color: $palette-neutral-700;
   }
+
+  // It reads as a dropdown, so in dark it sits on the table like the other
+  // fields instead of taking the raised fill of a secondary button.
+  :root[data-theme='dark'] & {
+    background: transparent;
+
+    &:hover {
+      border-color: $palette-neutral-500;
+    }
+  }
 }

@@ -383,6 +383,12 @@
     width: 112px;
     height: 120px;
   }
+
+  // The ring is drawn in the file: dark ink on light, a softer light ink on dark.
+  :root:not([data-theme='dark']) & .agent-chat__avatar-image--dark,
+  :root[data-theme='dark'] & .agent-chat__avatar-image--light {
+    display: none;
+  }
 }
 
 .agent-chat__loading {

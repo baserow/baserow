@@ -1,12 +1,38 @@
+@use 'sass:color';
+@use 'sass:list';
 @use 'sass:map';
+@use 'sass:meta';
+
+// A dark theme source: a surface grey or a step of the light palette.
+@function dark-source($name) {
+  @if map.has-key($palette-dark-surfaces, $name) {
+    @return map.get($palette-dark-surfaces, $name);
+  }
+
+  @return map.get($palette, $name);
+}
 
 // Emits the palette as CSS custom properties. Imported once, from default.scss.
-:root {
+@mixin palette-light-properties {
   @each $name, $value in $palette {
     --palette-#{$name}: #{$value};
   }
 
+  @each $name, $values in $palette-extra {
+    --palette-#{$name}: #{list.nth($values, 1)};
+  }
+
   --palette-shadow: #{map.get($palette, 'neutral-1300')};
+  --palette-surface-raised: #{map.get($palette, 'neutral-0')};
+  --palette-surface-raised-hover: #{map.get($palette, 'neutral-25')};
+  --palette-surface-raised-active: #{map.get($palette, 'neutral-50')};
+  --palette-line-strong: #{map.get($palette, 'neutral-600')};
+  --palette-overlay: #{rgba(map.get($palette, 'neutral-1000'), 0.16)};
+  --palette-surface-sunken: #{map.get($palette, 'neutral-50')};
+}
+
+:root {
+  @include palette-light-properties;
 }
 
 // Dark theme: the same properties with dark values. modules/core/theme.js sets
@@ -14,9 +40,89 @@
 :root[data-theme='dark'] {
   color-scheme: dark;
 
-  @each $name, $value in $palette-dark {
-    --palette-#{$name}: #{$value};
+  @each $name, $source in $palette-dark {
+    --palette-#{$name}: #{dark-source($source)};
   }
 
-  --palette-shadow: #000;
+  @each $name, $values in $palette-extra {
+    --palette-#{$name}: #{dark-source(list.nth($values, 2))};
+  }
+
+  --palette-surface-raised: #{dark-source('surface-500')};
+  --palette-surface-raised-hover: #{dark-source('surface-600')};
+  --palette-surface-raised-active: #{dark-source('surface-700')};
+
+  // neutral-600 is also the muted text, which is brighter than a line may be.
+  --palette-line-strong: #{dark-source('neutral-900')};
+
+  @each $hue, $source in $tag-dark-hues {
+    @if meta.type-of($source) == 'string' {
+      $source: map.get($palette, $source);
+    }
+
+    @each $prefix, $strength in $tag-dark-strengths {
+      --palette-tag-#{$prefix}#{$hue}: #{color.mix(
+          $source,
+          dark-source('surface-100'),
+          $strength
+        )};
+    }
+  }
+
+  // A light grey veil would brighten a dark page, so dark dims with the
+  // shadow ink instead.
+  --palette-overlay: #{rgba(map.get($palette, 'neutral-1300'), 0.6)};
+
+  // On the page there is no darker grey left, so a well is a step lighter.
+  --palette-surface-sunken: #{dark-source('surface-300')};
+}
+
+// Everything on the raised grey is lighter than the page, so the greys for
+// fills, hovers and dividers move up with it. Otherwise they turn darker than
+// the surface they sit on, or vanish. A new raised surface belongs in this list.
+:root[data-theme='dark']
+  :is(
+    .admin-dashboard__box,
+    .alert--blank,
+    .automation-workflow__side-panel,
+    .box,
+    .card,
+    .context,
+    .dashboard-sidebar,
+    .dashboard-widget,
+    .dropdown__items,
+    .form-view__page,
+    .grouped-menu,
+    .modal__box,
+    .notification-panel,
+    .rich-text-editor__bubble-menu,
+    .rich-text-editor__floating-menu,
+    .rich-text-editor__mention-list,
+    .side-panels,
+    .toast,
+    .vuejs3-datepicker__calendar,
+    .workflow-editor__trigger-selector,
+    .workflow-node-content
+  ) {
+  --palette-neutral-100: #{dark-source('surface-600')};
+  --palette-neutral-200: #{dark-source('surface-700')};
+  --palette-surface-sunken: #{dark-source('surface-100')};
+}
+
+// Sidebars recessed into a modal are as dark as the page again.
+:root[data-theme='dark'] :is(.modal__box-sidebar, .row-edit-modal-sidebar) {
+  --palette-neutral-100: #{dark-source(map.get($palette-dark, 'neutral-100'))};
+  --palette-neutral-200: #{dark-source(map.get($palette-dark, 'neutral-200'))};
+}
+
+// The builder preview shows the user's page, which stays light, so the editor
+// controls drawn on it (add zones, insert buttons, outlines) stay light too.
+:root[data-theme='dark'] .page-preview {
+  color-scheme: light;
+
+  // Text inherits the body colour already resolved to dark, so set it again
+  // here, where the variables are light.
+  color: $palette-neutral-1300;
+
+  @include palette-light-properties;
 }

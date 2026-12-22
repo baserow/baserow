@@ -64,9 +64,9 @@
     background-size: 12px 12px;
     background-image: conic-gradient(
       $white 90deg,
-      $color-neutral-400 90deg 180deg,
+      $palette-line-strong 90deg 180deg,
       $white 180deg 270deg,
-      $color-neutral-400 270deg
+      $palette-line-strong 270deg
     );
 
     &::before {

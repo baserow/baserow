@@ -12,7 +12,7 @@
   width: 24px;
   height: 24px;
   justify-content: center;
-  background: $palette-neutral-0;
+  background: $palette-surface-raised;
   border: 1px solid $palette-neutral-400;
   font-size: 14px;
 
@@ -40,7 +40,7 @@
 .paginator__count {
   padding: 0 10px;
   color: $color-neutral-500;
-  border-right: solid 1px $color-neutral-400;
+  border-right: solid 1px $palette-line-strong;
 }
 
 .paginator__current-page {
@@ -57,6 +57,7 @@
 
 .paginator__content-input {
   border: 1px solid $palette-neutral-400;
+  background-color: $palette-neutral-0;
   height: 24px;
   padding: 2px 8px;
   font-size: 12px;

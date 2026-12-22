@@ -81,7 +81,7 @@
 
 .filters__group-item-wrapper--inner {
   .filters__group-item {
-    background-color: #ebebeb;
+    background-color: $palette-nested;
   }
 }
 
@@ -93,7 +93,7 @@
 }
 
 .filters__group-item-actions {
-  border-top: 1px solid rgba(217, 219, 222, 0.5);
+  border-top: 1px solid with-alpha($palette-hairline, 0.5);
   padding: 8px 6px;
   display: flex;
   gap: 16px;
@@ -126,7 +126,7 @@
 .filters__remove--disabled {
   color: $color-neutral-500;
   background: $color-neutral-50;
-  border-color: $color-neutral-400;
+  border-color: $palette-line-strong;
 
   &:hover {
     cursor: not-allowed;
@@ -207,7 +207,7 @@
 
     &:hover {
       cursor: inherit;
-      border-color: $color-neutral-400;
+      border-color: $palette-line-strong;
     }
   }
 

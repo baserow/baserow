@@ -84,8 +84,8 @@
   }
 
   :active.checkbox--checked:not(.checkbox--disabled) & {
-    background-color: $palette-blue-700;
-    border: 1px solid $palette-blue-700;
+    background-color: palette-raw($palette-blue-700);
+    border: 1px solid palette-raw($palette-blue-700);
   }
 }
 

@@ -21,7 +21,7 @@
   }
 
   .grid-view__cell.active & {
-    border: 1px solid $color-neutral-400;
+    border: 1px solid $palette-line-strong;
   }
 
   .grid-field-boolean__checkbox-icon {

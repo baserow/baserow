@@ -1,6 +1,12 @@
 .logo {
   position: relative;
   display: inline;
+
+  // The wordmark is dark ink: each theme hides the file made for the other.
+  :root:not([data-theme='dark']) & .logo__image--dark,
+  :root[data-theme='dark'] & .logo__image--light {
+    display: none;
+  }
 }
 
 .logo__label {

@@ -2,7 +2,7 @@
   display: flex;
   gap: 6px;
   padding: 6px;
-  background: $palette-neutral-50;
+  background: $palette-surface-sunken;
 
   @include rounded($rounded-md);
 }
@@ -95,14 +95,14 @@
 
 .segment-control__button--active {
   color: $palette-neutral-1200;
-  background-color: $palette-neutral-0;
+  background-color: $palette-surface-raised;
   border: 1px solid $palette-neutral-400;
 
   @include elevation($elevation-low);
 
   &:hover {
     border: 1px solid $palette-neutral-500;
-    background: $palette-neutral-0;
+    background: $palette-surface-raised;
   }
 
   .segment-control--pills &,

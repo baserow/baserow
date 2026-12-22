@@ -40,6 +40,16 @@
     outline: 2px solid $palette-blue-500;
     outline-offset: 2px;
   }
+
+  // neutral-25 is the page itself in dark: the card steps up like other
+  // cards, so the icon tile inside stands out again.
+  :root[data-theme='dark'] & {
+    background-color: $palette-surface-raised;
+
+    &:hover {
+      background-color: $palette-surface-raised-hover;
+    }
+  }
 }
 
 .item-card--skeleton {

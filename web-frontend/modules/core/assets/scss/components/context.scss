@@ -2,7 +2,7 @@
 %context {
   position: absolute;
   z-index: $z-index-context;
-  background-color: $palette-neutral-0;
+  background-color: $palette-surface-raised;
   border: 1px solid $palette-neutral-400;
 
   @include elevation($elevation-medium);
@@ -120,7 +120,7 @@
 
   &:active:not(.disabled) {
     color: $palette-neutral-900;
-    background: #07081014;
+    background: with-alpha($palette-neutral-1300, 0.0784);
 
     .context__menu-item-icon {
       color: $palette-neutral-600;

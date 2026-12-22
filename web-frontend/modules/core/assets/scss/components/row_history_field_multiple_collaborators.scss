@@ -19,12 +19,12 @@
 }
 
 .row-history-field-multiple-collaborators__item--removed {
-  background-color: #f5d3ce;
+  background-color: $palette-removed;
   text-decoration: line-through;
 }
 
 .row-history-field-multiple-collaborators__item--added {
-  background-color: #c2f0d3;
+  background-color: $palette-added;
 }
 
 .row-history-field-multiple-collaborators__name {

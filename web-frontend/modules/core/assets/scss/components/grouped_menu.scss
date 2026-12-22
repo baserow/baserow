@@ -5,7 +5,7 @@
   min-height: 0;
   max-height: inherit;
   flex-direction: column;
-  background-color: $palette-neutral-0;
+  background-color: $palette-surface-raised;
 }
 
 .grouped-menu--grouped {
@@ -41,7 +41,7 @@
 
 .grouped-menu__navigation {
   border-right: 1px solid $palette-neutral-200;
-  background-color: $palette-neutral-25;
+  background-color: $palette-surface-raised-hover;
 }
 
 .grouped-menu__actions--only {

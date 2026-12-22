@@ -15,6 +15,13 @@ a {
   cursor: pointer;
 }
 
+// In dark the browser paints a field with no background of its own in its
+// own dark grey. Fields sit on whatever surface holds them instead. :where()
+// keeps this at zero specificity, so any background a component sets wins.
+:where(:root[data-theme='dark']) :where(input, textarea, select) {
+  background-color: transparent;
+}
+
 b,
 strong {
   font-weight: 600;

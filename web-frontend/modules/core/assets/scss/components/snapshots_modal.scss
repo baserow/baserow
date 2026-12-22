@@ -78,7 +78,7 @@
 
 .snapshots-modal__usage-fill {
   height: 100%;
-  background-color: $palette-blue-700;
+  background-color: palette-raw($palette-blue-700);
 }
 
 .snapshots-modal__usage-fill--full {

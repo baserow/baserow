@@ -76,7 +76,7 @@
 }
 
 .radio__input input[type='radio']:checked + label:hover {
-  @include fill-radio('#{$palette-blue-700}');
+  @include fill-radio('#{palette-raw($palette-blue-700)}');
 }
 
 .radio__input input[type='radio']:disabled:checked + label {

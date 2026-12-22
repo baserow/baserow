@@ -592,7 +592,7 @@ $chat-ease: cubic-bezier(0.22, 1, 0.36, 1);
       width: 4px;
       height: 4px;
       border-radius: 50%;
-      background: $palette-neutral-600;
+      background: $palette-line-strong;
     }
   }
 
@@ -732,7 +732,7 @@ $chat-ease: cubic-bezier(0.22, 1, 0.36, 1);
   @include rounded($rounded-md);
 
   &:focus-within {
-    border-color: $palette-neutral-600;
+    border-color: $palette-line-strong;
   }
 
   .form-textarea {
@@ -772,7 +772,7 @@ $chat-ease: cubic-bezier(0.22, 1, 0.36, 1);
   padding: 0;
   border: 0;
   border-radius: 50%;
-  background: $palette-neutral-600;
+  background: $palette-line-strong;
   font-size: 16px;
   color: $palette-neutral-0;
   cursor: pointer;

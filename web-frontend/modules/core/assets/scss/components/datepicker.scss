@@ -17,7 +17,8 @@
   box-sizing: border-box;
   margin-top: 0;
   box-shadow: none;
-  background: $palette-neutral-0;
+  color: $palette-neutral-1200;
+  background: $palette-surface-raised;
 
   * {
     transition: none !important;
@@ -165,7 +166,7 @@
   }
 
   .cell.highlighted {
-    background: #cae5ed;
+    background: $palette-range;
 
     &.disabled {
       color: #a3a3a3;

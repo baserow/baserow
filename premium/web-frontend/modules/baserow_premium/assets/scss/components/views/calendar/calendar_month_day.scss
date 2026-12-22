@@ -54,7 +54,7 @@
   justify-content: center;
   align-items: center;
   color: $color-neutral-400;
-  background-color: $palette-neutral-0;
+  background-color: $palette-surface-raised;
   text-decoration: none;
   visibility: hidden;
   font-size: 16px;
@@ -64,7 +64,7 @@
 
   &:hover {
     text-decoration: none;
-    background-color: $color-neutral-50;
+    background-color: $palette-surface-raised-hover;
     color: $color-neutral-600;
   }
 

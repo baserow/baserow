@@ -41,7 +41,7 @@
   position: absolute;
   inset: 0;
   z-index: $z-index-layout-col-2;
-  background-color: with-alpha($palette-neutral-1300, 0.24);
+  background-color: with-alpha($palette-shadow, 0.24);
 }
 
 .layout__col-2-scroll {

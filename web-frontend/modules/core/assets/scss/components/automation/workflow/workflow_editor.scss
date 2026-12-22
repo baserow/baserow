@@ -1,6 +1,18 @@
 $connectorHeight: 32px;
 
 .workflow-editor {
+  // Vue Flow paints the dots with a fill attribute; CSS wins over it, so
+  // the dots follow the theme.
+  .vue-flow__background circle {
+    fill: $palette-neutral-200;
+
+    // One step weaker in dark: the neutral-200 dots stand out from the canvas
+    // much more than they do in light.
+    :root[data-theme='dark'] & {
+      fill: $palette-neutral-100;
+    }
+  }
+
   .vue-flow__controls {
     display: flex;
     flex-wrap: wrap;
@@ -9,12 +21,22 @@ $connectorHeight: 32px;
 
   .vue-flow__controls-button {
     border: none;
-    border-right: 1px solid #eee;
+    border-right: 1px solid $palette-neutral-200;
+    background: $palette-surface-raised;
+    color: $palette-neutral-1300;
+
+    &:hover {
+      background: $palette-surface-raised-hover;
+    }
+
+    svg {
+      fill: currentcolor;
+    }
   }
 }
 
 .workflow-editor__trigger-selector {
-  background: $palette-neutral-0;
+  background: $palette-surface-raised;
   border: 1.5px solid $palette-neutral-200;
   overflow: hidden;
   cursor: default;

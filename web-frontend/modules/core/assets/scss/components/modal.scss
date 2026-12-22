@@ -3,7 +3,7 @@
   inset: 0;
   overflow: auto;
   z-index: $z-index-modal;
-  background-color: with-alpha($color-neutral-700, 0.16);
+  background-color: $palette-overlay;
   scrollbar-gutter: stable;
 }
 
@@ -13,7 +13,7 @@
   position: relative;
   margin: 40px auto;
   max-width: 660px;
-  background-color: $palette-neutral-0;
+  background-color: $palette-surface-raised;
 
   @include rounded($rounded-md);
 

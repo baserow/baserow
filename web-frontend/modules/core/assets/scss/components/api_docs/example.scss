@@ -15,6 +15,12 @@
   position: relative;
   background-color: $color-neutral-100;
 
+  // The dark side panel is the raised surface, so the sample sits a step
+  // below it instead of matching it.
+  :root[data-theme='dark'] & {
+    background-color: $palette-neutral-0;
+  }
+
   &.api-docs__example--with-padding {
     padding: 16px;
   }

@@ -121,114 +121,163 @@ $palette: (
   'purple-1100': #46205e,
 ) !default;
 
+// Surface greys for the dark theme only. Between #393A40 and #070810 the
+// neutral scale has a single step, too coarse for dark surfaces: the near
+// whites of light mode either merge into one black or jump too far apart.
+// These are close, even steps on a dark grey base, with the same cool tint as
+// the neutral scale. They are not part of $palette, so light mode is unchanged.
+$palette-dark-surfaces: (
+  'surface-100': #101014,
+  'surface-200': #141519,
+  'surface-300': #18191f,
+  'surface-400': #1c1d23,
+  'surface-500': #23242b,
+  'surface-600': #2a2b31,
+  'surface-700': #303138,
+) !default;
+
 // The dark theme, used when <html> has data-theme="dark" (see palette.scss).
-// From the Dark mode design file: neutral 0, 25, 50, 100, 200, 400-700, 900 and
-// 1200, cyan-50, green-50, green-800, red-50 and red-800. The rest is provisional:
-// the other neutrals continue the same dark ramp, tints (50-200) are the hue's 500
-// mixed into the dark background, text shades (800+) become the 500, and the
-// steps in between keep their light value.
+// Every step that changes points at a step of $palette or, for the surface
+// greys, of $palette-dark-surfaces. Steps not listed keep their light value.
 $palette-dark: (
-  'neutral-0': #101014,
-  'neutral-25': #101014,
-  'neutral-50': #18191f,
-  'neutral-100': #232327,
-  'neutral-200': #2e2e2e,
-  'neutral-300': #363636,
-  'neutral-400': #3d3d3d,
-  'neutral-500': #6e6e6e,
-  'neutral-600': #6e6e6e,
-  'neutral-700': #6e6e6e,
-  'neutral-800': #8e8e8e,
-  'neutral-900': #adadad,
-  'neutral-1000': #c4c4c4,
-  'neutral-1100': #d9d9d9,
-  'neutral-1200': #fff,
-  'neutral-1300': #fff,
-  'indigo-500': #4e5cfe,
-  'blue-50': #181f2e,
-  'blue-100': #1c273b,
-  'blue-200': #21314d,
-  'blue-300': #96baf6,
-  'blue-400': #689ef1,
-  'blue-500': #5190ef,
-  'blue-600': #4783db,
-  'blue-700': #3c76c7,
-  'blue-800': #5190ef,
-  'blue-900': #5190ef,
-  'blue-1000': #5190ef,
-  'blue-1100': #5190ef,
-  'green-50': #0a2218,
-  'green-100': #10331f,
-  'green-200': #114324,
-  'green-300': #71e597,
-  'green-400': #41dd75,
-  'green-500': #12d452,
-  'green-600': #10bf4a,
-  'green-700': #0eaa42,
-  'green-800': #12d452,
-  'green-900': #12d452,
-  'green-1000': #12d452,
-  'green-1100': #12d452,
-  'red-50': #2a1212,
-  'red-100': #3b1d1d,
-  'red-200': #4e2320,
-  'red-300': #ff9c8f,
-  'red-400': #ff7b69,
-  'red-500': #ff5a44,
-  'red-600': #e5513d,
-  'red-700': #cc4836,
-  'red-800': #ff5a44,
-  'red-900': #ff5a44,
-  'red-1000': #ff5a44,
-  'red-1100': #ff5a44,
-  'cyan-50': #0d2a35,
-  'cyan-100': #10323a,
-  'cyan-200': #10414a,
-  'cyan-300': #70e0ef,
-  'cyan-400': #41d6ea,
-  'cyan-500': #11cce5,
-  'cyan-600': #0fb8ce,
-  'cyan-700': #0ea3b7,
-  'cyan-800': #11cce5,
-  'cyan-900': #11cce5,
-  'cyan-1000': #11cce5,
-  'cyan-1100': #11cce5,
-  'yellow-50': #2d261a,
-  'yellow-100': #3b311d,
-  'yellow-200': #4e4020,
-  'yellow-300': #ffdd8f,
-  'yellow-400': #ffd269,
-  'yellow-500': #ffc744,
-  'yellow-600': #e5b33d,
-  'yellow-700': #cc9f36,
-  'yellow-800': #ffc744,
-  'yellow-900': #ffc744,
-  'yellow-1000': #ffc744,
-  'yellow-1100': #ffc744,
-  'magenta-50': #291b27,
-  'magenta-100': #362030,
-  'magenta-200': #47273d,
-  'magenta-300': #eea6d0,
-  'magenta-400': #e888c0,
-  'magenta-500': #e26ab0,
-  'magenta-600': #cb5f9e,
-  'magenta-700': #b5558d,
-  'magenta-800': #e26ab0,
-  'magenta-900': #e26ab0,
-  'magenta-1000': #e26ab0,
-  'magenta-1100': #e26ab0,
-  'purple-50': #23182e,
-  'purple-100': #2d1c3b,
-  'purple-200': #39214c,
-  'purple-300': #cf96f2,
-  'purple-400': #bf73ee,
-  'purple-500': #af50ea,
-  'purple-600': #9d48d3,
-  'purple-700': #8c40bb,
-  'purple-800': #af50ea,
-  'purple-900': #af50ea,
-  'purple-1000': #af50ea,
-  'purple-1100': #af50ea, // text shade
+  'neutral-0': 'surface-100',
+  'neutral-25': 'surface-200',
+  'neutral-50': 'surface-300',
+  'neutral-100': 'surface-400',
+  'neutral-200': 'surface-600',
+  'neutral-300': 'surface-700',
+  'neutral-400': 'neutral-1100',
+  'neutral-500': 'neutral-900',
+  // Muted text. 700 keeps its light value, which reads well on dark, and 800
+  // joins it so that the stronger step never ends up the dimmer one.
+  'neutral-600': 'neutral-800',
+  'neutral-800': 'neutral-700',
+  'neutral-900': 'neutral-600',
+  'neutral-1000': 'neutral-500',
+  'neutral-1100': 'neutral-400',
+  // The strongest text is a soft white: pure white glares on a dark page.
+  'neutral-1200': 'neutral-300',
+  'neutral-1300': 'neutral-300',
+
+  'blue-50': 'blue-1100',
+  'blue-100': 'blue-1000',
+  'blue-200': 'blue-900',
+  'blue-700': 'blue-400',
+  'blue-800': 'blue-400',
+  'blue-900': 'blue-400',
+  'blue-1000': 'blue-400',
+  'blue-1100': 'blue-400',
+
+  'green-50': 'green-1100',
+  'green-100': 'green-1000',
+  'green-200': 'green-900',
+  'green-700': 'green-400',
+  'green-800': 'green-400',
+  'green-900': 'green-400',
+  'green-1000': 'green-400',
+  'green-1100': 'green-400',
+
+  'red-50': 'red-1100',
+  'red-100': 'red-1000',
+  'red-200': 'red-900',
+  'red-700': 'red-400',
+  'red-800': 'red-400',
+  'red-900': 'red-400',
+  'red-1000': 'red-400',
+  'red-1100': 'red-400',
+
+  'cyan-50': 'cyan-1100',
+  'cyan-100': 'cyan-1000',
+  'cyan-200': 'cyan-900',
+  'cyan-700': 'cyan-400',
+  'cyan-800': 'cyan-400',
+  'cyan-900': 'cyan-400',
+  'cyan-1000': 'cyan-400',
+  'cyan-1100': 'cyan-400',
+
+  'yellow-50': 'yellow-1100',
+  'yellow-100': 'yellow-1000',
+  'yellow-200': 'yellow-900',
+  'yellow-700': 'yellow-400',
+  'yellow-800': 'yellow-400',
+  'yellow-900': 'yellow-400',
+  'yellow-1000': 'yellow-400',
+  'yellow-1100': 'yellow-400',
+
+  'magenta-50': 'magenta-1100',
+  'magenta-100': 'magenta-1000',
+  'magenta-200': 'magenta-900',
+  'magenta-700': 'magenta-400',
+  'magenta-800': 'magenta-400',
+  'magenta-900': 'magenta-400',
+  'magenta-1000': 'magenta-400',
+  'magenta-1100': 'magenta-400',
+
+  'purple-50': 'purple-1100',
+  'purple-100': 'purple-1000',
+  'purple-200': 'purple-900',
+  'purple-700': 'purple-400',
+  'purple-800': 'purple-400',
+  'purple-900': 'purple-400',
+  'purple-1000': 'purple-400',
+  'purple-1100': 'purple-400',
+) !default;
+
+// Single-use light colours that are not a step of the palette, with their dark
+// source. They keep the exact light value. Do not add new ones: use the palette.
+$palette-extra: (
+  'hairline': (
+    #d9dbde,
+    'surface-700',
+  ),
+  'hairline-soft': (
+    #e0e3e5,
+    'surface-700',
+  ),
+  'ink': (
+    #000,
+    'neutral-300',
+  ),
+  'mention': (
+    #062e47,
+    'neutral-300',
+  ),
+  'accent-ink': (
+    #4653e5,
+    'blue-400',
+  ),
+  'running-ink': (
+    #16829c,
+    'cyan-400',
+  ),
+  'muted-figure': (
+    #cdcecf,
+    'neutral-900',
+  ),
+  'nested': (
+    #ebebeb,
+    'surface-700',
+  ),
+  'history': (
+    #f0f0f0,
+    'surface-400',
+  ),
+  'added': (
+    #c2f0d3,
+    'green-1000',
+  ),
+  'removed': (
+    #f5d3ce,
+    'red-1000',
+  ),
+  'range': (
+    #cae5ed,
+    'blue-1000',
+  ),
+  'unread': (
+    #f4fafe,
+    'surface-700',
+  ),
 ) !default;
 
 $palette-neutral-0: var(--palette-neutral-0) !default;
@@ -248,9 +297,39 @@ $palette-neutral-1100: var(--palette-neutral-1100) !default;
 $palette-neutral-1200: var(--palette-neutral-1200) !default;
 $palette-neutral-1300: var(--palette-neutral-1300) !default;
 
-// Not a step of a ramp: the colour of every shadow. It equals neutral-1300 in the
-// light theme and stays black in dark, where neutral-1300 turns white.
+// Not a step of a ramp: the colour of every shadow. It keeps the light
+// neutral-1300 in dark too, where neutral-1300 itself turns white.
 $palette-shadow: var(--palette-shadow) !default;
+
+// Menus, modals and cards: one step above the page in dark, white in light.
+$palette-surface-raised: var(--palette-surface-raised) !default;
+$palette-surface-raised-hover: var(--palette-surface-raised-hover) !default;
+$palette-surface-raised-active: var(--palette-surface-raised-active) !default;
+
+// The outline of a disabled or dashed field and other strong lines: neutral-600
+// in light. In dark that step is muted text, brighter than a line may be.
+$palette-line-strong: var(--palette-line-strong) !default;
+
+// The veil behind a modal.
+$palette-overlay: var(--palette-overlay) !default;
+
+// A well a control sits in: a step below whatever surface holds it.
+$palette-surface-sunken: var(--palette-surface-sunken) !default;
+
+// See $palette-extra.
+$palette-hairline: var(--palette-hairline) !default;
+$palette-hairline-soft: var(--palette-hairline-soft) !default;
+$palette-ink: var(--palette-ink) !default;
+$palette-mention: var(--palette-mention) !default;
+$palette-accent-ink: var(--palette-accent-ink) !default;
+$palette-running-ink: var(--palette-running-ink) !default;
+$palette-muted-figure: var(--palette-muted-figure) !default;
+$palette-nested: var(--palette-nested) !default;
+$palette-history: var(--palette-history) !default;
+$palette-added: var(--palette-added) !default;
+$palette-removed: var(--palette-removed) !default;
+$palette-range: var(--palette-range) !default;
+$palette-unread: var(--palette-unread) !default;
 
 $palette-indigo-500: var(--palette-indigo-500) !default;
 
@@ -501,13 +580,35 @@ $colors: (
   'darker-pink': $color-pink-400,
   'darker-gray': $color-neutral-400,
 
-  'muted-blue': $palette-blue-700,
-  'muted-green': $palette-green-700,
-  'muted-cyan': $palette-cyan-700,
-  'muted-yellow': $palette-yellow-700,
-  'muted-red': $palette-red-700,
-  'muted-purple': $palette-purple-700,
-
+  'muted-blue': palette-raw($palette-blue-700),
+  'muted-green': palette-raw($palette-green-700),
+  'muted-cyan': palette-raw($palette-cyan-700),
+  'muted-yellow': palette-raw($palette-yellow-700),
+  'muted-red': palette-raw($palette-red-700),
+  'muted-purple': palette-raw($palette-purple-700),
   'deep-dark-green': $color-success-500,
   'deep-dark-orange': $color-warning-500,
+);
+
+// Select option tags in the dark theme. Light tags are pastels under dark text.
+// The palette has no dark counterpart for each of them (pink and brown have none
+// at all), so dark mixes the hue into the page grey: quiet tints under light
+// text, in the same four strengths.
+$tag-dark-hues: (
+  'blue': 'blue-500',
+  'green': 'green-500',
+  'cyan': 'cyan-500',
+  'orange': 'yellow-500',
+  'yellow': 'yellow-500',
+  'red': 'red-500',
+  'brown': $color-brown-400,
+  'purple': 'purple-500',
+  'pink': $color-pink-400,
+  'gray': 'neutral-600',
+);
+$tag-dark-strengths: (
+  'light-': 18%,
+  '': 28%,
+  'dark-': 38%,
+  'darker-': 46%,
 );

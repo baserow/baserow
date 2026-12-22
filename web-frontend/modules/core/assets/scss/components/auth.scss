@@ -1,5 +1,11 @@
 .auth__body {
   background-color: $color-neutral-50;
+
+  // In light the page is a shade below the white fields. In dark both map to
+  // the same near black, so the page takes the raised surface, like a modal.
+  :root[data-theme='dark'] & {
+    background-color: $palette-surface-raised;
+  }
 }
 
 .auth__container {

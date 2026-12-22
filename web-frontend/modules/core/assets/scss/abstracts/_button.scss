@@ -34,7 +34,7 @@ $button-xlarge-right-left-padding: 20px;
 @mixin button-style(
   $background: $button-primary,
   $background-hover: $palette-blue-600,
-  $background-active: $palette-blue-700,
+  $background-active: palette-raw($palette-blue-700),
   $color: $white,
   $color-active: $palette-blue-50
 ) {

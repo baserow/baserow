@@ -2,19 +2,19 @@
   display: inline-block;
   background: transparent;
   padding: 2px;
-  border: 2px solid #c2f0d3;
+  border: 2px solid $palette-added;
   margin-right: 4px;
   margin-bottom: 10px;
   border-radius: 80px;
 }
 
 .row-history-field-select-option__diff--removed {
-  border-color: #f5d3ce;
+  border-color: $palette-removed;
   text-decoration: line-through;
 }
 
 .row-history-field-select-option__diff--added {
-  border-color: #c2f0d3;
+  border-color: $palette-added;
 }
 
 .row-history-field-select-option__diff-inner {

@@ -168,7 +168,7 @@
 
 .form-view__page {
   min-height: 100%;
-  background-color: $white;
+  background-color: $palette-surface-raised;
 
   &.form-view__page--rounded {
     position: relative;
@@ -200,7 +200,7 @@
   &:hover {
     text-decoration: none;
     color: $palette-neutral-1200;
-    border-color: $palette-neutral-600;
+    border-color: $palette-line-strong;
   }
 
   * {
@@ -209,7 +209,7 @@
 
   &.form-view__file--dragging,
   &.form-view__file--uploading {
-    border-color: $palette-neutral-600;
+    border-color: $palette-line-strong;
     color: transparent;
   }
 
@@ -597,7 +597,7 @@
 }
 
 .form-view__condition-actions {
-  border-top: 1px solid rgba(217, 219, 222, 0.5);
+  border-top: 1px solid with-alpha($palette-hairline, 0.5);
   margin-top: 12px;
   padding-top: 8px;
 }
