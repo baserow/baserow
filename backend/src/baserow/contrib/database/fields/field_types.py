@@ -182,7 +182,7 @@ from baserow.core.deferred_callbacks import (
     deferred_callback_context,
     register_deferred_callback,
 )
-from baserow.core.expressions import DateTrunc
+from baserow.core.expressions import DateTrunc, EqualsAny
 from baserow.core.fields import SyncedDateTimeField
 from baserow.core.formula import BaserowFormulaException
 from baserow.core.formula.parser.exceptions import FormulaFunctionTypeDoesNotExist
@@ -500,6 +500,66 @@ class CharFieldMatchingRegexFieldType(TextFieldMatchingRegexFieldType):
 
     def to_baserow_formula_type(self, field) -> BaserowFormulaType:
         return BaserowFormulaCharType(nullable=True)
+
+
+def _get_relations_for_export(
+    row: "GeneratedTableModel",
+    field_name: str,
+    cache: Dict[str, Any],
+    get_queryset: Callable[[Type[models.Model], str], QuerySet],
+    value_lookup: str = "id",
+) -> List[Any]:
+    """
+    Returns the exported relations of the row. To prevent a query for every row,
+    they're fetched at once for all the rows in `cache["row_ids"]`, or for the whole
+    table if the cache doesn't have it.
+
+    :param row: The row to return the relations of.
+    :param field_name: The name of the many to many field.
+    :param cache: The cache that `get_export_serialized_value` was called with.
+    :param get_queryset: Called with the through model and the name of its field
+        pointing to the relation. Returns the through model queryset to export.
+    :param value_lookup: The value of the relation that must be exported.
+    :return: The exported values, in a list.
+    """
+
+    row_ids = cache.get("row_ids")
+    cache_entry = f"{field_name}_relations_export"
+    fetched_row_ids, relations = cache.get(cache_entry, (None, None))
+
+    if relations is None or fetched_row_ids is not row_ids:
+        through_model = row._meta.get_field(field_name).remote_field.through
+        through_model_fields = through_model._meta.get_fields()
+        row_field_name = through_model_fields[1].name
+        relation_field_name = through_model_fields[2].name
+        # Only the values are fetched, because a model instance for every relation
+        # takes a lot of memory for a table with many of them. The order in which the
+        # relations were added is the order they're shown in.
+        queryset = (
+            get_queryset(through_model, relation_field_name)
+            .order_by("id")
+            .values_list(
+                f"{row_field_name}_id", f"{relation_field_name}__{value_lookup}"
+            )
+        )
+        if row_ids is None:
+            queryset = queryset.iterator(chunk_size=2000)
+        else:
+            # One array instead of a parameter for every id, because preparing those
+            # takes longer than the query itself.
+            row_ids_array = Value(
+                row_ids, output_field=ArrayField(models.IntegerField())
+            )
+            queryset = queryset.filter(
+                EqualsAny(F(f"{row_field_name}_id"), row_ids_array)
+            )
+
+        relations = defaultdict(list)
+        for row_id, value in queryset:
+            relations[row_id].append(value)
+        cache[cache_entry] = (row_ids, relations)
+
+    return relations.get(row.id, [])
 
 
 class ManyToManyFieldTypeSerializeToInputValueMixin:
@@ -4567,29 +4627,14 @@ class LinkRowFieldType(
         FieldDependencyHandler.rebuild_dependencies([field], field_cache)
 
     def get_export_serialized_value(self, row, field_name, cache, files_zip, storage):
-        cache_entry = f"{field_name}_relations"
-        if cache_entry not in cache:
-            # In order to prevent a lot of lookup queries in the through table,
-            # we want to fetch all the relations and add it to a temporary in memory
-            # cache containing a mapping of the old ids to the new ids. Every relation
-            # can use the cached mapped relations to find the correct id.
-            cache[cache_entry] = defaultdict(list)
-            through_model = row._meta.get_field(field_name).remote_field.through
-            through_model_fields = through_model._meta.get_fields()
-            current_field_name = through_model_fields[1].name
-            relation_field_name = through_model_fields[2].name
-            # Only the ids are fetched, in chunks, because a model instance for
-            # every relation takes a lot of memory for a table with many of them.
-            for row_id, relation_id in (
-                through_model.objects.filter(
-                    Q(**{f"{relation_field_name}__trashed": False})
-                )
-                .values_list(f"{current_field_name}_id", f"{relation_field_name}_id")
-                .iterator(chunk_size=2000)
-            ):
-                cache[cache_entry][row_id].append(relation_id)
-
-        return cache[cache_entry][row.id]
+        return _get_relations_for_export(
+            row,
+            field_name,
+            cache,
+            lambda through_model, relation_field_name: through_model.objects.filter(
+                **{f"{relation_field_name}__trashed": False}
+            ),
+        )
 
     def set_import_serialized_value(
         self, row, field_name, value, id_mapping, cache, files_zip, storage
@@ -6423,25 +6468,12 @@ class MultipleSelectFieldType(
         ).contribute_to_class(select_option_model, related_name)
 
     def get_export_serialized_value(self, row, field_name, cache, files_zip, storage):
-        cache_entry = f"{field_name}_relations"
-        if cache_entry not in cache:
-            # In order to prevent a lot of lookup queries in the through table, we want
-            # to fetch all the relations and add it to a temporary in memory cache
-            # containing a mapping of the old ids to the new ids. Every relation can
-            # use the cached mapped relations to find the correct id.
-            cache[cache_entry] = defaultdict(list)
-            through_model = row._meta.get_field(field_name).remote_field.through
-            through_model_fields = through_model._meta.get_fields()
-            current_field_name = through_model_fields[1].name
-            relation_field_name = through_model_fields[2].name
-            # Only the ids are fetched, in chunks, because a model instance for
-            # every relation takes a lot of memory for a table with many of them.
-            for row_id, relation_id in through_model.objects.values_list(
-                f"{current_field_name}_id", f"{relation_field_name}_id"
-            ).iterator(chunk_size=2000):
-                cache[cache_entry][row_id].append(relation_id)
-
-        return cache[cache_entry][row.id]
+        return _get_relations_for_export(
+            row,
+            field_name,
+            cache,
+            lambda through_model, relation_field_name: through_model.objects.all(),
+        )
 
     def set_import_serialized_value(
         self, row, field_name, value, id_mapping, cache, files_zip, storage
@@ -7330,7 +7362,11 @@ class FormulaFieldType(FormulaFieldTypeArrayFilterSupport, ReadOnlyFieldType):
     ):
         apply_updates = False
         if update_collector is None:
-            update_collector = FieldUpdateCollector(field.table)
+            # The search data is updated at the end of the import and nobody is
+            # looking at the new table yet, so the updated rows aren't needed.
+            update_collector = FieldUpdateCollector(
+                field.table, collect_updated_row_ids=False
+            )
             apply_updates = True
 
         if field_cache is None:
@@ -8598,33 +8634,17 @@ class MultipleCollaboratorsFieldType(
         return queryset.prefetch_related(name)
 
     def get_export_serialized_value(self, row, field_name, cache, files_zip, storage):
-        cache_entry = f"{field_name}_relations_export"
-        if cache_entry not in cache:
-            # In order to prevent a lot of lookup queries in the through table, we want
-            # to fetch all the relations and add it to a temporary in memory cache
-            # containing a mapping of the row ids to collaborator emails.
-            cache[cache_entry] = defaultdict(list)
-            through_model = row._meta.get_field(field_name).remote_field.through
-            through_model_fields = through_model._meta.get_fields()
-            current_field_name = through_model_fields[1].name
-            relation_field_name = through_model_fields[2].name
-            users_relation = through_model.objects.filter(
-                **{
-                    f"{relation_field_name}_id__in": CoreHandler()
-                    .get_workspace_collaborators(
-                        row.baserow_table.database.workspace_id,
-                        include_identities=True,
-                    )
-                    .values("id")
-                }
+        def get_queryset(through_model, relation_field_name):
+            collaborators = CoreHandler().get_workspace_collaborators(
+                row.baserow_table.database.workspace_id, include_identities=True
             )
-            # Only the values are fetched, in chunks, because a model instance for
-            # every relation takes a lot of memory for a table with many of them.
-            for row_id, email in users_relation.values_list(
-                f"{current_field_name}_id", f"{relation_field_name}__email"
-            ).iterator(chunk_size=2000):
-                cache[cache_entry][row_id].append(email)
-        return cache[cache_entry][row.id]
+            return through_model.objects.filter(
+                **{f"{relation_field_name}_id__in": collaborators.values("id")}
+            )
+
+        return _get_relations_for_export(
+            row, field_name, cache, get_queryset, value_lookup="email"
+        )
 
     def set_import_serialized_value(
         self, row, field_name, value, id_mapping, cache, files_zip, storage

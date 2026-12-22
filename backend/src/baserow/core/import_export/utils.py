@@ -16,6 +16,7 @@ from django.utils.encoding import force_bytes
 import ijson
 
 DEFAULT_CHUNK_SIZE = 4 * 1024 * 1024
+ROWS_TEMPORARY_FILE_BATCH_MAX_BYTES = 16 * 1024 * 1024
 
 
 def chunk_iterator(file_obj: File, chunk_size: int = DEFAULT_CHUNK_SIZE):
@@ -88,12 +89,21 @@ class RowsInTemporaryFile:
         return self._count
 
     def __iter__(self) -> Iterator[Any]:
+        for batch in self.batches():
+            yield from batch
+
+    def batches(self) -> Iterator[tuple[Any, ...]]:
+        """
+        Yields the rows in the batches they were written in, which are limited in
+        both the number of rows and their size.
+        """
+
         for offset, size in self._batches:
             # Reads at the offset without moving the position of the file, which
             # is where the next rows are added.
             data = os.pread(self._file.fileno(), size, offset)
             # Only reads back what was written to this file.
-            yield from pickle.loads(data)  # noqa: S301  # nosec B301
+            yield pickle.loads(data)  # noqa: S301  # nosec B301
 
 
 class RowsTemporaryFile:
@@ -104,12 +114,20 @@ class RowsTemporaryFile:
     in it are no longer used.
     """
 
-    def __init__(self, batch_size: int):
+    def __init__(
+        self,
+        batch_size: int,
+        batch_max_bytes: int = ROWS_TEMPORARY_FILE_BATCH_MAX_BYTES,
+    ):
         """
         :param batch_size: How many rows are read back into memory at a time.
+        :param batch_max_bytes: The size above which a batch is split in smaller
+            ones, so that rows with a lot of data in them are read back a few at
+            a time.
         """
 
         self.batch_size = batch_size
+        self.batch_max_bytes = batch_max_bytes
         self._file = tempfile.TemporaryFile(dir=settings.FILE_UPLOAD_TEMP_DIR)
         self._size = 0
 
@@ -124,13 +142,39 @@ class RowsTemporaryFile:
         batches = []
         count = 0
         for batch in batched(rows, self.batch_size):
-            data = pickle.dumps(batch, protocol=pickle.HIGHEST_PROTOCOL)
-            self._file.write(data)
-            batches.append((self._size, len(data)))
-            self._size += len(data)
+            for data in self._dump(batch):
+                self._file.write(data)
+                batches.append((self._size, len(data)))
+                self._size += len(data)
             count += len(batch)
         self._file.flush()
         return RowsInTemporaryFile(self._file, batches, count)
+
+    def _dump(self, batch: tuple[Any, ...]) -> Iterator[bytes]:
+        data = pickle.dumps(batch, protocol=pickle.HIGHEST_PROTOCOL)
+        if len(data) <= self.batch_max_bytes or len(batch) == 1:
+            yield data
+        else:
+            middle = len(batch) // 2
+            del data
+            yield from self._dump(batch[:middle])
+            yield from self._dump(batch[middle:])
+
+
+def batched_rows(rows: Iterable[Any], batch_size: int) -> Iterator[tuple[Any, ...]]:
+    """
+    Yields the rows in batches. Rows in a temporary file come in the batches they
+    were written in, because those are also limited in size.
+
+    :param rows: The rows to read.
+    :param batch_size: The number of rows in a batch of rows that are not in a
+        temporary file.
+    """
+
+    if isinstance(rows, RowsInTemporaryFile):
+        yield from rows.batches()
+    else:
+        yield from batched(rows, batch_size)
 
 
 def json_chunk_generator(

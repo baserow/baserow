@@ -5,6 +5,8 @@ from datetime import datetime, timezone
 from unittest.mock import patch
 
 from django.core.files.storage import FileSystemStorage
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
 
 import pytest
 from freezegun import freeze_time
@@ -223,6 +225,189 @@ def test_import_export_database_with_rows_in_temporary_file(data_fixture):
     # The id sequence continues after the imported rows.
     new_row = RowHandler().force_create_row(user=user, table=imported_table)
     assert new_row.id == rows[4].id + 1
+
+
+@pytest.mark.django_db
+def test_export_database_fetches_relations_of_a_batch_of_rows_at_a_time(
+    data_fixture,
+):
+    user = data_fixture.create_user()
+    workspace = data_fixture.create_workspace(user=user)
+    database = data_fixture.create_database_application(workspace=workspace)
+    table = data_fixture.create_database_table(database=database)
+    link_field = data_fixture.create_link_row_field(table=table, link_row_table=table)
+    select_field = data_fixture.create_multiple_select_field(table=table)
+    option = data_fixture.create_select_option(field=select_field)
+    collaborators_field = data_fixture.create_multiple_collaborators_field(table=table)
+    rows = RowHandler().force_create_rows(user, table, [{} for _ in range(5)])
+    rows = rows.created_rows
+    RowHandler().force_update_rows(
+        user,
+        table,
+        [
+            {
+                "id": rows[0].id,
+                f"field_{link_field.id}": [rows[4].id],
+                f"field_{collaborators_field.id}": [{"id": user.id}],
+            },
+            {
+                "id": rows[3].id,
+                # Exported in the order they were added in.
+                f"field_{link_field.id}": [rows[2].id, rows[1].id],
+                f"field_{select_field.id}": [option.id],
+            },
+        ],
+    )
+
+    database_type = application_type_registry.get("database")
+    with (
+        patch(
+            "baserow.contrib.database.application_types.EXPORT_SERIALIZED_ROWS_BATCH_SIZE",
+            2,
+        ),
+        CaptureQueriesContext(connection) as queries,
+    ):
+        serialized = database_type.export_serialized(
+            database, ImportExportConfig(include_permission_data=True)
+        )
+
+    serialized_rows = serialized["tables"][0]["rows"]
+    assert [row[f"field_{link_field.id}"] for row in serialized_rows] == [
+        [rows[4].id],
+        [],
+        [],
+        [rows[2].id, rows[1].id],
+        [],
+    ]
+    assert [row[f"field_{select_field.id}"] for row in serialized_rows] == [
+        [],
+        [],
+        [],
+        [option.id],
+        [],
+    ]
+    assert [row[f"field_{collaborators_field.id}"] for row in serialized_rows] == [
+        [user.email],
+        [],
+        [],
+        [],
+        [],
+    ]
+    for field in [link_field, select_field, collaborators_field]:
+        relation_queries = [
+            query["sql"]
+            for query in queries
+            if f'FROM "{field.through_table_name}"' in query["sql"]
+        ]
+        # The five rows are exported in three batches.
+        assert len(relation_queries) == 3
+        assert f"ANY(ARRAY[{rows[0].id},{rows[1].id}]" in relation_queries[0]
+        assert f"ANY(ARRAY[{rows[4].id}]" in relation_queries[2]
+
+
+@pytest.mark.django_db
+def test_export_database_fetches_all_relations_at_once_without_the_indexes(
+    data_fixture,
+):
+    user = data_fixture.create_user()
+    workspace = data_fixture.create_workspace(user=user)
+    database = data_fixture.create_database_application(workspace=workspace)
+    table = data_fixture.create_database_table(database=database)
+    link_field = data_fixture.create_link_row_field(table=table, link_row_table=table)
+    rows = RowHandler().force_create_rows(user, table, [{} for _ in range(5)])
+    rows = rows.created_rows
+    RowHandler().force_update_rows(
+        user, table, [{"id": rows[4].id, f"field_{link_field.id}": [rows[0].id]}]
+    )
+    Table.objects.filter(id=table.id).update(missing_m2m_indexes_added=False)
+
+    with (
+        patch(
+            "baserow.contrib.database.application_types.EXPORT_SERIALIZED_ROWS_BATCH_SIZE",
+            2,
+        ),
+        CaptureQueriesContext(connection) as queries,
+    ):
+        serialized = application_type_registry.get("database").export_serialized(
+            database, ImportExportConfig(include_permission_data=True)
+        )
+
+    assert [
+        row[f"field_{link_field.id}"] for row in serialized["tables"][0]["rows"]
+    ] == [[], [], [], [], [rows[0].id]]
+    relation_queries = [
+        query
+        for query in queries
+        if f'FROM "{link_field.through_table_name}"' in query["sql"]
+    ]
+    assert len(relation_queries) == 1
+
+
+@pytest.mark.django_db
+def test_export_database_shares_the_cache_between_the_batches_of_a_table(
+    data_fixture,
+):
+    user = data_fixture.create_user()
+    workspace = data_fixture.create_workspace(user=user)
+    database = data_fixture.create_database_application(workspace=workspace)
+    table = data_fixture.create_database_table(database=database)
+    data_fixture.create_text_field(table=table)
+    RowHandler().force_create_rows(user, table, [{} for _ in range(5)])
+
+    caches = []
+
+    def get_export_serialized_value(self, row, field_name, cache, *args, **kwargs):
+        caches.append(cache)
+
+    with (
+        patch(
+            "baserow.contrib.database.application_types.EXPORT_SERIALIZED_ROWS_BATCH_SIZE",
+            2,
+        ),
+        patch(
+            "baserow.contrib.database.fields.field_types.TextFieldType"
+            ".get_export_serialized_value",
+            get_export_serialized_value,
+        ),
+    ):
+        application_type_registry.get("database").export_serialized(
+            database, ImportExportConfig(include_permission_data=True)
+        )
+
+    # The names of the files in the zip are for example kept in there.
+    assert len(caches) == 5
+    assert all(cache is caches[0] for cache in caches)
+
+
+@pytest.mark.django_db
+def test_import_database_does_not_fetch_the_rows_updated_by_a_formula(data_fixture):
+    user = data_fixture.create_user()
+    workspace = data_fixture.create_workspace(user=user)
+    database = data_fixture.create_database_application(workspace=workspace)
+    table = data_fixture.create_database_table(database=database)
+    number_field = data_fixture.create_number_field(table=table, name="number")
+    data_fixture.create_formula_field(
+        table=table, name="formula", formula="field('number') * 2"
+    )
+    RowHandler().force_create_rows(
+        user, table, [{f"field_{number_field.id}": i} for i in range(3)]
+    )
+
+    database_type = application_type_registry.get("database")
+    config = ImportExportConfig(include_permission_data=True)
+    serialized = database_type.export_serialized(database, config)
+    with CaptureQueriesContext(connection) as queries:
+        imported_database = database_type.import_serialized(
+            data_fixture.create_workspace(), serialized, config, {}, None, None
+        )
+
+    imported_table = imported_database.table_set.get()
+    imported_formula_field = imported_table.field_set.get(name="formula")
+    assert [
+        getattr(row, f"field_{imported_formula_field.id}")
+        for row in imported_table.get_model().objects.all().order_by("id")
+    ] == [0, 2, 4]
+    assert not [query for query in queries if "RETURNING id" in query["sql"]]
 
 
 @pytest.mark.django_db
