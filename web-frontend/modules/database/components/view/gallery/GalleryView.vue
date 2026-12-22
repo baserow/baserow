@@ -42,6 +42,7 @@
         <RowCard
           v-for="slot in buffer"
           v-show="slot.item !== undefined"
+          ref="cards"
           :key="'card-' + slot.id"
           :fields="cardFields"
           :row="slot.item || {}"
@@ -74,6 +75,8 @@
           "
           @mousemove="rowMoveOver($event, slot.item)"
           @mouseenter="rowMoveOver($event, slot.item)"
+          @open="rowClick"
+          @tab-out="focusNeighbourCard"
         ></RowCard>
       </div>
     </div>
@@ -174,13 +177,14 @@ import RowEditModal from '@baserow/modules/database/components/row/RowEditModal'
 import bufferedRowsDragAndDrop from '@baserow/modules/database/mixins/bufferedRowsDragAndDrop'
 import viewHelpers from '@baserow/modules/database/mixins/viewHelpers'
 import viewDecoration from '@baserow/modules/database/mixins/viewDecoration'
+import cardFocus from '@baserow/modules/database/mixins/cardFocus'
 import { populateRow } from '@baserow/modules/database/store/view/grid'
 import { clone } from '@baserow/modules/core/utils/object'
 
 export default {
   name: 'GalleryView',
   components: { RowCard, RowCreateModal, RowEditModal },
-  mixins: [viewHelpers, bufferedRowsDragAndDrop, viewDecoration],
+  mixins: [viewHelpers, bufferedRowsDragAndDrop, viewDecoration, cardFocus],
   props: {
     fields: {
       type: Array,
@@ -214,6 +218,7 @@ export default {
       minimumCardWidth: 280,
       height: 0,
       cardWidth: 0,
+      cardsPerRow: 1,
       buffer: [],
       showHiddenFieldsInRowModal: false,
       dragAndDropCloneClass: 'gallery-view__card--dragging-clone',
@@ -400,6 +405,7 @@ export default {
 
       if (!el) return
 
+      const focusedRowId = this.getFocusedCardRowId()
       const gutterSize = this.gutterSize
       const containerWidth = el.clientWidth
       const containerHeight = el.clientHeight
@@ -414,6 +420,7 @@ export default {
       const height = totalRows * (cardHeight + gutterSize) + gutterSize
 
       this.cardWidth = cardWidth
+      this.cardsPerRow = cardsPerRow
       this.height = height
 
       const scrollTop = el.scrollTop
@@ -452,6 +459,42 @@ export default {
             endIndex,
           }
         )
+      }
+      this.restoreCardFocus(focusedRowId)
+    },
+    /**
+     * Scrolls the gallery so that the card at the given index is fully visible and
+     * renders it.
+     */
+    scrollToCard(index) {
+      const el = this.$refs.scroll
+      const rowHeight = this.cardHeight + this.gutterSize
+      const top = Math.floor(index / this.cardsPerRow) * rowHeight
+      el.scrollTop = Math.min(
+        Math.max(
+          el.scrollTop,
+          top + rowHeight + this.gutterSize - el.clientHeight
+        ),
+        top
+      )
+      this.updateBuffer()
+    },
+    /**
+     * Moves the focus from a card the user tabs out of to the next or previous row
+     * of the view. At the first or last row the browser's own Tab runs.
+     */
+    async focusNeighbourCard({ row, event }) {
+      const step = event.shiftKey ? -1 : 1
+      const index = this.allRows.indexOf(row)
+      const next = this.allRows[index + step]
+      if (index < 0 || next === undefined) {
+        return
+      }
+      event.preventDefault()
+      this.scrollToCard(index + step)
+      await this.$nextTick()
+      if (next !== null) {
+        this.findCard(next.id).focus(step < 0)
       }
     },
     async createRow({ row, callback }) {

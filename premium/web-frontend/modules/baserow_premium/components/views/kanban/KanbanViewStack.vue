@@ -81,6 +81,7 @@
             <RowCard
               v-for="slot in buffer"
               v-show="slot.position != -1"
+              ref="cards"
               :key="'card-' + slot.id"
               :fields="cardFields"
               :decorations-by-place="decorationsByPlace"
@@ -99,6 +100,8 @@
               v-bind="$attrs"
               @mousedown="cardDown($event, slot.row)"
               @mousemove="cardMoveOver($event, slot.row)"
+              @open="$emit('edit-row', $event)"
+              @tab-out="focusNeighbourCard"
             ></RowCard>
           </div>
           <div v-if="error" class="margin-top-2">
@@ -152,13 +155,14 @@ import { populateRow } from '@baserow_premium/store/view/kanban'
 import KanbanViewStackContext from '@baserow_premium/components/views/kanban/KanbanViewStackContext'
 import { getCardHeight } from '@baserow/modules/database/utils/card'
 import viewDecoration from '@baserow/modules/database/mixins/viewDecoration'
+import cardFocus from '@baserow/modules/database/mixins/cardFocus'
 import { clone } from '@baserow/modules/core/utils/object'
 import { getRowSortFunction } from '@baserow/modules/database/utils/view'
 
 export default {
   name: 'KanbanViewStack',
   components: { InfiniteScroll, RowCard, KanbanViewStackContext },
-  mixins: [kanbanViewHelper, viewDecoration],
+  mixins: [kanbanViewHelper, viewDecoration, cardFocus],
   props: {
     option: {
       validator: (prop) => typeof prop === 'object' || prop === null,
@@ -310,6 +314,13 @@ export default {
       this.$nextTick(() => {
         this.updateBuffer()
       })
+    },
+    draggingRow(row) {
+      if (row === null) {
+        this.$nextTick(() => {
+          this.updateBuffer()
+        })
+      }
     },
     'stack.results': {
       handler() {
@@ -596,6 +607,7 @@ export default {
     updateBuffer() {
       const scroll = this.$refs.scroll
       if (!scroll) return
+      const focusedRowId = this.getFocusedCardRowId()
       const cardHeight = this.cardHeight
       const containerHeight = scroll.clientHeight()
       const scrollTop = scroll.$el?.scrollTop || 0
@@ -654,6 +666,58 @@ export default {
           this.buffer[emptyIndex].position = position
         }
       })
+
+      const order = (slot) =>
+        slot.position === -1 ? this.buffer.length : slot.position
+      if (this.draggingRow === null) {
+        this.buffer.sort((a, b) => order(a) - order(b))
+      }
+      this.restoreCardFocus(focusedRowId)
+    },
+    /**
+     * Scrolls the stack so that the card at the given index is fully visible and
+     * renders it.
+     */
+    scrollToCard(index) {
+      const el = this.$refs.scroll.$el
+      const top = index * this.cardHeight
+      el.scrollTop = Math.min(
+        Math.max(
+          el.scrollTop,
+          top + this.cardHeight - this.$refs.scroll.clientHeight()
+        ),
+        top
+      )
+      this.updateBuffer()
+    },
+    /**
+     * Moves the focus from a card the user tabs out of to the next or previous row
+     * of the stack, fetching the next page when needed. At the first or last row,
+     * or when the next page failed, the browser's own Tab runs.
+     */
+    async focusNeighbourCard({ row, event }) {
+      const step = event.shiftKey ? -1 : 1
+      const index = this.stack.results.indexOf(row)
+      const next = index + step
+      const mustFetch = next === this.stack.results.length
+      if (
+        index < 0 ||
+        next < 0 ||
+        next >= this.stack.count ||
+        (mustFetch && this.error)
+      ) {
+        return
+      }
+      event.preventDefault()
+      if (mustFetch && !this.loading) {
+        await this.fetch('click')
+        await this.$nextTick()
+      }
+      if (next < this.stack.results.length) {
+        this.scrollToCard(next)
+        await this.$nextTick()
+        this.findCard(this.stack.results[next].id).focus(step < 0)
+      }
     },
     /**
      * Called when an additional set of rows must be fetched for this stack. This
