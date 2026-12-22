@@ -10,7 +10,15 @@ from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.exceptions import FieldDoesNotExist as DjangoFieldDoesNotExist
 from django.db import models
-from django.db.models import BooleanField, JSONField, Q, QuerySet
+from django.db.models import (
+    BooleanField,
+    F,
+    JSONField,
+    OrderBy,
+    Q,
+    QuerySet,
+    Subquery,
+)
 from django.db.models import Field as DjangoModelFieldClass
 
 from django_cte.cte import CTEManager, CTEQuerySet
@@ -36,6 +44,7 @@ from baserow.contrib.database.fields.models import (
     LastModifiedField,
 )
 from baserow.contrib.database.fields.registries import FieldType, field_type_registry
+from baserow.contrib.database.rows.exceptions import RowDoesNotExist
 from baserow.contrib.database.search.handler import (
     ALL_SEARCH_MODES,
     SearchHandler,
@@ -395,6 +404,58 @@ class TableModelQuerySet(MultiFieldPrefetchQuerysetMixin, BaserowCTEQuerySet):
         order_by.append("id")
 
         return self.annotate(**annotations).order_by(*order_by)
+
+    def after_row(self, row_id: int) -> "TableModelQuerySet":
+        """
+        Keeps the rows that follow the given row in the order of this queryset, so
+        that a list continues from the last row received whatever happened to the
+        rows before it. The order must end with the row ID. Call it before
+        filtering, as a row that no longer matches still marks where to continue,
+        and never filter through a join that repeats rows, as the values the rows
+        sort by would differ from the given row's.
+
+        :param row_id: The ID of the row to continue after.
+        :raises RowDoesNotExist: When the order needs the values of a row that is
+            gone.
+        :return: The queryset with only the rows after the given one.
+        """
+
+        orders = [
+            order
+            if isinstance(order, OrderBy)
+            else OrderBy(F(order.removeprefix("-")), descending=order.startswith("-"))
+            for order in self.query.order_by
+        ]
+        keys = {f"sort_key_{i}": order.expression for i, order in enumerate(orders)}
+        id_keys = {key for key in keys if getattr(keys[key], "name", None) == "id"}
+        row = self.annotate(**keys).filter(id=row_id).order_by()
+        empty_keys = set()
+        if len(id_keys) < len(keys):
+            values = row.values_list(*keys).first()
+            if values is None:
+                raise RowDoesNotExist(row_id)
+            empty_keys = {key for key, value in zip(keys, values) if value is None}
+
+        following, tied = Q(), Q()
+        for key, order in zip(keys, orders):
+            # PostgreSQL puts empty values last, or first when descending.
+            empty_first = order.nulls_first or (
+                order.descending and not order.nulls_last
+            )
+            if key in empty_keys:
+                after = Q(**{f"{key}__isnull": False}) if empty_first else None
+                tied_on_key = Q(**{f"{key}__isnull": True})
+            else:
+                # Read in SQL, so that the type and the collation are the key's.
+                value = row_id if key in id_keys else Subquery(row.values(key))
+                after = Q(**{f"{key}__{'lt' if order.descending else 'gt'}": value})
+                if not empty_first:
+                    after |= Q(**{f"{key}__isnull": True})
+                tied_on_key = Q(**{key: value})
+            if after is not None:
+                following |= tied & after
+            tied &= tied_on_key
+        return self.alias(**keys).filter(following)
 
     def filter_by_fields_object(
         self,

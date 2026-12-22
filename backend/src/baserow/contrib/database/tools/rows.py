@@ -9,6 +9,7 @@ from typing import Annotated, Any
 from django.conf import settings
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import transaction
+from django.db.models import QuerySet
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -19,22 +20,32 @@ from baserow.contrib.database.api.rows.serializers import (
     get_row_serializer_class,
     serialize_rows_for_response,
 )
+from baserow.contrib.database.fields.exceptions import (
+    OrderByFieldNotFound,
+    OrderByFieldNotPossible,
+)
 from baserow.contrib.database.rows.actions import (
     CreateRowsActionType,
     DeleteRowsActionType,
     UpdateRowsActionType,
 )
+from baserow.contrib.database.rows.exceptions import RowDoesNotExist
 from baserow.contrib.database.rows.operations import (
     DeleteDatabaseRowOperationType,
     UpdateDatabaseRowOperationType,
 )
-from baserow.contrib.database.table.models import GeneratedTableModel
+from baserow.contrib.database.table.models import (
+    GeneratedTableModel,
+    TableModelQuerySet,
+)
 from baserow.contrib.database.table.operations import (
     CreateRowDatabaseTableOperationType,
     ListRowsDatabaseTableOperationType,
 )
+from baserow.contrib.database.tools.errors import user_error_message
 from baserow.contrib.database.tools.tables import get_table
 from baserow.core.tools import ToolContext, tool_execution
+from baserow.core.tools.errors import ToolInputError
 
 
 class RowUpdate(BaseModel):
@@ -91,6 +102,32 @@ def _validate_rows(
     return data["items"]
 
 
+def _order_rows(queryset: TableModelQuerySet, order_by: str) -> TableModelQuerySet:
+    """
+    Orders rows by ID, or by fields like the REST API's ``order_by`` does.
+
+    :raises ToolInputError: When a field is missing or can't be sorted by.
+    """
+
+    if order_by in ("id", "-id"):
+        return queryset.order_by(order_by)
+    try:
+        return queryset.order_by_fields_string(order_by, user_field_names=True)
+    except (OrderByFieldNotFound, OrderByFieldNotPossible) as exc:
+        raise ToolInputError(user_error_message(exc)) from exc
+
+
+def _listed_rows(queryset: TableModelQuerySet, search: str | None) -> QuerySet:
+    """Keeps the rows that aren't trashed and match the search."""
+
+    queryset = queryset.filter(trashed=False)
+    if not search:
+        return queryset
+    # In a subquery, as the search's joins would repeat the values rows sort by.
+    found = queryset.model.objects.all().search_all_fields(search)
+    return queryset.filter(id__in=found.values("id"))
+
+
 @tool_execution
 def list_table_rows(
     ctx: ToolContext,
@@ -100,6 +137,14 @@ def list_table_rows(
     search: Annotated[
         str | None, Field(description="Optional search term to filter rows.")
     ] = None,
+    order_by: Annotated[
+        str,
+        Field(
+            description="Field names to sort by, separated by commas, each with a "
+            "leading - to sort descending. Or id for the oldest rows first, and -id "
+            "for the newest first."
+        ),
+    ] = "id",
     after_id: Annotated[
         int | None,
         Field(description="To read the next rows, the ID of the last row received."),
@@ -107,27 +152,33 @@ def list_table_rows(
     size: Annotated[int, Field(description="Maximum number of rows to return.")] = 100,
 ) -> dict[str, Any]:
     """
-    List rows from a table in ID order, with optional search. Returns rows with
-    user-facing field names as keys and the count of all matching rows. To read
-    more, call again with after_id set to the ID of the last row received.
+    List rows from a table, with optional search and sort. To read only the first
+    or last rows by a field or by age, sort and keep size small. Returns rows with
+    user-facing field names as keys, and on the first call the count of all
+    matching rows. To read more, call again with the same arguments and after_id
+    set to the ID of the last row received.
     """
 
     table = get_table(ctx, table_id, ListRowsDatabaseTableOperationType.type)
     size = max(1, min(size, settings.ROW_PAGE_SIZE_LIMIT))
     model = table.get_model()
-    queryset = model.objects.all().enhance_by_fields()
-    if search:
-        queryset = queryset.search_all_fields(search)
-
-    # IDs don't shift when rows are added, moved or deleted between calls.
-    following = queryset if after_id is None else queryset.filter(id__gt=after_id)
-    rows = list(following.order_by("id")[:size])
-    return {
-        "count": queryset.count(),
-        "results": list(
-            serialize_rows_for_response(rows, model, user_field_names=True)
-        ),
-    }
+    # Trashed rows are left out later, as one can still be the last row received.
+    ordered = _order_rows(model.objects_and_trash.all(), order_by)
+    result = {}
+    if after_id is None:
+        result["count"] = _listed_rows(model.objects_and_trash.all(), search).count()
+    else:
+        try:
+            ordered = ordered.after_row(after_id)
+        except RowDoesNotExist as exc:
+            raise ToolInputError(
+                f"Row {after_id} no longer exists.", "List again without after_id."
+            ) from exc
+    rows = list(_listed_rows(ordered, search).enhance_by_fields()[:size])
+    result["results"] = list(
+        serialize_rows_for_response(rows, model, user_field_names=True)
+    )
+    return result
 
 
 @tool_execution

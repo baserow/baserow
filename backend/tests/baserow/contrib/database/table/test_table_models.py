@@ -17,7 +17,9 @@ from baserow.contrib.database.fields.exceptions import (
     OrderByFieldNotFound,
     OrderByFieldNotPossible,
 )
+from baserow.contrib.database.fields.field_sortings import DEFAULT_SORT_TYPE_KEY
 from baserow.contrib.database.fields.handler import FieldHandler
+from baserow.contrib.database.rows.exceptions import RowDoesNotExist
 from baserow.contrib.database.rows.handler import RowHandler
 from baserow.contrib.database.search.handler import (
     ALL_SEARCH_MODES,
@@ -31,6 +33,7 @@ from baserow.contrib.database.views.exceptions import (
     ViewFilterTypeNotAllowedForField,
 )
 from baserow.core.cache import local_cache
+from baserow.test_utils.helpers import setup_interesting_test_table
 
 
 @pytest.mark.django_db
@@ -1572,3 +1575,80 @@ def test_select_dependencies_batch_option_queries_for_model_defaults(
     assert len(many) == len(few)
     for column, default in defaults.items():
         assert model._meta.get_field(column).default == default
+
+
+def read_in_pages(ordered, size: int) -> list[int]:
+    ids = []
+    while page := list(
+        (ordered.after_row(ids[-1]) if ids else ordered).values_list("id", flat=True)[
+            :size
+        ]
+    ):
+        ids += page
+    return ids
+
+
+@pytest.mark.django_db
+def test_after_row_continues_the_order_of_every_sortable_field(data_fixture):
+    table, *_ = setup_interesting_test_table(data_fixture)
+    model = table.get_model()
+    # More empty rows, so that rows tie and the row ID decides.
+    model.objects.create()
+    model.objects.create()
+
+    wrong = []
+    for field_object in model._field_objects.values():
+        field = field_object["field"]
+        if not field_object["type"].check_can_order_by(field, DEFAULT_SORT_TYPE_KEY):
+            continue
+        for direction in ("", "-"):
+            ordered = model.objects.all().order_by_fields_string(
+                f"{direction}field_{field.id}"
+            )
+            if read_in_pages(ordered, 1) != list(ordered.values_list("id", flat=True)):
+                wrong.append(f"{direction}{field.name}")
+
+    assert wrong == []
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("order", ["{text},-{number}", "-{text},{number}"])
+def test_after_row_continues_mixed_directions_with_ties_and_empty_values(
+    data_fixture, order
+):
+    table = data_fixture.create_database_table()
+    text = data_fixture.create_text_field(table=table)
+    number = data_fixture.create_number_field(table=table)
+    model = table.get_model()
+    values = [("a", 1), ("a", None), ("b", 2), ("a", 1), (None, 2), ("b", None)]
+    for text_value, number_value in values + [(None, None), (None, None)]:
+        model.objects.create(
+            **{text.db_column: text_value, number.db_column: number_value}
+        )
+
+    ordered = model.objects.all().order_by_fields_string(
+        order.format(text=text.db_column, number=number.db_column)
+    )
+
+    assert read_in_pages(ordered, 3) == list(ordered.values_list("id", flat=True))
+
+
+@pytest.mark.django_db
+def test_after_row_of_a_row_that_is_gone(data_fixture):
+    table = data_fixture.create_database_table()
+    text = data_fixture.create_text_field(table=table)
+    model = table.get_model()
+    old, trashed, deleted, new = (
+        model.objects.create(**{text.db_column: name}) for name in "ABCD"
+    )
+    trashed.trashed = True
+    trashed.save()
+    deleted_id = deleted.id
+    deleted.delete()
+    by_text = model.objects_and_trash.all().order_by_fields_string(text.db_column)
+
+    # A trashed row still has its values, and an ID needs no row.
+    assert list(by_text.after_row(trashed.id)) == [new]
+    assert list(model.objects.order_by("-id").after_row(deleted_id)) == [old]
+    with pytest.raises(RowDoesNotExist):
+        by_text.after_row(deleted_id)
