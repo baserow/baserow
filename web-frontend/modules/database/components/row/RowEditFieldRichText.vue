@@ -3,6 +3,7 @@
     <RichTextEditor
       ref="input"
       v-model="richCopy"
+      :editor-attributes="editorAttributes()"
       class="form-input field-rich-text"
       :class="{
         'form-input--error': touched && !isValid(),
@@ -25,13 +26,14 @@
       @upload-settled="saveSettledUpload()"
     ></RichTextEditor>
 
-    <div v-show="touched && !isValid()" class="error">
+    <div v-show="touched && !isValid()" :id="errorId" class="error">
       {{ getError() }}
     </div>
   </div>
 </template>
 
 <script>
+import { useRowFieldControl } from '@baserow/modules/database/composables/useRowField'
 import RichTextEditor from '@baserow/modules/core/components/editor/RichTextEditor.vue'
 import UserFileService from '@baserow/modules/core/services/userFile'
 import { stripImageUrls } from '@baserow/modules/core/editor/richTextImageUtils'
@@ -57,6 +59,7 @@ export default {
       default: true,
     },
   },
+  setup: useRowFieldControl,
   data() {
     return {
       // local copy of the value storing the JSON representation of the rich text editor
@@ -83,6 +86,13 @@ export default {
     },
   },
   methods: {
+    editorAttributes() {
+      return {
+        role: 'textbox',
+        'aria-multiline': 'true',
+        ...this.fieldAttrs(this.touched && !this.isValid()),
+      }
+    },
     resolveClipboardMarkdown: getRichTextClipboardContent,
     async uploadUserFile(file) {
       return await UserFileService(this.$client).uploadFile(file)

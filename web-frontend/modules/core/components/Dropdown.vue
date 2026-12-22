@@ -1,6 +1,6 @@
 <template>
   <div
-    :id="forInput"
+    v-bind="controlAttrs"
     class="dropdown"
     :class="{
       'dropdown--floating': !showInput,
@@ -96,12 +96,17 @@
 </template>
 
 <script>
+import {
+  formControlProps,
+  useFormControl,
+} from '@baserow/modules/core/composables/useFormControl'
 import dropdown from '@baserow/modules/core/mixins/dropdown'
 
 export default {
   name: 'Dropdown',
   mixins: [dropdown],
   props: {
+    ...formControlProps,
     /**
      * Replaces the toggle icon with a spinner and prevents the value from being
      * changed until loading has finished.
@@ -111,6 +116,9 @@ export default {
       required: false,
       default: false,
     },
+  },
+  setup(props) {
+    return { controlAttrs: useFormControl(props) }
   },
   watch: {
     loading(value) {

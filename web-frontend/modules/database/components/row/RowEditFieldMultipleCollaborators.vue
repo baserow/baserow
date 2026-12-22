@@ -1,5 +1,9 @@
 <template>
-  <div class="control__elements">
+  <div
+    v-bind="fieldAttrs(touched && !valid)"
+    role="group"
+    class="control__elements"
+  >
     <ul class="field-multiple-collaborators__items">
       <li
         v-for="item in value"
@@ -46,13 +50,14 @@
       @input="updateValue($event, value)"
       @hide="touch()"
     ></FieldCollaboratorDropdown>
-    <div v-show="touched && !valid" class="error">
+    <div v-show="touched && !valid" :id="errorId" class="error">
       {{ error }}
     </div>
   </div>
 </template>
 
 <script>
+import { useRowFieldControl } from '@baserow/modules/database/composables/useRowField'
 import CollaboratorAvatar from '@baserow/modules/core/components/CollaboratorAvatar'
 import rowEditField from '@baserow/modules/database/mixins/rowEditField'
 import collaboratorField from '@baserow/modules/database/mixins/collaboratorField'
@@ -63,5 +68,6 @@ export default {
   name: 'RowEditFieldMultipleCollaborators',
   components: { CollaboratorAvatar, FieldCollaboratorDropdown },
   mixins: [rowEditField, collaboratorField, collaboratorName],
+  setup: useRowFieldControl,
 }
 </script>

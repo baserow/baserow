@@ -1,5 +1,9 @@
 <template>
-  <div class="control__elements">
+  <div
+    v-bind="fieldAttrs(touched && !valid)"
+    role="group"
+    class="control__elements"
+  >
     <ul class="field-link-row__items">
       <li
         v-for="item in visibleValues"
@@ -51,7 +55,7 @@
     <div v-show="removingRelationships" class="error">
       {{ $t('rowEditFieldLinkRow.keepOnlyOneValue') }}
     </div>
-    <div v-show="touched && !valid" class="error">
+    <div v-show="touched && !valid" :id="errorId" class="error">
       {{ error }}
     </div>
     <SelectRowModal
@@ -80,6 +84,7 @@
 </template>
 
 <script>
+import { useRowFieldControl } from '@baserow/modules/database/composables/useRowField'
 import { getPersistentFieldOptionsKey } from '@baserow/modules/database/utils/field'
 import rowEditField from '@baserow/modules/database/mixins/rowEditField'
 import arrayLoading from '@baserow/modules/database/mixins/arrayLoading'
@@ -92,6 +97,7 @@ export default {
   components: { SelectRowModal, ForeignRowEditModal },
   mixins: [rowEditField, linkRowField, arrayLoading],
   emits: ['refresh-row'],
+  setup: useRowFieldControl,
   data() {
     return {
       itemLoadingId: -1,

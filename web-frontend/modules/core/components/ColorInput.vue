@@ -8,7 +8,7 @@
       @input="onValueChange($event)"
     />
     <div
-      :id="forInput"
+      v-bind="controlAttrs"
       ref="opener"
       class="color-input__input"
       tabindex="0"
@@ -26,16 +26,18 @@
 </template>
 
 <script>
+import {
+  formControlProps,
+  useFormControl,
+} from '@baserow/modules/core/composables/useFormControl'
 import ColorPickerContext from '@baserow/modules/core/components/ColorPickerContext'
 import { resolveColor } from '@baserow/modules/core/utils/colors'
 
 export default {
   name: 'ColorInput',
   components: { ColorPickerContext },
-  inject: {
-    forInput: { from: 'forInput', default: null },
-  },
   props: {
+    ...formControlProps,
     value: {
       type: String,
       required: false,
@@ -67,6 +69,9 @@ export default {
     },
   },
   emits: ['input', 'update:modelValue'],
+  setup(props) {
+    return { controlAttrs: useFormControl(props) }
+  },
   computed: {
     currentValue() {
       return this.modelValue !== undefined

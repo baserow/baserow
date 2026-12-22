@@ -1,5 +1,9 @@
 <template>
-  <div class="control__elements">
+  <div
+    v-bind="fieldAttrs(touched && !valid)"
+    role="group"
+    class="control__elements"
+  >
     <ul class="field-file__list">
       <li
         v-for="(file, index) in files"
@@ -48,7 +52,7 @@
       :user-file-upload-types="userFileUploadTypes"
       @uploaded="addFiles(value, $event)"
     ></UserFilesModal>
-    <div v-show="touched && !valid" class="error">
+    <div v-show="touched && !valid" :id="errorId" class="error">
       {{ error }}
     </div>
     <FileFieldModal
@@ -63,6 +67,7 @@
 </template>
 
 <script>
+import { useRowFieldControl } from '@baserow/modules/database/composables/useRowField'
 import { uuid } from '@baserow/modules/core/utils/string'
 import FileFieldModal from '@baserow/modules/database/components/field/FileFieldModal'
 import rowEditField from '@baserow/modules/database/mixins/rowEditField'
@@ -99,6 +104,7 @@ export default {
       default: null,
     },
   },
+  setup: useRowFieldControl,
   data() {
     return {
       filesInProgress: [],

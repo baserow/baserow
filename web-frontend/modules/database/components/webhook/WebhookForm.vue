@@ -229,6 +229,7 @@
             <FormInput
               :ref="`headerNameInput${index}`"
               v-model="header.name"
+              :aria-label="$t('webhookForm.headerName', { number: index + 1 })"
               :error="v$.headers.$each.$response?.$data[index]?.name.$error"
               class="webhook__header-key"
               :placeholder="$t('webhookForm.inputLabels.name')"
@@ -237,6 +238,7 @@
             />
             <FormInput
               v-model="header.value"
+              :aria-label="$t('webhookForm.headerValue', { number: index + 1 })"
               class="webhook__header-value"
               :error="v$.headers.$each.$response?.$data[index]?.value.$error"
               :placeholder="$t('webhookForm.inputLabels.value')"

@@ -1,6 +1,7 @@
 <template>
   <div class="control__elements">
     <FieldSelectOptionsDropdown
+      v-bind="fieldAttrs(touched && !valid)"
       :value="valueId"
       :options="singleSelectOptions"
       :allow-create-option="allowCreateOptions"
@@ -12,13 +13,14 @@
       @create-option="createOption($event)"
       @hide="touch()"
     ></FieldSelectOptionsDropdown>
-    <div v-show="touched && !valid" class="error">
+    <div v-show="touched && !valid" :id="errorId" class="error">
       {{ error }}
     </div>
   </div>
 </template>
 
 <script>
+import { useRowFieldControl } from '@baserow/modules/database/composables/useRowField'
 import rowEditField from '@baserow/modules/database/mixins/rowEditField'
 import singleSelectField from '@baserow/modules/database/mixins/singleSelectField'
 import FieldSelectOptionsDropdown from '@baserow/modules/database/components/field/FieldSelectOptionsDropdown'
@@ -34,6 +36,7 @@ export default {
       required: false,
     },
   },
+  setup: useRowFieldControl,
   computed: {
     singleSelectOptions() {
       if (this.field.select_options) {

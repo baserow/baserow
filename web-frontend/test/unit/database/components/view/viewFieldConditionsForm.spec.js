@@ -47,3 +47,32 @@ test.each([
     misconfigured: wrapper.find('.filters__misconfigured-text').text(),
   }).toMatchSnapshot()
 })
+
+test('names each value by its field and current condition', async () => {
+  const filters = [
+    { id: 1, field: 1, type: 'equal', value: 'Jane', group: null },
+    { id: 2, field: 2, type: 'equal', value: 'Lyon', group: null },
+  ]
+  const wrapper = await testApp.mount(ViewFieldConditionsForm, {
+    props: {
+      fields: [
+        { id: 1, name: 'Name', type: 'text', primary: true },
+        { id: 2, name: 'City', type: 'text' },
+      ],
+      filters,
+      filterGroups: [],
+      filterType: 'AND',
+      disableFilter: false,
+      readOnly: false,
+    },
+  })
+  const names = () =>
+    wrapper
+      .findAll('.filters__value input')
+      .map((input) => input.attributes('aria-label'))
+  expect(names()).toEqual(['Name viewFilter.is', 'City viewFilter.is'])
+  await wrapper.setProps({
+    filters: [filters[0], { ...filters[1], type: 'contains' }],
+  })
+  expect(names()).toEqual(['Name viewFilter.is', 'City viewFilter.contains'])
+})

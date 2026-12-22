@@ -19,7 +19,7 @@ exports[`adding conditions after a permanent group is saved keeps its persistent
               </div>
               <div class="filters__condition-item">
                 <div class="filters__field">
-                  <div class="dropdown" tabindex="0" role="list"><a class="dropdown__selected">
+                  <div aria-label="viewFieldConditionItem.field" class="dropdown" tabindex="0" role="list"><a class="dropdown__selected">
                       <!--v-if-->
                       <!--v-if--><span class="dropdown__selected-text" title="Name">Name</span><i class="dropdown__toggle-icon iconoir-nav-arrow-down"></i>
                     </a>
@@ -43,7 +43,7 @@ exports[`adding conditions after a permanent group is saved keeps its persistent
                   </div>
                 </div>
                 <div class="filters__type">
-                  <div class="dropdown" tabindex="0" role="list"><a class="dropdown__selected">
+                  <div aria-label="viewFieldConditionItem.condition" class="dropdown" tabindex="0" role="list"><a class="dropdown__selected">
                       <!--v-if-->
                       <!--v-if--><span class="dropdown__selected-text" title="viewFilter.is">viewFilter.is</span><i class="dropdown__toggle-icon iconoir-nav-arrow-down"></i>
                     </a>
@@ -162,7 +162,7 @@ exports[`adding conditions after a permanent group is saved keeps its persistent
                       <div class="formula-input-field__raw-input">
                         <div class="form-input">
                           <!--v-if-->
-                          <div class="form-input__wrapper"><input class="form-input__input" type="text" min="false" max="false" step="false" placeholder="localBaserowTableServiceConditionalForm.textFilterInputPlaceholder" autocomplete="" value="">
+                          <div class="form-input__wrapper"><input aria-label="Name viewFilter.is" class="form-input__input" type="text" min="false" max="false" step="false" placeholder="localBaserowTableServiceConditionalForm.textFilterInputPlaceholder" autocomplete="" value="">
                             <!--v-if-->
                             <!--v-if-->
                           </div>
@@ -228,7 +228,7 @@ exports[`adding conditions after a permanent group is saved keeps its persistent
               </div>
               <div class="filters__condition-item">
                 <div class="filters__field">
-                  <div class="dropdown" tabindex="0" role="list"><a class="dropdown__selected">
+                  <div aria-label="viewFieldConditionItem.field" class="dropdown" tabindex="0" role="list"><a class="dropdown__selected">
                       <!--v-if-->
                       <!--v-if--><span class="dropdown__selected-text" title="Name">Name</span><i class="dropdown__toggle-icon iconoir-nav-arrow-down"></i>
                     </a>
@@ -252,7 +252,7 @@ exports[`adding conditions after a permanent group is saved keeps its persistent
                   </div>
                 </div>
                 <div class="filters__type">
-                  <div class="dropdown" tabindex="0" role="list"><a class="dropdown__selected">
+                  <div aria-label="viewFieldConditionItem.condition" class="dropdown" tabindex="0" role="list"><a class="dropdown__selected">
                       <!--v-if-->
                       <!--v-if--><span class="dropdown__selected-text" title="viewFilter.is">viewFilter.is</span><i class="dropdown__toggle-icon iconoir-nav-arrow-down"></i>
                     </a>
@@ -371,7 +371,7 @@ exports[`adding conditions after a permanent group is saved keeps its persistent
                       <div class="formula-input-field__raw-input">
                         <div class="form-input">
                           <!--v-if-->
-                          <div class="form-input__wrapper"><input class="form-input__input" type="text" min="false" max="false" step="false" placeholder="localBaserowTableServiceConditionalForm.textFilterInputPlaceholder" autocomplete="" value="">
+                          <div class="form-input__wrapper"><input aria-label="Name viewFilter.is" class="form-input__input" type="text" min="false" max="false" step="false" placeholder="localBaserowTableServiceConditionalForm.textFilterInputPlaceholder" autocomplete="" value="">
                             <!--v-if-->
                             <!--v-if-->
                           </div>
@@ -428,7 +428,7 @@ exports[`read-only groups keep constants, formulas and nested conditions locked 
         </div>
         <div class="filters__condition-item">
           <div class="filters__field">
-            <div class="dropdown dropdown--disabled" tabindex="" role="list"><a class="dropdown__selected">
+            <div aria-label="viewFieldConditionItem.field" class="dropdown dropdown--disabled" tabindex="" role="list"><a class="dropdown__selected">
                 <!--v-if-->
                 <!--v-if--><span class="dropdown__selected-text" title="Name">Name</span><i class="dropdown__toggle-icon iconoir-nav-arrow-down"></i>
               </a>
@@ -452,7 +452,7 @@ exports[`read-only groups keep constants, formulas and nested conditions locked 
             </div>
           </div>
           <div class="filters__type">
-            <div class="dropdown dropdown--disabled" tabindex="" role="list"><a class="dropdown__selected">
+            <div aria-label="viewFieldConditionItem.condition" class="dropdown dropdown--disabled" tabindex="" role="list"><a class="dropdown__selected">
                 <!--v-if-->
                 <!--v-if--><span class="dropdown__selected-text" title="viewFilter.is">viewFilter.is</span><i class="dropdown__toggle-icon iconoir-nav-arrow-down"></i>
               </a>
@@ -571,7 +571,7 @@ exports[`read-only groups keep constants, formulas and nested conditions locked 
                 <div class="formula-input-field__raw-input">
                   <div class="form-input form-input--disabled">
                     <!--v-if-->
-                    <div class="form-input__wrapper"><input class="form-input__input" disabled="" type="text" min="false" max="false" step="false" placeholder="localBaserowTableServiceConditionalForm.textFilterInputPlaceholder" autocomplete="" value="Permanent">
+                    <div class="form-input__wrapper"><input aria-label="Name viewFilter.is" class="form-input__input" disabled="" type="text" min="false" max="false" step="false" placeholder="localBaserowTableServiceConditionalForm.textFilterInputPlaceholder" autocomplete="" value="Permanent">
                       <!--v-if-->
                       <!--v-if-->
                     </div>
@@ -610,7 +610,7 @@ exports[`read-only groups keep constants, formulas and nested conditions locked 
               </div>
               <div class="filters__condition-item">
                 <div class="filters__field">
-                  <div class="dropdown dropdown--disabled" tabindex="" role="list"><a class="dropdown__selected">
+                  <div aria-label="viewFieldConditionItem.field" class="dropdown dropdown--disabled" tabindex="" role="list"><a class="dropdown__selected">
                       <!--v-if-->
                       <!--v-if--><span class="dropdown__selected-text" title="Name">Name</span><i class="dropdown__toggle-icon iconoir-nav-arrow-down"></i>
                     </a>
@@ -634,7 +634,7 @@ exports[`read-only groups keep constants, formulas and nested conditions locked 
                   </div>
                 </div>
                 <div class="filters__type">
-                  <div class="dropdown dropdown--disabled" tabindex="" role="list"><a class="dropdown__selected">
+                  <div aria-label="viewFieldConditionItem.condition" class="dropdown dropdown--disabled" tabindex="" role="list"><a class="dropdown__selected">
                       <!--v-if-->
                       <!--v-if--><span class="dropdown__selected-text" title="viewFilter.is">viewFilter.is</span><i class="dropdown__toggle-icon iconoir-nav-arrow-down"></i>
                     </a>

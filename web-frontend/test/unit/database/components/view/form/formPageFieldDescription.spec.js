@@ -28,6 +28,7 @@ describe('FormPageField description render', () => {
 
   const baseField = {
     field: { id: 1, name: 'Name', type: 'text' },
+    name: 'Your name',
     field_component: 'default',
     required: false,
     _: { touched: false },
@@ -45,6 +46,14 @@ describe('FormPageField description render', () => {
 
   test('renders the description read-only through the editor', async () => {
     const wrapper = await mountComponent('**bold**')
+    const input = wrapper.get('input')
+    expect(wrapper.get('label').attributes('for')).toBe(input.attributes('id'))
+    expect(wrapper.get('#' + input.attributes('aria-labelledby')).text()).toBe(
+      'Your name'
+    )
+    expect(input.attributes('aria-describedby')).toBe(
+      wrapper.get('.form-view__field-description').attributes('id')
+    )
     const editor = wrapper.findComponent(RichTextEditorStub)
     expect(editor.exists()).toBe(true)
     expect(editor.props('editable')).toBe(false)

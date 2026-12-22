@@ -3,6 +3,7 @@
     <div ref="date">
       <FormInput
         v-model="dateString"
+        :aria-label="ariaLabel"
         :disabled="disabled"
         :error="v$.dateString.$error"
         :placeholder="getDatePlaceholder(field)"
@@ -48,6 +49,9 @@ import { useDatePickerLanguage } from '@baserow/modules/core/composables/useDate
 export default {
   name: 'ViewFilterTypeDate',
   mixins: [filterTypeDateInput],
+  props: {
+    ariaLabel: { type: String, default: undefined },
+  },
   setup() {
     return { v$: useVuelidate({ $lazy: true }), ...useDatePickerLanguage() }
   },

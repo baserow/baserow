@@ -1,6 +1,7 @@
 <template>
   <PaginatedDropdown
     v-if="isDropdown"
+    :aria-label="ariaLabel"
     :fetch-page="fetchPage"
     :value="filter.value"
     :fetch-on-open="true"
@@ -11,6 +12,7 @@
   ></PaginatedDropdown>
   <a
     v-else
+    :aria-label="ariaLabel"
     class="filters__value-link-row"
     :class="{
       'filters__value-link-row--disabled': disabled,
@@ -52,6 +54,9 @@ export default {
   name: 'ViewFilterTypeLinkRow',
   components: { PaginatedDropdown, SelectRowModal },
   mixins: [viewFilter],
+  props: {
+    ariaLabel: { type: String, default: undefined },
+  },
   emits: ['input'],
   data() {
     return {

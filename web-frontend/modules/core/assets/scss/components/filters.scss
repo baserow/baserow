@@ -142,6 +142,15 @@
   margin-left: 12px;
 }
 
+.filters__value-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 .filters__multi-value {
   display: flex;
   align-items: center;

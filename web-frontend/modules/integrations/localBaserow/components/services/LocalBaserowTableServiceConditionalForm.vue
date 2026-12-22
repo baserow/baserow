@@ -46,7 +46,7 @@
     >
       <template
         #filterInputComponent="{
-          slotProps: { filter, field, filterType: propFilterType },
+          slotProps: { filter, field, valueLabel, filterType: propFilterType },
         }"
       >
         <InjectedFormulaInput
@@ -73,6 +73,7 @@
           <template #raw-input="{ value, input }">
             <component
               :is="propFilterType.getInputComponent(field)"
+              :aria-label="valueLabel"
               :filter="{ ...filter, value }"
               :fields="fields"
               :disabled="readOnly"

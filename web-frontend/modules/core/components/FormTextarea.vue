@@ -1,5 +1,6 @@
 <template>
   <textarea
+    v-bind="controlAttrs"
     ref="textarea"
     v-pre-hydration-input
     :value="fromValue(currentValue)"
@@ -27,12 +28,17 @@
 </template>
 
 <script>
+import {
+  formControlProps,
+  useFormControl,
+} from '@baserow/modules/core/composables/useFormControl'
 import preHydrationInput from '@baserow/modules/core/directives/preHydrationInput'
 
 export default {
   name: 'FormTextarea',
   directives: { preHydrationInput },
   props: {
+    ...formControlProps,
     /**
      * The number of rows to display.
      */
@@ -134,6 +140,9 @@ export default {
     },
   },
   emits: ['blur', 'focus', 'keyup', 'keydown', 'input', 'update:modelValue'],
+  setup(props) {
+    return { controlAttrs: useFormControl(props) }
+  },
   data() {
     return {
       numTextAreaLines: this.minRows,

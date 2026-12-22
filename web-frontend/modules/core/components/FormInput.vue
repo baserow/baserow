@@ -25,7 +25,7 @@
 
     <div class="form-input__wrapper">
       <input
-        :id="forInput"
+        v-bind="controlAttrs"
         ref="input"
         v-pre-hydration-input
         class="form-input__input"
@@ -42,8 +42,6 @@
         :required="required"
         :autocomplete="autocomplete"
         :maxlength="maxlength"
-        :aria-invalid="error || undefined"
-        :aria-describedby="error ? errorDescriptionId : undefined"
         @blur="onBlur"
         @click="$emit('click', $event)"
         @focus="$emit('focus', $event)"
@@ -80,12 +78,16 @@
 </template>
 
 <script setup>
-import { ref, inject } from 'vue'
+import { ref } from 'vue'
+import {
+  formControlProps,
+  useFormControl,
+} from '@baserow/modules/core/composables/useFormControl'
 import vPreHydrationInput from '@baserow/modules/core/directives/preHydrationInput'
 
 const props = defineProps({
   error: Boolean,
-  errorDescriptionId: { type: String, default: null },
+  ...formControlProps,
   label: { type: String, default: '' },
   size: {
     type: String,
@@ -132,7 +134,7 @@ const emit = defineEmits([
   'mouseup',
   'mousedown',
 ])
-const forInput = inject('forInput', null)
+const controlAttrs = useFormControl(props)
 
 const input = ref(null)
 

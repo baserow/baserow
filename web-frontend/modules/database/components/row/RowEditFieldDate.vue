@@ -4,6 +4,12 @@
       <FormInput
         ref="date"
         v-model="date"
+        :aria-label="
+          field.date_include_time
+            ? $t('rowEditFieldDate.date', { field: field.name })
+            : undefined
+        "
+        :error-description-id="field.date_include_time ? errorId : undefined"
         size="large"
         :error="touched && !valid"
         :placeholder="getDatePlaceholder(field)"
@@ -34,6 +40,9 @@
           />
         </client-only>
       </Context>
+      <template v-if="!field.date_include_time" #error>
+        {{ error }}
+      </template>
     </FormGroup>
 
     <FormGroup
@@ -44,6 +53,7 @@
       <FormInput
         ref="time"
         v-model="time"
+        :aria-label="$t('rowEditFieldDate.time', { field: field.name })"
         size="large"
         :error="touched && !valid"
         :placeholder="getTimePlaceholder(field)"
@@ -65,9 +75,7 @@
       />
 
       <template #error>
-        <span v-show="touched && !valid">
-          {{ error }}
-        </span>
+        <span :id="errorId">{{ error }}</span>
       </template>
     </FormGroup>
 
@@ -87,7 +95,7 @@ export default {
   components: { TimeSelectContext },
   mixins: [rowEditField, rowEditFieldInput, dateField],
   setup() {
-    return useDatePickerLanguage()
+    return { ...useDatePickerLanguage(), errorId: useId() }
   },
   methods: {
     focus(...args) {

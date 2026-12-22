@@ -1,0 +1,9 @@
+{
+    "type": "bug",
+    "message": "Links form fields to their labels, hints and validation errors for screen readers",
+    "issue_origin": "github",
+    "issue_number": 7213,
+    "domain": "core",
+    "bullet_points": [],
+    "created_at": "2026-12-22"
+}

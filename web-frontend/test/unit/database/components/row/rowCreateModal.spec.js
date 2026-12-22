@@ -22,7 +22,13 @@ describe('RowCreateModal', () => {
     const registry = testApp.getRegistry()
     return [
       { id: 1, name: 'Name', type: 'text', primary: true, text_default: '' },
-      { id: 2, name: 'URL', type: 'url', primary: false },
+      {
+        id: 2,
+        name: 'URL',
+        type: 'url',
+        primary: false,
+        description: 'Include the protocol',
+      },
     ].map((field) => populateField(field, registry))
   }
 
@@ -54,7 +60,17 @@ describe('RowCreateModal', () => {
     const { wrapper } = await mountModal()
 
     const urlField = getModalField(wrapper, 'url')
-    expect(urlField).toBeDefined()
+    const nameField = getModalField(wrapper, 'text')
+    for (const field of [nameField, urlField]) {
+      const input = field.get('input')
+      expect(field.get('label').attributes('for')).toBe(input.attributes('id'))
+      expect(field.get('#' + input.attributes('aria-labelledby')).text()).toBe(
+        field.props('field').name
+      )
+    }
+    expect(nameField.get('input').attributes('id')).not.toBe(
+      urlField.get('input').attributes('id')
+    )
     expect(urlField.find('.control__messages--error').exists()).toBe(false)
   })
 
@@ -83,5 +99,25 @@ describe('RowCreateModal', () => {
     await flushPromises()
 
     expect(wrapper.emitted('created')).toBeUndefined()
+  })
+
+  test('clears the URL error while keeping the field description', async () => {
+    const { wrapper } = await mountModal()
+    const field = getModalField(wrapper, 'url')
+    const input = field.get('input')
+    await input.trigger('focus')
+    await input.setValue('invalid url')
+    await input.trigger('blur')
+    const helper = field.get('[hidden]').attributes('id')
+    const error = field.get('.control__messages--error').attributes('id')
+    expect(input.attributes('aria-invalid')).toBe('true')
+    expect(input.attributes('aria-describedby')).toBe(`${helper} ${error}`)
+    expect(
+      getModalField(wrapper, 'text').get('input').attributes('aria-invalid')
+    ).toBeUndefined()
+    await input.trigger('focus')
+    await input.setValue('https://example.com')
+    expect(input.attributes('aria-invalid')).toBeUndefined()
+    expect(input.attributes('aria-describedby')).toBe(helper)
   })
 })

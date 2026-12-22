@@ -37,12 +37,14 @@
           v-model="v$.values.number_prefix.$model"
           :error="fieldHasErrors('number_prefix')"
           type="text"
+          :aria-label="$t('fieldNumberSubForm.prefixPlaceholder')"
           :placeholder="$t('fieldNumberSubForm.prefixPlaceholder')"
         ></FormInput>
         <FormInput
           v-model="v$.values.number_suffix.$model"
           :error="fieldHasErrors('number_suffix')"
           type="text"
+          :aria-label="$t('fieldNumberSubForm.suffixPlaceholder')"
           :placeholder="$t('fieldNumberSubForm.suffixPlaceholder')"
           @blur="v$.values.number_suffix.$touch"
         ></FormInput>

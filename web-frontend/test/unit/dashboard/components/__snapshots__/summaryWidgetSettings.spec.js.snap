@@ -8,7 +8,7 @@ exports[`summary sources expose the shared filter control and save permanent con
         <!--v-if-->
         <div></div>
       </div>
-      <div data-form-error="false" class="control margin-bottom-2"><label for="v-0-0-0" class="control__label control__label--small"><span>widgetSettings.title</span>
+      <div data-form-error="false" class="control margin-bottom-2"><label for="v-0-0-0" class="control__label control__label--small"><span id="v-0-0-0-label">widgetSettings.title</span>
           <!--v-if-->
           <!--v-if-->
           <!--v-if-->
@@ -18,7 +18,7 @@ exports[`summary sources expose the shared filter control and save permanent con
             <div class="control__elements-wrapper">
               <div class="form-input">
                 <!--v-if-->
-                <div class="form-input__wrapper"><input id="v-0-0-0" class="form-input__input" type="text" min="false" max="false" step="false" placeholder="widgetSettings.title" autocomplete="" value="Total">
+                <div class="form-input__wrapper"><input id="v-0-0-0" aria-labelledby="v-0-0-0-label" class="form-input__input" type="text" min="false" max="false" step="false" placeholder="widgetSettings.title" autocomplete="" value="Total">
                   <!--v-if-->
                   <!--v-if-->
                 </div>
@@ -30,13 +30,13 @@ exports[`summary sources expose the shared filter control and save permanent con
           <!--v-if-->
         </div>
       </div>
-      <div data-form-error="false" class="control margin-bottom-2"><label for="v-0-0-1" class="control__label control__label--small"><span>widgetSettings.description</span><span class="control__required">common.optional</span>
+      <div data-form-error="false" class="control margin-bottom-2"><label for="v-0-0-1" class="control__label control__label--small"><span id="v-0-0-1-label">widgetSettings.description</span><span class="control__required">common.optional</span>
           <!--v-if-->
           <!--v-if-->
         </label>
         <div class="control__wrapper">
           <div class="control__elements">
-            <div class="control__elements-wrapper"><textarea class="form-textarea form-textarea--small form-textarea--auto-expendable" rows="1" placeholder="widgetSettings.description..." style="overflow: hidden;" value=""></textarea></div>
+            <div class="control__elements-wrapper"><textarea id="v-0-0-1" aria-labelledby="v-0-0-1-label" class="form-textarea form-textarea--small form-textarea--auto-expendable" rows="1" placeholder="widgetSettings.description..." style="overflow: hidden;" value=""></textarea></div>
             <!--v-if-->
           </div>
           <!--v-if-->
@@ -52,7 +52,7 @@ exports[`summary sources expose the shared filter control and save permanent con
         <div></div>
       </div>
       <div class="form-row margin-bottom-2">
-        <div data-form-error="false" class="control control--horizontal control--horizontal-narrow"><label for="v-0-0-2" class="control__label control__label--small"><span>localBaserowTableSelector.tableFieldLabel</span>
+        <div data-form-error="false" class="control control--horizontal control--horizontal-narrow"><label for="v-0-0-2" class="control__label control__label--small"><span id="v-0-0-2-label">localBaserowTableSelector.tableFieldLabel</span>
             <!--v-if-->
             <!--v-if-->
             <!--v-if-->
@@ -60,7 +60,7 @@ exports[`summary sources expose the shared filter control and save permanent con
           <div class="control__wrapper">
             <div class="control__elements">
               <div class="control__elements-wrapper">
-                <div id="v-0-0-2" class="dropdown" tabindex="0" role="list"><a class="dropdown__selected">
+                <div id="v-0-0-2" aria-labelledby="v-0-0-2-label" class="dropdown" tabindex="0" role="list"><a class="dropdown__selected">
                     <!--v-if-->
                     <!--v-if--><span class="dropdown__selected-text" title="Rows">Rows</span><i class="dropdown__toggle-icon iconoir-nav-arrow-down"></i>
                   </a>
@@ -93,7 +93,7 @@ exports[`summary sources expose the shared filter control and save permanent con
       </div>
       <!--teleport start-->
       <!--teleport end-->
-      <div data-form-error="false" class="control control--horizontal control--horizontal-narrow margin-bottom-2"><label for="v-0-0-7" class="control__label control__label--small"><span>aggregateRowsDataSourceForm.viewFieldLabel</span>
+      <div data-form-error="false" class="control control--horizontal control--horizontal-narrow margin-bottom-2"><label for="v-0-0-7" class="control__label control__label--small"><span id="v-0-0-7-label">aggregateRowsDataSourceForm.viewFieldLabel</span>
           <!--v-if-->
           <!--v-if-->
           <!--v-if-->
@@ -101,7 +101,7 @@ exports[`summary sources expose the shared filter control and save permanent con
         <div class="control__wrapper">
           <div class="control__elements">
             <div class="control__elements-wrapper">
-              <div id="v-0-0-7" class="dropdown" tabindex="0" role="list"><a class="dropdown__selected">
+              <div id="v-0-0-7" aria-labelledby="v-0-0-7-label" class="dropdown" tabindex="0" role="list"><a class="dropdown__selected">
                   <!--v-if-->
                   <!--v-if--><span class="dropdown__selected-text" title="aggregateRowsDataSourceForm.notSelected">aggregateRowsDataSourceForm.notSelected</span><i class="dropdown__toggle-icon iconoir-nav-arrow-down"></i>
                 </a>
@@ -127,7 +127,7 @@ exports[`summary sources expose the shared filter control and save permanent con
           <!--v-if-->
         </div>
       </div>
-      <div data-form-error="false" class="control control--horizontal control--horizontal-narrow margin-bottom-2"><label for="v-0-0-8" class="control__label control__label--small"><span>aggregateRowsDataSourceForm.aggregationFieldLabel</span>
+      <div data-form-error="false" class="control control--horizontal control--horizontal-narrow margin-bottom-2"><label for="v-0-0-8" class="control__label control__label--small"><span id="v-0-0-8-label">aggregateRowsDataSourceForm.aggregationFieldLabel</span>
           <!--v-if-->
           <!--v-if-->
           <!--v-if-->
@@ -135,7 +135,7 @@ exports[`summary sources expose the shared filter control and save permanent con
         <div class="control__wrapper">
           <div class="control__elements">
             <div class="control__elements-wrapper">
-              <div id="v-0-0-8" class="dropdown" tabindex="0" role="list"><a class="dropdown__selected"><i class="dropdown__selected-icon baserow-icon-hashtag"></i>
+              <div id="v-0-0-8" aria-labelledby="v-0-0-8-label" class="dropdown" tabindex="0" role="list"><a class="dropdown__selected"><i class="dropdown__selected-icon baserow-icon-hashtag"></i>
                   <!--v-if--><span class="dropdown__selected-text" title="Amount">Amount</span><i class="dropdown__toggle-icon iconoir-nav-arrow-down"></i>
                 </a>
                 <div class="dropdown__items hidden">
@@ -170,7 +170,7 @@ exports[`summary sources expose the shared filter control and save permanent con
           <!--v-if-->
         </div>
       </div>
-      <div data-form-error="false" class="control control--horizontal control--horizontal-narrow"><label for="v-0-0-6" class="control__label control__label--small"><span>aggregateRowsDataSourceForm.aggregationTypeLabel</span>
+      <div data-form-error="false" class="control control--horizontal control--horizontal-narrow"><label for="v-0-0-6" class="control__label control__label--small"><span id="v-0-0-6-label">aggregateRowsDataSourceForm.aggregationTypeLabel</span>
           <!--v-if-->
           <!--v-if-->
           <!--v-if-->
@@ -178,7 +178,7 @@ exports[`summary sources expose the shared filter control and save permanent con
         <div class="control__wrapper">
           <div class="control__elements">
             <div class="control__elements-wrapper">
-              <div id="v-0-0-6" class="dropdown" tabindex="0" role="list"><a class="dropdown__selected">
+              <div id="v-0-0-6" aria-labelledby="v-0-0-6-label" class="dropdown" tabindex="0" role="list"><a class="dropdown__selected">
                   <!--v-if-->
                   <!--v-if--><span class="dropdown__selected-text" title="viewAggregationType.sum">viewAggregationType.sum</span><i class="dropdown__toggle-icon iconoir-nav-arrow-down"></i>
                 </a>

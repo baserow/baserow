@@ -87,6 +87,10 @@ export default {
     RichTextEditorFloatingMenu,
   },
   props: {
+    editorAttributes: {
+      type: Object,
+      default: () => ({}),
+    },
     modelValue: {
       type: [Object, String, null],
       required: true,
@@ -192,6 +196,17 @@ export default {
     },
   },
   watch: {
+    editorAttributes(attributes, previous) {
+      if (
+        this.editor &&
+        !this.editor.isDestroyed &&
+        !_.isEqual(attributes, previous)
+      ) {
+        this.editor.setOptions({
+          editorProps: { ...this.editor.options.editorProps, attributes },
+        })
+      }
+    },
     mentionNames(names) {
       if (!this.editor || !names) {
         return
@@ -369,6 +384,7 @@ export default {
         contentType: this.getContentType(this.modelValue),
         editable: this.editable,
         editorProps: {
+          attributes: this.editorAttributes,
           // Open links in a new tab when the user clicks on them while holding Cmd/Ctrl.
           handleClickOn: (view, pos, node, nodePos, event, direct) => {
             if (

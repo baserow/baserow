@@ -96,6 +96,25 @@ describe('RowEditFieldRichText component', () => {
     expect(wrapper.find('.tiptap').attributes('contenteditable')).toBe('true')
   })
 
+  test('associates a required error with the editable surface', async () => {
+    const wrapper = await mountComponent({
+      value: '',
+      required: true,
+      touched: false,
+    })
+    const editor = wrapper.get('.tiptap')
+    expect(editor.attributes('aria-label')).toBe('Notes')
+    expect(editor.attributes('aria-describedby')).toBeUndefined()
+    await wrapper.setProps({ touched: true })
+    expect(editor.attributes('aria-invalid')).toBe('true')
+    expect(editor.attributes('aria-describedby')).toBe(
+      wrapper.get('.error').attributes('id')
+    )
+    await wrapper.setProps({ required: false })
+    expect(editor.attributes('aria-invalid')).toBeUndefined()
+    expect(editor.attributes('aria-describedby')).toBeUndefined()
+  })
+
   test('saves the serialized Markdown on blur', async () => {
     const wrapper = await mountComponent()
     const editor = wrapper.findComponent(RichTextEditor)

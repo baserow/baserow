@@ -20,6 +20,8 @@
     "unreachable": "Server unreachable"
   },
   "webhookForm": {
+    "headerName": "Header {number} name",
+    "headerValue": "Header {number} value",
     "inputLabels": {
       "name": "Name",
       "value": "Value",
@@ -575,7 +577,13 @@
     "addCondition": "Add condition",
     "addConditionGroup": "Add condition group"
   },
+  "rowEditFieldDate": {
+    "date": "{field} date",
+    "time": "{field} time"
+  },
   "viewFieldConditionItem": {
+    "field": "Filter field",
+    "condition": "Condition for {field}",
     "filterMisconfigured": "The field this filter is associated with has been trashed."
   },
   "viewFilterContext": {
