@@ -134,7 +134,7 @@
   font-size: 16px;
 
   .button.button--loading & {
-    opacity: 0;
+    visibility: hidden;
   }
 }
 
@@ -143,6 +143,7 @@
   @include flex-align-items;
 
   .button.button--loading & {
+    // Keep the label in the accessibility tree while the spinner is visible.
     opacity: 0;
   }
 }

@@ -1,6 +1,6 @@
 <template>
   <button
-    v-if="!isLink"
+    v-if="!linkAttributes"
     type="button"
     class="button-icon"
     :class="classes"
@@ -29,7 +29,7 @@
 export default {
   props: {
     /**
-     * The HTML tag to use for the button. Available tags are: a, button.
+     * The HTML tag to use for the button. Available tags are a, button and nuxt-link.
      */
     tag: {
       required: false,
@@ -83,10 +83,10 @@ export default {
     disabled: {
       required: false,
       type: Boolean,
-      default: undefined,
+      default: false,
     },
     /**
-     * If true the button will be disabled.
+     * If true the button will be highlighted.
      */
     active: {
       required: false,
@@ -145,31 +145,29 @@ export default {
   },
   computed: {
     classes() {
-      const classObj = {
+      return {
         'button-icon--loading': this.loading,
         'button-icon--secondary': this.type === 'secondary',
         'button-icon--small': this.size === 'small',
         active: this.active,
       }
-      return classObj
-    },
-    isLink() {
-      return (
-        !this.disabled &&
-        !this.loading &&
-        ((this.tag === 'a' && this.href) ||
-          (this.tag === 'nuxt-link' && this.to))
-      )
     },
     linkAttributes() {
-      return this.tag === 'nuxt-link'
-        ? { to: this.to }
-        : {
-            href: this.href,
-            target: this.target,
-            rel: this.rel,
-            download: this.download,
-          }
+      if (this.disabled || this.loading) {
+        return null
+      }
+      if (this.tag === 'nuxt-link' && this.to) {
+        return { to: this.to }
+      }
+      if (this.tag === 'a' && this.href) {
+        return {
+          href: this.href,
+          target: this.target,
+          rel: this.rel,
+          download: this.download,
+        }
+      }
+      return null
     },
   },
 }

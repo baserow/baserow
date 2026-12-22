@@ -57,6 +57,15 @@ describe('Icon actions', () => {
     const click = new MouseEvent('click', { ctrlKey: true, cancelable: true })
     wrapper.element.dispatchEvent(click)
     expect(click.defaultPrevented).toBe(false)
+    for (const state of ['disabled', 'loading']) {
+      await wrapper.setProps({ [state]: true })
+      expect(wrapper.element.tagName).toBe('BUTTON')
+      expect(wrapper.attributes('href')).toBeUndefined()
+      expect(wrapper.attributes('aria-label')).toBe('View report')
+      expect(wrapper.element.disabled).toBe(true)
+      await wrapper.setProps({ [state]: false })
+      expect(wrapper.attributes('href')).toBe('/report')
+    }
     await wrapper.setProps({ href: null })
     expect(wrapper.element.tagName).toBe('BUTTON')
     expect(wrapper.attributes('type')).toBe('button')
