@@ -828,3 +828,41 @@ def test_import_keeps_only_mentions_of_members_of_the_workspace(data_fixture):
     template_content = bytes(template.pages.get().content)
     assert docs_handler.get_mentioned_user_ids(template_content) == set()
     assert docs_handler.get_page_text(template_content) == "@user\n@user\n@user"
+
+
+@pytest.mark.django_db
+def test_installing_without_docs_enabled_skips_only_the_docs(data_fixture):
+    user = data_fixture.create_user()
+    source = data_fixture.create_workspace(user=user)
+    database = data_fixture.create_database_application(workspace=source)
+    docs = data_fixture.create_docs_application(workspace=source)
+    DocsPage.objects.create(docs=docs, order=1)
+    config = ImportExportConfig(include_permission_data=False)
+    exported = [
+        DatabaseApplicationType().export_serialized(database, config),
+        DocsApplicationType().export_serialized(docs, config),
+    ]
+
+    def install(granted_flags, exported=exported):
+        workspace = data_fixture.create_workspace(user=user)
+        with (
+            override_settings(FEATURE_FLAGS=[]),
+            patch(
+                "baserow.core.feature_flags.get_user_feature_flags",
+                return_value=granted_flags,
+            ),
+        ):
+            applications, _ = CoreHandler().import_applications_to_workspace(
+                workspace,
+                exported,
+                None,
+                ImportExportConfig(include_permission_data=False, imported_by=user),
+            )
+        return sorted(application.get_type().type for application in applications)
+
+    # Docs enabled for this user only still installs, without it they're left out.
+    assert install({"docs"}) == ["database", "docs"]
+    assert install(set()) == ["database"]
+    # Nothing left to install isn't a successful install.
+    with pytest.raises(FeatureDisabledException):
+        install(set(), exported[1:])

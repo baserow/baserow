@@ -63,6 +63,7 @@ from .exceptions import (
     CannotChangeYourOwnWorkspaceRole,
     CannotDeleteYourselfFromWorkspace,
     DuplicateApplicationMaxLocksExceededException,
+    FeatureDisabledException,
     InstanceTypeDoesNotExist,
     InvalidPermissionContext,
     InvalidWorkspaceRole,
@@ -3001,6 +3002,8 @@ class CoreHandler:
             which is what removes the identities when the import fails.
         :raises TemplateImportWithoutFilesZip: If the files must belong to the
             workspace but none are provided, so the copy would share them.
+        :raises FeatureDisabledException: If the installing user can't use any of
+            the applications.
         :return: The newly created applications based on the import and a dict
             containing a mapping of old ids to new ids.
         """
@@ -3010,6 +3013,19 @@ class CoreHandler:
             raise TemplateImportWithoutFilesZip(
                 "Imports into a template workspace must provide the files."
             )
+
+        # Someone installing a template gets the applications they can use, without
+        # those whose type isn't enabled for them, like one behind a feature flag.
+        if import_export_config.imported_by is not None and exported_applications:
+            exported_applications = [
+                application
+                for application in exported_applications
+                if application_type_registry.get(
+                    application["type"]
+                ).is_enabled_for_user(import_export_config.imported_by)
+            ]
+            if not exported_applications:
+                raise FeatureDisabledException()
 
         progress = ChildProgressBuilder.build(
             progress_builder, len(exported_applications) * 1000

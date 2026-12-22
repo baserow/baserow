@@ -206,6 +206,8 @@ class InstallTemplateJobType(JobType):
         TemplateBlocked: ERROR_TEMPLATE_BLOCKED[2],
         TemplateHasNoContent: "The content of the template was removed.",
         UserTemplatesDisabled: ERROR_USER_TEMPLATES_DISABLED[2],
+        FeatureDisabledException: "The template only has applications that aren't "
+        "enabled for you.",
         TemplateUniqueValuesCollide: "The template can't be installed: field "
         '"{e.field_name}" must hold unique values, but some of its cells become the '
         "same once mentions are replaced.",
