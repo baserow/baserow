@@ -170,6 +170,15 @@ def test_cpu_contention_delays_but_does_not_lose_work(worker):
     assert waiting.get(timeout=5) == [worker[0].pid, "threads"]
 
 
+def test_freed_slots_take_waiting_work_immediately(worker):
+    started = time.monotonic()
+    tasks = [submit(probes.short, 0.1) for _ in range(20)]
+    for task in tasks:
+        task.get(timeout=15)
+    # Two slots need one second. Idling between refills takes about nine.
+    assert time.monotonic() - started < 4
+
+
 def test_memory_pressure_is_bounded_and_worker_recovers(worker):
     process = psutil.Process(worker[0].pid)
     # Restrict only the worker's virtual address space, never exhaust the host.

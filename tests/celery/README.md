@@ -27,6 +27,7 @@ excludes image builds. A timeout or missing worker reply fails the check.
 | Long SQL | A statement deadline, a held advisory lock and a Celery hard limit interrupt separate transactions. Each rolls back its write and runs a fresh query on the same thread. |
 | All slots blocked | Two tasks hold distinct PostgreSQL sessions and wait outside SQL. The worker answers ping with two overdue slots. The next message stays in Redis. A prefork spare serves it while the original worker drains. The regular worker also leaves waiting work in Redis. |
 | CPU contention | Two tasks each consume one second of thread CPU on a shared one-CPU budget. Waiting work completes once capacity returns. |
+| Freed slots | Twenty short tasks share two slots. Waiting work starts as soon as a slot frees, instead of after an idle second. |
 | Memory exhaustion | A temporary address-space limit on the worker rejects a 128 MiB allocation with `MemoryError`. The same process serves new work after the limit is restored. Process loss is tested separately. |
 | Connection exhaustion | Fill PostgreSQL and a separate two-client Redis server. Tasks report the connection failures and fresh tasks succeed after release. Disconnect the broker's blocked Redis reader separately and verify a new consumer processes work. |
 | Worker crash | Kill a worker after its synthetic tool records a write. A replacement takes new work. Recovery leaves the live lease alone, then marks the run interrupted exactly once after the test advances lease expiry. |

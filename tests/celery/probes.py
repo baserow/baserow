@@ -123,6 +123,11 @@ def hold(key):
 
 
 @app.task
+def short(seconds):
+    time.sleep(seconds)
+
+
+@app.task
 def burn_cpu(key):
     broker.rpush(key, os.getpid())
     if not broker.blpop(key + ":start", timeout=10):

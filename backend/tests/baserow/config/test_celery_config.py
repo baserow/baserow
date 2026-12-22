@@ -1,4 +1,6 @@
+import contextlib
 import queue
+import socket
 import subprocess
 import threading
 import time
@@ -12,6 +14,7 @@ from django.db import connection, transaction
 import pytest
 from celery import concurrency, signals
 from celery.exceptions import SoftTimeLimitExceeded, TimeLimitExceeded
+from kombu.asynchronous import Hub
 
 from baserow.config.celery import (
     ThreadsPool,
@@ -735,6 +738,23 @@ def test_checkpoint_and_watchdog_deliver_each_limit_once(limits_reached):
     run.call(task)
     callback.assert_called_once_with(True, 10)
     assert limits_reached() == (["soft", "hard"], 0)
+
+
+def test_finished_task_wakes_the_event_loop(threads_pool):
+    release = threading.Event()
+    hub = Hub()
+    reader, writer = socket.socketpair()
+    with reader, writer, contextlib.closing(hub):
+        hub.add_reader(reader, lambda: None)
+        threads_pool.register_with_event_loop(hub)
+        loop = hub.create_loop()
+        results = _apply(threads_pool, release.wait)
+        threading.Timer(0.1, release.set).start()
+        started = time.monotonic()
+        next(loop)
+        # An idle loop only looks for new work after a second.
+        assert time.monotonic() - started < 0.8
+        assert results.get(timeout=1)
 
 
 def test_two_slots_keep_independent_deadlines_and_clear_after_return():

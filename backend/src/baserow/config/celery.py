@@ -11,6 +11,7 @@ from celery import Celery, signals
 from celery.concurrency import prefork, thread
 from celery.concurrency.base import apply_target
 from celery.exceptions import SoftTimeLimitExceeded, TimeLimitExceeded
+from kombu.asynchronous import Hub
 from loguru import logger
 from opentelemetry import metrics
 from opentelemetry.metrics import CallbackOptions, Observation
@@ -220,6 +221,10 @@ class _TaskRun:
             self._reached_limit = None
 
 
+def _do_nothing() -> None:
+    pass
+
+
 class _TimeLimitWatchdog:
     """
     One thread that checks the time limits of every running task of a pool, like
@@ -276,7 +281,11 @@ class ThreadsPool(thread.TaskPool):
     def __init__(self, *args, **kwargs) -> None:
         super().__init__(*args, **kwargs)
         self._watchdog = _TimeLimitWatchdog()
+        self._hub: Hub | None = None
         signals.worker_process_init.send(sender=None)
+
+    def register_with_event_loop(self, loop: Hub) -> None:
+        self._hub = loop
 
     def on_stop(self) -> None:
         # Stopped last, so the limits still reach the tasks it waits for.
@@ -333,6 +342,12 @@ class ThreadsPool(thread.TaskPool):
             )
         finally:
             self._watchdog.remove(run)
+            self._wake_event_loop()
+
+    def _wake_event_loop(self) -> None:
+        # Without prefetch, an idle loop refills a freed slot up to a second late.
+        if self._hub is not None:
+            self._hub.call_soon(_do_nothing)
 
 
 _worker = None
