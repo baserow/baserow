@@ -1,3 +1,5 @@
+import os
+
 from django.conf import settings
 from django.conf.urls.static import static
 from django.http import HttpResponse
@@ -31,5 +33,10 @@ if settings.DEBUG and "silk" in settings.INSTALLED_APPS:
     urlpatterns += [path("silk/", include("silk.urls", namespace="silk"))]
 
 urlpatterns += [path("", include("baserow.core.mcp.oauth.urls"))]
+
+if os.environ.get("BASEROW_IMAGE_TYPE") == "all-in-one":
+    from baserow.config.static_frontend import frontend
+
+    urlpatterns += [re_path(r"^_baserow_frontend/(?P<path>.*)$", frontend)]
 
 handler400 = "baserow.api.exceptions.bad_request"

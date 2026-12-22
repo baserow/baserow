@@ -47,8 +47,11 @@ export const impersonateMiddleware = async (to, { nuxtApp }) => {
  * happens on first page load before everything is fetched.
  */
 export default defineNuxtRouteMiddleware(async (to) => {
-  if (!import.meta.server) return
-
   const nuxtApp = useNuxtApp()
+  if (
+    import.meta.client &&
+    (!nuxtApp.isHydrating || nuxtApp.payload.serverRendered)
+  )
+    return
   return impersonateMiddleware(to, { nuxtApp })
 })

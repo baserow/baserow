@@ -1,0 +1,9 @@
+{
+    "type": "breaking_change",
+    "message": "The all-in-one Docker images now serve a static frontend and run background jobs in one threaded worker. Use custom frontend scripts for extensions. The package plugin commands have been removed.",
+    "issue_origin": "github",
+    "issue_number": null,
+    "domain": "core",
+    "bullet_points": [],
+    "created_at": "2026-12-04"
+}
