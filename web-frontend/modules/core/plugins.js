@@ -71,7 +71,7 @@ export class BaserowPlugin extends Registerable {
     return []
   }
 
-  getEditorPromptComponent(workspace) {
+  getEditorPromptComponent(workspace, creationType) {
     return null
   }
 

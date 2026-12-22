@@ -87,6 +87,11 @@ export class ApplicationType extends Registerable {
     return ApplicationForm
   }
 
+  // Extra creation methods can supply their own form alongside the manual one.
+  getCreationOptions() {
+    return []
+  }
+
   /**
    * The modal that creates an application of this type. It receives the
    * `applicationType` and `workspace` props, emits `created` with the new

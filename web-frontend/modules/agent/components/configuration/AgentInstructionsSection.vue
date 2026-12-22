@@ -1,5 +1,6 @@
 <template>
   <FormGroup
+    data-editor-prompt-host
     :label="$t('agent.instructions')"
     :error="Boolean(errors.instructions)"
     :error-message="
@@ -9,6 +10,16 @@
     small-label
     required
   >
+    <template #after-label>
+      <AgentInstructionsPrompt
+        v-if="editable && agent"
+        :key="agent.id"
+        :workspace-id="agent.workspace.id"
+        :name="agent.name"
+        :instructions="configuration.instructions"
+        @update:instructions="$emit('change', { instructions: $event })"
+      />
+    </template>
     <FormTextarea
       ref="instructionsInput"
       :model-value="configuration.instructions || ''"
@@ -76,7 +87,8 @@
 </template>
 
 <script setup>
-import { nextTick, ref, watch } from 'vue'
+import AgentInstructionsPrompt from '@baserow/modules/agent/components/AgentInstructionsPrompt'
+import { inject, nextTick, ref, watch } from 'vue'
 import isEqual from 'lodash/isEqual'
 import { uuid } from '@baserow/modules/core/utils/string'
 import {
@@ -92,6 +104,7 @@ const props = defineProps({
   editable: Boolean,
 })
 const emit = defineEmits(['change', 'flush'])
+const agent = inject('agentApplication', null)
 const instructionsInput = ref(null)
 const rowInputs = {}
 

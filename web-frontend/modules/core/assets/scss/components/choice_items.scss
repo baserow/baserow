@@ -15,6 +15,10 @@
     }
   }
 
+  &.choice-items--creation li {
+    min-width: 0;
+  }
+
   &.choice-items--inline {
     width: auto;
 
@@ -29,6 +33,18 @@
         margin-right: 20px;
       }
     }
+  }
+}
+
+button.choice-items__link {
+  width: 100%;
+  padding-inline: 12px 32px;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+
+  span {
+    @extend %ellipsis;
   }
 }
 
