@@ -107,6 +107,7 @@ export default {
   mixins: [dropdown],
   props: {
     ...formControlProps,
+    error: { type: Boolean, default: undefined },
     /**
      * Replaces the toggle icon with a spinner and prevents the value from being
      * changed until loading has finished.

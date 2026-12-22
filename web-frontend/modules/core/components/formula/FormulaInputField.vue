@@ -7,11 +7,10 @@
         class="formula-input-field__editor"
         @click="handleEditorClick"
       >
-        <EditorContent
-          :id="forInput"
+        <FormulaEditorContent
+          v-bind="controlProps"
           ref="editor"
           class="form-input formula-input-field"
-          role="textbox"
           :class="classes"
           :editor="editor"
           :style="{ '--formula-placeholder': `'${placeholder ?? ''}'` }"
@@ -28,6 +27,7 @@
           :input="emitRawValue"
         >
           <FormInput
+            v-bind="controlProps"
             :value="value"
             :disabled="disabled || readOnly"
             :placeholder="placeholder"
@@ -119,7 +119,9 @@
 </template>
 
 <script>
-import { Editor, EditorContent, Node } from '@tiptap/vue-3'
+import { Editor, Node } from '@tiptap/vue-3'
+import FormulaEditorContent from '@baserow/modules/core/components/formula/FormulaEditorContent'
+import { formControlProps } from '@baserow/modules/core/composables/useFormControl'
 import { Document } from '@tiptap/extension-document'
 import { Text } from '@tiptap/extension-text'
 import { History } from '@tiptap/extension-history'
@@ -244,7 +246,7 @@ export default {
   components: {
     FormulaInputErrorContext,
     FormulaInputExplorerContext,
-    EditorContent,
+    FormulaEditorContent,
     NodeHelpTooltip,
     FormInput,
     ButtonIcon,
@@ -257,10 +259,8 @@ export default {
       getMissingNodeName: (pathParts) => this.getMissingNodeName?.(pathParts),
     }
   },
-  inject: {
-    forInput: { from: 'forInput', default: null },
-  },
   props: {
+    ...formControlProps,
     value: {
       type: String,
       default: '',
@@ -398,6 +398,9 @@ export default {
     }
   },
   computed: {
+    controlProps() {
+      return _.pick(this, Object.keys(formControlProps))
+    },
     showErrorContext() {
       return this.isFocused && !this.readOnly && this.isFormulaInvalid
     },

@@ -578,8 +578,8 @@
     "addConditionGroup": "Add condition group"
   },
   "rowEditFieldDate": {
-    "date": "{field} date",
-    "time": "{field} time"
+    "date": "Date",
+    "time": "Time"
   },
   "viewFieldConditionItem": {
     "field": "Filter field",

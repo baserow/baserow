@@ -69,7 +69,7 @@ export default {
     error: {
       type: Boolean,
       required: false,
-      default: false,
+      default: undefined,
     },
     /**
      * The model value of the textarea in Vue 3 style.

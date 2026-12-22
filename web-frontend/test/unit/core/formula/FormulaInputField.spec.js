@@ -353,6 +353,27 @@ describe('FormulaInputField mode changes', () => {
     return wrapper
   }
 
+  it('keeps the caller ID and accessible name on a single textbox across modes', async () => {
+    const wrapper = await mountField({
+      id: 'formula-value',
+      'aria-label': 'City contains',
+      'aria-describedby': 'hint',
+    })
+    await flushPromises()
+    const editor = wrapper.get('.tiptap')
+    expect(wrapper.findAll('[role="textbox"]')).toHaveLength(1)
+    expect(editor.attributes('id')).toBe('formula-value')
+    expect(editor.attributes('aria-label')).toBe('City contains')
+    expect(editor.attributes('aria-describedby')).toBe('hint')
+    await wrapper.setProps({ 'aria-label': 'City is' })
+    expect(editor.attributes('aria-label')).toBe('City is')
+    await wrapper.setProps({ mode: 'raw' })
+    await flushPromises()
+    expect(wrapper.findAll('#formula-value')).toHaveLength(1)
+    expect(wrapper.get('input').attributes('id')).toBe('formula-value')
+    expect(wrapper.get('input').attributes('aria-label')).toBe('City is')
+  })
+
   it('keeps absent placeholders empty and displays supplied placeholders', async () => {
     const wrapper = await mountField()
     const placeholderStyle = () =>

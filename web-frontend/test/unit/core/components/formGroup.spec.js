@@ -227,4 +227,84 @@ describe('FormGroup.vue', () => {
     await nextTick()
     expect(input.attributes('aria-describedby')).toBeUndefined()
   })
+
+  it('retargets a parent label when a nested group gains or loses its own name', async () => {
+    const name = ref(null)
+    const wrapper = await mountSuspended({
+      render: () =>
+        h(
+          FormGroup,
+          { label: 'Parent', helperText: 'Outer hint' },
+          {
+            default: () => [
+              h(
+                FormGroup,
+                { label: name.value, helperText: 'Inner hint' },
+                {
+                  default: () => h(FormInput),
+                }
+              ),
+              h(FormTextarea),
+            ],
+          }
+        ),
+    })
+    const input = wrapper.get('input')
+    const first = input.attributes('id')
+    const second = wrapper.get('textarea').attributes('id')
+    const labels = () =>
+      wrapper.findAll('label').map((label) => label.attributes('for'))
+    const hints = () =>
+      input
+        .attributes('aria-describedby')
+        .split(' ')
+        .map((id) => wrapper.get('#' + id).text())
+    expect(labels()).toEqual([first])
+    expect(hints()).toEqual(['Outer hint', 'Inner hint'])
+    name.value = 'Child'
+    await nextTick()
+    expect(labels()).toEqual([second, first])
+    expect(hints()).toEqual(['Inner hint'])
+    name.value = null
+    await nextTick()
+    expect(labels()).toEqual([first])
+    expect(input.attributes('id')).toBe(first)
+    expect(wrapper.get('textarea').attributes('id')).toBe(second)
+  })
+
+  it('shares hints but limits validation to the invalid sibling', async () => {
+    const invalid = ref(true)
+    const wrapper = await mountSuspended({
+      render: () =>
+        h(
+          FormGroup,
+          {
+            label: 'Address',
+            helperText: 'Shipping',
+            errorMessage: 'Missing part',
+          },
+          {
+            default: () => [
+              h(FormInput, { error: invalid.value, 'aria-label': 'Street' }),
+              h(FormTextarea, { error: !invalid.value, 'aria-label': 'City' }),
+            ],
+          }
+        ),
+    })
+    const hint = wrapper.get('.control__helper-text').attributes('id')
+    const error = wrapper.get('.control__messages--error').attributes('id')
+    for (const [valid, invalidField] of [
+      ['textarea', 'input'],
+      ['input', 'textarea'],
+    ]) {
+      expect(wrapper.get(valid).attributes('aria-invalid')).toBeUndefined()
+      expect(wrapper.get(valid).attributes('aria-describedby')).toBe(hint)
+      expect(wrapper.get(invalidField).attributes('aria-invalid')).toBe('true')
+      expect(wrapper.get(invalidField).attributes('aria-describedby')).toBe(
+        [hint, error].join(' ')
+      )
+      invalid.value = false
+      await nextTick()
+    }
+  })
 })

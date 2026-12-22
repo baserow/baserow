@@ -751,8 +751,8 @@ exports[`read-only groups keep constants, formulas and nested conditions locked 
                   <div class="filters__value--formula-input" required="">
                     <div class="formula-input-field__container">
                       <div class="formula-input-field__editor">
-                        <div class="form-input formula-input-field form-input--disabled formula-input-field--disabled formula-input-field--read-only" role="textbox" style="--formula-placeholder: 'localBaserowTableServiceConditionalForm.expressionFilterInputPlaceholder';">
-                          <div contenteditable="false" role="textbox" translate="no" class="tiptap ProseMirror">
+                        <div class="form-input formula-input-field form-input--disabled formula-input-field--disabled formula-input-field--read-only" style="--formula-placeholder: 'localBaserowTableServiceConditionalForm.expressionFilterInputPlaceholder';">
+                          <div contenteditable="false" role="textbox" translate="no" class="tiptap ProseMirror" aria-label="Name viewFilter.is">
                             <div>​AB</div>
                           </div>
                         </div>

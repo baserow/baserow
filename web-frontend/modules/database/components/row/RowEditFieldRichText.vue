@@ -1,12 +1,20 @@
 <template>
-  <div class="control__elements">
+  <RowFieldControl
+    v-slot="{ controlAttrs, invalid }"
+    :label="field.name"
+    :error="visibleError"
+  >
     <RichTextEditor
       ref="input"
       v-model="richCopy"
-      :editor-attributes="editorAttributes()"
+      :editor-attributes="{
+        role: 'textbox',
+        'aria-multiline': 'true',
+        ...controlAttrs,
+      }"
       class="form-input field-rich-text"
       :class="{
-        'form-input--error': touched && !isValid(),
+        'form-input--error': invalid,
         active: editing,
       }"
       :disabled="readOnly"
@@ -25,15 +33,11 @@
       @blur="unselect()"
       @upload-settled="saveSettledUpload()"
     ></RichTextEditor>
-
-    <div v-show="touched && !isValid()" :id="errorId" class="error">
-      {{ getError() }}
-    </div>
-  </div>
+  </RowFieldControl>
 </template>
 
 <script>
-import { useRowFieldControl } from '@baserow/modules/database/composables/useRowField'
+import RowFieldControl from '@baserow/modules/database/components/row/RowFieldControl'
 import RichTextEditor from '@baserow/modules/core/components/editor/RichTextEditor.vue'
 import UserFileService from '@baserow/modules/core/services/userFile'
 import { stripImageUrls } from '@baserow/modules/core/editor/richTextImageUtils'
@@ -42,7 +46,7 @@ import rowEditFieldInput from '@baserow/modules/database/mixins/rowEditFieldInpu
 import { getRichTextClipboardContent } from '@baserow/modules/database/utils/clipboard'
 
 export default {
-  components: { RichTextEditor },
+  components: { RowFieldControl, RichTextEditor },
   mixins: [rowEditField, rowEditFieldInput],
   props: {
     allowImageUpload: {
@@ -59,7 +63,6 @@ export default {
       default: true,
     },
   },
-  setup: useRowFieldControl,
   data() {
     return {
       // local copy of the value storing the JSON representation of the rich text editor
@@ -86,23 +89,18 @@ export default {
     },
   },
   methods: {
-    editorAttributes() {
-      return {
-        role: 'textbox',
-        'aria-multiline': 'true',
-        ...this.fieldAttrs(this.touched && !this.isValid()),
-      }
-    },
     resolveClipboardMarkdown: getRichTextClipboardContent,
     async uploadUserFile(file) {
       return await UserFileService(this.$client).uploadFile(file)
     },
     getError() {
-      // The backend strips resolved image URLs before checking max_length, so
-      // measure the same string or a valid value is rejected.
-      return this.getValidationError(
-        stripImageUrls(this.$refs.input?.serializeToMarkdown())
-      )
+      // The editor replaces the initial Markdown with JSON on each edit.
+      // Validate the same Markdown without image URLs as the backend.
+      const markdown =
+        typeof this.richCopy === 'string'
+          ? this.richCopy
+          : this.$refs.input?.serializeToMarkdown()
+      return this.getValidationError(stripImageUrls(markdown))
     },
     unselect() {
       this.$super(rowEditFieldInput).unselect()

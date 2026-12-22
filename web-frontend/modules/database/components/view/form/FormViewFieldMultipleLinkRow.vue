@@ -1,5 +1,5 @@
 <template>
-  <div class="control__elements">
+  <RowFieldControl group :label="field.name" :error="visibleError">
     <div
       v-for="(v, index) in value"
       :key="index + '-' + value[index].id"
@@ -40,13 +40,11 @@
         @click="add"
       ></Button>
     </div>
-    <div v-show="touched && !valid" class="error">
-      {{ error }}
-    </div>
-  </div>
+  </RowFieldControl>
 </template>
 
 <script>
+import RowFieldControl from '@baserow/modules/database/components/row/RowFieldControl'
 import PaginatedDropdown from '@baserow/modules/core/components/PaginatedDropdown'
 import baseField from '@baserow/modules/database/mixins/baseField'
 import rowEditField from '@baserow/modules/database/mixins/rowEditField'
@@ -55,7 +53,7 @@ import { clone } from '@baserow/modules/core/utils/object'
 
 export default {
   name: 'FormViewFieldMultipleLinkRow',
-  components: { PaginatedDropdown },
+  components: { RowFieldControl, PaginatedDropdown },
   mixins: [rowEditField, formViewLinkRowField],
   emits: ['update'],
   created() {

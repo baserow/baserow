@@ -1,9 +1,5 @@
 <template>
-  <div
-    v-bind="fieldAttrs(touched && !valid)"
-    role="group"
-    class="control__elements"
-  >
+  <RowFieldControl group :label="field.name" :error="visibleError">
     <div class="field-rating">
       <Rating
         :rating-style="field.style"
@@ -14,23 +10,19 @@
         @update="update"
       />
     </div>
-    <div v-show="touched && !valid" :id="errorId" class="error">
-      {{ getError() }}
-    </div>
-  </div>
+  </RowFieldControl>
 </template>
 
 <script>
-import { useRowFieldControl } from '@baserow/modules/database/composables/useRowField'
+import RowFieldControl from '@baserow/modules/database/components/row/RowFieldControl'
 import rowEditField from '@baserow/modules/database/mixins/rowEditField'
 
 import Rating from '@baserow/modules/database/components/Rating'
 
 export default {
-  components: { Rating },
+  components: { RowFieldControl, Rating },
   mixins: [rowEditField],
   emits: ['update'],
-  setup: useRowFieldControl,
   methods: {
     update(newValue) {
       this.$emit('update', newValue, this.value)

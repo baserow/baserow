@@ -86,7 +86,7 @@ import {
 import vPreHydrationInput from '@baserow/modules/core/directives/preHydrationInput'
 
 const props = defineProps({
-  error: Boolean,
+  error: { type: Boolean, default: undefined },
   ...formControlProps,
   label: { type: String, default: '' },
   size: {

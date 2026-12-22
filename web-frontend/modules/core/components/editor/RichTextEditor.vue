@@ -34,6 +34,7 @@
 
 <script>
 import _ from 'lodash'
+import { setEditorAttributes } from '@baserow/modules/core/editor/setEditorAttributes'
 import { mapGetters } from 'vuex'
 import { Editor, EditorContent } from '@tiptap/vue-3'
 import { Placeholder } from '@tiptap/extension-placeholder'
@@ -196,16 +197,8 @@ export default {
     },
   },
   watch: {
-    editorAttributes(attributes, previous) {
-      if (
-        this.editor &&
-        !this.editor.isDestroyed &&
-        !_.isEqual(attributes, previous)
-      ) {
-        this.editor.setOptions({
-          editorProps: { ...this.editor.options.editorProps, attributes },
-        })
-      }
+    editorAttributes(attributes) {
+      setEditorAttributes(this.editor, attributes)
     },
     mentionNames(names) {
       if (!this.editor || !names) {

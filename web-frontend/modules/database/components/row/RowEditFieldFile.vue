@@ -1,9 +1,5 @@
 <template>
-  <div
-    v-bind="fieldAttrs(touched && !valid)"
-    role="group"
-    class="control__elements"
-  >
+  <RowFieldControl group :label="field.name" :error="visibleError">
     <ul class="field-file__list">
       <li
         v-for="(file, index) in files"
@@ -52,9 +48,6 @@
       :user-file-upload-types="userFileUploadTypes"
       @uploaded="addFiles(value, $event)"
     ></UserFilesModal>
-    <div v-show="touched && !valid" :id="errorId" class="error">
-      {{ error }}
-    </div>
     <FileFieldModal
       v-if="Boolean(value)"
       ref="fileModal"
@@ -63,11 +56,11 @@
       @removed="removeFile(value, $event)"
       @renamed="renameFile(value, $event.index, $event.value)"
     ></FileFieldModal>
-  </div>
+  </RowFieldControl>
 </template>
 
 <script>
-import { useRowFieldControl } from '@baserow/modules/database/composables/useRowField'
+import RowFieldControl from '@baserow/modules/database/components/row/RowFieldControl'
 import { uuid } from '@baserow/modules/core/utils/string'
 import FileFieldModal from '@baserow/modules/database/components/field/FileFieldModal'
 import rowEditField from '@baserow/modules/database/mixins/rowEditField'
@@ -84,6 +77,7 @@ import { IMAGE_FILE_TYPES } from '@baserow/modules/core/enums'
 
 export default {
   components: {
+    RowFieldControl,
     FileUploaded,
     FileFailed,
     FileInProgress,
@@ -104,7 +98,6 @@ export default {
       default: null,
     },
   },
-  setup: useRowFieldControl,
   data() {
     return {
       filesInProgress: [],

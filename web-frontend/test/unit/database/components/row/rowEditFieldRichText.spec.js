@@ -110,7 +110,9 @@ describe('RowEditFieldRichText component', () => {
     expect(editor.attributes('aria-describedby')).toBe(
       wrapper.get('.error').attributes('id')
     )
-    await wrapper.setProps({ required: false })
+    const richText = wrapper.getComponent(RichTextEditor)
+    richText.vm.editor.commands.insertContent('Correction')
+    await wrapper.vm.$nextTick()
     expect(editor.attributes('aria-invalid')).toBeUndefined()
     expect(editor.attributes('aria-describedby')).toBeUndefined()
   })

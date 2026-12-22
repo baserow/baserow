@@ -8,21 +8,22 @@
       'control--horizontal-narrow': horizontalNarrow,
       'control--horizontal-variable': horizontalVariable,
       'control--messages': hasMessages,
-      'control--after-input': hasAfterInputSlot,
+      'control--after-input': $slots['after-input'],
       'control--error': hasError,
     }"
   >
     <label
-      v-if="label && !hasLabelSlot"
+      v-if="label || hasSlot.label"
       :for="forInput"
       class="control__label"
       :class="{ 'control__label--small': smallLabel }"
     >
-      <span :id="labelId">{{ label }}</span>
-      <span v-if="!required" class="control__required">
+      <span v-if="hasSlot.label" :id="labelId"><slot name="label" /></span>
+      <span v-else :id="labelId">{{ label }}</span>
+      <span v-if="!required && !hasSlot.label" class="control__required">
         {{ $t('common.optional') }}
       </span>
-      <template v-if="helpIconTooltip">
+      <template v-if="showTooltip">
         <span :id="tooltipId" hidden>{{ helpIconTooltip }}</span>
         <HelpIcon
           :tooltip="helpIconTooltip"
@@ -34,18 +35,6 @@
           icon="iconoir-info-circle"
         />
       </template>
-      <span v-if="$slots['after-label']" class="control__after-label">
-        <slot name="after-label" />
-      </span>
-    </label>
-
-    <label
-      v-else-if="hasLabelSlot"
-      :for="forInput"
-      class="control__label"
-      :class="{ 'control__label--small': smallLabel }"
-    >
-      <span :id="labelId"><slot name="label"></slot></span>
       <span v-if="$slots['after-label']" class="control__after-label">
         <slot name="after-label" />
       </span>
@@ -74,16 +63,15 @@
       <div v-if="hasMessages" class="control__messages">
         <div v-if="showHelper" :id="helperId" class="control__helper-text">
           {{ helperText }}
-          <slot v-if="hasHelperSlot" name="helper" />
+          <slot v-if="hasSlot.helper" name="helper" />
         </div>
 
         <div v-if="showError" :id="errorId" class="control__messages--error">
-          <slot v-if="hasErrorSlot" name="error" />
-          <template v-else-if="errorMessage">{{ errorMessage }}</template>
+          <slot name="error">{{ errorMessage }}</slot>
         </div>
 
         <div
-          v-if="hasWarningSlot"
+          v-if="hasSlot.warning"
           :id="warningId"
           class="control__messages--warning"
         >
@@ -155,9 +143,6 @@ const tooltipId = `${id}-tooltip`
 const errorId = `${id}-error`
 const warningId = `${id}-warning`
 
-// Legacy controls such as the formula editor still inject the target directly.
-provide('forInput', id)
-
 // Reactive state
 const protectedEditValue = ref(false)
 
@@ -169,41 +154,36 @@ const hasError = computed(
   () => Boolean(props.error) || Boolean(props.errorMessage)
 )
 
-// Conditional slots can appear without a prop change. Keep the DOM and the
-// IDs provided to descendants in sync even when a wrapped input does not render.
-const hasHelperSlot = ref(false)
-const hasWarningSlot = ref(false)
-const hasErrorSlot = ref(false)
-const hasLabelSlot = ref(false)
+// Vue updates slots in place. Mirror just their presence so wrapped controls
+// also update when a conditional slot appears or disappears.
+const hasSlot = reactive({})
 function updateSlots() {
-  hasHelperSlot.value = Boolean(slots.helper)
-  hasWarningSlot.value = Boolean(slots.warning)
-  hasErrorSlot.value = Boolean(slots.error)
-  hasLabelSlot.value = Boolean(slots.label)
+  for (const name of ['label', 'helper', 'warning', 'error']) {
+    hasSlot[name] = Boolean(slots[name])
+  }
 }
 updateSlots()
 onBeforeUpdate(updateSlots)
 
-const hasAfterInputSlot = computed(() => Boolean(slots['after-input']))
-const showHelper = computed(() => props.helperText || hasHelperSlot.value)
+const showTooltip = computed(
+  () => props.label && !hasSlot.label && props.helpIconTooltip
+)
+const showHelper = computed(() => props.helperText || hasSlot.helper)
 const showError = computed(
-  () => hasError.value && (hasErrorSlot.value || props.errorMessage)
+  () => hasError.value && (hasSlot.error || props.errorMessage)
 )
 const hasMessages = computed(
-  () => showHelper.value || showError.value || hasWarningSlot.value
+  () => showHelper.value || showError.value || hasSlot.warning
 )
 
 const forInput = provideFormGroup(id, () => ({
-  labelId: props.label || hasLabelSlot.value ? labelId : undefined,
+  labelId: props.label || hasSlot.label ? labelId : undefined,
   invalid: hasError.value,
-  describedBy: [
-    props.label && !hasLabelSlot.value && props.helpIconTooltip && tooltipId,
-    showHelper.value && helperId,
-    showError.value && errorId,
-    hasWarningSlot.value && warningId,
-  ]
+  describedBy: [showTooltip.value && tooltipId, showHelper.value && helperId]
     .filter(Boolean)
     .join(' '),
+  errorId: showError.value && errorId,
+  warningId: hasSlot.warning && warningId,
 }))
 
 // Methods

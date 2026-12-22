@@ -214,6 +214,9 @@
       <FormGroup
         small-label
         :label="$t('webhookForm.inputLabels.headers')"
+        :error-message="
+          v$.headers.$error ? $t('webhookForm.errors.invalidHeaders') : ''
+        "
         required
         class="margin-bottom-2"
       >
@@ -230,19 +233,23 @@
               :ref="`headerNameInput${index}`"
               v-model="header.name"
               :aria-label="$t('webhookForm.headerName', { number: index + 1 })"
-              :error="v$.headers.$each.$response?.$data[index]?.name.$error"
+              :error="headerHasError(index, 'name')"
               class="webhook__header-key"
               :placeholder="$t('webhookForm.inputLabels.name')"
-              @input="lastHeader(index) && addHeader(header.name, header.value)"
+              @update:model-value="
+                lastHeader(index) && addHeader(header.name, header.value)
+              "
               @blur="!lastHeader(index) && v$.headers.$touch()"
             />
             <FormInput
               v-model="header.value"
               :aria-label="$t('webhookForm.headerValue', { number: index + 1 })"
               class="webhook__header-value"
-              :error="v$.headers.$each.$response?.$data[index]?.value.$error"
+              :error="headerHasError(index, 'value')"
               :placeholder="$t('webhookForm.inputLabels.value')"
-              @input="lastHeader(index) && addHeader(header.name, header.value)"
+              @update:model-value="
+                lastHeader(index) && addHeader(header.name, header.value)
+              "
               @blur="!lastHeader(index) && v$.headers.$touch()"
             />
             <ButtonIcon
@@ -255,11 +262,6 @@
             </ButtonIcon>
           </div>
         </div>
-        <template #error>
-          <div v-if="v$.headers.$error">
-            {{ $t('webhookForm.errors.invalidHeaders') }}
-          </div>
-        </template>
       </FormGroup>
 
       <FormGroup
@@ -552,6 +554,12 @@ export default {
         this.table.id,
         this.exampleWebhookEventType,
         values
+      )
+    },
+    headerHasError(index, key) {
+      // The trailing empty row is a placeholder, outside the validated headers.
+      return (
+        this.v$.headers.$each.$response?.$data[index]?.[key].$error ?? false
       )
     },
     addHeader(name, value) {

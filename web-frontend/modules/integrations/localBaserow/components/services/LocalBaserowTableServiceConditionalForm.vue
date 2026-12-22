@@ -54,6 +54,7 @@
             propFilterType.hasEditableValue && !propFilterType.isDeprecated()
           "
           :model-value="getFormulaObject(filter)"
+          :aria-label="valueLabel"
           class="filters__value--formula-input"
           allow-raw-values
           :read-only="readOnly"

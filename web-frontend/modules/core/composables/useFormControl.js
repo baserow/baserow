@@ -25,65 +25,88 @@ function joinIds(...ids) {
 }
 
 /**
- * A label targets the first control for native click handling. Each sibling
- * keeps its own ID even if the first control disappears. An unlabelled wrapper
- * (e.g. PasswordInput) contributes its messages to the outer field.
+ * Native labels target the first control. Nested groups are targets only while
+ * unlabelled, so changing a label never requires remounting or reassigning IDs.
  */
 export function provideFormGroup(id, getState) {
   const parent = inject(formGroup, null)
-  const controls = shallowReactive([])
   const state = computed(getState)
+  const targets = shallowReactive(new Set())
+  const first = computed(() => {
+    for (const target of targets) {
+      if (target.value) return target.value
+    }
+    return undefined
+  })
 
-  const group = {
+  const inheritedId = parent?.register(
+    computed(() => !state.value.labelId && first.value)
+  )
+  // Reserve the first ID before children render to keep SSR and hydration in sync.
+  const primaryId = (!state.value.labelId && inheritedId) || id
+  const outer = computed(() => (state.value.labelId ? null : parent))
+  provide(formGroup, {
     get labelId() {
-      return state.value.labelId || parent?.labelId
-    },
-    get describedBy() {
-      return joinIds(
-        !state.value.labelId && parent?.describedBy,
-        state.value.describedBy
-      )
+      return state.value.labelId || outer.value?.labelId
     },
     get invalid() {
-      return state.value.invalid || (!state.value.labelId && parent?.invalid)
+      return state.value.invalid || outer.value?.invalid
     },
-    register(props) {
-      if (!state.value.labelId && parent) {
-        return parent.register(props)
-      }
-      const fallbackId = controls.length ? useId() : id
-      const controlId = computed(() => props.id || fallbackId)
-      controls.push(controlId)
-      onBeforeUnmount(() => controls.splice(controls.indexOf(controlId), 1))
-      return controlId
+    descriptions(invalid) {
+      return [
+        outer.value?.descriptions(invalid),
+        state.value.describedBy,
+        invalid && state.value.errorId,
+        state.value.warningId,
+      ]
+        .filter(Boolean)
+        .join(' ')
     },
-  }
-  provide(formGroup, group)
-  return computed(() => controls[0]?.value || id)
+    register(target) {
+      const fallback = targets.size === 0 ? primaryId : undefined
+      targets.add(target)
+      onBeforeUnmount(() => targets.delete(target))
+      return fallback
+    },
+  })
+  return computed(() => (targets.size ? first.value : id))
 }
 
-/** Bind the result to the actual input, textarea, or other interactive element. */
-export function useFormControl(props) {
+export function useFormLabelId() {
+  const group = inject(formGroup, null)
+  return computed(() => group?.labelId)
+}
+
+/** Bind these attributes to the interactive element, never its layout wrapper. */
+export function useFormControl(props, errorId) {
   const group = inject(formGroup, null)
   // Controls inside a popup or suffix belong to their own field.
   provide(formGroup, null)
-  const id = group?.register(props)
+  const id = computed(() => props.id || fallbackId)
+  const fallbackId = group && (group.register(id) || useId())
 
   return computed(() => {
-    const invalid = props.error || group?.invalid
+    // A control with its own validation can be valid even if a sibling isn't.
+    const hasError = props.error ?? group?.invalid
+    const invalid = props.ariaInvalid ?? (hasError ? true : undefined)
+    const showError = invalid && invalid !== 'false'
     const labelledBy =
       props.ariaLabelledby || (!props.ariaLabel && group?.labelId)
-    return {
-      id: props.id || id?.value,
-      'aria-label':
-        props.ariaLabel || (!labelledBy && props.label) || undefined,
-      'aria-labelledby': labelledBy || undefined,
-      'aria-invalid': invalid || props.ariaInvalid,
-      'aria-describedby': joinIds(
-        props.ariaDescribedby,
-        group?.describedBy,
-        invalid && props.errorDescriptionId
-      ),
-    }
+    const label = props.ariaLabel || (!labelledBy && props.label)
+    const describedBy = joinIds(
+      props.ariaDescribedby,
+      group?.descriptions(showError),
+      showError && props.errorDescriptionId,
+      showError && errorId
+    )
+
+    // Editors such as ProseMirror stringify undefined attributes.
+    const attrs = {}
+    if (id.value) attrs.id = id.value
+    if (label) attrs['aria-label'] = label
+    if (labelledBy) attrs['aria-labelledby'] = labelledBy
+    if (invalid != null) attrs['aria-invalid'] = String(invalid)
+    if (describedBy) attrs['aria-describedby'] = describedBy
+    return attrs
   })
 }
