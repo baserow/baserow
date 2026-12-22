@@ -369,8 +369,9 @@ databases. Ask Claude to create a table with three fields, then to undo that.
 Expected: one `undo` call removes the table and its fields. Ask Claude to redo
 it: `redo` brings them back.
 
-Change a row in the Baserow web app, then ask Claude to undo the last change.
-Expected: the change made in the web app stays.
+Change a row of another table in the Baserow web app, then ask Claude to undo the
+last change. Expected: the new table disappears again, because creating it is the
+latest change made over MCP. The change made in the web app stays.
 
 ### Create a new application website
 
