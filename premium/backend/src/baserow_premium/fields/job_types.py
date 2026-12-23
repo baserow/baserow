@@ -9,6 +9,7 @@ from django.contrib.auth.models import AbstractUser
 from django.db import DEFAULT_DB_ALIAS
 from django.db.models import Exists, OuterRef, QuerySet
 
+from celery.exceptions import SoftTimeLimitExceeded
 from loguru import logger
 from rest_framework import serializers
 
@@ -455,6 +456,9 @@ class AIValueGenerator:
         # we don't want to continue.
         self.generate_more_rows = True
 
+        # The rows are loaded after this moment, so a result can miss any later change.
+        self.started_at = datetime.now(tz=timezone.utc)
+
         # A queue of results
         self.results_queue = Queue(self.max_concurrency)
 
@@ -499,18 +503,18 @@ class AIValueGenerator:
         # database, so the usage receivers load what they need here.
         notify_ai_usage_preparing(self.workspace, AI_FIELD_USAGE_FEATURE)
 
-    def generate_value_for(self, row: GeneratedTableModel):
+    def generate_value_for(self, row: GeneratedTableModel, prompt: str):
         """
         Runs value generation for a single row using AI model.
 
-        The contents of the method should prepare and run a prompt on a model for the
-        row. This method doesn't return any value. Instead, the result, or any error
+        This runs the prompt on a model for the row, without querying the database.
+        This method doesn't return any value. Instead, the result, or any error
         that will happen during the processing, will be put on a results queue.
 
         :param row: A row to generate value for.
+        :param prompt: The prompt that was resolved for the row.
         """
 
-        start = datetime.now(tz=timezone.utc)
         try:
             # Runs on a worker thread, see `prepare`.
             with ai_usage_context(database_allowed=False):
@@ -519,21 +523,30 @@ class AIValueGenerator:
                     row,
                     self.ai_provider_state,
                     usage_reference=self.usage_reference,
+                    prompt=prompt,
                 )
-        except AIFieldEmptyPromptError:
-            # Empty prompt — preserve existing value.
-            result = getattr(row, self.ai_field.db_column, None)
         except AIUsageLimitExceeded as exc:
             # A refusal by a plugin isn't a failure, so it's not logged with a
             # stack trace.
             result = exc
         except Exception as exc:
-            logger.exception(f"Value generation for row {row} failed: {exc}")
+            logger.exception(f"Value generation for row {row.id} failed: {exc}")
             result = exc
+
+        self.put_result(row, result)
+
+    def put_result(self, row: GeneratedTableModel, result: Any | Exception):
+        """
+        Puts the result of a row on the results queue. This never has to wait for a
+        free slot, because the queue has one for every row in process.
+
+        :param row: The row the result belongs to.
+        :param result: The generated value, or the error that occurred.
+        """
 
         end = datetime.now(tz=timezone.utc)
         self.results_queue.put(
-            AIValueUpdate(row, result, start, end),
+            AIValueUpdate(row, result, self.started_at, end),
             block=True,
         )
 
@@ -686,9 +699,24 @@ class AIValueGenerator:
 
     def schedule_next_row(self, rows_iter: Iterator, executor: Executor):
         """
-        Prepares and adds the next row to the work queue.
+        Resolves the prompt of the next row and adds the row to the work queue. If
+        that fails, or if the prompt is empty, the row gets its result right away.
+
+        :raises SoftTimeLimitExceeded: If the job runs out of time meanwhile.
         """
 
         row = next(rows_iter)
-        executor.submit(self.generate_value_for, row)
         self.in_process.add(row.id)
+        try:
+            try:
+                prompt = AIFieldHandler.resolve_prompt(self.ai_field, row)
+            except AIFieldEmptyPromptError:
+                # Preserve the existing value.
+                self.put_result(row, getattr(row, self.ai_field.db_column, None))
+            else:
+                executor.submit(self.generate_value_for, row, prompt)
+        except SoftTimeLimitExceeded:
+            raise
+        except Exception as exc:
+            logger.exception(f"Value generation for row {row.id} failed: {exc}")
+            self.put_result(row, exc)
