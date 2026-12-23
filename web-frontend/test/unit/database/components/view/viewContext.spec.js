@@ -14,24 +14,16 @@ describe('ViewContext', () => {
     await testApp.afterEach()
   })
 
-  test.each([
-    [
-      'opens the copy for someone who stayed',
-      false,
-      [
-        {
-          name: 'database-table',
-          params: { databaseId: 5, tableId: 10, viewId: 2 },
-        },
-      ],
-    ],
-    ['leaves someone who left the table where they are', true, []],
-  ])('a finished duplicate %s', async (_label, left, destinations) => {
-    let answer
-    testApp.mock
-      .onPost('/database/views/1/duplicate/')
-      .reply(() => new Promise((resolve) => (answer = resolve)))
-    const view = { id: 1, type: 'grid', table_id: 10, default_row_values: [] }
+  const view = { id: 1, type: 'grid', table_id: 10, default_row_values: [] }
+
+  const selectTable = (id) =>
+    testApp.store.dispatch('table/forceSelect', {
+      database: { id: 5, tables: [] },
+      table: { id, _: {} },
+    })
+
+  const mountMenu = async () => {
+    await selectTable(10)
     const wrapper = await testApp.mount(ViewContext, {
       props: {
         view,
@@ -40,12 +32,36 @@ describe('ViewContext', () => {
       },
     })
     const push = vi.spyOn(wrapper.vm.$router, 'push').mockResolvedValue()
+    return { wrapper, push }
+  }
+
+  const copy = {
+    name: 'database-table',
+    params: { databaseId: 5, tableId: 10, viewId: 2 },
+  }
+
+  test.each([
+    ['opens the copy for someone who stayed', () => {}, [copy]],
+    [
+      'opens the copy when a search hides the menu',
+      (wrapper) => wrapper.unmount(),
+      [copy],
+    ],
+    [
+      'leaves someone opening another table where they are',
+      () => selectTable(20),
+      [],
+    ],
+  ])('a finished duplicate %s', async (_label, leave, destinations) => {
+    let answer
+    testApp.mock
+      .onPost('/database/views/1/duplicate/')
+      .reply(() => new Promise((resolve) => (answer = resolve)))
+    const { wrapper, push } = await mountMenu()
 
     const duplicating = wrapper.vm.duplicateView()
     await flushPromises()
-    if (left) {
-      wrapper.unmount()
-    }
+    await leave(wrapper)
     answer([200, { ...view, id: 2 }])
     await duplicating
 

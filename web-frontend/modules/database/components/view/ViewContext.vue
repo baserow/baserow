@@ -320,7 +320,7 @@ export default {
       try {
         const newView = await this.$store.dispatch('view/duplicate', this.view)
 
-        if (!this.$.isUnmounted) {
+        if (this.$store.getters['table/getSelectedId'] === newView.table_id) {
           // Redirect to the newly created view.
           this.$router.push({
             name: 'database-table',
