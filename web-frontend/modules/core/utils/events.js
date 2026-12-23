@@ -5,16 +5,16 @@ export function isButtonOrLinkEvent({ target }) {
   )
 }
 
-/*
-  This function is a helper which determines whether the pressed key
-  is 'not a Control Key Character'
-  thereby determining if the key is a 'printable character'.
-  Any key combination with a control or a meta key is NOT a
-  'printable character' thereby making it possible to use combinations
-  such as CTRL+C/CTRL+V.
-*/
+/** Ignore shortcuts, but allow text entered with Option or AltGr. */
 export function isPrintableUnicodeCharacterKeyPress(event) {
-  if (event == null || isOsSpecificModifierPressed(event)) {
+  if (event == null) {
+    return false
+  }
+  // Windows can report both Ctrl and Alt for AltGr.
+  const shortcut = isMac()
+    ? event.metaKey
+    : (event.ctrlKey || event.altKey) && !event.getModifierState?.('AltGraph')
+  if (shortcut) {
     return false
   }
   const { key } = event

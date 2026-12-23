@@ -125,6 +125,33 @@ describe('Table Component Tests', () => {
     )
   })
 
+  test('Escape clears checked rows after the toolbar popup closes', async () => {
+    const { tableComponent: table } = await givenAMountedTable()
+    const row = table.get('.grid-view__left .grid-view__row')
+    await row.trigger('mouseover')
+    const checkbox = '.grid-view__row-checkbox input:checked'
+    await row.get('.grid-view__row-checkbox input').setValue(true)
+    expect(row.find(checkbox).exists()).toBe(true)
+
+    const filter = table
+      .getComponent({ name: 'ViewFilter' })
+      .get('button.header__filter-link')
+    filter.element.focus()
+    await filter.trigger('click')
+    await flushPromises()
+    const popup = '.context.filters:not(.visibility-hidden)'
+    expect(testApp.body.find(popup).exists()).toBe(true)
+    await filter.trigger('keydown', { key: 'Escape' })
+    expect(row.find(checkbox).exists()).toBe(true)
+    await filter.trigger('click')
+    expect(testApp.body.find(popup).exists()).toBe(false)
+    expect(document.activeElement).toBe(filter.element)
+    await filter.trigger('keydown', { key: 'Escape', repeat: true })
+    expect(row.find(checkbox).exists()).toBe(true)
+    await filter.trigger('keydown', { key: 'Escape' })
+    expect(row.find(checkbox).exists()).toBe(false)
+  })
+
   test('the view button yields to the editor without opening the view list on click', async () => {
     const { tableComponent: wrapper } = await givenAMountedTable()
     const button = 'button[data-highlight="views"]'
