@@ -1,9 +1,13 @@
+import re
 from typing import Union
 
 # This escape function is not parsing untrusted XML and is not vulnerable to attacks
 # as it is a simple set string replacement calls. We are not parsing any xml here
 # but instead generating strings to be stored in an xml file.
 from xml.sax.saxutils import escape  # nosec
+
+# openpyxl's ILLEGAL_CHARACTERS_RE misses U+FFFE and U+FFFF, which lxml rejects.
+XML_ILLEGAL_CHARACTERS_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\ufffe\uffff]")
 
 
 def get_unique_name(
@@ -87,7 +91,7 @@ def to_xml(val):
         return "".join([to_xml_elem(key, to_xml(val)) for key, val in val.items()])
     if isinstance(val, list):
         return "".join([to_xml_elem("item", to_xml(item)) for item in val])
-    return escape(str(val))
+    return escape(XML_ILLEGAL_CHARACTERS_RE.sub("", str(val)))
 
 
 def to_xml_elem(key, val):

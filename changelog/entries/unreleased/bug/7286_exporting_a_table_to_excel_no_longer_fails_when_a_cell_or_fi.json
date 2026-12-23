@@ -1,6 +1,6 @@
 {
     "type": "bug",
-    "message": "Exporting a table to Excel no longer fails when a cell or field name contains an invisible character that Excel files can't hold.",
+    "message": "Exporting a table to Excel no longer fails when a cell or field name contains an invisible character that Excel files can't hold, and such a character in a cell no longer breaks the XML export.",
     "issue_origin": "github",
     "issue_number": 7286,
     "domain": "database",

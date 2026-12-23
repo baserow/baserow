@@ -1,5 +1,4 @@
 import json
-import re
 from collections import OrderedDict
 from typing import List, Optional, Type
 
@@ -20,10 +19,12 @@ from baserow_premium.license.features import PREMIUM
 from baserow_premium.license.handler import LicenseHandler
 
 from .serializers import ExcelExporterOptionsSerializer, FileExporterOptionsSerializer
-from .utils import get_unique_name, safe_xml_tag_name, to_xml
-
-# openpyxl's ILLEGAL_CHARACTERS_RE misses U+FFFE and U+FFFF, which lxml rejects.
-XML_ILLEGAL_CHARACTERS_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\ufffe\uffff]")
+from .utils import (
+    XML_ILLEGAL_CHARACTERS_RE,
+    get_unique_name,
+    safe_xml_tag_name,
+    to_xml,
+)
 
 
 class PremiumTableExporter(TableExporter):
