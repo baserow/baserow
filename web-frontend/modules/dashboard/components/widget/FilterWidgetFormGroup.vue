@@ -4,6 +4,7 @@
     :label="widget.title"
     small-label
     required
+    @click="preventLabelActivation"
   >
     <template v-if="isNotApplied || $slots['after-label']" #after-label>
       <slot name="after-label" />
@@ -34,6 +35,15 @@ const { $registry } = useNuxtApp()
 const isEditMode = computed(
   () => store.getters[`${props.storePrefix}dashboardApplication/isEditMode`]
 )
+
+function preventLabelActivation(event) {
+  // Let the click bubble for widget selection without forwarding it to the
+  // filter control. Releasing the title after a drag also generates a click.
+  if (isEditMode.value && event.target.closest('label')) {
+    event.preventDefault()
+  }
+}
+
 const hasConditions = (group) =>
   Boolean(group?.filters?.length || group?.filter_groups?.length)
 /**
