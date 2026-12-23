@@ -1422,7 +1422,8 @@ class CoreHandler:
         """
         Bulk variant of `get_workspace_user_role_uid`.
 
-        :param workspace_users: The memberships, possibly of different workspaces.
+        :param workspace_users: The memberships, possibly of different workspaces, with
+            their workspace already loaded.
         :return: The resolved role uid per membership id.
         """
 
