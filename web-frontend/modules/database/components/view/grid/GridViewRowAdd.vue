@@ -11,6 +11,7 @@
         v-bind="addRowButtonAttrs(includeRowDetails)"
         @mouseover="setHover(true)"
         @mouseleave="setHover(false)"
+        @focus="dropMouseFocus"
         @click="addRow"
         @click.right.prevent="addRows"
       >
@@ -67,7 +68,6 @@ export default {
     },
     addRows(event) {
       event.preventFieldCellUnselect = true
-      event.currentTarget.blur()
       this.$emit('add-rows', event)
     },
   },

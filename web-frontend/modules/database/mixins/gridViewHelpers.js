@@ -49,6 +49,11 @@ export default {
         ? { 'aria-label': this.$t('gridView.addRow') }
         : { tabindex: -1, 'aria-hidden': 'true' }
     },
+    dropMouseFocus(event) {
+      if (!event.currentTarget.matches(':focus-visible')) {
+        event.currentTarget.blur()
+      }
+    },
     getFieldWidth(field) {
       const fieldId = field?.id
       const options = fieldId ? this.fieldOptions[fieldId] : undefined

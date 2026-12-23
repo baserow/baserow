@@ -98,6 +98,7 @@
           height: item.height + 'px',
           width: sectionWidth + 'px',
         }"
+        @focus="dropMouseFocus"
         @click="addRow($event, item.path)"
         @click.right.prevent="addRows($event, item.path)"
         @mouseover="setAddRowHover(item.path)"
@@ -271,7 +272,6 @@ export default {
     },
     addRows(event, path) {
       event.preventFieldCellUnselect = true
-      event.currentTarget.blur()
       this.$emit('add-rows', { event, groupPath: path })
     },
     setAddRowHover(path) {

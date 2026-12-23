@@ -124,6 +124,7 @@ describe('GridViewGroupByRows component', () => {
       expect(button.attributes('tabindex')).toBeUndefined()
     })
     named[0].element.focus()
+    expect(document.activeElement).toBe(named[0].element)
     await named[0].trigger('click')
     expect(left.emitted('add-row')).toHaveLength(1)
     expect(document.activeElement).not.toBe(named[0].element)
@@ -135,9 +136,13 @@ describe('GridViewGroupByRows component', () => {
       expect(button.attributes('aria-hidden')).toBe('true')
       expect(button.attributes('tabindex')).toBe('-1')
     })
-    hidden[0].element.focus()
     await hidden[0].trigger('contextmenu', { button: 2 })
     expect(right.emitted('add-rows')).toHaveLength(1)
+
+    vi.spyOn(hidden[0].element, 'matches').mockImplementation(
+      (selector) => selector !== ':focus-visible'
+    )
+    hidden[0].element.focus()
     expect(document.activeElement).not.toBe(hidden[0].element)
   })
 })

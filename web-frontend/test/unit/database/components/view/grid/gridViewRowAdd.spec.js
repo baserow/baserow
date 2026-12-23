@@ -27,6 +27,7 @@ describe('GridViewRowAdd component', () => {
     expect(button.attributes('aria-hidden')).toBeUndefined()
 
     button.element.focus()
+    expect(document.activeElement).toBe(button.element)
     await button.trigger('click')
 
     expect(wrapper.emitted('add-row')).toHaveLength(1)
@@ -45,10 +46,15 @@ describe('GridViewRowAdd component', () => {
 
     expect(wrapper.emitted('add-row')).toHaveLength(1)
 
-    button.element.focus()
     await button.trigger('contextmenu', { button: 2 })
 
     expect(wrapper.emitted('add-rows')).toHaveLength(1)
+
+    vi.spyOn(button.element, 'matches').mockImplementation(
+      (selector) => selector !== ':focus-visible'
+    )
+    button.element.focus()
+
     expect(document.activeElement).not.toBe(button.element)
   })
 })
