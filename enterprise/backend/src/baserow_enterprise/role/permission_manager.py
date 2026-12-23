@@ -53,10 +53,25 @@ class RolePermissionManagerType(PermissionManagerType):
 
     def get_workspace_role_uid(self, role_uid, workspace):
         if self.is_enabled(workspace):
-            return (
-                RoleAssignmentHandler().get_role_by_uid(role_uid, use_fallback=True).uid
-            )
+            return self._get_available_role_uid(role_uid)
         return None
+
+    def get_workspace_user_role_uids(self, workspace_users):
+        workspaces = {
+            workspace_user.workspace_id: workspace_user.workspace
+            for workspace_user in workspace_users
+        }
+        enabled_workspace_ids = LicenseHandler.get_workspace_ids_with_feature(
+            RBAC, workspaces.values()
+        )
+        return {
+            workspace_user.id: self._get_available_role_uid(workspace_user.permissions)
+            for workspace_user in workspace_users
+            if workspace_user.workspace_id in enabled_workspace_ids
+        }
+
+    def _get_available_role_uid(self, role_uid: str) -> str:
+        return RoleAssignmentHandler().get_role_by_uid(role_uid, use_fallback=True).uid
 
     def is_workspace_role_uid_valid(self, role_uid, workspace):
         if not self.is_enabled(workspace):

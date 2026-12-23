@@ -1263,6 +1263,24 @@ class PermissionManagerType(abc.ABC, Instance):
             workspace_user.permissions, workspace_user.workspace
         )
 
+    def get_workspace_user_role_uids(
+        self, workspace_users: List["WorkspaceUser"]
+    ) -> Dict[int, str]:
+        """
+        Bulk variant of `get_workspace_user_role_uid`. Override it when resolving the
+        memberships one by one repeats a lookup for every workspace.
+
+        :param workspace_users: The memberships, possibly of different workspaces.
+        :return: The role UID per membership id, without the memberships that are
+            deferred to another manager.
+        """
+
+        role_uids = {
+            workspace_user.id: self.get_workspace_user_role_uid(workspace_user)
+            for workspace_user in workspace_users
+        }
+        return {id: uid for id, uid in role_uids.items() if uid is not None}
+
     def get_workspace_role_uid(
         self, role_uid: str, workspace: "Workspace"
     ) -> Optional[str]:

@@ -1416,6 +1416,25 @@ class CoreHandler:
                 return role_uid
         return workspace_user.permissions
 
+    def get_workspace_user_role_uids(
+        self, workspace_users: List[WorkspaceUser]
+    ) -> Dict[int, str]:
+        """
+        Bulk variant of `get_workspace_user_role_uid`.
+
+        :param workspace_users: The memberships, possibly of different workspaces.
+        :return: The resolved role uid per membership id.
+        """
+
+        role_uids = {}
+        unresolved = workspace_users
+        for permission_manager_name in settings.PERMISSION_MANAGERS:
+            role_uids |= permission_manager_type_registry.get(
+                permission_manager_name
+            ).get_workspace_user_role_uids(unresolved)
+            unresolved = [user for user in unresolved if user.id not in role_uids]
+        return role_uids | {user.id: user.permissions for user in unresolved}
+
     @staticmethod
     def get_stored_workspace_role_uid(role_uid: str) -> str:
         """

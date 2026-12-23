@@ -92,6 +92,33 @@ class LicensePlugin:
             for license_type in self.get_active_workspace_licenses(workspace)
         )
 
+    def get_workspace_ids_with_feature(
+        self, feature: str, workspaces: Iterable[Workspace]
+    ) -> Set[int]:
+        """
+        Bulk variant of `workspace_has_feature` for callers that check many
+        workspaces at once, like the listing of a user's workspaces.
+
+        :param feature: The feature to check to see if active. Look for features.py
+            files for these constant strings to use.
+        :param workspaces: The workspaces to check the feature for.
+        :return: The ids of the given workspaces that have the feature.
+        """
+
+        workspaces = list(workspaces)
+        if self.instance_has_feature(feature):
+            return {workspace.id for workspace in workspaces}
+
+        licenses = self.get_active_licenses_for_workspaces(workspaces)
+        return {
+            workspace.id
+            for workspace in workspaces
+            if any(
+                feature in license_type.features
+                for license_type in licenses.get(workspace.id, [])
+            )
+        }
+
     def user_has_feature_instance_wide(self, feature: str, user: AbstractUser) -> bool:
         """
         Returns if the provided user has a feature enabled for the entire site,
@@ -247,6 +274,26 @@ class LicensePlugin:
 
         return
         yield
+
+    def get_active_licenses_for_workspaces(
+        self, workspaces: Iterable[Workspace]
+    ) -> Dict[int, List[LicenseType]]:
+        """
+        Bulk variant of `get_active_workspace_licenses`.
+
+        This implementation resolves the workspaces one by one. A license plugin that
+        stores licenses per workspace should override this and load them in bulk
+        instead, because its per workspace queries add up over the workspaces.
+
+        :param workspaces: The workspaces to get the active licenses for.
+        :return: The active license types per workspace id. A workspace without any
+            may be left out.
+        """
+
+        return {
+            workspace.id: list(self.get_active_workspace_licenses(workspace))
+            for workspace in workspaces
+        }
 
     def get_workspaces_to_periodically_update_seats_taken_for(self) -> QuerySet:
         """

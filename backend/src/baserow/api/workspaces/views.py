@@ -124,11 +124,21 @@ class WorkspacesView(RealtimeRecoveryPrimaryReadMixin, APIView):
         ai_provider_states = load_ai_provider_state(
             workspaceuser.workspace for workspaceuser in workspaceuser_workspaces
         )
+        role_uids = CoreHandler().get_workspace_user_role_uids(
+            [
+                member
+                for workspaceuser in workspaceuser_workspaces
+                for member in workspaceuser.workspace.workspaceuser_set.all()
+            ]
+        )
 
         serializer = WorkspaceUserWorkspaceSerializer(
             workspaceuser_workspaces,
             many=True,
-            context={"ai_provider_states": ai_provider_states},
+            context={
+                "ai_provider_states": ai_provider_states,
+                "role_uids": role_uids,
+            },
         )
         return Response(serializer.data)
 
