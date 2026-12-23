@@ -2119,6 +2119,19 @@ class FieldType(
 
         return self
 
+    def get_filter_value_type(self, field: Field) -> str | None:
+        """
+        Returns the type of the values the field is filtered by. By default this is
+        the field type itself, but field types whose values depend on the individual
+        field can override this.
+
+        :param field: The concrete field instance to filter by.
+        :return: The type of the field's values, or None if they can't be filtered
+            as a single value.
+        """
+
+        return self.type
+
     def check_can_order_by(self, field: Field, sort_type: str) -> bool:
         """
         Override this method if this field type can sometimes be ordered or sometimes

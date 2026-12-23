@@ -6758,6 +6758,14 @@ class FormulaFieldType(FormulaFieldTypeArrayFilterSupport, ReadOnlyFieldType):
     field_data_is_derived_from_attrs = True
     needs_refresh_after_import_serialized = True
     include_in_row_move_updated_fields = False
+    _filter_value_types = {
+        BaserowFormulaTextType.type: "text",
+        BaserowFormulaCharType.type: "text",
+        BaserowFormulaURLType.type: "text",
+        BaserowFormulaNumberType.type: "number",
+        BaserowFormulaDateType.type: "date",
+        BaserowFormulaBooleanType.type: "boolean",
+    }
 
     CORE_FORMULA_FIELDS = [
         "formula",
@@ -6835,6 +6843,9 @@ class FormulaFieldType(FormulaFieldTypeArrayFilterSupport, ReadOnlyFieldType):
 
     def is_searchable(self, field: FormulaField) -> bool:
         return self.to_baserow_formula_type(field.specific).is_searchable(field)
+
+    def get_filter_value_type(self, field: FormulaField) -> str | None:
+        return self._filter_value_types.get(field.specific.formula_type)
 
     @staticmethod
     def array_of(formula_type: str):

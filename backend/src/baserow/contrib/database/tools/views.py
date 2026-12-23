@@ -28,7 +28,6 @@ from baserow.contrib.database.fields.handler import FieldHandler
 from baserow.contrib.database.fields.models import (
     DateField,
     FileField,
-    FormulaField,
     SingleSelectField,
 )
 from baserow.contrib.database.fields.models import Field as BaserowField
@@ -46,6 +45,7 @@ from baserow.contrib.database.views.handler import ViewHandler
 from baserow.contrib.database.views.models import FormView, View, ViewFilter
 from baserow.contrib.database.views.operations import CreateViewFilterOperationType
 from baserow.contrib.database.views.registries import (
+    view_filter_type_registry,
     view_ownership_type_registry,
     view_type_registry,
 )
@@ -597,15 +597,6 @@ FilterType = Literal[
     "text", "number", "date", "single_select", "multiple_select", "link_row", "boolean"
 ]
 
-_SCALAR_FORMULA_FILTER_TYPES = {
-    "text": "text",
-    "char": "text",
-    "url": "text",
-    "number": "number",
-    "date": "date",
-    "boolean": "boolean",
-}
-
 _OPERATORS: dict[str, tuple[str, ...]] = {
     "text": ("equal", "not_equal", "contains", "contains_not", "empty", "not_empty"),
     "number": ("equal", "not_equal", "higher_than", "lower_than", "empty", "not_empty"),
@@ -691,6 +682,14 @@ _LINK_ROW_ORM_TYPE = {
     "has_not": "link_row_has_not",
 }
 
+
+def _boolean_orm_type(f, field, **kwargs) -> str:
+    """The equal filter doesn't support every field with boolean values."""
+
+    equal = view_filter_type_registry.get("equal")
+    return "equal" if equal.field_is_compatible(field) else "boolean"
+
+
 _GET_ORM_TYPE = {
     "text": lambda f, field, **kw: f.operator,
     "number": lambda f, field, **kw: (
@@ -704,7 +703,7 @@ _GET_ORM_TYPE = {
     "single_select": lambda f, field, **kw: _SINGLE_SELECT_ORM_TYPE[f.operator],
     "multiple_select": lambda f, field, **kw: _MULTIPLE_SELECT_ORM_TYPE[f.operator],
     "link_row": lambda f, field, **kw: _LINK_ROW_ORM_TYPE[f.operator],
-    "boolean": lambda f, field, **kw: "equal",
+    "boolean": _boolean_orm_type,
 }
 
 
@@ -996,16 +995,11 @@ def resolve_view_filter(
             f"Field {view_filter_item.field_id} is not in this view's table.",
             f"Available field IDs: {sorted(table_fields.keys())}",
         )
-    is_formula = issubclass(field.specific_class, FormulaField)
-    if is_formula:
-        result_type = field.specific.formula_type
-        expected_type = _SCALAR_FORMULA_FILTER_TYPES.get(result_type)
-        if expected_type is None:
-            raise ToolInputError(
-                f"Filtering a formula with result type '{result_type}' is unsupported."
-            )
-    else:
-        expected_type = field.get_type().type
+    expected_type = field.get_type().get_filter_value_type(field)
+    if expected_type is None:
+        raise ToolInputError(
+            f"Filtering field '{field.name}' is unsupported for the type of its values."
+        )
     if expected_type != view_filter_item.type:
         raise ToolInputError(
             f"Field '{field.name}' is a {expected_type} field, not "
@@ -1015,9 +1009,7 @@ def resolve_view_filter(
 
     return (
         field,
-        "boolean"
-        if is_formula and expected_type == "boolean"
-        else view_filter_item.get_django_orm_type(field),
+        view_filter_item.get_django_orm_type(field),
         view_filter_item.get_django_orm_value(field, timezone=timezone),
     )
 

@@ -501,6 +501,19 @@ def test_create_view_filter_uses_the_formula_result_type(
 
 
 @pytest.mark.django_db
+def test_create_view_filter_rejects_an_unsupported_formula_result_type(
+    data_fixture, table_ctx
+):
+    field = data_fixture.create_formula_field(
+        table=table_ctx[1], formula="date_interval('1 day')"
+    )
+    view, create = _filter_view(data_fixture, table_ctx, field)
+    (error,) = create(type="text", operator="equal", value="1 day")["errors"]
+    assert "is unsupported" in error["message"]
+    assert not ViewFilter.objects.filter(view=view).exists()
+
+
+@pytest.mark.django_db
 def test_create_view_filter_rejects_a_mismatched_formula_result_type(
     data_fixture, table_ctx
 ):
