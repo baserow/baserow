@@ -38,3 +38,9 @@ def test_to_xml():
         "<item>value2</item></name2><name3><<key1>>&lt;value1&gt;</<key1>>"
         "<key2>value2</key2></name3>"
     )
+
+
+def test_to_xml_leaves_out_characters_xml_can_not_hold():
+    assert to_xml({"notes": "Label\uffff\ufffe\x1f <text>\tkept\n"}) == (
+        "<notes>Label &lt;text&gt;\tkept\n</notes>"
+    )
