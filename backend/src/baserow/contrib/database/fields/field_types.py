@@ -502,21 +502,26 @@ class CharFieldMatchingRegexFieldType(TextFieldMatchingRegexFieldType):
         return BaserowFormulaCharType(nullable=True)
 
 
-def _get_trashed_row_ids_for_export(
-    model: Type["GeneratedTableModel"], cache: Dict[str, Any]
+def _get_ids_without_row_for_export(
+    through_model: Type[models.Model],
+    relation_field: models.ForeignKey,
+    cache: Dict[str, Any],
 ) -> Set[int]:
     """
-    Returns the ids of all the trashed rows in the table of the model. They're kept
-    in the cache, because multiple fields can be related to the same table.
+    Returns the ids in the relations of a link row field that must not be exported,
+    because the row is trashed or doesn't exist anymore. Permanently deleting a row can
+    leave its relations behind.
     """
 
-    cache_entry = f"trashed_row_ids_{model._meta.db_table}"
+    relation_id = f"{relation_field.name}_id"
+    cache_entry = f"{through_model._meta.db_table}_{relation_id}_without_row"
     if cache_entry not in cache:
+        rows = relation_field.related_model.objects.filter(id=OuterRef(relation_id))
         cache[cache_entry] = set(
-            model.objects_and_trash.filter(trashed=True)
+            through_model.objects.filter(~Exists(rows))
             .order_by()
-            .values_list("id", flat=True)
-            .iterator(chunk_size=2000)
+            .values_list(relation_id, flat=True)
+            .distinct()
         )
     return cache[cache_entry]
 
@@ -525,7 +530,7 @@ def _get_relations_for_export(
     row: "GeneratedTableModel",
     field_name: str,
     cache: Dict[str, Any],
-    exclude_trashed: bool = False,
+    only_existing_rows: bool = False,
 ) -> List[int]:
     """
     Returns the ids of the relations of the row. To prevent a query for every row,
@@ -535,8 +540,8 @@ def _get_relations_for_export(
     :param row: The row to return the relations of.
     :param field_name: The name of the many to many field.
     :param cache: The cache that `get_export_serialized_value` was called with.
-    :param exclude_trashed: Set to True if the relations are rows, so that the ones
-        in the trash are not returned.
+    :param only_existing_rows: Set to True if the relations are rows, so that the ones
+        that are trashed or don't exist anymore are not returned.
     :return: The ids, in the order the relations were added.
     """
 
@@ -555,16 +560,17 @@ def _get_relations_for_export(
         queryset = through_model.objects.order_by("id").values_list(
             f"{row_field_name}_id", f"{relation_field_name}_id"
         )
-        trashed_ids = set()
-        if exclude_trashed:
+        ids_without_row = set()
+        if only_existing_rows:
             if relations is None:
                 queryset = queryset.filter(**{f"{relation_field_name}__trashed": False})
             else:
                 # Joining the related table in every batch can make the database read
-                # that whole table every time. It's only worth fetching the trashed
-                # ids if there is more than one batch.
-                related_model = through_model_fields[2].related_model
-                trashed_ids = _get_trashed_row_ids_for_export(related_model, cache)
+                # that whole table every time. It's only worth fetching the ids to skip
+                # if there is more than one batch.
+                ids_without_row = _get_ids_without_row_for_export(
+                    through_model, through_model_fields[2], cache
+                )
         if row_ids is None:
             queryset = queryset.iterator(chunk_size=2000)
         else:
@@ -579,7 +585,7 @@ def _get_relations_for_export(
 
         relations = defaultdict(list)
         for row_id, relation_id in queryset:
-            if relation_id not in trashed_ids:
+            if relation_id not in ids_without_row:
                 relations[row_id].append(relation_id)
         cache[cache_entry] = (row_ids, relations)
 
@@ -4651,7 +4657,9 @@ class LinkRowFieldType(
         FieldDependencyHandler.rebuild_dependencies([field], field_cache)
 
     def get_export_serialized_value(self, row, field_name, cache, files_zip, storage):
-        return _get_relations_for_export(row, field_name, cache, exclude_trashed=True)
+        return _get_relations_for_export(
+            row, field_name, cache, only_existing_rows=True
+        )
 
     def set_import_serialized_value(
         self, row, field_name, value, id_mapping, cache, files_zip, storage
