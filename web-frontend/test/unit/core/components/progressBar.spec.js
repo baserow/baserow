@@ -43,5 +43,22 @@ describe('ProgressBar.vue', () => {
     expect(wrapper.text()).not.toContain(`${value}%`)
   })
 
+  it('replaces the percentage with the status when the browser translated the page', async () => {
+    const wrapper = mount(ProgressBar, {
+      props: { value: 100, showValue: true, status: 'Loading' },
+    })
+    const statusText = wrapper.find('.progress-bar__status-text')
+    expect(statusText.text()).toBe('100% Loading')
+
+    const texts = [...statusText.element.childNodes]
+    const firstVisibleText = texts.findIndex((text) => text.data.trim())
+    const font = document.createElement('font')
+    font.append(...texts.slice(firstVisibleText))
+    statusText.element.append(font)
+    await wrapper.setProps({ showValue: false, status: 'Parsing' })
+
+    expect(statusText.text()).toBe('Parsing')
+  })
+
   // Add more tests as needed...
 })
