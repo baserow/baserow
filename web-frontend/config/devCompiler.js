@@ -10,6 +10,9 @@ import {
 
 const withoutSourceMap = (options) => ({ ...options, sourceMap: false })
 
+// HMR only compares script trees to detect edits, so the source can stand in for them.
+const comparableTree = (block) => (block ? [block.content] : undefined)
+
 // @vitejs/plugin-vue always requests source maps in dev and has no option for it.
 export const devCompiler = {
   version,
@@ -27,9 +30,8 @@ export const devCompiler = {
   },
   compileScript: (sfc, options) => {
     const script = compileScript(sfc, withoutSourceMap(options))
-    // Only HMR reads these, to skip reloads for comment-only script edits.
-    script.scriptAst = undefined
-    script.scriptSetupAst = undefined
+    script.scriptAst = comparableTree(sfc.script)
+    script.scriptSetupAst = comparableTree(sfc.scriptSetup)
     return script
   },
   compileTemplate: (options) =>

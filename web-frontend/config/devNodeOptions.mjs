@@ -1,4 +1,5 @@
 const LOW_MEMORY_OLD_SPACE_MB = 1024
+const OLD_SPACE_OPTION = /--max[-_]old[-_]space[-_]size/
 
 /**
  * Returns the NODE_OPTIONS for the dev server, capping the heap in low memory
@@ -8,7 +9,7 @@ export function devNodeOptions(env) {
   const options = env.NODE_OPTIONS || ''
   if (
     env.BASEROW_FRONTEND_LOW_MEMORY !== 'true' ||
-    options.includes('--max-old-space-size')
+    OLD_SPACE_OPTION.test(options)
   ) {
     return options
   }

@@ -19,12 +19,15 @@ describe('Node options of the dev server', () => {
     expect(devNodeOptions(env)).toMatch(/^--inspect --max-old-space-size=\d+$/)
   })
 
-  test('keep a heap limit the developer set themselves', () => {
-    const env = {
-      BASEROW_FRONTEND_LOW_MEMORY: 'true',
-      NODE_OPTIONS: '--max-old-space-size=4096',
-    }
+  test.each(['--max-old-space-size=4096', '--max_old_space_size=4096'])(
+    'keep the heap limit %s the developer set themselves',
+    (option) => {
+      const env = {
+        BASEROW_FRONTEND_LOW_MEMORY: 'true',
+        NODE_OPTIONS: option,
+      }
 
-    expect(devNodeOptions(env)).toBe('--max-old-space-size=4096')
-  })
+      expect(devNodeOptions(env)).toBe(option)
+    }
+  )
 })

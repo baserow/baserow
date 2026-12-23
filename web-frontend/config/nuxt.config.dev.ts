@@ -11,9 +11,7 @@ const sentryEnabled =
 const modules = (baseConfig.modules || []).filter(
   (mod) => mod !== '@sentry/nuxt/module' || sentryEnabled || !lowMemory
 )
-if (!lowMemory) {
-  modules.push('@nuxt/eslint')
-}
+modules.push('@nuxt/eslint')
 
 const skipDevSourcemaps = {
   name: 'baserow:skip-dev-sourcemaps',
