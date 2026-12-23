@@ -56,6 +56,7 @@ from baserow.core.models import (
     WorkspaceUser,
 )
 from baserow.core.operations import ReadWorkspaceOperationType
+from baserow.core.permission_manager import CorePermissionManagerType
 from baserow.core.registries import ImportExportConfig, plugin_registry
 from baserow.core.trash.handler import TrashHandler
 from baserow.core.user_files.models import UserFile
@@ -1841,3 +1842,44 @@ def test_create_initial_workspace(data_fixture):
         assert model_2_results[3].order == Decimal("4.00000000000000000000")
 
         plugin_mock.create_initial_workspace.assert_called_with(user, workspace)
+
+
+class StubRoleManager(CorePermissionManagerType):
+    def __init__(self, role_uids):
+        self.role_uids = role_uids
+
+    def get_workspace_user_role_uid(self, workspace_user):
+        return self.role_uids.get(workspace_user.id)
+
+
+class AnswersEverythingRoleManager(StubRoleManager):
+    def get_workspace_user_role_uids(self, workspace_users):
+        return self.role_uids
+
+
+@pytest.mark.django_db
+def test_bulk_role_uids_match_the_role_uid_of_each_workspace_user(
+    data_fixture, mutable_permission_manager_registry, settings
+):
+    by_both, by_second, by_none = workspace_users = [
+        data_fixture.create_user_workspace(permissions="MEMBER") for _ in range(3)
+    ]
+    mutable_permission_manager_registry.registry |= {
+        "first": StubRoleManager({by_both.id: "FIRST"}),
+        "second": AnswersEverythingRoleManager(
+            {by_both.id: "SECOND", by_second.id: "SECOND"}
+        ),
+    }
+    settings.PERMISSION_MANAGERS = ["first", "second"]
+
+    role_uids = CoreHandler().get_workspace_user_role_uids(workspace_users)
+
+    assert role_uids == {
+        by_both.id: "FIRST",
+        by_second.id: "SECOND",
+        by_none.id: "MEMBER",
+    }
+    assert role_uids == {
+        workspace_user.id: CoreHandler().get_workspace_user_role_uid(workspace_user)
+        for workspace_user in workspace_users
+    }

@@ -1427,13 +1427,17 @@ class CoreHandler:
         """
 
         role_uids = {}
-        unresolved = workspace_users
         for permission_manager_name in settings.PERMISSION_MANAGERS:
-            role_uids |= permission_manager_type_registry.get(
-                permission_manager_name
-            ).get_workspace_user_role_uids(unresolved)
-            unresolved = [user for user in unresolved if user.id not in role_uids]
-        return role_uids | {user.id: user.permissions for user in unresolved}
+            unresolved = [user for user in workspace_users if user.id not in role_uids]
+            if not unresolved:
+                break
+            role_uids = (
+                permission_manager_type_registry.get(
+                    permission_manager_name
+                ).get_workspace_user_role_uids(unresolved)
+                | role_uids
+            )
+        return {user.id: user.permissions for user in workspace_users} | role_uids
 
     @staticmethod
     def get_stored_workspace_role_uid(role_uid: str) -> str:
