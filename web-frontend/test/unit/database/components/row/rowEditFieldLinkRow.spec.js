@@ -48,12 +48,14 @@ describe('RowEditFieldLinkRow', () => {
       },
     })
 
-    await wrapper.get('button.field-link-row__name').trigger('click')
+    const linkedRow = wrapper.get('button.field-link-row__name')
+    await linkedRow.trigger('click')
     await wrapper.get('button.add').trigger('click')
     await wrapper
       .get('button[aria-label="rowEditFieldLinkRow.removeLink:Kitchen"]')
       .trigger('click')
 
+    expect(linkedRow.classes()).not.toContain('button')
     expect(showLinkedRow).toHaveBeenCalledWith(5)
     expect(showRowPicker).toHaveBeenCalled()
     expect(wrapper.emitted('update')[0][0]).toEqual([])

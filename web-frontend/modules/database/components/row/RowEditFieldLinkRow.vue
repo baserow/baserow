@@ -6,19 +6,22 @@
         :key="item.id"
         class="field-link-row__item"
       >
-        <component
-          :is="canOpenLinkedRow ? 'button' : 'span'"
-          :type="canOpenLinkedRow ? 'button' : undefined"
-          class="field-link-row__name"
-          :class="{
-            'field-link-row__name--unnamed':
-              item.value === null || item.value === '',
-            'field-link-row__name--button': canOpenLinkedRow,
-          }"
+        <button
+          v-if="canOpenLinkedRow"
+          type="button"
+          class="field-link-row__name field-link-row__name--button"
+          :class="{ 'field-link-row__name--unnamed': isUnnamed(item) }"
           @click.prevent="showForeignRowModal(item)"
         >
           {{ linkedRowName(item) }}
-        </component>
+        </button>
+        <span
+          v-else
+          class="field-link-row__name"
+          :class="{ 'field-link-row__name--unnamed': isUnnamed(item) }"
+        >
+          {{ linkedRowName(item) }}
+        </span>
         <span
           v-if="itemLoadingId === item.id"
           class="field-link-row__loading"
@@ -125,6 +128,9 @@ export default {
     },
   },
   methods: {
+    isUnnamed(item) {
+      return item.value === null || item.value === ''
+    },
     linkedRowName(item) {
       return (
         item.value ||
@@ -143,10 +149,6 @@ export default {
       this.touch()
     },
     async showForeignRowModal(item) {
-      if (!this.canOpenLinkedRow) {
-        return
-      }
-
       this.itemLoadingId = item.id
       try {
         await this.$refs.rowEditModal.show(item.id)
