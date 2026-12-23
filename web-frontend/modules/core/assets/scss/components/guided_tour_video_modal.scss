@@ -49,7 +49,7 @@
 }
 
 .guided-tour-video-modal__nav {
-  @extend %button-focus;
+  @extend %button-focus-inset;
   @extend %button-reset;
 
   display: flex;
@@ -95,7 +95,7 @@
   display: flex;
   gap: 12px;
   margin: 0;
-  padding: 0 12px;
+  padding: 4px 12px;
   list-style: none;
   max-width: 100%;
   overflow-x: auto;

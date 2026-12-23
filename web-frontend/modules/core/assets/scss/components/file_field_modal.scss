@@ -61,7 +61,7 @@
 }
 
 .file-field-modal__body-nav {
-  @extend %button-focus;
+  @extend %button-focus-inset;
   @extend %button-reset;
 
   width: $file-field-modal-body-nav-width;
@@ -125,7 +125,7 @@
   display: flex;
   list-style: none;
   margin: 0;
-  padding: 10px 0;
+  padding: 10px 4px;
   overflow-x: auto;
 }
 
