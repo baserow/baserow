@@ -1,4 +1,5 @@
 import json
+import re
 from collections import OrderedDict
 from typing import List, Optional, Type
 
@@ -20,6 +21,8 @@ from baserow_premium.license.handler import LicenseHandler
 
 from .serializers import ExcelExporterOptionsSerializer, FileExporterOptionsSerializer
 from .utils import get_unique_name, safe_xml_tag_name, to_xml
+
+XML_ILLEGAL_CHARACTERS_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\ufffe\uffff]")
 
 
 class PremiumTableExporter(TableExporter):
@@ -193,14 +196,13 @@ class ExcelQuerysetSerializer(QuerysetSerializer):
         """
 
         from openpyxl import Workbook
-        from openpyxl.cell.cell import ILLEGAL_CHARACTERS_RE, WriteOnlyCell
+        from openpyxl.cell.cell import WriteOnlyCell
 
         workbook = Workbook(write_only=True)
         worksheet = workbook.create_sheet()
 
         def text_cell(value):
-            # Strip XML-illegal control chars that crash openpyxl's check_string.
-            value = ILLEGAL_CHARACTERS_RE.sub("", value)
+            value = XML_ILLEGAL_CHARACTERS_RE.sub("", value)
             # openpyxl types a string that starts with "=" as a live formula
             # cell, so a user defined field name or cell value could carry a
             # formula injection (CWE-1236). Force those to an explicit string
