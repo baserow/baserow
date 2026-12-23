@@ -43,6 +43,7 @@ yet.
 - 2.7 Clicking away closes the slash menu, and Enter then starts a new line.
 - 2.8 Undoing the first line of a new page empties it, keeps the page and its
   name, and leaves it ready to type in.
+- 2.9 Typing after pasting an image keeps the image, on a line of its own.
 
 ## 3. Tables
 
@@ -52,6 +53,7 @@ yet.
 - 3.4 TODO Dragging a column grip reorders the columns.
 - 3.5 "Turn into Baserow table" adds the table to a database, with the
   header row as field names, and shows it in a database view block instead.
+  Typing then continues after the block.
 
 ## 4. Database view block
 

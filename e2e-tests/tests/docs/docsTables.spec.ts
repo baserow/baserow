@@ -94,6 +94,10 @@ test.describe("Docs tables", () => {
     await expect(
       block.locator(".docs-database-view__grid tbody tr td:first-child")
     ).toHaveText(["Milk", "Cheese"]);
+    // Typing continues after the block instead of replacing it.
+    await page.keyboard.type("Prices");
+    await expect(docsPagePage.content.locator("> p")).toHaveText(["Prices"]);
+    await expect(block).toBeVisible();
     // The block's own grid is a table too; the simple table had header cells.
     await expect(docsPagePage.content.locator("table th p")).toHaveCount(0);
     const tables = await listTables(user, database);

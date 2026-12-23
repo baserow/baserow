@@ -11,15 +11,16 @@ describe('DocsCommentsPanel keyboard focus', () => {
   let wrapper = null
   let editable = true
 
+  const message = (text) => ({
+    type: 'doc',
+    content: [{ type: 'paragraph', content: [{ type: 'text', text }] }],
+  })
+
   // Two threads with one comment each, changed like the API would.
   function createComments() {
     const user = {
       id: testApp.store.getters['auth/getUserId'],
       first_name: 'A',
-    }
-    const message = {
-      type: 'doc',
-      content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Hi' }] }],
     }
     const all = ref(
       [1, 2].map((id) => ({
@@ -27,7 +28,12 @@ describe('DocsCommentsPanel keyboard focus', () => {
         resolved: false,
         quote: '',
         comments: [
-          { id: id * 10, user, message, created_on: '2026-01-01T00:00:00Z' },
+          {
+            id: id * 10,
+            user,
+            message: message('Hi'),
+            created_on: '2026-01-01T00:00:00Z',
+          },
         ],
       }))
     )
@@ -38,6 +44,7 @@ describe('DocsCommentsPanel keyboard focus', () => {
       loadFailed: ref(false),
       activeId: ref(null),
       draft,
+      unsentReplies: new Map(),
       sortByPosition: (threads) => threads,
       isOnPage: () => true,
       cancelDraft: () => (draft.value = null),
@@ -129,9 +136,59 @@ describe('DocsCommentsPanel keyboard focus', () => {
     await cancel()
     expect(document.activeElement.id).toBe('page')
 
+    // On a narrow window the panel hides the page.
+    wrapper.element.style.position = 'absolute'
+    await cancel()
+    expect(document.activeElement.getAttribute('role')).toBe('tab')
+    wrapper.element.style.position = ''
+
     // A read-only page can't take the focus.
     editable = false
     await cancel()
     expect(document.activeElement.getAttribute('role')).toBe('tab')
+  })
+
+  test('goes to the text box when sending with the button fails', async () => {
+    const composer = wrapper.findComponent({ name: 'DocsCommentComposer' })
+    comments.createThread = async () => {
+      // Browsers drop the focus of a disabled button.
+      document.activeElement.blur()
+      return null
+    }
+    composer
+      .findComponent({ name: 'RichTextEditor' })
+      .vm.$emit('update:modelValue', message('Lunch?'))
+    await flushPromises()
+    const button = composer
+      .findAll('.docs-comment-composer__actions button')
+      .at(-1)
+    button.element.focus()
+    await button.trigger('click')
+    await flushPromises()
+
+    expect(composer.element.contains(document.activeElement)).toBe(true)
+    expect(document.activeElement.className).toContain('ProseMirror')
+  })
+
+  test('keeps an unsent reply when the thread is resolved and reopened', async () => {
+    const [thread] = comments.threads.value
+    const reply = () =>
+      wrapper
+        .find('[data-comment-thread="1"]')
+        .findComponent({ name: 'DocsCommentComposer' })
+    comments.activeId.value = thread.id
+    await flushPromises()
+    reply()
+      .findComponent({ name: 'RichTextEditor' })
+      .vm.$emit('update:modelValue', message('Not sent yet'))
+    await flushPromises()
+
+    await comments.setResolved(thread, true)
+    await flushPromises()
+    expect(wrapper.find('[data-comment-thread="1"]').exists()).toBe(false)
+
+    await comments.setResolved(thread, false)
+    await flushPromises()
+    expect(reply().find('.ProseMirror').text()).toBe('Not sent yet')
   })
 })

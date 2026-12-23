@@ -57,6 +57,9 @@ export function useDocsComments({ page, editor, onComment = () => false }) {
   const activeId = ref(null)
   // The text a new thread is about, while its first comment is written.
   const draft = ref(null)
+  // Replies being written, by thread id. A reply box goes away when its thread
+  // closes, also when someone else resolves it, so the text is kept here.
+  const unsentReplies = new Map()
 
   // Changes arrive both as responses and as realtime events, in any order, so
   // an older copy of a thread doesn't replace a newer one. A thread whose
@@ -160,8 +163,11 @@ export function useDocsComments({ page, editor, onComment = () => false }) {
     return thread
   }
 
-  const reply = (thread, message) =>
-    run(service.replyToCommentThread(thread.id, message))
+  async function reply(thread, message) {
+    const updated = await run(service.replyToCommentThread(thread.id, message))
+    if (updated) unsentReplies.delete(thread.id)
+    return updated
+  }
 
   const editComment = (comment, message) =>
     run(service.updateComment(comment.id, message))
@@ -241,6 +247,7 @@ export function useDocsComments({ page, editor, onComment = () => false }) {
     loadFailed,
     activeId,
     draft,
+    unsentReplies,
     extension,
     load,
     startThread,

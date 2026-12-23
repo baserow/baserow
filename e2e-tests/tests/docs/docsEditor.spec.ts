@@ -117,4 +117,43 @@ test.describe("Docs writing and blocks", () => {
 
     await expect(content.locator("h2")).toHaveText("Benefits");
   });
+
+  test("2.9 typing after pasting an image keeps the image", async ({
+    docsPagePage,
+  }) => {
+    const { content, page } = docsPagePage;
+    await docsPagePage.typeAtEnd("Before");
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("After");
+    await page.keyboard.press("ArrowUp");
+    await page.keyboard.press("End");
+    await content.evaluate(async (element) => {
+      const canvas = document.createElement("canvas");
+      canvas.width = canvas.height = 20;
+      const blob = await new Promise<Blob | null>((resolve) =>
+        canvas.toBlob(resolve)
+      );
+      const clipboardData = new DataTransfer();
+      clipboardData.items.add(
+        new File([blob!], "logo.png", { type: "image/png" })
+      );
+      element.dispatchEvent(
+        new ClipboardEvent("paste", {
+          clipboardData,
+          bubbles: true,
+          cancelable: true,
+        })
+      );
+    });
+    const image = content.locator(".docs-image img");
+    await expect(image).toBeVisible();
+
+    await page.keyboard.type("Our logo");
+    await expect(content.locator("> p")).toHaveText([
+      "Before",
+      "Our logo",
+      "After",
+    ]);
+    await expect(image).toBeVisible();
+  });
 });

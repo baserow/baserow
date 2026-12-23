@@ -1,6 +1,7 @@
 import importer from '@baserow/modules/database/mixins/importer'
 import TableService from '@baserow/modules/database/services/table'
 import ViewService from '@baserow/modules/database/services/view'
+import { focusAfterInserted } from '@baserow/modules/docs/utils/blocks'
 
 /**
  * The cell texts of a simple table as the rows of a new Baserow table, with
@@ -126,5 +127,6 @@ export async function convertTableToDatabase({
       }
     )
     .run()
+  focusAfterInserted(editor)
   return { table, replaced: true }
 }

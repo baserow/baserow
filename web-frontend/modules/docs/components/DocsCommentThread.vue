@@ -86,7 +86,9 @@
       :workspace-id="workspaceId"
       :placeholder="$t('docsComments.reply')"
       :cancelable="false"
+      :initial-message="unsentReply"
       :send="sendReply"
+      @update="$emit('update-reply', $event)"
     />
   </div>
 </template>
@@ -105,11 +107,13 @@ const props = defineProps({
   canComment: { type: Boolean, default: false },
   // Whether the commented text is still in the page.
   onPage: { type: Boolean, default: true },
+  // The reply that was written here before but not sent.
+  unsentReply: { type: Object, default: null },
   // Save a reply and an edited comment; each resolves to whether it saved.
   sendReply: { type: Function, required: true },
   saveEdit: { type: Function, required: true },
 })
-const emit = defineEmits(['select', 'resolve', 'delete'])
+const emit = defineEmits(['select', 'resolve', 'delete', 'update-reply'])
 
 const root = ref(null)
 const composer = ref(null)

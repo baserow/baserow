@@ -192,6 +192,19 @@ useMenuInView(
   () => menu.value && menuStyle.value
 )
 
+// Where an element of the table is, without what's scrolled out of sight in a
+// table wider than the page. Handles there would make the whole page scroll.
+function visiblePart(element) {
+  const { left, right, top, height } = element.getBoundingClientRect()
+  const wrapper = element.closest('.tableWrapper')
+  if (getComputedStyle(wrapper).overflowX === 'visible') {
+    return { left, top, height, width: right - left }
+  }
+  const view = wrapper.getBoundingClientRect()
+  const clamp = (x) => Math.min(Math.max(x, view.left), view.right)
+  return { left: clamp(left), top, height, width: clamp(right) - clamp(left) }
+}
+
 function measure() {
   if (!cell?.isConnected || !root.value) {
     cell = null
@@ -200,9 +213,9 @@ function measure() {
     return
   }
   const base = root.value.getBoundingClientRect()
-  const table = cell.closest('table').getBoundingClientRect()
+  const table = visiblePart(cell.closest('table'))
   const row = cell.parentElement.getBoundingClientRect()
-  const col = cell.getBoundingClientRect()
+  const col = visiblePart(cell)
   hover.value = {
     rowIndex: cell.parentElement.rowIndex,
     colIndex: cell.cellIndex,
@@ -385,6 +398,8 @@ function onDragMove(event) {
   const base = root.value.getBoundingClientRect()
   const at = gap < edges.length ? edges[gap].start : edges[gap - 1].end
   const { table } = hover.value
+  const inView = (x) =>
+    Math.min(Math.max(x, table.left), table.left + table.width)
   drag.value = {
     ...drag.value,
     to: gap > from ? gap - 1 : gap,
@@ -396,7 +411,7 @@ function onDragMove(event) {
             width: `${table.width}px`,
           }
         : {
-            left: `${at - base.left - 1}px`,
+            left: `${inView(at - base.left) - 1}px`,
             top: `${table.top}px`,
             height: `${table.height}px`,
           },

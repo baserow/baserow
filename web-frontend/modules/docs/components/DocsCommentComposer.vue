@@ -32,11 +32,12 @@
 </template>
 
 <script setup>
-import { computed, nextTick, onMounted, ref, watchEffect } from 'vue'
+import { computed, nextTick, onMounted, ref, watch, watchEffect } from 'vue'
 import { useNuxtApp } from '#imports'
 
 import { clone } from '@baserow/modules/core/utils/object'
 import RichTextEditor from '@baserow/modules/core/components/editor/RichTextEditor.vue'
+import { hasLostFocus } from '@baserow/modules/docs/utils/blocks'
 import { isEmptyMessage } from '@baserow/modules/docs/utils/comments'
 
 const props = defineProps({
@@ -46,12 +47,12 @@ const props = defineProps({
   send: { type: Function, required: true },
   placeholder: { type: String, default: null },
   submitLabel: { type: String, default: null },
-  // The comment being edited.
+  // The comment being edited, or a reply that wasn't sent yet.
   initialMessage: { type: Object, default: null },
   autofocus: { type: Boolean, default: false },
   cancelable: { type: Boolean, default: true },
 })
-defineEmits(['cancel'])
+const emit = defineEmits(['cancel', 'update'])
 
 const { $store, $i18n } = useNuxtApp()
 const input = ref(null)
@@ -62,6 +63,7 @@ watchEffect(() => {
   input.value?.editor?.view.dom.setAttribute('aria-label', label)
 })
 const message = ref(props.initialMessage ? clone(props.initialMessage) : '')
+watch(message, (value) => emit('update', value || null))
 const empty = computed(() => isEmptyMessage(message.value))
 const members = computed(
   () => $store.getters['workspace/getCollaborators'](props.workspaceId) ?? []
@@ -77,6 +79,9 @@ async function submit() {
   } finally {
     sending.value = false
   }
+  // The button is disabled while sending, which drops its focus.
+  await nextTick()
+  if (hasLostFocus()) focus()
 }
 
 function focus() {

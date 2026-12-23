@@ -51,6 +51,13 @@ export const mutations = {
     state.currentCount = state.items.length
     state.totalCount = totalCount
   },
+  // The next page of the list, which is sorted from new to old.
+  ADD_OLDER_NOTIFICATIONS(state, { notifications, totalCount }) {
+    const loaded = new Set(state.items.map(({ id }) => id))
+    state.items.push(...notifications.filter(({ id }) => !loaded.has(id)))
+    state.currentCount = state.items.length
+    state.totalCount = totalCount
+  },
   SET_NOTIFICATIONS_READ(
     state,
     { notificationIds, value, setUserCount, setWorkspaceCount }
@@ -172,11 +179,22 @@ export const actions = {
     try {
       // We have to use offset based paging here as new notifications can be added by the
       // user or come in via realtime events.
+      const offset = state.currentCount
       const { data } = await notificationService($client).fetchAll(
         state.currentWorkspaceId,
-        { offset: state.currentCount }
+        { offset }
       )
-      commit('ADD_NOTIFICATIONS', {
+      if (data.count < state.totalCount || state.currentCount < offset) {
+        // Some were deleted meanwhile, so this page started too far and skipped
+        // others. The list starts over.
+        const { data: first } = await notificationService($client).fetchAll(
+          state.currentWorkspaceId,
+          {}
+        )
+        commit('SET', { notifications: first.results, totalCount: first.count })
+        return
+      }
+      commit('ADD_OLDER_NOTIFICATIONS', {
         notifications: data.results,
         totalCount: data.count,
       })

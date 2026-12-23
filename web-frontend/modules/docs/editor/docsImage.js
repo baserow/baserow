@@ -12,6 +12,7 @@ import {
 } from '@baserow/modules/core/editor/richTextImageUtils'
 import { notifyIf } from '@baserow/modules/core/utils/error'
 import DocsImage from '@baserow/modules/docs/components/DocsImage'
+import { focusAfterInserted } from '@baserow/modules/docs/utils/blocks'
 
 // The widths an image can have, in percent of the page width.
 export const IMAGE_WIDTHS = [25, 50, 75, 100]
@@ -65,6 +66,7 @@ function uploadFiles(editor, options, files, pos) {
       ids.map((uploadId) => ({ type: 'docsImage', attrs: { uploadId } }))
     )
     .run()
+  focusAfterInserted(editor)
   files.forEach(async (file, index) => {
     const uploadId = ids[index]
     pendingUploads.add(uploadId)

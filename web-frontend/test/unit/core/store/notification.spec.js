@@ -102,6 +102,46 @@ describe('Notification store', () => {
     expect(store.getters['notification/getTotalCount']).toBe(0)
   })
 
+  test('the next page comes after the notifications already loaded', async () => {
+    const notification = (id) => ({ id, workspace: { id: 1 }, read: true })
+    store.commit('notification/SET', {
+      notifications: [notification(5), notification(4)],
+      totalCount: 4,
+    })
+    // One arrived meanwhile, so the page starts with one that's already loaded.
+    testApp.mock.onGet('/notifications/1/?offset=2&limit=50').reply(200, {
+      count: 5,
+      results: [4, 3, 2].map(notification),
+    })
+
+    await store.dispatch('notification/fetchNextSetOfNotifications')
+
+    expect(store.getters['notification/getAll'].map(({ id }) => id)).toEqual([
+      5, 4, 3, 2,
+    ])
+    expect(store.getters['notification/getTotalCount']).toBe(5)
+  })
+
+  test('the list starts over when notifications were deleted before the next page', async () => {
+    const notification = (id) => ({ id, workspace: { id: 1 }, read: true })
+    store.commit('notification/SET', {
+      notifications: [notification(5), notification(4)],
+      totalCount: 4,
+    })
+    // 4 is already gone, so the second page skips 3.
+    testApp.mock
+      .onGet('/notifications/1/?offset=2&limit=50')
+      .reply(200, { count: 3, results: [notification(2)] })
+      .onGet('/notifications/1/?offset=0&limit=50')
+      .reply(200, { count: 3, results: [5, 3, 2].map(notification) })
+
+    await store.dispatch('notification/fetchNextSetOfNotifications')
+
+    expect(store.getters['notification/getAll'].map(({ id }) => id)).toEqual([
+      5, 3, 2,
+    ])
+  })
+
   test('can add an already read notification to current workspace without increasing the unread counter', () => {
     store.dispatch('notification/forceCreateInBulk', {
       notifications: [

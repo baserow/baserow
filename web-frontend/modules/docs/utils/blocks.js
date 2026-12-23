@@ -1,5 +1,5 @@
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { Selection } from '@tiptap/pm/state'
+import { NodeSelection, TextSelection } from '@tiptap/pm/state'
 
 /**
  * Whether the page can be edited, for the component of a block. `isEditable`
@@ -73,9 +73,10 @@ export function useBlockMenu() {
 }
 
 /**
- * Focuses the page with the cursor after a block, for when the focused element in
- * the block is gone. The block itself is selected after inserting it, so typing
- * would replace it.
+ * Focuses the page with the cursor on the line after a block, for when the focused
+ * element in the block is gone. The block itself is selected after inserting it, so
+ * typing would replace it. Without an empty line after it one is added, so typing
+ * doesn't change the next block or leave the callout or cell the block is in.
  *
  * @param {import('@tiptap/core').Editor} editor The page's editor.
  * @param {number} pos Where the block starts.
@@ -84,13 +85,31 @@ export function focusAfterBlock(editor, pos) {
   editor
     .chain()
     .command(({ tr }) => {
-      const after = tr.doc.resolve(pos + tr.doc.nodeAt(pos).nodeSize)
-      const selection = Selection.findFrom(after, 1, true)
-      if (selection) tr.setSelection(selection)
+      const after = pos + tr.doc.nodeAt(pos).nodeSize
+      const next = tr.doc.resolve(after).nodeAfter
+      if (!next?.isTextblock || next.content.size) {
+        tr.insert(after, editor.schema.nodes.paragraph.create())
+      }
+      tr.setSelection(TextSelection.create(tr.doc, after + 1))
       return true
     })
     .focus(null, { scrollIntoView: false })
     .run()
+}
+
+/**
+ * The same for blocks that were just inserted, which leaves the last one selected,
+ * or the cursor after it when they split a line.
+ *
+ * @param {import('@tiptap/core').Editor} editor The page's editor.
+ */
+export function focusAfterInserted(editor) {
+  const { selection } = editor.state
+  if (selection instanceof NodeSelection) {
+    focusAfterBlock(editor, selection.from)
+  } else {
+    editor.commands.focus(null, { scrollIntoView: false })
+  }
 }
 
 /**
@@ -118,13 +137,16 @@ const VIEW_MARGIN = 8
 function keepInView(menu, button) {
   menu.style.translate = ''
   menu.style.maxHeight = ''
-  const page = menu.closest('.docs-page')?.getBoundingClientRect()
+  const page = menu.closest('.docs-page')
+  const { top: pageTop, left: pageLeft } = page.getBoundingClientRect()
+  // The client size leaves out the page's scrollbars.
   const view = {
-    top: Math.max(page?.top ?? 0, 0) + VIEW_MARGIN,
+    top: Math.max(pageTop, 0) + VIEW_MARGIN,
     bottom:
-      Math.min(page?.bottom ?? Infinity, window.innerHeight) - VIEW_MARGIN,
-    left: Math.max(page?.left ?? 0, 0) + VIEW_MARGIN,
-    right: Math.min(page?.right ?? Infinity, window.innerWidth) - VIEW_MARGIN,
+      Math.min(pageTop + page.clientHeight, window.innerHeight) - VIEW_MARGIN,
+    left: Math.max(pageLeft, 0) + VIEW_MARGIN,
+    right:
+      Math.min(pageLeft + page.clientWidth, window.innerWidth) - VIEW_MARGIN,
   }
   const anchor = button.getBoundingClientRect()
   const placed = menu.getBoundingClientRect()

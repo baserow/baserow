@@ -1,5 +1,9 @@
 <template>
-  <aside class="docs-comments" :aria-label="$t('docsComments.title')">
+  <aside
+    ref="panel"
+    class="docs-comments"
+    :aria-label="$t('docsComments.title')"
+  >
     <div class="docs-comments__head">
       <span class="docs-comments__title">{{ $t('docsComments.title') }}</span>
       <div class="docs-comments__tabs" role="tablist">
@@ -64,10 +68,12 @@
           :active="comments.activeId.value === thread.id"
           :can-comment="canComment"
           :on-page="comments.isOnPage(thread)"
+          :unsent-reply="comments.unsentReplies.get(thread.id)"
           :send-reply="(message) => comments.reply(thread, message)"
           :save-edit="
             (comment, message) => comments.editComment(comment, message)
           "
+          @update-reply="comments.unsentReplies.set(thread.id, $event)"
           @select="comments.open(thread.id)"
           @resolve="
             keepFocus(thread, () => comments.setResolved(thread, $event))
@@ -104,6 +110,7 @@ const props = defineProps({
 })
 defineEmits(['close'])
 
+const panel = ref(null)
 const list = ref(null)
 const tabs = {}
 const shown = ref('open')
@@ -141,11 +148,16 @@ async function sendDraft(message) {
   return thread
 }
 
-// Back to the text that was selected, or to the tab for who can only comment.
+// On narrow windows the panel lies over the page instead of next to it.
+const coversPage = () => getComputedStyle(panel.value).position === 'absolute'
+
+// Back to the text that was selected, or to the tab for who can only comment and
+// when the panel hides the text, as typing would replace it unseen.
 async function cancelDraft() {
   props.comments.cancelDraft()
   await nextTick()
-  if (hasLostFocus() && !props.comments.focusPage()) tabs[shown.value].focus()
+  if (!hasLostFocus()) return
+  if (coversPage() || !props.comments.focusPage()) tabs[shown.value].focus()
 }
 
 // Shows the thread opened from the page or a notification, also when it's

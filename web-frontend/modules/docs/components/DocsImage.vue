@@ -98,7 +98,7 @@
 </template>
 
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, nextTick, ref } from 'vue'
 import { NodeViewWrapper, nodeViewProps } from '@tiptap/vue-3'
 import { useNuxtApp } from '#imports'
 
@@ -108,7 +108,11 @@ import {
   pendingUploads,
   uploadImage,
 } from '@baserow/modules/docs/editor/docsImage'
-import { useEditable } from '@baserow/modules/docs/utils/blocks'
+import {
+  focusAfterBlock,
+  hasLostFocus,
+  useEditable,
+} from '@baserow/modules/docs/utils/blocks'
 
 const props = defineProps(nodeViewProps)
 
@@ -144,6 +148,12 @@ async function upload(source) {
   if (attrs) {
     url.value = ''
     props.updateAttributes(attrs)
+    // The button or URL box that had the focus is gone.
+    await nextTick()
+    const pos = props.editor.isDestroyed ? null : props.getPos()
+    if (hasLostFocus() && Number.isInteger(pos)) {
+      focusAfterBlock(props.editor, pos)
+    }
   }
 }
 
