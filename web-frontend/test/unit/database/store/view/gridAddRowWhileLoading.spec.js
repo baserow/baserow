@@ -93,6 +93,7 @@ describe('Adding rows at the end while the rows of a grid load', () => {
       await add()
 
       expect(shownIds()).toEqual([431])
+      expect(get('getRowsTop')).toBe(430 * 33)
       expect(selectedIds()).toEqual([431])
 
       finishLoading()
@@ -181,6 +182,7 @@ describe('Adding rows at the end while the rows of a grid load', () => {
     expect(get('getAllRows').at(-1).id).toBe(431)
     expect(selectedIds()).toEqual([431])
   })
+
   test('a selected new row stays last when a filter hides it', async () => {
     view.filters = [{ id: 1, field: 1, type: 'not_empty', value: '' }]
     const [held, finishLoading] = hold()

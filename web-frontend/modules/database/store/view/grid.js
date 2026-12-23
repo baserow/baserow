@@ -2714,7 +2714,7 @@ export const actions = {
     // This element will be placed over the placeholder the correct position of
     // those rows.
     const top =
-      Math.min(visibleStartIndex, getters.getBufferEndIndex) *
+      (getters.getBufferStartIndex + visibleRowStartIndex) *
       getters.getRowHeight
 
     // If the index changes from what we already have we can commit the new indexes
