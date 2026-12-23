@@ -50,6 +50,8 @@
         </h2>
       </div>
       <RowEditModalFieldsList
+        :key="fieldsRowId"
+        ref="fieldsList"
         :primary-is-sortable="primaryIsSortable"
         :fields="visibleFields"
         :sortable="!readOnly && fieldsSortable"
@@ -76,6 +78,8 @@
         "
       >
         <RowEditModalFieldsList
+          :key="fieldsRowId"
+          ref="hiddenFieldsList"
           :primary-is-sortable="primaryIsSortable"
           :fields="hiddenFields"
           :sortable="false"
@@ -252,6 +256,7 @@ export default {
     return {
       presenceSpaceName: null,
       navigationButtonToRefocus: null,
+      fieldsRowId: null,
     }
   },
   computed: {
@@ -388,6 +393,10 @@ export default {
       modal?.hide()
     },
     rowId(newValue, oldValue) {
+      if (newValue !== -1) {
+        this.saveFocusedField()
+        this.fieldsRowId = newValue
+      }
       if (this.canSubscribeToRowUpdates) {
         if (oldValue > 0) {
           this.$realtime.unsubscribe('row', {
@@ -431,6 +440,17 @@ export default {
     this.clearPresenceFocus()
   },
   methods: {
+    /** Runs before the fields render the new row, so it saves to the old one. */
+    saveFocusedField() {
+      const { fieldsList, hiddenFieldsList } = this.$refs
+      if (
+        [fieldsList, hiddenFieldsList].some((list) =>
+          list?.$el.contains(document.activeElement)
+        )
+      ) {
+        document.activeElement.blur()
+      }
+    },
     show(rowId, rowFallback = {}, ...args) {
       const row = this.rows.find((r) => r !== null && r.id === rowId)
       this.$store.dispatch('rowModal/open', {

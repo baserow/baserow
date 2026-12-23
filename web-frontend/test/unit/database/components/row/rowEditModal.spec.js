@@ -3,6 +3,7 @@ import { flushPromises } from '@vue/test-utils'
 import { TestApp } from '@baserow/test/helpers/testApp'
 import RowEditModal from '@baserow/modules/database/components/row/RowEditModal'
 import Modal from '@baserow/modules/core/components/Modal'
+import { populateField } from '@baserow/modules/database/store/field'
 
 describe('RowEditModal', () => {
   let testApp = null
@@ -133,6 +134,73 @@ describe('RowEditModal', () => {
     expect(focusedAfterLoad).toBe(nextRowButtonAfterLoad)
     expect(focusedAfterUserMoved).toBe(field)
   })
+
+  test.each([
+    ['visibleFields', { type: 'text', text_default: '' }],
+    [
+      'hiddenFields',
+      {
+        type: 'number',
+        number_decimal_places: 0,
+        number_negative: false,
+        number_separator: '',
+        number_prefix: '',
+        number_suffix: '',
+      },
+    ],
+  ])(
+    'saves a focused field of the %s to its own row when moving to another row',
+    async (fieldsProp, fieldValues) => {
+      const field = populateField(
+        { id: 1, name: 'Amount', ...fieldValues },
+        testApp.$registry
+      )
+      const rows = [
+        { id: 1, _: {}, field_1: '1' },
+        { id: 2, _: {}, field_1: '2' },
+        { id: 3, _: {}, field_1: '3' },
+      ]
+      const wrapper = await testApp.mount(RowEditModal, {
+        props: {
+          database,
+          table,
+          view,
+          allFieldsInTable: [field],
+          visibleFields: [],
+          [fieldsProp]: [field],
+          showHiddenFields: true,
+          rows,
+          readOnly: false,
+          canModifyFields: false,
+        },
+        global: { stubs: { RowEditModalSidebar: true, Teleport: false } },
+        attachTo: document.body,
+      })
+      const openWithFocusedField = async (rowId) => {
+        wrapper.vm.show(rowId)
+        await flushPromises()
+        const input = wrapper
+          .getComponent({ name: 'RowEditModalField' })
+          .get('input')
+        input.element.focus()
+        return input
+      }
+
+      await openWithFocusedField(1)
+      const input = await openWithFocusedField(2)
+      await input.setValue('25')
+      const lastInput = await openWithFocusedField(3)
+      lastInput.element.blur()
+      await flushPromises()
+
+      const changes = wrapper
+        .emitted('update')
+        .map(([{ row, value }]) => [row, String(value)])
+        .filter(([row, value]) => value !== row.field_1)
+      expect(changes).toEqual([[rows[1], '25']])
+      wrapper.unmount()
+    }
+  )
 
   test('stays open when its row leaves the view buffer', async () => {
     const wrapper = await openModal()

@@ -49,6 +49,33 @@ describe('RowEditFieldFile', () => {
     return { wrapper, upload }
   }
 
+  test('stops the remaining uploads when the user moves to another row', async () => {
+    let finishFirstUpload = null
+    const uploadFile = vi.fn(
+      () => new Promise((resolve) => (finishFirstUpload = resolve))
+    )
+    const wrapper = await testApp.mount(RowEditFieldFile, {
+      props: {
+        field: { id: 1, name: 'Files', type: 'file' },
+        row: { id: 1, field_1: [] },
+        value: [],
+        readOnly: false,
+        workspaceId: 0,
+        uploadFile,
+      },
+    })
+    const done = wrapper.vm.filesAdded({
+      target: { files: [new File(['x'], 'a.txt'), new File(['y'], 'b.txt')] },
+    })
+    await flushPromises()
+    wrapper.unmount()
+    finishFirstUpload({ data: { name: 'a.txt', original_name: 'a.txt' } })
+    await done
+
+    expect(uploadFile).toHaveBeenCalledTimes(1)
+    expect(wrapper.emitted('update')).toBeUndefined()
+  })
+
   // Closing the row modal clears its row.
   const closedRow = { row: {}, value: undefined }
 
