@@ -11,7 +11,7 @@
     />
     <CustomCodeSettingForm
       ref="settingsForm"
-      :default-values="builder"
+      :default-values="initialSettings"
       @values-changed="onValuesChanged"
     >
       <template #head-html>
@@ -49,6 +49,7 @@ import { clone, isSubObject } from '@baserow/modules/core/utils/object'
 import CustomCodeSettingForm from '@baserow_enterprise/components/builder/CustomCodeSettingForm.vue'
 
 const htmlDrafts = new WeakMap()
+const pendingSettings = new WeakMap()
 const AUTOSAVE_DELAY = 500
 
 export default {
@@ -81,7 +82,11 @@ export default {
       })
       htmlDrafts.set(this.builder, htmlState)
     }
-    return { htmlState }
+    // The form copies its defaults on mount. A quick reopen can happen
+    // before the previous save has updated the builder in the store.
+    const initialSettings =
+      pendingSettings.get(this.builder)?.values ?? this.builder
+    return { htmlState, initialSettings }
   },
   computed: {
     headHtmlHiddenInPreview() {
@@ -98,7 +103,7 @@ export default {
     this.autosaveHtml = _.debounce(this.saveHtml, AUTOSAVE_DELAY)
   },
   beforeUnmount() {
-    this.autosaveSettings.cancel()
+    this.autosaveSettings.flush()
     this.autosaveHtml.flush()
   },
   methods: {
@@ -110,13 +115,30 @@ export default {
     },
     async updateApplication(values) {
       const form = this.$refs.settingsForm
-      if (!form?.isFormValid(true) || isSubObject(this.builder, values)) {
+      const builder = this.builder
+      const previous = pendingSettings.get(builder)
+      if (
+        !form?.isFormValid(true) ||
+        isSubObject(previous?.values ?? builder, values)
+      ) {
         return
       }
 
+      // CSS and JavaScript are saved together, including edits made while
+      // the previous request is still in flight.
+      const saved = this.saveSettings(form, values, previous?.saved)
+      pendingSettings.set(builder, { values, saved })
+      await saved
+      if (pendingSettings.get(builder)?.saved === saved) {
+        pendingSettings.delete(builder)
+      }
+    },
+    async saveSettings(form, values, previous) {
+      const builder = this.builder
+      if (previous) await previous
       try {
         await this.$store.dispatch('application/update', {
-          application: this.builder,
+          application: builder,
           values,
         })
       } catch {

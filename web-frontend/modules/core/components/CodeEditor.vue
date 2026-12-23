@@ -40,6 +40,7 @@ import { Placeholder } from '@tiptap/extension-placeholder'
 import { Document } from '@tiptap/extension-document'
 import { Text } from '@tiptap/extension-text'
 import CodeAutoIndentExtension from '@baserow/modules/core/editor/codeAutoIndentExtension'
+import { handleEditorKeydown } from '@baserow/modules/core/editor/richTextKeyboard'
 
 const CodeEditorDocument = Document.extend({
   content: 'codeBlock',
@@ -142,6 +143,7 @@ export default {
     createEditor() {
       return new Editor({
         editorProps: {
+          handleDOMEvents: { keydown: handleEditorKeydown },
           attributes: {
             role: 'textbox',
             'aria-label': this.modalTitle,

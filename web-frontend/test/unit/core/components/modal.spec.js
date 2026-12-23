@@ -1,8 +1,10 @@
-import { h } from 'vue'
+import { h, ref } from 'vue'
 import { flushPromises } from '@vue/test-utils'
 import AIProviderModelCombobox from '@baserow/modules/core/components/ai/AIProviderModelCombobox'
+import CodeEditor from '@baserow/modules/core/components/CodeEditor'
 import Dropdown from '@baserow/modules/core/components/Dropdown'
 import RichTextEditor from '@baserow/modules/core/components/editor/RichTextEditor'
+import FormulaInputField from '@baserow/modules/core/components/formula/FormulaInputField'
 import Modal from '@baserow/modules/core/components/Modal'
 import { TestApp } from '@baserow/test/helpers/testApp'
 
@@ -175,6 +177,76 @@ describe('Modal Escape handling', () => {
     await pressEscape()
     expect(testApp.body.find('.modal__wrapper').exists()).toBe(false)
   })
+
+  test('Escape closes the expanded code editor before its settings dialog', async () => {
+    const code = ref('body {')
+    const dialog = await openModal(() =>
+      h(CodeEditor, {
+        language: 'css',
+        modelValue: code.value,
+        'onUpdate:modelValue': (value) => (code.value = value),
+      })
+    )
+    const editor = dialog.getComponent(CodeEditor)
+    await vi.waitFor(() => expect(editor.vm.modalEditor).toBeTruthy())
+    await testApp.body.get('.code-editor__expand').trigger('click')
+    const expanded = testApp.body.get('.code-editor--modal .tiptap')
+    await vi.waitFor(() =>
+      expect(document.activeElement).toBe(expanded.element)
+    )
+
+    await expanded.trigger('keydown', { key: 'Enter', keyCode: 13 })
+    expect(code.value).toBe('body {\n  ')
+    editor.vm.modalEditor.commands.insertContent('color: red;\n}')
+    await pressEscape({ isComposing: true })
+    expect(document.activeElement).toBe(expanded.element)
+    await pressEscape()
+    expect(testApp.body.find('.code-editor--modal').exists()).toBe(false)
+    expect(dialog.emitted('hidden')).toBeUndefined()
+
+    const inline = testApp.body.get('.code-editor .tiptap')
+    expect(inline.element.textContent).toBe('body {\n  color: red;\n}')
+    inline.element.focus()
+    await pressEscape({ repeat: true })
+    expect(dialog.emitted('hidden')).toBeUndefined()
+    await pressEscape()
+    expect(dialog.emitted('hidden')).toHaveLength(1)
+  })
+
+  test.each(['editor', 'search'])(
+    'Escape from the formula %s dismisses the explorer before the dialog',
+    async (target) => {
+      const dialog = await openModal(() =>
+        h(FormulaInputField, {
+          value: '42',
+          mode: 'advanced',
+          nodesHierarchy: [{ type: 'data', name: 'Data', nodes: [] }],
+        })
+      )
+      const input = testApp.body.get('.formula-input-field .tiptap')
+      input.element.focus()
+      await flushPromises()
+      const explorer = () =>
+        testApp.body.find('.formula-input-explorer-context')
+      expect(explorer().exists()).toBe(true)
+      if (target === 'search') {
+        const search = explorer().get('input')
+        await search.trigger('mousedown')
+        search.element.focus()
+        expect(document.activeElement).toBe(search.element)
+      }
+      await pressEscape({ repeat: true })
+      expect(explorer().exists()).toBe(true)
+      await pressEscape()
+      expect(explorer().exists()).toBe(false)
+      expect(dialog.emitted('hidden')).toBeUndefined()
+      expect(document.activeElement).toBe(input.element)
+      expect(input.text()).toContain('42')
+
+      await pressEscape()
+      expect(dialog.emitted('hidden')).toHaveLength(1)
+    }
+  )
 
   test('a comment mention takes Escape before the dialog around the editor', async () => {
     const dialog = await openModal(() =>
