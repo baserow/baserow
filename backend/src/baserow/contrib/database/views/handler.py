@@ -1990,6 +1990,22 @@ class ViewHandler:
         filters = ViewFilter.objects.filter(view=view)
         return filters
 
+    def prefetch_filter_preload_values(self, view_filters: Iterable[ViewFilter]):
+        """
+        Prefetches the `preload_values` of all the provided view filters together. This
+        should be used when multiple view filters are going to be serialized.
+
+        :param view_filters: The view filters that are going to be serialized.
+        """
+
+        filters_by_prefetch = defaultdict(list)
+        for view_filter in view_filters:
+            filter_type = view_filter_type_registry.get(view_filter.type)
+            filters_by_prefetch[filter_type.prefetch_preload_values].append(view_filter)
+
+        for prefetch, filters in filters_by_prefetch.items():
+            prefetch(filters)
+
     def get_filter(
         self,
         user: AbstractUser,

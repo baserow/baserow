@@ -68,7 +68,7 @@ from .exceptions import (
 if TYPE_CHECKING:
     from baserow.contrib.database.fields.models import Field
     from baserow.contrib.database.table.models import FieldObject, Table
-    from baserow.contrib.database.views.models import FormView, View
+    from baserow.contrib.database.views.models import FormView, View, ViewFilter
 
 
 class ViewType(
@@ -1297,6 +1297,17 @@ class ViewFilterType(Instance):
         """
 
         return {}
+
+    @staticmethod
+    def prefetch_preload_values(view_filters: List["ViewFilter"]):
+        """
+        Optionally fetches what `get_preload_values` needs for all the provided view
+        filters at once and stores it on them, so that listing filters doesn't run
+        queries for every filter. Filter types that inherit the same implementation
+        are prefetched together, which is why this is a static method.
+
+        :param view_filters: The view filters that are going to be listed.
+        """
 
     def get_export_serialized_value(self, value: str | None, id_mapping: dict) -> str:
         """

@@ -345,9 +345,8 @@ class ViewsView(APIView):
         for view in views:
             views_by_type[type(view)].append(view)
 
-        serialized_views = []
-        for _, views in views_by_type.items():
-            serialized_views += view_type_registry.get_serializer(
+        view_serializers = [
+            view_type_registry.get_serializer(
                 views,
                 ViewSerializer,
                 context={"user": request.user},
@@ -357,7 +356,21 @@ class ViewsView(APIView):
                 group_bys=group_bys,
                 default_row_values=default_row_values,
                 many=True,
-            ).data
+            )
+            for views in views_by_type.values()
+        ]
+
+        if filters:
+            ViewHandler().prefetch_filter_preload_values(
+                view_filter
+                for view_serializer in view_serializers
+                for view in view_serializer.instance
+                for view_filter in view.viewfilter_set.all()
+            )
+
+        serialized_views = []
+        for view_serializer in view_serializers:
+            serialized_views += view_serializer.data
         return Response(serialized_views)
 
     @extend_schema(
@@ -911,7 +924,9 @@ class ViewFiltersView(APIView):
         has access to that workspace.
         """
 
-        filters = ViewHandler().list_filters(request.user, view_id)
+        view_handler = ViewHandler()
+        filters = view_handler.list_filters(request.user, view_id)
+        view_handler.prefetch_filter_preload_values(filters)
         serializer = ViewFilterSerializer(filters, many=True)
         return Response(serializer.data)
 
