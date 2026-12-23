@@ -710,17 +710,15 @@ export default {
       }
       event.preventDefault()
       if (mustFetch) {
-        if (this.loading) {
-          await new Promise((resolve) =>
-            this.$watch('loading', resolve, { once: true })
-          )
-        } else {
-          await this.fetch('click')
-        }
-        await this.$nextTick()
-        if (this.getFocusedCardRowId() !== row.id) {
+        const rowsLoaded = this.loading
+          ? new Promise((resolve) =>
+              this.$watch('loading', resolve, { once: true })
+            )
+          : this.fetch('click')
+        if (!(await this.waitForNeighbourCard(rowsLoaded, { row, event }))) {
           return
         }
+        await this.$nextTick()
       }
       const current = this.stack.results.findIndex(({ id }) => id === row.id)
       const target =

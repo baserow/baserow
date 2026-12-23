@@ -107,22 +107,58 @@ describe('GalleryView cards by keyboard', () => {
     return { wrapper, answer }
   }
 
-  test('Tab waits for a row that is still loading and moves one card', async () => {
-    const { answer } = await focusLastLoadedCard()
-    await pressTab(false)
-    await pressTab(false)
-    await answer()
-    expect(focusedCardText()).toBe('row 11')
-  })
+  test.each([300, 130])(
+    'Tab waits for a row that is still loading and moves one card, gallery %ipx high',
+    async (height) => {
+      clientHeight.mockReturnValue(height)
+      const { answer } = await focusLastLoadedCard()
+      await pressTab(false)
+      expect((await pressTab(false)).defaultPrevented).toBe(true)
+      await answer()
+      expect(focusedCardText()).toBe('row 11')
+    }
+  )
 
-  test('Tab does not take back a focus that moved elsewhere while the row loads', async () => {
-    const { wrapper, answer } = await focusLastLoadedCard()
-    await pressTab(false)
-    wrapper.find('.card button').element.focus()
-    const elsewhere = focusedCardText()
-    await answer()
-    expect(focusedCardText()).toBe(elsewhere)
-  })
+  test.each([
+    [
+      'focuses another card',
+      () => document.querySelector('.card button').focus(),
+    ],
+    [
+      'clicks an empty spot',
+      () => {
+        document.body.dispatchEvent(new Event('pointerdown'))
+        document.activeElement.blur()
+      },
+    ],
+    [
+      'scrolls away',
+      ({ $refs: { scroll } }) => {
+        scroll.dispatchEvent(new Event('wheel', { bubbles: true }))
+        scroll.scrollTop = 0
+        scroll.dispatchEvent(new Event('scroll'))
+      },
+    ],
+    [
+      'opens the row',
+      () =>
+        document.activeElement.dispatchEvent(
+          new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })
+        ),
+    ],
+  ])(
+    'Tab no longer moves on when the user %s while the row loads',
+    async (_, act) => {
+      const { wrapper, answer } = await focusLastLoadedCard()
+      await pressTab(false)
+      act(wrapper.vm)
+      await flushPromises()
+      const { scroll } = wrapper.vm.$refs
+      const left = [focusedCardText(), scroll.scrollTop]
+      await answer()
+      expect([focusedCardText(), scroll.scrollTop]).toEqual(left)
+    }
+  )
 
   test('Tab is left to the browser when the row could not be loaded', async () => {
     const { answer } = await focusLastLoadedCard()

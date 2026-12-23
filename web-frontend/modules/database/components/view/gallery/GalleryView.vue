@@ -500,13 +500,10 @@ export default {
       }
       event.preventDefault()
       if (next === null) {
-        await new Promise((resolve) =>
+        const rowsLoaded = new Promise((resolve) =>
           this.$watch('fetching', resolve, { once: true })
         )
-        const focusMoved =
-          document.activeElement !== document.body &&
-          this.getFocusedCardRowId() !== row.id
-        if (focusMoved) {
+        if (!(await this.waitForNeighbourCard(rowsLoaded, { row, event }))) {
           return
         }
       }

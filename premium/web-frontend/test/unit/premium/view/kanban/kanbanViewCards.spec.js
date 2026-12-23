@@ -185,6 +185,21 @@ describe('KanbanView cards by keyboard', () => {
     expect(focusedCardText()).toBe('row 7')
   })
 
+  test('Tab still moves on when a row is added above while the page loads', async () => {
+    const { wrapper, answers } = await focusLastLoadedCard()
+    await pressTab(false)
+    await testApp.store.dispatch('page/view/kanban/createdNewRow', {
+      view: wrapper.props('view'),
+      fields: wrapper.props('fields'),
+      values: { ...rows[0], id: 99, order: '0.50' },
+    })
+    await flushPromises()
+
+    answers[0](nextPage)
+    await flushPromises()
+    expect(focusedCardText()).toBe('row 7')
+  })
+
   test('Tab does not take back a focus that moved elsewhere while the page loads', async () => {
     const { wrapper, answers } = await focusLastLoadedCard()
     await pressTab(false)
