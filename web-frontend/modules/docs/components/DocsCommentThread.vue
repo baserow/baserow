@@ -1,11 +1,13 @@
 <template>
   <div
+    ref="root"
     class="docs-comment-thread"
     :class="{
       'docs-comment-thread--active': active,
       'docs-comment-thread--resolved': thread.resolved,
     }"
     :data-comment-thread="thread.id"
+    tabindex="-1"
     @click="$emit('select')"
   >
     <div class="docs-comment-thread__head">
@@ -66,7 +68,7 @@
       v-if="hiddenCount"
       type="button"
       class="docs-comment-thread__more"
-      @click.stop="$emit('select')"
+      @click.stop="showAll"
     >
       {{ $t('docsComments.moreReplies', { count: hiddenCount }, hiddenCount) }}
     </button>
@@ -94,6 +96,7 @@ import { computed, nextTick, ref } from 'vue'
 
 import DocsComment from '@baserow/modules/docs/components/DocsComment'
 import DocsCommentComposer from '@baserow/modules/docs/components/DocsCommentComposer'
+import { hasLostFocus } from '@baserow/modules/docs/utils/blocks'
 
 const props = defineProps({
   thread: { type: Object, required: true },
@@ -108,6 +111,7 @@ const props = defineProps({
 })
 const emit = defineEmits(['select', 'resolve', 'delete'])
 
+const root = ref(null)
 const composer = ref(null)
 
 // Opens the thread with the cursor in its reply box.
@@ -115,6 +119,13 @@ async function startReply() {
   emit('select')
   await nextTick()
   composer.value?.focus()
+}
+
+// The button goes once every comment shows.
+async function showAll() {
+  emit('select')
+  await nextTick()
+  if (hasLostFocus()) root.value?.focus()
 }
 
 // A closed thread shows its first and last comments, like Notion.

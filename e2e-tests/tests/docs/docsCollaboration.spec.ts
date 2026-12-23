@@ -79,4 +79,37 @@ test.describe("Docs collaboration and mentions", () => {
       )
     );
   });
+
+  test("5.4 two members deleting the last two paragraphs can keep typing", async ({
+    docsPagePage,
+  }) => {
+    await docsPagePage.typeAtEnd("One");
+    await docsPagePage.page.keyboard.press("Enter");
+    await docsPagePage.page.keyboard.type("Two");
+    await expect(memberPage.content.locator("p")).toHaveText(["One", "Two"]);
+    await docsPagePage.waitUntilSaved();
+
+    // Neither edit is saved before both are made, so each member still sees the
+    // paragraph the other one deletes.
+    let save = () => {};
+    const bothDeleted = new Promise<void>((resolve) => (save = resolve));
+    for (const { page } of [docsPagePage, memberPage]) {
+      await page.route("**/api/docs/pages/*/content/", async (route) => {
+        await bothDeleted;
+        await route.continue();
+      });
+    }
+    await docsPagePage.deleteBlock("One");
+    await memberPage.deleteBlock("Two");
+    await expect(docsPagePage.content).toHaveText("Two");
+    await expect(memberPage.content).toHaveText("One");
+    save();
+
+    await expect(docsPagePage.content).toHaveText("");
+    await expect(memberPage.content).toHaveText("");
+    await docsPagePage.typeAtEnd("Mine. ");
+    await expect(memberPage.content).toHaveText("Mine.");
+    await memberPage.typeAtEnd("Theirs.");
+    await expect(docsPagePage.content).toContainText("Theirs.");
+  });
 });

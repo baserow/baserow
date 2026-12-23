@@ -119,22 +119,43 @@ export const mutations = {
     state.perWorkspaceUnreadCount[state.currentWorkspaceId] =
       currentWorkspaceUnreadCount
   },
+  DELETE_NOTIFICATIONS(state, notifications) {
+    const ids = new Set(notifications.map(({ id }) => id))
+    const loaded = new Map(state.items.map((item) => [item.id, item]))
+    const items = state.items.filter(({ id }) => !ids.has(id))
+    state.totalCount -= state.items.length - items.length
+    state.items = items
+    state.currentCount = items.length
+    if (!items.length && state.totalCount > 0) {
+      // Everything shown is gone, but there are older ones, so the panel loads
+      // the list again.
+      state.totalCount = 0
+      state.loaded = false
+    }
+
+    for (const { id, workspace_id: workspaceId, unread } of notifications) {
+      // It may have been read here just before it was deleted.
+      if (!unread || loaded.get(id)?.read) continue
+      if (workspaceId === null) {
+        state.userUnreadCount = Math.max(state.userUnreadCount - 1, 0)
+      } else {
+        state.perWorkspaceUnreadCount[workspaceId] = Math.max(
+          (state.perWorkspaceUnreadCount[workspaceId] || 0) - 1,
+          0
+        )
+      }
+    }
+    state.anyOtherWorkspaceWithUnread = anyUnreadInOtherWorkspaces(state)
+  },
   UPDATE_UNREAD_COUNTS(state, { notificationsAdded }) {
     for (const addedCount of notificationsAdded) {
       const workspaceId = addedCount.workspace_id
-      // Negative when unread notifications were deleted.
       const count = addedCount.count
       if (workspaceId === null) {
-        state.userUnreadCount = Math.max(
-          (state.userUnreadCount || 0) + count,
-          0
-        )
+        state.userUnreadCount = (state.userUnreadCount || 0) + addedCount.count
       } else {
         const currentCount = state.perWorkspaceUnreadCount[workspaceId] || 0
-        state.perWorkspaceUnreadCount[workspaceId] = Math.max(
-          currentCount + count,
-          0
-        )
+        state.perWorkspaceUnreadCount[workspaceId] = currentCount + count
       }
     }
     state.anyOtherWorkspaceWithUnread = anyUnreadInOtherWorkspaces(state)
@@ -314,6 +335,9 @@ export const actions = {
         totalCount: state.totalCount + visibleNotifications.length,
       })
     }
+  },
+  forceDelete({ commit }, { notifications }) {
+    commit('DELETE_NOTIFICATIONS', notifications)
   },
   setWorkspace({ commit }, { workspace }) {
     commit('SET_WORKSPACE', workspace)

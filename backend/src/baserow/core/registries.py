@@ -32,6 +32,7 @@ from baserow.core.utils import ChildProgressBuilder
 from .exceptions import (
     ApplicationTypeAlreadyRegistered,
     ApplicationTypeDoesNotExist,
+    FeatureDisabledException,
     ObjectScopeTypeAlreadyRegistered,
     ObjectScopeTypeDoesNotExist,
     OperationTypeAlreadyRegistered,
@@ -986,6 +987,27 @@ class ApplicationTypeRegistry(
     name = "application"
     does_not_exist_exception_class = ApplicationTypeDoesNotExist
     already_registered_exception_class = ApplicationTypeAlreadyRegistered
+
+    def filter_enabled_for_user(
+        self, user: "AbstractUser", type_names: Iterable[str]
+    ) -> Set[str]:
+        """
+        Someone who imports applications gets those they can use, without the ones
+        whose type isn't enabled for them, like one behind a feature flag.
+
+        :param user: The user who imports the applications.
+        :param type_names: The types of the applications to import.
+        :raises FeatureDisabledException: If none of the types is enabled.
+        :return: The types that are enabled for the user.
+        """
+
+        type_names = set(type_names)
+        enabled = {
+            name for name in type_names if self.get(name).is_enabled_for_user(user)
+        }
+        if type_names and not enabled:
+            raise FeatureDisabledException()
+        return enabled
 
 
 @dataclasses.dataclass(frozen=True)

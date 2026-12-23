@@ -128,6 +128,14 @@ export function useDocsComments({ page, editor, onComment = () => false }) {
     if (activeId.value === DRAFT_THREAD_ID) activeId.value = null
   }
 
+  /**
+   * @return Whether the page takes the focus, which it can't when read-only.
+   */
+  function focusPage() {
+    if (!editor.value?.isEditable) return false
+    return editor.value.commands.focus(null, { scrollIntoView: false })
+  }
+
   // Each change returns the whole thread, which replaces the one shown.
   async function run(request) {
     try {
@@ -237,6 +245,7 @@ export function useDocsComments({ page, editor, onComment = () => false }) {
     load,
     startThread,
     cancelDraft,
+    focusPage,
     createThread,
     reply,
     editComment,

@@ -63,7 +63,6 @@ from .exceptions import (
     CannotChangeYourOwnWorkspaceRole,
     CannotDeleteYourselfFromWorkspace,
     DuplicateApplicationMaxLocksExceededException,
-    FeatureDisabledException,
     InstanceTypeDoesNotExist,
     InvalidPermissionContext,
     InvalidWorkspaceRole,
@@ -3014,18 +3013,16 @@ class CoreHandler:
                 "Imports into a template workspace must provide the files."
             )
 
-        # Someone installing a template gets the applications they can use, without
-        # those whose type isn't enabled for them, like one behind a feature flag.
-        if import_export_config.imported_by is not None and exported_applications:
+        if import_export_config.imported_by is not None:
+            enabled_types = application_type_registry.filter_enabled_for_user(
+                import_export_config.imported_by,
+                [application["type"] for application in exported_applications],
+            )
             exported_applications = [
                 application
                 for application in exported_applications
-                if application_type_registry.get(
-                    application["type"]
-                ).is_enabled_for_user(import_export_config.imported_by)
+                if application["type"] in enabled_types
             ]
-            if not exported_applications:
-                raise FeatureDisabledException()
 
         progress = ChildProgressBuilder.build(
             progress_builder, len(exported_applications) * 1000

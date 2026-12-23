@@ -6,6 +6,7 @@
         <button
           v-for="tab in ['open', 'resolved']"
           :key="tab"
+          :ref="(el) => (tabs[tab] = el)"
           type="button"
           role="tab"
           class="docs-comments__tab"
@@ -43,8 +44,8 @@
             :workspace-id="workspaceId"
             :placeholder="$t('docsComments.add')"
             autofocus
-            :send="(message) => comments.createThread(message)"
-            @cancel="comments.cancelDraft()"
+            :send="sendDraft"
+            @cancel="cancelDraft"
           />
         </div>
         <DocsCommentComposer
@@ -68,8 +69,10 @@
             (comment, message) => comments.editComment(comment, message)
           "
           @select="comments.open(thread.id)"
-          @resolve="comments.setResolved(thread, $event)"
-          @delete="comments.deleteComment($event)"
+          @resolve="
+            keepFocus(thread, () => comments.setResolved(thread, $event))
+          "
+          @delete="keepFocus(thread, () => comments.deleteComment($event))"
         />
         <div
           v-if="!shownThreads.length && !comments.draft.value"
@@ -91,6 +94,7 @@ import { computed, nextTick, ref, watch } from 'vue'
 
 import DocsCommentThread from '@baserow/modules/docs/components/DocsCommentThread'
 import DocsCommentComposer from '@baserow/modules/docs/components/DocsCommentComposer'
+import { hasLostFocus } from '@baserow/modules/docs/utils/blocks'
 
 const props = defineProps({
   // What `useDocsComments` returns for the page.
@@ -101,6 +105,7 @@ const props = defineProps({
 defineEmits(['close'])
 
 const list = ref(null)
+const tabs = {}
 const shown = ref('open')
 const shownThreads = computed(() =>
   props.comments.sortByPosition(
@@ -109,6 +114,39 @@ const shownThreads = computed(() =>
     )
   )
 )
+
+// Resolving a thread or deleting a comment removes the button that had the focus.
+// It moves to the thread, the one that took its place, or the tab.
+async function keepFocus(thread, change) {
+  const index = shownThreads.value.indexOf(thread)
+  await change()
+  await focusThread(thread.id, index)
+}
+
+async function focusThread(threadId, index = -1) {
+  await nextTick()
+  if (!hasLostFocus() || !list.value) return
+  const threads = shownThreads.value
+  const next =
+    threads.find((t) => t.id === threadId) ?? threads[index] ?? threads.at(-1)
+  const element = next
+    ? list.value.querySelector(`[data-comment-thread="${next.id}"]`)
+    : tabs[shown.value]
+  element?.focus()
+}
+
+async function sendDraft(message) {
+  const thread = await props.comments.createThread(message)
+  if (thread) focusThread(thread.id)
+  return thread
+}
+
+// Back to the text that was selected, or to the tab for who can only comment.
+async function cancelDraft() {
+  props.comments.cancelDraft()
+  await nextTick()
+  if (hasLostFocus() && !props.comments.focusPage()) tabs[shown.value].focus()
+}
 
 // Shows the thread opened from the page or a notification, also when it's
 // resolved.

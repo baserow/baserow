@@ -19,6 +19,7 @@
       <span v-if="own && !editing" class="docs-comment-item__actions">
         <button
           v-if="canEdit"
+          ref="editButton"
           v-tooltip="$t('docsComments.edit')"
           type="button"
           class="docs-comment-item__action"
@@ -46,7 +47,7 @@
       :submit-label="$t('docsComments.save')"
       autofocus
       :send="save"
-      @cancel="editing = false"
+      @cancel="stopEdit"
     />
     <RichTextEditor
       v-else
@@ -61,12 +62,13 @@
 </template>
 
 <script setup>
-import { computed, ref, watchEffect } from 'vue'
+import { computed, nextTick, ref, watchEffect } from 'vue'
 import { useNuxtApp } from '#imports'
 
 import moment from '@baserow/modules/core/moment'
 import RichTextEditor from '@baserow/modules/core/components/editor/RichTextEditor.vue'
 import DocsCommentComposer from '@baserow/modules/docs/components/DocsCommentComposer'
+import { hasLostFocus } from '@baserow/modules/docs/utils/blocks'
 
 const props = defineProps({
   comment: { type: Object, required: true },
@@ -80,6 +82,7 @@ defineEmits(['delete'])
 
 const { $store, $i18n } = useNuxtApp()
 const editing = ref(false)
+const editButton = ref(null)
 const text = ref(null)
 // The editor calls itself a text box, but this one can't be typed in.
 watchEffect(() => {
@@ -107,9 +110,15 @@ function startEdit() {
   editing.value = true
 }
 
+async function stopEdit() {
+  editing.value = false
+  await nextTick()
+  if (hasLostFocus()) editButton.value?.focus()
+}
+
 async function save(message) {
   const saved = await props.saveEdit(message)
-  if (saved) editing.value = false
+  if (saved) stopEdit()
   return saved
 }
 </script>

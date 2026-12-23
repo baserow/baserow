@@ -1,9 +1,15 @@
-import { afterEach, beforeEach, describe, expect, test } from 'vitest'
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 
 import { TestApp } from '@baserow/test/helpers/testApp'
 import { ModalStub } from '@baserow/test/helpers/modalStub'
 import { BaserowPlugin } from '@baserow/modules/core/plugins'
 import ImportWorkspaceModal from '@baserow/modules/core/components/import/ImportWorkspaceModal'
+import { extractManifestFromZip } from '@baserow/modules/core/utils/zipManifest'
+
+vi.mock('@baserow/modules/core/utils/zipManifest', async (original) => ({
+  ...(await original()),
+  extractManifestFromZip: vi.fn(),
+}))
 
 describe('ImportWorkspaceModal', () => {
   let testApp = null
@@ -58,6 +64,23 @@ describe('ImportWorkspaceModal', () => {
   afterEach(async () => {
     testApp.getRegistry().unregister('plugin', ScopedIdentitiesPlugin.getType())
     await testApp.afterEach()
+  })
+
+  test('leaves out applications that are not enabled for the user', async () => {
+    const docsType = testApp.getRegistry().get('application', 'docs')
+    vi.spyOn(docsType, 'canBeCreated').mockReturnValue(false)
+    extractManifestFromZip.mockResolvedValue({
+      applications: {
+        database: { items: [{ id: 4, name: 'CRM' }] },
+        docs: { items: [{ id: 5, name: 'Handbook' }] },
+      },
+    })
+    const wrapper = await mount(1)
+
+    await wrapper.vm.extractManifestFromFile()
+
+    expect(wrapper.vm.selectedApplicationIds).toEqual([4])
+    expect(wrapper.text()).toContain('importWorkspaceModal.notEnabled')
   })
 
   describe.each(['upload', 'import'])('while in the %s stage', (stage) => {

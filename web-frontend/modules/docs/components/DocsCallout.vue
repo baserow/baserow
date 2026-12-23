@@ -5,6 +5,7 @@
   >
     <div ref="aside" class="docs-callout__aside" contenteditable="false">
       <button
+        ref="button"
         type="button"
         class="docs-callout__icon"
         :aria-label="$t('docsCallout.options')"
@@ -18,6 +19,7 @@
       </button>
       <div
         v-if="open"
+        ref="menu"
         role="menu"
         class="docs-slash-menu docs-callout__menu"
         :aria-label="$t('docsCallout.options')"
@@ -72,13 +74,16 @@ import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { NodeViewContent, NodeViewWrapper, nodeViewProps } from '@tiptap/vue-3'
 
 import { DOCS_COLORS } from '@baserow/modules/docs/editor/colors'
-import { useEditable } from '@baserow/modules/docs/utils/blocks'
+import { useEditable, useMenuInView } from '@baserow/modules/docs/utils/blocks'
 
 const ICONS = ['💡', '📌', 'ℹ️', '⚠️', '❗', '✅', '❌', '🔥', '📝', '🚀']
 
 const props = defineProps(nodeViewProps)
 
 const aside = ref(null)
+const button = ref(null)
+const menu = ref(null)
+useMenuInView(menu, button)
 const open = ref(false)
 const editable = useEditable(props.editor)
 watch(editable, (value) => {

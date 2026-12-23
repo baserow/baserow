@@ -2,6 +2,7 @@
   <div ref="root" class="docs-table-handles">
     <template v-if="hover">
       <button
+        ref="columnGrip"
         type="button"
         class="docs-table-handles__grip docs-table-handles__grip--column"
         :class="{ 'docs-table-handles__grip--active': menu === 'column' }"
@@ -18,6 +19,7 @@
         <i class="iconoir-more-horiz" aria-hidden="true"></i>
       </button>
       <button
+        ref="rowGrip"
         type="button"
         class="docs-table-handles__grip docs-table-handles__grip--row"
         :class="{ 'docs-table-handles__grip--active': menu === 'row' }"
@@ -126,6 +128,7 @@ import {
   placeCursor,
   runTableAction,
 } from '@baserow/modules/docs/editor/tableActions'
+import { useMenuInView } from '@baserow/modules/docs/utils/blocks'
 
 const props = defineProps({
   editor: { type: Object, required: true },
@@ -137,6 +140,8 @@ const emit = defineEmits(['menu-open'])
 const { $i18n } = useNuxtApp()
 const root = ref(null)
 const menuList = ref(null)
+const rowGrip = ref(null)
+const columnGrip = ref(null)
 // Geometry of the hovered cell's row, column and table, relative to `root`.
 const hover = ref(null)
 // 'row' or 'column' while that grip's menu is open.
@@ -179,6 +184,12 @@ const menuStyle = computed(() =>
         left: `${hover.value.col.left + hover.value.col.width / 2 - 12}px`,
         top: `${hover.value.table.top + 12}px`,
       }
+)
+
+useMenuInView(
+  menuList,
+  computed(() => (menu.value === 'row' ? rowGrip.value : columnGrip.value)),
+  () => menu.value && menuStyle.value
 )
 
 function measure() {

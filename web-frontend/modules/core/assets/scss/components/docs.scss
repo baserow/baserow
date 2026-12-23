@@ -1399,6 +1399,10 @@ $docs-colors: (
   &:hover {
     border-color: $palette-neutral-400;
   }
+
+  &:focus-visible {
+    outline: 2px solid $palette-blue-500;
+  }
 }
 
 .docs-comment-thread--active {
@@ -1467,8 +1471,9 @@ $docs-colors: (
 }
 
 .docs-comment-thread__more {
-  margin: 0 0 8px 28px;
-  padding: 0;
+  min-height: 24px;
+  margin: 0 0 4px 24px;
+  padding: 0 4px;
   border: none;
   background: none;
   font-size: 12px;

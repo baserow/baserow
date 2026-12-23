@@ -69,6 +69,8 @@ yet.
   it.
 - 5.3 Typing `@` and picking a member inserts a mention, and that member gets a
   notification that opens the page.
+- 5.4 Two members who delete the last two paragraphs at the same moment can both
+  keep typing.
 
 ## 6. Page links, search and export
 

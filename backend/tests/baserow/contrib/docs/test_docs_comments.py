@@ -441,21 +441,24 @@ def test_restored_comments_bring_back_unread_notifications(
 
     with (
         patch(
-            "baserow.contrib.docs.notification_types.broadcast_to_users.delay"
+            "baserow.contrib.docs.notification_types."
+            "broadcast_to_users_individual_payloads.delay"
         ) as broadcast,
         django_capture_on_commit_callbacks(execute=True),
     ):
         delete(api_client, author_token, comment_id)
     assert not recipients.exists()
-    # Browsers that counted the notification as unread stop doing so.
-    assert {call.args[0][0] for call in broadcast.call_args_list} == {
-        unread.id,
-        mailed.id,
-        leaver.id,
+    # Open browsers drop the notification, and count it if it was unread.
+    payloads = broadcast.call_args.args[0]
+    assert {
+        user_id: [n["unread"] for n in payload["notifications"]]
+        for user_id, payload in payloads.items()
+    } == {
+        str(unread.id): [True],
+        str(mailed.id): [True],
+        str(reader.id): [False],
+        str(leaver.id): [True],
     }
-    assert broadcast.call_args.args[1]["notifications_added"] == [
-        {"workspace_id": workspace.id, "count": -1}
-    ]
     WorkspaceUser.objects.filter(user=leaver).delete()
     TrashHandler.restore_item(author, "docs_comment", comment_id)
 

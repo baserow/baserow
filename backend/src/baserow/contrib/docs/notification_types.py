@@ -1,8 +1,9 @@
-from collections import Counter
+import itertools
 from dataclasses import asdict, dataclass
 
 from django.contrib.auth.models import AbstractUser
 from django.db import transaction
+from django.db.models import QuerySet
 from django.utils.translation import gettext as _
 
 from baserow.core.handler import CoreHandler
@@ -14,7 +15,7 @@ from baserow.core.notifications.registries import (
 )
 from baserow.core.prosemirror.utils import prosemirror_doc_to_plain_text
 from baserow.core.types import PermissionCheck
-from baserow.ws.tasks import broadcast_to_users
+from baserow.ws.tasks import broadcast_to_users_individual_payloads
 
 from .handler import get_mention_snippets
 from .models import DocsComment, DocsPage
@@ -215,36 +216,59 @@ DOCS_COMMENT_NOTIFICATION_TYPES = [
     DocsCommentNotificationType.type,
 ]
 
+# Keeps a message well below the 1 MB every channel layer accepts.
+DELETED_NOTIFICATIONS_BATCH_SIZE = 5000
 
-def delete_comment_notifications(comment_id: int):
+
+def _delete_notifications(notifications: QuerySet[Notification]):
     """
-    Removes the notifications about a deleted comment, so none points at a comment
-    that can't be found anymore. Open browsers lower their unread count.
+    Deletes the notifications, also from the lists and unread counts of open
+    browsers.
     """
 
-    notifications = Notification.objects.filter(
-        type__in=DOCS_COMMENT_NOTIFICATION_TYPES, data__comment_id=comment_id
+    recipients = NotificationRecipient.objects.filter(
+        notification__in=notifications, queued=False
     )
-    unread = Counter(
-        NotificationRecipient.objects.filter(
-            notification__in=notifications, read=False, queued=False
-        ).values_list("recipient_id", "notification__workspace_id")
+    deleted = list(
+        recipients.values_list(
+            "recipient_id", "notification_id", "workspace_id", "read"
+        )
     )
     notifications.delete()
 
     def broadcast():
-        for (user_id, workspace_id), count in unread.items():
-            broadcast_to_users.delay(
-                [user_id],
-                {
-                    "type": "notifications_fetch_required",
-                    "notifications_added": [
-                        {"workspace_id": workspace_id, "count": -count}
-                    ],
-                },
-            )
+        # In batches, as a whole docs can have more than fits in one message.
+        for batch in itertools.batched(deleted, DELETED_NOTIFICATIONS_BATCH_SIZE):
+            payloads = {}
+            for user_id, notification_id, workspace_id, read in batch:
+                payload = payloads.setdefault(
+                    str(user_id),
+                    {"type": "notifications_deleted", "notifications": []},
+                )
+                payload["notifications"].append(
+                    {
+                        "id": notification_id,
+                        "workspace_id": workspace_id,
+                        "unread": not read,
+                    }
+                )
+            broadcast_to_users_individual_payloads.delay(payloads)
 
     transaction.on_commit(broadcast)
+
+
+def delete_comment_notifications(comment_id: int):
+    """
+    Removes the notifications about a deleted comment, so none points at a comment
+    that can't be found anymore.
+    """
+
+    _delete_notifications(
+        Notification.objects.filter(
+            type__in=DOCS_COMMENT_NOTIFICATION_TYPES,
+            data__contains={"comment_id": comment_id},
+        )
+    )
 
 
 def get_unread_comment_notifications(comment_id: int) -> dict[str, list]:
@@ -256,7 +280,7 @@ def get_unread_comment_notifications(comment_id: int) -> dict[str, list]:
 
     recipients = NotificationRecipient.objects.filter(
         notification__type__in=DOCS_COMMENT_NOTIFICATION_TYPES,
-        notification__data__comment_id=comment_id,
+        notification__data__contains={"comment_id": comment_id},
         read=False,
     ).values_list("notification__type", "recipient_id", "email_scheduled")
     unread = {}
@@ -293,10 +317,12 @@ def delete_page_notifications(page_ids: list[int]):
     comments, so none points at a page that can't be opened anymore.
     """
 
-    Notification.objects.filter(
-        type__in=[
-            DocsPageMentionNotificationType.type,
-            *DOCS_COMMENT_NOTIFICATION_TYPES,
-        ],
-        data__page_id__in=page_ids,
-    ).delete()
+    _delete_notifications(
+        Notification.objects.filter(
+            type__in=[
+                DocsPageMentionNotificationType.type,
+                *DOCS_COMMENT_NOTIFICATION_TYPES,
+            ],
+            data__page_id__in=page_ids,
+        )
+    )

@@ -324,7 +324,9 @@ def test_export_and_import_keep_pages_and_content(data_fixture):
 
 
 @pytest.mark.django_db
-def test_mentioned_members_are_notified_once(api_client, data_fixture):
+def test_mentioned_members_are_notified_once(
+    api_client, data_fixture, django_capture_on_commit_callbacks
+):
     user, token = data_fixture.create_user_and_token()
     docs = data_fixture.create_docs_application(user=user)
     member = data_fixture.create_user(workspace=docs.workspace)
@@ -382,8 +384,30 @@ def test_mentioned_members_are_notified_once(api_client, data_fixture):
     assert TrashEntry.objects.filter(
         trash_item_type="docs_page", trash_item_id=page.id
     ).exists()
-    TrashHandler.permanently_delete(DocsPage.objects_and_trash.get(id=page.id))
+    with (
+        patch(
+            "baserow.contrib.docs.notification_types."
+            "broadcast_to_users_individual_payloads.delay"
+        ) as broadcast,
+        django_capture_on_commit_callbacks(execute=True),
+    ):
+        TrashHandler.permanently_delete(DocsPage.objects_and_trash.get(id=page.id))
     assert notified(member) == 0
+    # Open browsers lower the member's unread count too.
+    broadcast.assert_called_once_with(
+        {
+            str(member.id): {
+                "type": "notifications_deleted",
+                "notifications": [
+                    {
+                        "id": notification.id,
+                        "workspace_id": docs.workspace_id,
+                        "unread": True,
+                    }
+                ],
+            }
+        }
+    )
 
 
 @pytest.mark.django_db

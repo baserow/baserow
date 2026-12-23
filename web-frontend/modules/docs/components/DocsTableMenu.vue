@@ -54,7 +54,7 @@
           role="menuitem"
           class="docs-slash-menu__item"
           @mousedown.prevent
-          @click="picking = true"
+          @click="pickDatabase"
         >
           <i
             class="docs-slash-menu__icon iconoir-database"
@@ -112,7 +112,7 @@ import {
   onMenuKeyDown,
   runTableAction,
 } from '@baserow/modules/docs/editor/tableActions'
-import { useMenuInView } from '@baserow/modules/docs/utils/blocks'
+import { hasLostFocus, useMenuInView } from '@baserow/modules/docs/utils/blocks'
 
 const props = defineProps({
   editor: { type: Object, required: true },
@@ -209,6 +209,11 @@ async function convert(database) {
       })
     }
     close()
+    await nextTick()
+    // The page may have been left meanwhile.
+    if (!replaced && hasLostFocus() && !props.editor.isDestroyed) {
+      props.editor.commands.focus()
+    }
   } catch (error) {
     // A new database the table couldn't be added to would stay empty.
     if (!database && target?.tables?.length === 0) {
@@ -218,6 +223,11 @@ async function convert(database) {
   } finally {
     converting.value = false
   }
+  // The buttons were disabled meanwhile, which drops their focus.
+  await nextTick()
+  if (open.value && hasLostFocus()) {
+    list.value?.querySelector('button')?.focus()
+  }
 }
 
 // Opened with the keyboard (a click without pointer), focus goes to the first
@@ -226,6 +236,14 @@ async function toggle(event) {
   open.value = !open.value
   picking.value = false
   if (open.value && event.detail === 0) {
+    await nextTick()
+    list.value?.querySelector('button')?.focus()
+  }
+}
+
+async function pickDatabase(event) {
+  picking.value = true
+  if (event.detail === 0) {
     await nextTick()
     list.value?.querySelector('button')?.focus()
   }

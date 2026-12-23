@@ -22,6 +22,14 @@ export function useEditable(editor) {
 }
 
 /**
+ * @return {boolean} Whether nothing has the focus, like after the focused element
+ *   was removed.
+ */
+export function hasLostFocus() {
+  return !document.activeElement || document.activeElement === document.body
+}
+
+/**
  * A menu under a button of a block, usable with the keyboard. The menu is
  * rendered at the end of the page, so tabbing from the button would not reach
  * it: opening moves the focus into it, and closing gives it back.
@@ -86,7 +94,7 @@ export function focusAfterBlock(editor, pos) {
 }
 
 /**
- * Keeps an open menu, which CSS puts right above or below its button, inside
+ * Keeps an open menu, which starts next to its button, inside
  * the visible part of the page: on the other side of the button when there's
  * more room, moved sideways, and scrolling when it's still too high.
  *
@@ -120,7 +128,8 @@ function keepInView(menu, button) {
   }
   const anchor = button.getBoundingClientRect()
   const placed = menu.getBoundingClientRect()
-  const placedAbove = placed.top < anchor.top
+  // By their centers, as some menus start next to their button.
+  const placedAbove = placed.top + placed.bottom < anchor.top + anchor.bottom
   const gap = placedAbove
     ? anchor.top - placed.bottom
     : placed.top - anchor.bottom

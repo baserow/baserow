@@ -99,6 +99,16 @@ export class DocsPagePage extends BaserowPage {
     await expect(menu).toBeHidden();
   }
 
+  /** Deletes a paragraph through the menu of its grip, which shows on hover. */
+  async deleteBlock(text: string) {
+    await this.content.locator("p", { hasText: text }).hover();
+    await this.page.getByLabel("Drag to move, click for options").click();
+    await this.page
+      .locator(".docs-block-handle__menu")
+      .getByRole("menuitem", { name: "Delete" })
+      .click();
+  }
+
   /** Selects text in the page, as dragging over it would. */
   async selectText(text: string) {
     await this.content.evaluate((root, wanted) => {
