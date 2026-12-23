@@ -5,6 +5,7 @@ import pytest
 
 from baserow.core.import_export.utils import (
     RowsTemporaryFile,
+    batched_rows,
     json_chunk_generator,
     load_json_with_large_lists,
 )
@@ -118,6 +119,23 @@ def test_rows_temporary_file_can_be_added_to_while_rows_are_being_read():
 
     assert list(reading) == [{"id": 2}, {"id": 3}]
     assert list(second_rows) == [{"id": 4}, {"id": 5}, {"id": 6}]
+
+
+def test_rows_temporary_file_splits_batches_that_are_too_large():
+    rows_file = RowsTemporaryFile(batch_size=4, batch_max_bytes=1000)
+    small = [{"id": index} for index in range(4)]
+    large = [{"id": index, "field_1": str(index) * 1200} for index in range(4, 9)]
+
+    small_rows = rows_file.add(small)
+    large_rows = rows_file.add(large)
+
+    assert list(small_rows.batches()) == [tuple(small)]
+    # A single row is written even when it is larger than the maximum.
+    assert list(large_rows.batches()) == [(row,) for row in large]
+    assert len(large_rows) == 5
+    assert list(large_rows) == large
+    assert list(batched_rows(large_rows, 4)) == [(row,) for row in large]
+    assert list(batched_rows(large, 4)) == [tuple(large[:4]), tuple(large[4:])]
 
 
 def test_load_json_with_large_lists_without_large_list_matches_json_load():
