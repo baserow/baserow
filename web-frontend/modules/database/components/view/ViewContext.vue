@@ -310,9 +310,9 @@ export default {
         await this.$store.dispatch('view/delete', this.view)
       } catch (error) {
         notifyIf(error, 'view')
+      } finally {
+        this.deleteLoading = false
       }
-
-      this.deleteLoading = false
     },
     async duplicateView() {
       this.duplicateLoading = true
@@ -333,10 +333,10 @@ export default {
         }
       } catch (error) {
         notifyIf(error, 'view')
+      } finally {
+        this.hide()
+        this.duplicateLoading = false
       }
-
-      this.hide()
-      this.duplicateLoading = false
     },
     exportView() {
       this.$refs.context.hide()
