@@ -370,6 +370,7 @@ export default {
     return {
       // Shows a small spinning loading animation when the view is being refreshed.
       viewLoading: false,
+      isClosed: false,
       // Indicates if the elements within the header are overflowing. In case of true,
       // we can hide certain values to make sure that it fits within the header.
       headerOverflow: false,
@@ -566,6 +567,7 @@ export default {
     this.$el.resizeObserver.observe(this.$el)
   },
   beforeUnmount() {
+    this.isClosed = true
     this.$bus.$off('table-refresh', this.refresh)
     if (this.$el?.resizeObserver) {
       this.$el.resizeObserver.unobserve(this.$el)
@@ -661,7 +663,17 @@ export default {
         return
       }
 
+      // The callback changes the loaded fields, so it must not run when those of another
+      // table were loaded in the meantime.
+      const tableId = this.table.id
+      const isTableLoaded = () =>
+        this.$store.getters['field/isLoadedForTable'](tableId)
+      const wasTableLoaded = isTableLoaded()
+
       const callCallback = async () => {
+        if (wasTableLoaded && !isTableLoaded()) {
+          return
+        }
         if (event && Object.prototype.hasOwnProperty.call(event, 'callback')) {
           await event.callback()
         }
@@ -685,6 +697,12 @@ export default {
       const type = this.$registry.get('view', this.view.type)
 
       const taskId = this.refreshQueue.add(async () => {
+        // The view opened next can use the same store, so refreshing the closed one
+        // would replace its data.
+        if (this.isClosed) {
+          await callCallback()
+          return
+        }
         try {
           await type.refresh(
             { store: this.$store, app: this },

@@ -1,3 +1,4 @@
+import _ from 'lodash'
 import thenBy from 'thenby'
 import BigNumber from 'bignumber.js'
 import { getCookieName } from '@baserow/modules/core/utils/cookie'
@@ -8,6 +9,39 @@ import { DEFAULT_SORT_TYPE_KEY } from '@baserow/modules/database/constants'
 
 export const maxPossibleOrderValue = 32767
 export const DEFAULT_VIEW_ID_COOKIE_NAME = 'defaultViewId'
+
+/**
+ * The fetched field options can be older than what happened in the store after the
+ * request was sent, so fields and values that were added, changed or deleted since then
+ * win. A field that is only missing from the fetched options is dropped, because the
+ * user can't see it anymore. The defaults of a created field are not a change, so the
+ * fetched values win over those.
+ */
+export function keepFieldOptionsChangedDuringFetch(
+  fetchedFieldOptions,
+  currentFieldOptions,
+  fieldOptionsBeforeFetch,
+  defaultFieldOptions = {}
+) {
+  const knownFieldOptions = {
+    ...defaultFieldOptions,
+    ...fieldOptionsBeforeFetch,
+  }
+  const isDeleted = (_options, id) =>
+    id in fieldOptionsBeforeFetch && !(id in currentFieldOptions)
+  const getChangedValues = (options, id) =>
+    _.omitBy(options, (value, key) =>
+      _.isEqual(value, knownFieldOptions[id]?.[key])
+    )
+
+  return {
+    ..._.omit(currentFieldOptions, Object.keys(fieldOptionsBeforeFetch)),
+    ..._.mapValues(_.omitBy(fetchedFieldOptions, isDeleted), (options, id) => ({
+      ...options,
+      ...getChangedValues(currentFieldOptions[id], id),
+    })),
+  }
+}
 
 /**
  * Wraps a field sort function so a row without the cell, e.g. one created
