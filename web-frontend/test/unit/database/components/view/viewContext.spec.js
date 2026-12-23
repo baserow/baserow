@@ -80,4 +80,20 @@ describe('ViewContext', () => {
     expect(wrapper.vm.duplicateLoading).toBe(false)
     expect(wrapper.vm.deleteLoading).toBe(false)
   })
+
+  test('a refused duplicate shows one toast and stays on the view', async () => {
+    testApp.dontFailOnErrorResponses()
+    testApp.mock
+      .onPost('/database/views/1/duplicate/')
+      .reply(400, { error: 'ERROR_X', detail: 'Duplicate refused.' })
+    const { wrapper, push } = await mountMenu()
+
+    await wrapper.vm.duplicateView()
+
+    expect(
+      testApp.store.state.toast.items.map(({ message }) => message)
+    ).toEqual(['Duplicate refused.'])
+    expect(push).not.toHaveBeenCalled()
+    expect(wrapper.vm.duplicateLoading).toBe(false)
+  })
 })
