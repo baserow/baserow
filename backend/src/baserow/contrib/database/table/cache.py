@@ -33,6 +33,9 @@ generated_models_cache = caches[settings.GENERATED_MODEL_CACHE_NAME]
 
 _NOT_PREFETCHED = object()
 
+_LOCAL_KEY_PREFIX = "database_table_model_"
+_BUILT_VERSION_SUFFIX = "_built_version"
+
 
 def table_model_cache_entry_key(table_id: int) -> str:
     return f"full_table_model_{table_id}_{BASEROW_VERSION}"
@@ -45,11 +48,46 @@ def table_model_local_key(table_id: int) -> str:
         the table starts with it, so invalidating the prefix clears them all.
     """
 
-    return f"database_table_model_{table_id}"
+    return f"{_LOCAL_KEY_PREFIX}{table_id}"
 
 
 def refreshed_table_version_local_key(table_id: int) -> str:
     return f"{table_model_local_key(table_id)}_refreshed"
+
+
+def built_table_version_local_key(table_id: int) -> str:
+    """
+    :param table_id: The table a model was built for.
+    :return: The request-local key of the version the table had when its first model
+        in the request was built, also for models that don't use the model cache.
+    """
+
+    return f"{table_model_local_key(table_id)}{_BUILT_VERSION_SUFFIX}"
+
+
+def is_any_local_table_model_outdated() -> bool:
+    """
+    :return: Whether the fields of a table were changed after a model was built for
+        it in the request, including a model with only some of the fields.
+    """
+
+    from baserow.contrib.database.table.models import Table
+
+    local_versions = {}
+    for key, version in local_cache.get_all_cached(_LOCAL_KEY_PREFIX).items():
+        table_key = key.removeprefix(_LOCAL_KEY_PREFIX)
+        if table_key.endswith(_BUILT_VERSION_SUFFIX):
+            table_id = int(table_key.removesuffix(_BUILT_VERSION_SUFFIX))
+            local_versions[table_id] = version
+    if not local_versions:
+        return False
+
+    current_versions = Table.objects_and_trash.filter(
+        id__in=local_versions
+    ).values_list("id", "version")
+    return any(
+        version != local_versions[table_id] for table_id, version in current_versions
+    )
 
 
 def _prefetched_cache_entry_local_key(table_id: int) -> str:

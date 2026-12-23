@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from contextlib import contextmanager
-from typing import TYPE_CHECKING, Callable, TypeVar
+from typing import TYPE_CHECKING, Any, Callable, TypeVar
 
 from django.conf import settings
 from django.core.cache import cache
@@ -92,6 +92,15 @@ class LocalCache:
             return default
 
         return self._local.cache.get(key, default)
+
+    def get_all_cached(self, prefix: str) -> dict[str, Any]:
+        """
+        :param prefix: The start of the keys to look up.
+        :return: The cached values by key, empty when the cache is disabled.
+        """
+
+        cached = getattr(self._local, "cache", {})
+        return {key: cached[key] for key in cached if key.startswith(prefix)}
 
     def delete(self, key: str):
         """
