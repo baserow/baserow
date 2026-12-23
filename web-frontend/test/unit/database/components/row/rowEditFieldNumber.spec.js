@@ -84,6 +84,17 @@ describe('RowEditFieldNumber', () => {
     expect(updates[0][1]).toBeNull()
   })
 
+  test.each(['number_prefix', 'number_suffix'])(
+    'a numeric %s alone cannot clear the stored value',
+    async (option) => {
+      const { wrapper, input } = await edit('42.00', { [option]: '1' })
+      await input.setValue('1')
+      await input.trigger('blur')
+      expect(wrapper.emitted('update')).toBeUndefined()
+      expect(wrapper.text()).toContain('fieldErrors.invalidNumber')
+    }
+  )
+
   test('only an intentional, valid clear saves null', async () => {
     const { wrapper, input } = await edit(0)
     await input.setValue('')

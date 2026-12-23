@@ -69,14 +69,15 @@ export default {
       this.updateFormattedValue(this.field, this.copy ?? '')
     },
     getError() {
+      const value = this.editing ? this.prepareValue(this.copy) : this.value
       if (
         this.editing &&
         this.copy !== '' &&
-        !this.numberPattern.test(this.copy)
+        (value === null || !this.numberPattern.test(this.copy))
       ) {
         return this.$t('fieldErrors.invalidNumber')
       }
-      return rowEditFieldInput.methods.getError.call(this)
+      return this.getValidationError(value)
     },
     save() {
       if (this.readOnly) {
