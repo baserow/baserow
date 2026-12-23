@@ -30,13 +30,21 @@ export default {
           event.preventDefault()
           event.stopPropagation()
         } else if (
-          event.key !== 'Shift' &&
+          !['Shift', 'Control', 'Alt', 'Meta', 'CapsLock'].includes(
+            event.key
+          ) &&
           !(event.type === 'focusin' && this.getFocusedCardRowId() === row.id)
         ) {
           wait.abort()
         }
       }
-      for (const type of ['pointerdown', 'wheel', 'keydown', 'focusin']) {
+      for (const type of [
+        'pointerdown',
+        'click',
+        'wheel',
+        'keydown',
+        'focusin',
+      ]) {
         window.addEventListener(type, onInput, {
           capture: true,
           signal: wait.signal,

@@ -113,6 +113,9 @@ describe('GalleryView cards by keyboard', () => {
       clientHeight.mockReturnValue(height)
       const { answer } = await focusLastLoadedCard()
       await pressTab(false)
+      document.body.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Control', bubbles: true })
+      )
       expect((await pressTab(false)).defaultPrevented).toBe(true)
       await answer()
       expect(focusedCardText()).toBe('row 11')
@@ -145,6 +148,10 @@ describe('GalleryView cards by keyboard', () => {
         document.activeElement.dispatchEvent(
           new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })
         ),
+    ],
+    [
+      'opens the row without a key or pointer press',
+      () => document.activeElement.click(),
     ],
   ])(
     'Tab no longer moves on when the user %s while the row loads',
