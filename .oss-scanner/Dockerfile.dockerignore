@@ -1,0 +1,29 @@
+# BuildKit uses this file instead of the root .dockerignore, which hides Dockerfiles and
+# .git from the scanner. The scanner builds from a clean clone. These entries keep local
+# dependencies, build output and secrets out of a build from a developer checkout.
+**/node_modules
+# These two are symbolic links that are part of the repository.
+!premium/web-frontend/node_modules
+!enterprise/web-frontend/node_modules
+**/.nuxt
+**/.nuxt-storybook
+**/.output
+**/.cache
+**/.venv
+**/venv
+**/__pycache__
+**/.ruff_cache
+**/.pytest_cache
+backend/media
+backend/reports
+web-frontend/reports
+.local
+.idea
+**/.env
+**/.env.local
+.env.docker-dev
+backend/.env.testing*
+**/local.just
+**/.claude/settings.local.json
+MEMORY.md
+**/.DS_Store
