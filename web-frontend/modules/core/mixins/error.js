@@ -19,8 +19,8 @@ export default {
   methods: {
     /**
      * Can be called after catching an error. If an handler is available the error
-     * data is populated with the correct error message, or the message is shown as a
-     * toast if the component is already unmounted.
+     * data is populated with the correct error message. If the component or its modal
+     * is already gone, a refused change is shown as a toast instead.
      */
     handleError(
       error,
@@ -34,10 +34,12 @@ export default {
           specificErrorMap,
           requestBodyErrorMap
         )
-        if (this.$.isUnmounted) {
-          this.$store.dispatch('toast/error', message)
-        } else {
+        const isGone =
+          this.$.isUnmounted || this.getRootModal?.()?.isOpen?.() === false
+        if (!isGone || error.config?.method === 'get') {
           this.showError(message)
+        } else if (!error.handler.isHandled) {
+          this.$store.dispatch('toast/error', message)
         }
         error.handler.handled()
       } else {
