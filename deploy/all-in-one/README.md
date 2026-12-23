@@ -524,6 +524,13 @@ This image has the following "horizontal scaling" environment variables:
        such as a snapshot of a large Baserow database might delay a fast queue task
        like sending a realtime row updated signal to all users looking at a table.
 
+### Run integration functions inline
+
+The all-in-one image runs integration functions inline by default. Each Django
+or Celery process that uses Gmail or Teams loads the corresponding SDK on first
+use and retains it in memory. No extra process or socket is required. To share SDKs across
+workers, configure the [isolated runner](../../docs/technical/isolated-runner.md).
+
 ## Backing up and Restoring Baserow
 
 Baserow stores all of its persistent data in the `/baserow/data` directory by default.

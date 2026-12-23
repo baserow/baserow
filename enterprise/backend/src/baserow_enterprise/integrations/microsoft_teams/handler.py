@@ -35,12 +35,13 @@ from baserow_enterprise.integrations.microsoft_teams.service_types import (
     PERSONAL_ACCOUNT_MESSAGE,
     MicrosoftTeamsWriteMessageServiceType,
 )
+from baserow_isolated_runner.protocol import RunnerError
+
+from .isolated_functions import CHATS_LIMIT, GRAPH_TEMPLATE_ROOT, TeamsPreparePicker
 
 # Long enough for opening the dropdowns of one form, short enough that a new
 # team or chat shows up soon.
 PICKER_CACHE_SECONDS = 60
-# The most recent chats, the most Graph lists in one page.
-CHATS_LIMIT = 50
 # Graph can split a long list, e.g. a team's channels, in pages. More than
 # this means something is wrong: the pages read so far are shown.
 PICKER_MAX_PAGES = 10
@@ -168,6 +169,30 @@ class MicrosoftTeamsHandler:
             if isinstance(value, dict) and isinstance(value.get("id"), str)
         ]
 
+    @staticmethod
+    def _prepare_picker(resource, params):
+        """Check the SDK's user placeholder and query before using the account."""
+        try:
+            template = TeamsPreparePicker.run(resource=resource)
+        except RunnerError:
+            raise MicrosoftTeamsPickerError(
+                "Teams request preparation failed."
+            ) from None
+
+        # Graph's SDK models /me through the user request builders.
+        path = (
+            "teams/team_id/channels"
+            if resource == "channels"
+            else f"users/ME/{resource}"
+        )
+        if template != {
+            "method": "GET",
+            "url": f"{GRAPH_TEMPLATE_ROOT}/{path}",
+            "params": params or {},
+        }:
+            raise MicrosoftTeamsPickerError("Teams request preparation failed.")
+        return template
+
     def _get(
         self,
         integration: MicrosoftIntegration,
@@ -203,6 +228,7 @@ class MicrosoftTeamsHandler:
         cached = cache.get(key)
         if cached is not None:
             return cached
+        template = self._prepare_picker(segments[-1], params)
         service_type = self.get_service_type()
         # Never saved: it only says which account to act as, so the picker
         # gets the token refresh and the safe messages of the action itself.
@@ -210,7 +236,11 @@ class MicrosoftTeamsHandler:
         deadline = time.monotonic() + PICKER_DEADLINE_SECONDS
         try:
             answer = service_type.graph_request(
-                service, "GET", *segments, params=params, deadline=deadline
+                service,
+                template["method"],
+                *segments,
+                params=template["params"] or None,
+                deadline=deadline,
             )
             if all_pages:
                 answer = self._with_next_pages(service, answer, deadline)

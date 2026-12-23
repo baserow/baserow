@@ -1,6 +1,6 @@
 ---
 name: create-update-service
-description: Create or update Baserow integration and service types, including services exposed as Application Builder data sources, Builder workflow actions, Automation node actions, Automation node triggers, or dashboard data sources. Use when adding a ServiceType/IntegrationType subclass, registering backend/frontend types, or wiring service wrappers in builder or automation.
+description: Create or update Baserow integration and service types, including services exposed as Application Builder data sources, Builder workflow actions, Automation node actions, Automation node triggers, or dashboard data sources. Use when adding a ServiceType/IntegrationType subclass, isolating an external SDK dependency with IsolatedFunction, registering backend/frontend types, or wiring service wrappers in builder or automation.
 ---
 
 # Create Or Update Baserow Services And Integrations
@@ -70,6 +70,7 @@ For a new or updated service type, check these areas:
 5. Serialized foreign keys or IDs are migrated during import/export.
 6. The service is registered in `backend/src/baserow/contrib/integrations/apps.py`.
 7. A migration is added if models changed.
+8. If the service uses an external SDK or library, follow [Isolate external dependencies](#isolate-external-dependencies).
 
 For a new or updated integration type, check these areas:
 
@@ -90,6 +91,39 @@ Common backend files to inspect:
 - `backend/src/baserow/contrib/builder/workflow_actions/**`
 - `backend/src/baserow/contrib/automation/nodes/**`
 - `backend/src/baserow/contrib/dashboard/**`
+
+### Isolate external dependencies
+
+When creating or updating a service that needs a third-party Python dependency,
+put the library-specific work in an `IsolatedFunction`. Check the integration's
+`isolated_functions.py` for a reusable function first. An external HTTP API
+alone does not require adding an SDK.
+
+1. Declare the dependency in `backend/pyproject.toml` and update `backend/uv.lock`
+   if needed. Import it lazily inside `execute()` or a helper called from there.
+   Keep the adapter module importable without Django or Celery initialization.
+2. Define a top-level subclass of `baserow_isolated_runner.functions.IsolatedFunction`
+   in the integration's `isolated_functions.py`. Give it a unique `type`, a
+   provider `group` and explicit JSON-compatible `inputs` and `outputs`. Functions
+   sharing a group can reuse one process across accounts. Cache only
+   account-independent state.
+3. Register an instance once in the owning app's `apps.py` via
+   `isolated_function_registry.register(GmailPrepareSend())`. Call
+   `GmailPrepareSend.run()` or `TeamsPreparePicker.run(resource=resource)` from
+   the service or integration handler. The registry selects the transport.
+   Do not call `execute()` directly or maintain a second list on the service.
+4. For provider requests, prepare a template offline with placeholders. Keep
+   permissions, credentials, private message data and HTTP delivery in Baserow.
+   Validate the returned method, destination, headers and payload before
+   inserting private values. Map `RunnerError` to the appropriate service or
+   picker error and stop before sending.
+5. Test the service inline and with the `isolated_runner` fixture. Mock outbound
+   HTTP and verify that preparation failures and invalid templates prevent delivery.
+
+See [the runner guide](../../../docs/technical/isolated-runner.md#register-an-isolated-function)
+for exception declarations and limits. Compare
+[`GmailPrepareSend`](../../../backend/src/baserow/contrib/integrations/google/isolated_functions.py)
+with [Teams send and picker functions](../../../enterprise/backend/src/baserow_enterprise/integrations/microsoft_teams/isolated_functions.py).
 
 ### Import/Export ID Migration
 

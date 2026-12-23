@@ -106,6 +106,8 @@ dependencies = [
     "httpx>=0.28.1,<1",
     "xlrd==2.0.2",
     "django-oauth-toolkit==3.4.1",
+    "google-api-python-client==2.204.1",
+    "msgraph-sdk==1.68.0",
 ]
 
 [project.urls]
@@ -175,7 +177,7 @@ path = "src/baserow/version.py"
 pattern = "VERSION = \"(?P<version>[^\"]+)\""
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/baserow"]
+packages = ["src/baserow", "src/baserow_isolated_runner"]
 
 [tool.ruff]
 target-version = "py311"

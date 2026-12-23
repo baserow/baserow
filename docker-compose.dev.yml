@@ -124,6 +124,13 @@ services:
       retries: 3
       start_period: 30s
 
+  isolated-runner:
+    image: baserow_backend:dev
+    volumes:
+      - ./backend:/baserow/backend:ro
+      - ./premium/backend:/baserow/premium/backend:ro
+      - ./enterprise/backend:/baserow/enterprise/backend:ro
+
   celery:
     image: baserow_backend:dev
     user: "${UID}:${GID}"

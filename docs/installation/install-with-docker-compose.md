@@ -214,6 +214,13 @@ can set the `WEB_FRONTEND_PORT` variable to change the default of port 80 and
 $ WEB_FRONTEND_SSL_PORT=444 WEB_FRONTEND_PORT=3000 docker-compose up 
 ```
 
+### Sharing integration SDKs
+
+The optional `isolated-runner` profile starts a local supervisor for SDKs and
+Enterprise JavaScript execution. Choose the runner URL separately on the
+clients. See [single-host configuration](../technical/isolated-runner.md#docker-compose-on-one-host)
+for the settings and health check.
+
 ### Enabling inbound email triggers
 
 The "Start workflow by email" automation trigger uses the `email-receiver`

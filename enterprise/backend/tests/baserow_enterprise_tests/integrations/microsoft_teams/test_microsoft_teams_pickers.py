@@ -13,6 +13,9 @@ from rest_framework.status import (
 from baserow_enterprise.integrations.microsoft_teams.handler import (
     PICKER_MAX_PAGES,
 )
+from baserow_enterprise.integrations.microsoft_teams.isolated_functions import (
+    TeamsPreparePicker,
+)
 
 from .utils import (
     GRAPH_REQUEST,
@@ -129,7 +132,10 @@ def channel_page(*names, next_link=None):
     return FakeResponse(200, answer)
 
 
-def test_list_channels_reads_every_page(api_client, enterprise_data_fixture, mocker):
+def test_list_channels_reads_every_page(
+    api_client, enterprise_data_fixture, mocker, isolated_runner
+):
+    prepare = mocker.spy(TeamsPreparePicker, "run")
     token, integration = setup(enterprise_data_fixture)
     next_link = f"{GRAPH}/teams/t1/channels?$skiptoken=page-2"
     request = mocker.patch(
@@ -149,6 +155,7 @@ def test_list_channels_reads_every_page(api_client, enterprise_data_fixture, moc
         "Marketing",
         "Sales",
     ]
+    prepare.assert_called_once_with(resource="channels")
     assert request.call_count == 2
     assert request.call_args_list[1].kwargs["url"] == next_link
 
@@ -386,3 +393,18 @@ def test_someone_else_s_integration_of_another_type(
     # integrations are Microsoft ones.
     assert response.status_code == HTTP_400_BAD_REQUEST
     assert response.json()["error"] == "ERROR_USER_NOT_IN_GROUP"
+
+
+def test_invalid_picker_template_never_reaches_graph(
+    api_client, enterprise_data_fixture, mocker
+):
+    """Reject additional Graph query parameters before making a request."""
+    token, integration = setup(enterprise_data_fixture)
+    template = TeamsPreparePicker.run(resource="chats")
+    template["params"]["$filter"] = "private content"
+    mocker.patch.object(TeamsPreparePicker, "run", return_value=template)
+    request = mocker.patch(GRAPH_REQUEST)
+    response = get(api_client, token, url("chats", integration))
+    assert response.status_code == HTTP_400_BAD_REQUEST
+    assert "private content" not in response.json()["detail"]
+    request.assert_not_called()
