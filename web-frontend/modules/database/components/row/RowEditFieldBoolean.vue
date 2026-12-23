@@ -5,6 +5,7 @@
       :class="{ active: value, 'field-boolean__checkbox--disabled': readOnly }"
     >
       <input
+        v-pre-hydration-input
         class="field-boolean__checkbox-native"
         type="checkbox"
         :checked="!!value"
@@ -21,9 +22,11 @@
 </template>
 
 <script>
+import preHydrationInput from '@baserow/modules/core/directives/preHydrationInput'
 import rowEditField from '@baserow/modules/database/mixins/rowEditField'
 
 export default {
+  directives: { preHydrationInput },
   mixins: [rowEditField],
   emits: ['update'],
   methods: {
