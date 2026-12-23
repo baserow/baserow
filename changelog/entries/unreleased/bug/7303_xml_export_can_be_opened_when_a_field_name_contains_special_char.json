@@ -1,0 +1,9 @@
+{
+    "type": "bug",
+    "message": "The XML export of a table can now be opened when a field name contains a character like ², º or ½.",
+    "issue_origin": "github",
+    "issue_number": 7303,
+    "domain": "database",
+    "bullet_points": [],
+    "created_at": "2026-12-23"
+}

@@ -1,3 +1,4 @@
+import re
 from typing import Union
 
 # This escape function is not parsing untrusted XML and is not vulnerable to attacks
@@ -33,6 +34,11 @@ def get_unique_name(
     return get_unique_name(data, base_name, count + 1 if count else 2, separator)
 
 
+# XML names don't allow these characters, but `str.isalnum()` accepts some of them, such
+# as "²", "º" and "①".
+XML_ILLEGAL_NAME_CHARACTERS_RE = re.compile(r"[\x80-\xbf\u2190-\u2bff]")
+
+
 def safe_xml_tag_name(
     name: str, numeric_prefix: str = "tag-", empty_fallback: str = "empty-tag"
 ) -> str:
@@ -50,7 +56,7 @@ def safe_xml_tag_name(
     safe_name = ""
 
     for char in name:
-        if char.isalnum():
+        if char.isalnum() and not XML_ILLEGAL_NAME_CHARACTERS_RE.match(char):
             safe_name += char
         else:
             safe_name += "-"

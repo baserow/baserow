@@ -23,6 +23,10 @@ def test_safe_xml_tag_name():
     assert safe_xml_tag_name("123") == "tag-123"
     assert safe_xml_tag_name("123", "prefix-") == "prefix-123"
     assert safe_xml_tag_name("/", "prefix-", "empty") == "empty"
+    assert safe_xml_tag_name("Area m²") == "Area-m"
+    assert safe_xml_tag_name("Nº pedido") == "N-pedido"
+    assert safe_xml_tag_name("Step ① Größe 名前") == "Step-Größe-名前"
+    assert safe_xml_tag_name("½", "prefix-", "empty") == "empty"
 
 
 def test_to_xml():
