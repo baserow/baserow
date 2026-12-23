@@ -147,7 +147,6 @@ from baserow.contrib.database.views.registries import (
     decorator_value_provider_type_registry,
     view_type_registry,
 )
-from baserow.contrib.database.views.throttling import PublicViewRowEditLinkRateThrottle
 from baserow.core.action.registries import action_type_registry
 from baserow.core.exceptions import UserNotInWorkspace
 from baserow.core.handler import CoreHandler
@@ -2691,9 +2690,6 @@ class PublicViewGetRowView(APIView):
 class PublicViewRowEditLinkView(APIView):
     permission_classes = (AllowAny,)
 
-    def get_throttles(self):
-        return [*super().get_throttles(), PublicViewRowEditLinkRateThrottle()]
-
     @extend_schema(
         parameters=[
             OpenApiParameter(
@@ -2729,8 +2725,6 @@ class PublicViewRowEditLinkView(APIView):
                     "ERROR_ROW_DOES_NOT_EXIST",
                 ]
             ),
-            # DRF's own `Throttled` body carries a `detail`, not an `error`.
-            429: None,
         },
     )
     @map_exceptions(

@@ -69,7 +69,7 @@ from .exceptions import (
     ViewHasNoPublicFileFieldError,
 )
 from .serializers import FormViewSubmittedSerializer, PublicFormViewSerializer
-from .utils import build_field_kwargs_for_options, decode_and_validate_edit_token
+from .utils import build_field_kwargs_for_options, get_row_by_edit_token
 
 
 class SubmitFormViewView(APIView):
@@ -257,15 +257,9 @@ class EditRowFormViewView(APIView):
             view_model=FormView,
             authorization_token=get_public_view_authorization_token(request),
         )
-        cell_uuid, field_id = decode_and_validate_edit_token(form, row_token)
 
         model = form.table.get_model()
-        field_column = f"field_{field_id}"
-
-        try:
-            row = model.objects.get(**{field_column: cell_uuid})
-        except (model.DoesNotExist, ValidationError):
-            raise RowDoesNotExist(cell_uuid)
+        row = get_row_by_edit_token(request.user, form, row_token, model)
 
         options = form.active_field_options
         field_ids = [option.field_id for option in options]
@@ -346,16 +340,10 @@ class EditRowFormViewView(APIView):
             authorization_token=get_public_view_authorization_token(request),
         )
 
-        cell_uuid, field_id = decode_and_validate_edit_token(form, row_token)
         data = request.data
 
         model = form.table.get_model()
-        field_column = f"field_{field_id}"
-
-        try:
-            row = model.objects.get(**{field_column: cell_uuid})
-        except (model.DoesNotExist, ValidationError):
-            raise RowDoesNotExist(cell_uuid)
+        row = get_row_by_edit_token(request.user, form, row_token, model)
 
         options = form.active_field_options
         field_kwargs = build_field_kwargs_for_options(model, options, existing_row=row)

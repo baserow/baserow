@@ -1,10 +1,16 @@
-from typing import Tuple
+from typing import Type, Union
+
+from django.contrib.auth.models import AbstractUser, AnonymousUser
+from django.core.exceptions import ValidationError
 
 from itsdangerous import SignatureExpired
 from rest_framework.fields import empty
 
 from baserow.contrib.database.fields.models import FormViewEditRowField
 from baserow.contrib.database.fields.utils.row_edit import verify_and_decode_edit_token
+from baserow.contrib.database.rows.exceptions import RowDoesNotExist
+from baserow.contrib.database.table.models import GeneratedTableModel
+from baserow.contrib.database.views.handler import ViewHandler
 from baserow.contrib.database.views.models import FormView
 from baserow.contrib.database.views.validators import (
     allow_only_specific_select_options_factory,
@@ -14,9 +20,14 @@ from baserow.contrib.database.views.validators import (
 from .exceptions import ExpiredEditRowTokenError, InvalidEditRowTokenError
 
 
-def decode_and_validate_edit_token(form: FormView, token: str) -> Tuple[str, int]:
+def get_row_by_edit_token(
+    user: Union[AbstractUser, AnonymousUser],
+    form: FormView,
+    token: str,
+    model: Type[GeneratedTableModel],
+) -> GeneratedTableModel:
     """
-    Decode the edit token and validate it against the given form view.
+    Validates the edit token against the given form view and returns its row.
 
     The token payload must contain `view_slug`, `field_id`, and
     `cell_uuid`. Validation checks:
@@ -26,15 +37,20 @@ def decode_and_validate_edit_token(form: FormView, token: str) -> Tuple[str, int
        slug invalidates all existing tokens).
     3. The `field_id` references a `FormViewEditRowField` linked to this
        form view.
-    4. For a token handed to a visitor of a publicly shared view, the field
-       still allows editing from public views.
+    4. For a token handed to a visitor of a publicly shared view, that view
+       still gives access to the row: it's shared at the same address with the
+       same password, and it shows the field and the row.
 
+    :param user: The user who uses the token.
     :param form: The form view the token must belong to.
     :param token: The signed edit token string.
-    :raises ExpiredEditRowTokenError: If the token of a public view ran out.
+    :param model: The model of the form's table.
+    :raises ExpiredEditRowTokenError: If the token of a public view ran out, or
+        the view no longer gives access to the row.
     :raises InvalidEditRowTokenError: If the token is missing, invalid, or
         does not match the form view.
-    :return: A (cell_uuid, field_id) tuple extracted from the valid token.
+    :raises RowDoesNotExist: If the row of the token doesn't exist.
+    :return: The row to edit.
     """
 
     if not token:
@@ -48,13 +64,25 @@ def decode_and_validate_edit_token(form: FormView, token: str) -> Tuple[str, int
         raise InvalidEditRowTokenError()
 
     field_id = data.get("field_id")
-    fields = FormViewEditRowField.objects.filter(id=field_id, form_view=form)
-    if data["from_public_view"]:
-        fields = fields.filter(allow_public_view_edit=True)
-    if not fields.exists():
+    if not FormViewEditRowField.objects.filter(id=field_id, form_view=form).exists():
         raise InvalidEditRowTokenError()
 
-    return data["cell_uuid"], field_id
+    cell_uuid = data["cell_uuid"]
+    try:
+        row = model.objects.get(**{f"field_{field_id}": cell_uuid})
+    except (model.DoesNotExist, ValidationError) as exc:
+        raise RowDoesNotExist(cell_uuid) from exc
+
+    if data["from_public_view"] and not ViewHandler().is_public_view_row_edit_allowed(
+        user,
+        data["public_view_slug"],
+        data["public_view_password_fingerprint"],
+        field_id,
+        row.id,
+    ):
+        raise ExpiredEditRowTokenError()
+
+    return row
 
 
 def build_field_kwargs_for_options(

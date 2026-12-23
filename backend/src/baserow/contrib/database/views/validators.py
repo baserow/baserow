@@ -1,5 +1,9 @@
 from django.core.exceptions import ValidationError
 
+from baserow.contrib.database.fields.utils.select_options import (
+    map_select_options_by_name,
+)
+
 EMPTY_VALUES = (None, "", b"", [], (), {})
 
 
@@ -17,14 +21,16 @@ def allow_only_specific_select_options_factory(
         find the option of a value that is given by name.
     """
 
-    # The first option with a name wins, the same as when the value is saved.
-    ids_by_name = {option.value: option.id for option in reversed(select_options)}
+    options_by_name = map_select_options_by_name(select_options)
 
     def allow_only_specific_select_options(value):
         if not isinstance(value, list):
             value = [value]
         for v in value:
-            option_id = ids_by_name.get(v) if isinstance(v, str) else v
+            option_id = v
+            if isinstance(v, str):
+                option = options_by_name.get(v)
+                option_id = option.id if option is not None else None
             if option_id not in allowed_select_option_ids:
                 raise ValidationError(
                     f"The provided select option {v} is not allowed.", code="invalid"

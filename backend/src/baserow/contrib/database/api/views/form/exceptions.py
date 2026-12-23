@@ -14,4 +14,7 @@ class InvalidEditRowTokenError(Exception):
 
 
 class ExpiredEditRowTokenError(Exception):
-    """Raised when the short-lived edit row token of a public view ran out."""
+    """
+    Raised when the edit row token of a public view ran out, or the view no longer
+    gives access to the row.
+    """

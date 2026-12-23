@@ -1432,8 +1432,8 @@
     "editRow": "Edit row",
     "rateLimitedTitle": "Too many requests",
     "rateLimitedMessage": "Editing was asked for too often. Wait a moment and try again.",
-    "expiredTitle": "This edit link has expired",
-    "expiredMessage": "Go back to the shared view and open the row again to edit it."
+    "expiredTitle": "This edit link no longer works",
+    "expiredMessage": "It has expired, or the shared view no longer gives access to this row. Go back to the shared view and open the row again to edit it."
   },
   "rowEditFieldFormViewEditRow": {
     "copyLink": "Copy link",

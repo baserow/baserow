@@ -43,5 +43,6 @@ ERROR_INVALID_EDIT_ROW_TOKEN = (
 ERROR_EDIT_ROW_TOKEN_EXPIRED = (
     "ERROR_EDIT_ROW_TOKEN_EXPIRED",
     HTTP_404_NOT_FOUND,
-    "The link to edit this row has expired. Open the row again from the shared view.",
+    "The link to edit this row has expired, or the shared view no longer gives access "
+    "to the row. Open the row again from the shared view.",
 )

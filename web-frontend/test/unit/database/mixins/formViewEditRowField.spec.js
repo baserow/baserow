@@ -23,7 +23,16 @@ describe('formViewEditRowField openPublicEditLink', () => {
   })
 
   test('opens the link the public view hands out in a new tab', async () => {
-    const tab = { location: null, opener: window, close: vi.fn() }
+    const steps = []
+    const tab = {
+      set location(url) {
+        steps.push(['location', url])
+      },
+      set opener(value) {
+        steps.push(['opener', value])
+      },
+      close: vi.fn(),
+    }
     vi.spyOn(window, 'open').mockReturnValue(tab)
     const post = vi.fn().mockResolvedValue({
       data: { url: 'https://baserow.test/form/slug/?edit_token=abc' },
@@ -37,10 +46,13 @@ describe('formViewEditRowField openPublicEditLink', () => {
       { field_id: 7, row_id: 3 },
       expect.objectContaining({ headers: expect.any(Object) })
     )
-    expect(tab.location).toBe('https://baserow.test/form/slug/?edit_token=abc')
+    // The opener is cleared, else a page the form redirects to could navigate
+    // the public view. In this order, else a sandboxed iframe leaves a blank tab.
+    expect(steps).toEqual([
+      ['location', 'https://baserow.test/form/slug/?edit_token=abc'],
+      ['opener', null],
+    ])
     expect(tab.close).not.toHaveBeenCalled()
-    // Else a page the form redirects to could navigate the public view.
-    expect(tab.opener).toBe(null)
   })
 
   test('closes the tab when no link is given', async () => {

@@ -23,7 +23,6 @@ from baserow.contrib.database.rows.handler import RowHandler
 from baserow.contrib.database.rows.models import RowHistory
 from baserow.contrib.database.views.handler import ViewHandler
 from baserow.core.trash.handler import TrashHandler
-from baserow.throttling.types import RateLimit
 
 
 def _setup(data_fixture, allow_public_view_edit=True, **grid_kwargs):
@@ -198,6 +197,84 @@ def test_link_of_a_public_view_expires(data_fixture, api_client):
 
 
 @pytest.mark.django_db
+@pytest.mark.parametrize(
+    "change",
+    [
+        "unshared",
+        "trashed",
+        "address_changed",
+        "field_hidden",
+        "row_filtered_out",
+        "password_added",
+        "password_changed",
+        "password_removed",
+    ],
+)
+def test_link_stops_when_the_public_view_no_longer_gives_it(
+    data_fixture, api_client, change
+):
+    user, _, text_field, form_view, edit_field, grid_view, row = _setup(data_fixture)
+    headers = {}
+    if change in ("password_changed", "password_removed"):
+        grid_view.set_password("first")
+        grid_view.save()
+        token = ViewHandler().encode_public_view_token(grid_view)
+        headers["HTTP_BASEROW_VIEW_AUTHORIZATION"] = f"JWT {token}"
+    link = _request_link(api_client, grid_view, edit_field, row, **headers).json()
+    url = _edit_row_url(form_view, link["url"])
+    before = api_client.get(url)
+
+    if change == "unshared":
+        ViewHandler().update_view(user, grid_view, public=False)
+    elif change == "trashed":
+        ViewHandler().delete_view(user, grid_view)
+    elif change == "address_changed":
+        ViewHandler().rotate_view_slug(user, grid_view)
+    elif change == "field_hidden":
+        ViewHandler().update_field_options(
+            view=grid_view, field_options={edit_field.id: {"hidden": True}}, user=user
+        )
+    elif change == "row_filtered_out":
+        data_fixture.create_view_filter(
+            view=grid_view, field=text_field, type="equal", value="Something else"
+        )
+    else:
+        grid_view.set_password("" if change == "password_removed" else "second")
+        grid_view.save()
+
+    get_response = api_client.get(url)
+    patch_response = api_client.patch(
+        url, {text_field.db_column: "Changed"}, format="json"
+    )
+
+    assert before.status_code == HTTP_200_OK
+    for response in (get_response, patch_response):
+        assert response.status_code == HTTP_404_NOT_FOUND
+        assert response.json()["error"] == "ERROR_EDIT_ROW_TOKEN_EXPIRED"
+    row.refresh_from_db()
+    assert getattr(row, text_field.db_column) == "Hello"
+
+
+@pytest.mark.django_db
+def test_link_stops_for_a_member_when_the_view_is_unshared(data_fixture, api_client):
+    user, _, _, form_view, edit_field, grid_view, row = _setup(data_fixture)
+    headers = {"HTTP_AUTHORIZATION": f"JWT {data_fixture.generate_token(user)}"}
+    link = _request_link(api_client, grid_view, edit_field, row, **headers).json()
+    url = _edit_row_url(form_view, link["url"])
+    before = api_client.get(url, **headers)
+
+    ViewHandler().update_view(user, grid_view, public=False)
+
+    after = api_client.get(url, **headers)
+    new_link = _request_link(api_client, grid_view, edit_field, row, **headers)
+    assert before.status_code == HTTP_200_OK
+    assert after.status_code == HTTP_404_NOT_FOUND
+    assert after.json()["error"] == "ERROR_EDIT_ROW_TOKEN_EXPIRED"
+    assert new_link.status_code == HTTP_404_NOT_FOUND
+    assert new_link.json()["error"] == "ERROR_VIEW_DOES_NOT_EXIST"
+
+
+@pytest.mark.django_db
 def test_switching_the_field_off_stops_links_of_public_views_only(
     data_fixture, api_client
 ):
@@ -289,38 +366,6 @@ def test_public_view_leaves_out_an_edit_row_field_without_a_public_form(
     )
 
     assert [f["id"] for f in info_response.json()["fields"]] == [text_field.id]
-
-
-@pytest.mark.django_db(transaction=True)
-@override_settings(
-    BASEROW_THROTTLE_IP_ENABLED=False,
-    BASEROW_PUBLIC_VIEW_ROW_EDIT_LINK_RATE_LIMITS=(RateLimit.from_string("1/m"),),
-)
-def test_links_of_a_public_view_are_not_limited_without_ip_throttling(
-    data_fixture, api_client
-):
-    _, _, _, _, edit_field, grid_view, row = _setup(data_fixture)
-
-    assert _request_link(api_client, grid_view, edit_field, row).status_code == 200
-    assert _request_link(api_client, grid_view, edit_field, row).status_code == 200
-
-
-@pytest.mark.django_db(transaction=True)
-@override_settings(
-    BASEROW_THROTTLE_IP_ENABLED=True,
-    BASEROW_PUBLIC_VIEW_ROW_EDIT_LINK_RATE_LIMITS=(RateLimit.from_string("1/m"),),
-)
-def test_links_of_a_public_view_are_rate_limited_per_ip(data_fixture, api_client):
-    _, _, _, _, edit_field, grid_view, row = _setup(data_fixture)
-
-    def request_link(ip):
-        return _request_link(
-            api_client, grid_view, edit_field, row, HTTP_X_FORWARDED_FOR=ip
-        )
-
-    assert request_link("1.1.1.1").status_code == 200
-    assert request_link("1.1.1.1").status_code == 429
-    assert request_link("2.2.2.2").status_code == 200
 
 
 @pytest.mark.django_db

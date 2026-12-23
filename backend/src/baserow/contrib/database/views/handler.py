@@ -28,6 +28,7 @@ from django.db.models import (
 )
 from django.db.models.expressions import OrderBy
 from django.db.models.query import QuerySet
+from django.utils.crypto import constant_time_compare
 
 from celery.exceptions import SoftTimeLimitExceeded
 from loguru import logger
@@ -61,6 +62,7 @@ from baserow.contrib.database.fields.registries import (
 )
 from baserow.contrib.database.fields.utils.row_edit import (
     build_public_view_row_edit_url,
+    get_public_view_password_fingerprint,
 )
 from baserow.contrib.database.rows.exceptions import RowDoesNotExist
 from baserow.contrib.database.rows.handler import RowHandler
@@ -4345,12 +4347,80 @@ class ViewHandler:
         :param view: The publicly shared view the visitor has access to.
         :param field_id: The id of the edit row field.
         :param row_id: The id of the row to edit.
+        :raises ViewDoesNotExist: When the view isn't shared.
         :raises ViewDoesNotSupportListingRows: When the view type doesn't list rows.
         :raises FieldDoesNotExist: When the field can't be used to edit rows from
             this view.
         :raises RowDoesNotExist: When the view doesn't show the row.
         :return: The absolute URL of the form, including the short-lived token.
         """
+
+        field, queryset = self._get_public_view_edit_row_field(view, field_id)
+
+        cell_uuid = (
+            queryset.filter(id=row_id).values_list(field.db_column, flat=True).first()
+        )
+        if cell_uuid is None:
+            raise RowDoesNotExist(row_id)
+
+        return build_public_view_row_edit_url(
+            str(cell_uuid), field.form_view, field.id, view
+        )
+
+    def is_public_view_row_edit_allowed(
+        self,
+        user: Union[AbstractUser, AnonymousUser],
+        view_slug: str,
+        password_fingerprint: str,
+        field_id: int,
+        row_id: int,
+    ) -> bool:
+        """
+        Checks whether a publicly shared view still gives access to a row that a
+        visitor got an edit link for earlier.
+
+        :param user: The user who uses the link.
+        :param view_slug: The slug the view had when the link was given.
+        :param password_fingerprint: The fingerprint of the password the view had
+            when the link was given.
+        :param field_id: The id of the edit row field.
+        :param row_id: The id of the row the link is for.
+        :return: True if the view would give the link right now.
+        """
+
+        try:
+            # The visitor only sends the token of the form. The fingerprint shows
+            # that the password they passed is still the current one.
+            view = self.get_public_view_by_slug(
+                user, view_slug, raise_authorization_error=False
+            )
+            if not constant_time_compare(
+                get_public_view_password_fingerprint(view), password_fingerprint
+            ):
+                return False
+            _, queryset = self._get_public_view_edit_row_field(view, field_id)
+        except (ViewDoesNotExist, FieldDoesNotExist):
+            return False
+        return queryset.filter(id=row_id).exists()
+
+    def _get_public_view_edit_row_field(
+        self, view: View, field_id: int
+    ) -> Tuple[FormViewEditRowField, QuerySet]:
+        """
+        Returns the edit row field and the rows a publicly shared view shows.
+
+        :param view: The publicly shared view.
+        :param field_id: The id of the edit row field.
+        :raises ViewDoesNotExist: When the view isn't shared, also for a member of
+            the workspace, who can still open it.
+        :raises ViewDoesNotSupportListingRows: When the view type doesn't list rows.
+        :raises FieldDoesNotExist: When the field can't be used to edit rows from
+            this view.
+        :return: The field and the queryset with the visible rows.
+        """
+
+        if not view.public:
+            raise ViewDoesNotExist("The view does not exist.")
 
         view = view.specific
         view_type = view_type_registry.get_by_model(view)
@@ -4371,14 +4441,7 @@ class ViewHandler:
             raise FieldDoesNotExist(
                 f"The field {field_id} can't be edited from the view."
             )
-
-        cell_uuid = (
-            queryset.filter(id=row_id).values_list(field.db_column, flat=True).first()
-        )
-        if cell_uuid is None:
-            raise RowDoesNotExist(row_id)
-
-        return build_public_view_row_edit_url(str(cell_uuid), field.form_view, field.id)
+        return field, queryset
 
     def get_group_by_metadata_in_rows(
         self,
