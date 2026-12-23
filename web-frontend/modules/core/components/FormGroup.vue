@@ -12,13 +12,19 @@
       'control--error': hasError,
     }"
   >
-    <label
+    <component
+      :is="hasSlot['after-label'] ? 'div' : 'label'"
       v-if="label || hasSlot.label"
-      :for="forInput"
+      :for="hasSlot['after-label'] ? undefined : forInput"
       class="control__label"
       :class="{ 'control__label--small': smallLabel }"
     >
-      <span v-if="hasSlot.label" :id="labelId"><slot name="label" /></span>
+      <span v-if="hasSlot['after-label']">
+        <label :id="labelId" :for="forInput"
+          ><slot name="label">{{ label }}</slot></label
+        >
+      </span>
+      <span v-else-if="hasSlot.label" :id="labelId"><slot name="label" /></span>
       <span v-else :id="labelId">{{ label }}</span>
       <span v-if="showOptional" :id="optionalId" class="control__required">
         {{ $t('common.optional') }}
@@ -35,10 +41,10 @@
           icon="iconoir-info-circle"
         />
       </template>
-      <span v-if="$slots['after-label']" class="control__after-label">
+      <span v-if="hasSlot['after-label']" class="control__after-label">
         <slot name="after-label" />
       </span>
-    </label>
+    </component>
 
     <div v-if="protectedEdit && !protectedEditValue">
       <a @click="enableProtectedEdit">{{ $t('formGroup.protectedField') }}</a>
@@ -159,7 +165,7 @@ const hasError = computed(
 // also update when a conditional slot appears or disappears.
 const hasSlot = reactive({})
 function updateSlots() {
-  for (const name of ['label', 'helper', 'warning', 'error']) {
+  for (const name of ['label', 'after-label', 'helper', 'warning', 'error']) {
     hasSlot[name] = Boolean(slots[name])
   }
 }
@@ -178,6 +184,8 @@ const hasMessages = computed(
   () => showHelper.value || showError.value || hasSlot.warning
 )
 
+// Keep after-label actions outside the native label. Without a target, clicking
+// the label would activate the first nested button.
 const forInput = provideFormGroup(id, () => ({
   labelId:
     props.label || hasSlot.label

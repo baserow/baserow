@@ -5,6 +5,8 @@ import { renderToString } from 'vue/server-renderer'
 import FormElement from '@baserow/modules/core/components/FormElement.vue'
 import FormInput from '@baserow/modules/core/components/FormInput.vue'
 import FormTextarea from '@baserow/modules/core/components/FormTextarea.vue'
+import ButtonText from '@baserow/modules/core/components/ButtonText'
+import Modal from '@baserow/modules/core/components/Modal'
 import Context from '@baserow/modules/core/components/Context'
 import Dropdown from '@baserow/modules/core/components/Dropdown'
 import FormGroup from '@baserow/modules/core/components/FormGroup.vue'
@@ -43,6 +45,91 @@ describe('FormGroup.vue', () => {
     visible.value = false
     await nextTick()
     expect(label.attributes('for')).toBeUndefined()
+  })
+
+  it('keeps the after-label action independent when the last input disappears', async () => {
+    const rows = ref(0)
+    const wrapper = await mountSuspended(FormGroup, {
+      props: { label: 'File types', required: true },
+      slots: {
+        'after-label': () =>
+          h(ButtonText, { onClick: () => rows.value++ }, () => 'Add file type'),
+        default: () => rows.value > 0 && h(FormInput),
+      },
+    })
+    const label = wrapper.get('label')
+    const button = wrapper.get('button')
+    expect(label.element.contains(button.element)).toBe(false)
+    await label.trigger('click')
+    expect(rows.value).toBe(0)
+    await button.trigger('click')
+    expect(rows.value).toBe(1)
+    expect(label.attributes('for')).toBe(wrapper.get('input').attributes('id'))
+    rows.value = 0
+    await nextTick()
+    expect(label.attributes('for')).toBeUndefined()
+    await label.trigger('click')
+    expect(rows.value).toBe(0)
+  })
+
+  it('keeps a teleported modal independent of its opener and preserves local groups', async () => {
+    const modal = ref(null)
+    const wrapper = await mountSuspended(FormGroup, {
+      props: {
+        label: 'Data source',
+        helperText: 'Choose a source',
+        errorMessage: 'Missing source',
+      },
+      slots: {
+        default: () =>
+          h(
+            Modal,
+            { ref: modal },
+            {
+              default: () => [
+                h(Dropdown),
+                h(
+                  FormGroup,
+                  { label: 'Name', helperText: 'Local hint', required: true },
+                  {
+                    default: () => h(FormInput),
+                  }
+                ),
+              ],
+            }
+          ),
+      },
+      global: { stubs: { Teleport: false } },
+    })
+    modal.value.show()
+    await nextTick()
+    const dialog = document.body.querySelector('.modal__box')
+    expect(wrapper.element.contains(dialog)).toBe(false)
+    expect(wrapper.get('label').attributes('for')).toBeUndefined()
+    const dropdown = dialog.querySelector('.dropdown')
+    const checkIsolation = (element) => {
+      for (const attr of [
+        'aria-labelledby',
+        'aria-describedby',
+        'aria-invalid',
+      ]) {
+        expect(element.hasAttribute(attr)).toBe(false)
+      }
+    }
+    checkIsolation(dropdown)
+    dropdown.focus()
+    await nextTick()
+    const search = dialog.querySelector('.select__search-input')
+    expect(document.activeElement).toBe(search)
+    checkIsolation(search)
+    const name = dialog.querySelector('.form-input__input')
+    const text = (attr) =>
+      document.getElementById(name.getAttribute(attr)).textContent.trim()
+    expect(text('aria-labelledby')).toBe('Name')
+    expect(text('aria-describedby')).toBe('Local hint')
+    expect(name.hasAttribute('aria-invalid')).toBe(false)
+    modal.value.hide()
+    wrapper.unmount()
   })
 
   it('isolates a teleported menu from the opener’s label, hint and error', async () => {

@@ -90,6 +90,12 @@ export function useFormLabelId() {
   return computed(() => group?.labelId)
 }
 
+// A valid row in a composite field keeps the hint without its siblings' error.
+export function useFormHint() {
+  const group = inject(formGroup, null)
+  return computed(() => group?.descriptions(false))
+}
+
 /** Bind these attributes to the interactive element, never its layout wrapper. */
 export function useFormControl(props, errorId) {
   const group = inject(formGroup, null)

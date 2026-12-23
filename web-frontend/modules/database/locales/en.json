@@ -968,6 +968,7 @@
     "description": "Learn more about our code"
   },
   "formViewField": {
+    "linkedRow": "Row {number}",
     "required": "required",
     "descriptionPlaceholder": "Description",
     "includeAllSelectOptions": "include all select options",

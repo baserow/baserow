@@ -1,17 +1,32 @@
 <template>
-  <RowFieldControl group :label="field.name" :error="visibleError">
+  <RowFieldControl
+    v-slot="{ controlAttrs }"
+    group
+    :label="field.name"
+    :error="visibleError"
+  >
+    <span v-if="!controlAttrs['aria-labelledby']" :id="labelId" hidden>{{
+      field.name
+    }}</span>
     <div
       v-for="(v, index) in value"
-      :key="index + '-' + value[index].id"
+      :key="index + '-' + v.id"
       class="margin-bottom-2 flex"
     >
       <div class="flex-100">
+        <span :id="`${labelId}-${index}`" hidden>
+          {{ $t('formViewField.linkedRow', { number: index + 1 }) }}
+        </span>
         <PaginatedDropdown
+          :aria-labelledby="`${controlAttrs['aria-labelledby'] || labelId} ${labelId}-${index}`"
+          :aria-describedby="
+            isInvalidValue(v) ? controlAttrs['aria-describedby'] : hintId
+          "
           :fetch-page="fetchPage"
-          :value="value[index].id"
+          :value="v.id"
           :add-empty-item="false"
-          :initial-display-name="rowDisplayName(value[index])"
-          :error="touched && !valid && isInvalidValue(value[index])"
+          :initial-display-name="rowDisplayName(v)"
+          :error="!!visibleError && isInvalidValue(v)"
           :fetch-on-open="lazyLoad"
           :disabled="readOnly"
           :include-display-name-in-selected-event="true"
@@ -44,6 +59,8 @@
 </template>
 
 <script>
+import { useId } from 'vue'
+import { useFormHint } from '@baserow/modules/core/composables/useFormControl'
 import RowFieldControl from '@baserow/modules/database/components/row/RowFieldControl'
 import PaginatedDropdown from '@baserow/modules/core/components/PaginatedDropdown'
 import baseField from '@baserow/modules/database/mixins/baseField'
@@ -56,6 +73,9 @@ export default {
   components: { RowFieldControl, PaginatedDropdown },
   mixins: [rowEditField, formViewLinkRowField],
   emits: ['update'],
+  setup() {
+    return { labelId: useId(), hintId: useFormHint() }
+  },
   created() {
     if (this.value.length === 0 && this.required) {
       this.add()

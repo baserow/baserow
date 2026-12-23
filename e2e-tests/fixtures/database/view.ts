@@ -52,6 +52,7 @@ export type FormFieldCondition = {
 };
 
 export type FormFieldOptions = {
+  field_component?: string;
   enabled?: boolean;
   required?: boolean;
   order?: number;
