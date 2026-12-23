@@ -1805,6 +1805,7 @@ export const mutations = {
 const fireScrollTop = {
   last: Date.now(),
   timeout: null,
+  flush: null,
   processing: false,
   distance: 0,
 }
@@ -2739,6 +2740,7 @@ export const actions = {
     const now = Date.now()
 
     const fire = (scrollTop) => {
+      fireScrollTop.flush = null
       fireScrollTop.distance = scrollTop
       fireScrollTop.last = now
       dispatch('fetchByScrollTop', {
@@ -2762,9 +2764,24 @@ export const actions = {
         fireScrollTop.last = now
       }
       clearTimeout(fireScrollTop.timeout)
-      fireScrollTop.timeout = setTimeout(() => {
+      fireScrollTop.flush = () => {
+        clearTimeout(fireScrollTop.timeout)
         fire(scrollTop)
-      }, 100)
+      }
+      fireScrollTop.timeout = setTimeout(fireScrollTop.flush, 100)
+    }
+  },
+  /**
+   * Resolves once the rows the user scrolled to are in the buffer. The scroll fetch
+   * replaces the buffer based on what it held when the request started, so a row added
+   * in the meantime would be dropped together with its selection.
+   */
+  async waitForScrollFetch() {
+    fireScrollTop.flush?.()
+    let request = null
+    while (lastRequest !== null && lastRequest !== request) {
+      request = lastRequest
+      await request.catch(() => {})
     }
   },
   /**
@@ -4357,12 +4374,38 @@ export const actions = {
     const taskQueue = createAndUpdateRowQueue.getOrCreateQueue(
       `table_${table.id}`
     )
+    const gridId = getters.getLastGridId
     const taskId = taskQueue.add(async () => {
+      if (before === null && !getters.isGroupByMode) {
+        await dispatch('waitForScrollFetch')
+      }
+
       const fieldNewRowValueMap = buildNewRowDefaults({
         view,
         fields,
         registry: $registry,
       })
+
+      // The backend expects slightly different values than what we have in the row
+      // buffer. Therefore, we need to prepare the rows before we can send them to the
+      // backend.
+      const rowsPrepared = rows.map((row) => {
+        row = { ...clone(fieldNewRowValueMap), ...row }
+        row = prepareRowForRequest(row, fields, $registry)
+        return row
+      })
+
+      const otherGridOpened = gridId !== getters.getLastGridId
+      if (otherGridOpened) {
+        await RowService($client).batchCreate(
+          table.id,
+          rowsPrepared,
+          before?.id ?? null,
+          undoRedoActionGroupId,
+          gridId
+        )
+        return
+      }
 
       const step = before ? ORDER_STEP_BEFORE : ORDER_STEP
 
@@ -4585,15 +4628,6 @@ export const actions = {
           fields,
         })
       }
-
-      // The backend expects slightly different values than what we have in the row
-      // buffer. Therefore, we need to prepare the rows before we can send them to the
-      // backend.
-      const rowsPrepared = rows.map((row) => {
-        row = { ...clone(fieldNewRowValueMap), ...row }
-        row = prepareRowForRequest(row, fields, $registry)
-        return row
-      })
 
       // Lock the newly created rows with their persistent ID, so that if the user
       // changes the value before the row is created, that request is queued.
