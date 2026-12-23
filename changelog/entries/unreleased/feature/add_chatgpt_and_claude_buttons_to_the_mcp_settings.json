@@ -1,6 +1,6 @@
 {
     "type": "feature",
-    "message": "Add an Add to Claude button, and on baserow.io an Add to ChatGPT button, to the MCP server settings",
+    "message": "Connect Claude and ChatGPT from the MCP settings",
     "issue_origin": "github",
     "issue_number": null,
     "domain": "core",

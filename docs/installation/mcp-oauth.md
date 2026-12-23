@@ -4,8 +4,9 @@ MCP clients such as Claude, ChatGPT, Cursor and VS Code connect to
 `<PUBLIC_BACKEND_URL>/mcp` and sign the user in with OAuth instead of a pasted
 endpoint key. Users find the URL, and setup for ChatGPT, Claude, Claude Code,
 Cursor, VS Code, Codex and Gemini CLI, under *My settings → MCP server*. The **Add to
-Claude** button there needs an HTTPS URL, and **Add to ChatGPT** only shows on
-baserow.io because the ChatGPT plugin always connects to it. Steps for
+Claude** button there needs an HTTPS URL. **Add to ChatGPT** only shows when
+`BASEROW_MCP_CHATGPT_PLUGIN_URL` links to a ChatGPT plugin published for your instance,
+because the one from Baserow always connects to baserow.io. Steps for
 each app are in the [MCP server user docs](https://baserow.io/user-docs/mcp-server),
 and the plugins and skills are in the
 [baserow-mcp repo](https://github.com/baserow/baserow-mcp). The Codex, Copilot and

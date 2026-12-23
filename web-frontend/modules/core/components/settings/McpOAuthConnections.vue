@@ -61,7 +61,11 @@
         <MarkdownIt
           class="mcp-oauth-connections__instructions"
           data-test="mcp-oauth-chatgpt"
-          :content="$t('mcpOAuthConnections.chatGptInstructions')"
+          :content="
+            isHttps
+              ? $t('mcpOAuthConnections.chatGptInstructions')
+              : $t('mcpOAuthConnections.chatGptNeedsHttps')
+          "
         ></MarkdownIt>
       </Tab>
       <Tab title="Claude">
@@ -79,11 +83,8 @@
         <MarkdownIt
           class="mcp-oauth-connections__instructions"
           data-test="mcp-oauth-claude"
-          :content="
-            claudeInstallUrl
-              ? $t('mcpOAuthConnections.claudeInstructions')
-              : $t('mcpOAuthConnections.claudeNeedsHttps')
-          "
+          :content="claudeInstructions"
+          open-links-in-new-tab
         ></MarkdownIt>
       </Tab>
       <Tab title="Claude Code">
@@ -306,6 +307,7 @@ const emit = defineEmits(['loaded'])
 
 const { $client } = useNuxtApp()
 const { t } = useI18n()
+const config = useRuntimeConfig()
 
 const loaded = ref(false)
 const mcpUrl = ref('')
@@ -325,15 +327,6 @@ const copied = ref(null)
 
 const docsUrl = 'https://baserow.io/user-docs/mcp-server'
 
-// The published ChatGPT plugin always connects to baserow.io, so it's not
-// offered on any other instance, staging included.
-const hostedMcpUrl = 'https://api.baserow.io/mcp'
-const chatGptPluginUrl =
-  'https://chatgpt.com/plugins/plugin_asdk_app_6ad1e88b30448191a7c737bf94273c9e'
-const chatGptInstallUrl = computed(() =>
-  mcpUrl.value === hostedMcpUrl ? chatGptPluginUrl : null
-)
-
 // One-click installs for the apps that support them. They carry this
 // instance's URL, so they also work on self-hosted Baserow.
 // The URL with an ASCII hostname (punycode) and percent-encoded path, so a
@@ -345,26 +338,52 @@ const asciiMcpUrl = computed(() => {
     return null
   }
 })
-// Claude connects from the internet, so a plain HTTP instance can't be added.
+// ChatGPT and Claude connect from the internet, so a plain HTTP instance can't be
+// added to them.
+const isHttps = computed(() => !!asciiMcpUrl.value?.startsWith('https://'))
+// A published plugin always connects to the instance it was made for, so its link
+// is only set in that instance's environment.
+const chatGptInstallUrl = computed(() =>
+  isHttps.value ? config.public.baserowMcpChatgptPluginUrl : null
+)
+const claudePluginUrl = computed(() => config.public.baserowMcpClaudePluginUrl)
+const claudeConnectorQuery = computed(
+  () =>
+    `modal=add-custom-connector&connectorName=Baserow&connectorUrl=${encodeURIComponent(asciiMcpUrl.value)}`
+)
 const claudeInstallUrl = computed(() => {
-  if (!asciiMcpUrl.value?.startsWith('https://')) {
+  if (!isHttps.value) {
     return null
   }
-  return `https://claude.ai/customize/connectors?modal=add-custom-connector&connectorName=Baserow&connectorUrl=${encodeURIComponent(asciiMcpUrl.value)}`
+  return (
+    claudePluginUrl.value ||
+    `https://claude.ai/customize/connectors?${claudeConnectorQuery.value}`
+  )
+})
+const claudeInstructions = computed(() => {
+  if (!isHttps.value) {
+    return t('mcpOAuthConnections.claudeNeedsHttps')
+  }
+  if (claudePluginUrl.value) {
+    return t('mcpOAuthConnections.claudePluginInstructions')
+  }
+  return t('mcpOAuthConnections.claudeInstructions', {
+    organizationUrl: `https://claude.ai/admin-settings/connectors?${claudeConnectorQuery.value}`,
+  })
 })
 const cursorInstallUrl = computed(() => {
   if (!asciiMcpUrl.value) {
     return null
   }
-  const config = btoa(JSON.stringify({ url: asciiMcpUrl.value }))
-  return `https://cursor.com/install-mcp?name=baserow&config=${encodeURIComponent(config)}`
+  const encodedConfig = btoa(JSON.stringify({ url: asciiMcpUrl.value }))
+  return `https://cursor.com/install-mcp?name=baserow&config=${encodeURIComponent(encodedConfig)}`
 })
 const vsCodeInstallUrl = computed(() => {
   if (!asciiMcpUrl.value) {
     return null
   }
-  const config = JSON.stringify({ type: 'http', url: asciiMcpUrl.value })
-  return `https://vscode.dev/redirect/mcp/install?name=baserow&config=${encodeURIComponent(config)}`
+  const serverConfig = JSON.stringify({ type: 'http', url: asciiMcpUrl.value })
+  return `https://vscode.dev/redirect/mcp/install?name=baserow&config=${encodeURIComponent(serverConfig)}`
 })
 
 onMounted(async () => {
