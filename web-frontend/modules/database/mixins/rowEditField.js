@@ -33,6 +33,11 @@ export default {
       required: false,
       default: true,
     },
+    questionName: {
+      type: String,
+      required: false,
+      default: null,
+    },
     rowIsCreated: {
       type: Boolean,
       required: false,

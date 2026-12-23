@@ -73,7 +73,8 @@
           ref="field"
           :slug="view.slug"
           :workspace-id="database.workspace.id"
-          :field="questionField"
+          :field="preparedFieldForEditInputComponent"
+          :question-name="fieldOptions.name || field.name"
           :value="value"
           :read-only="readOnly"
           :lazy-load="true"
@@ -177,6 +178,7 @@
 </template>
 
 <script>
+import _ from 'lodash'
 import {
   collectTeleportRootsForOutsideClick,
   onClickOutside,
@@ -253,12 +255,6 @@ export default {
         this.fieldOptions
       )
     },
-    questionField() {
-      return {
-        ...this.preparedFieldForEditInputComponent,
-        name: this.fieldOptions.name || this.field.name,
-      }
-    },
     allowedConditionalFields() {
       const index = this.fields.findIndex((f) => f.id === this.field.id)
       return this.fields.slice(0, index)
@@ -302,7 +298,10 @@ export default {
     },
     preparedFieldForEditInputComponent: {
       deep: true,
-      handler() {
+      handler(value, oldValue) {
+        if (_.isEqual(value, oldValue)) {
+          return
+        }
         this.$nextTick(() => {
           this.resetValue()
         })

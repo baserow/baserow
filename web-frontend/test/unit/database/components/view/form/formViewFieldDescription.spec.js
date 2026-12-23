@@ -98,35 +98,44 @@ describe('FormViewField', () => {
     expect(checkbox.element.checked).toBe(true)
   })
 
-  test('moving a question keeps its sample answer', async () => {
-    const wrapper = await mountComponent({ order: 1 })
+  test('moving or renaming a question keeps the number still being typed', async () => {
+    const wrapper = await mountComponent(
+      { order: 1 },
+      { type: 'number', number_decimal_places: 0, number_separator: '' }
+    )
     const input = wrapper.find('.form-view__field-inner input[type="text"]')
     await input.trigger('focus')
-    await input.setValue('Sample')
-    await input.trigger('blur')
+    await input.setValue('42')
     await changeFieldOptions(wrapper, { order: 2 })
-
-    expect(input.element.value).toBe('Sample')
+    expect(input.element.value).toBe('42')
+    await changeFieldOptions(wrapper, { name: 'Your age' })
+    expect(input.element.value).toBe('42')
   })
 
-  test('taking the picked option off the question clears its sample answer', async () => {
+  test('a select question keeps its sample answer until the picked option is taken off', async () => {
     const options = [
       { id: 1, value: 'Small', color: 'blue' },
       { id: 2, value: 'Large', color: 'red' },
     ]
     const wrapper = await mountComponent(
-      { field_component: 'radios', include_all_select_options: true },
+      {
+        order: 1,
+        field_component: 'radios',
+        include_all_select_options: false,
+        allowed_select_options: [1, 2],
+      },
       { type: 'single_select', select_options: options }
     )
     const radios = wrapper.findComponent(FormViewFieldSingleSelectRadios)
     radios.vm.$emit('update', options[1])
     await flushPromises()
-    expect(radios.props('value')).toEqual(options[1])
     await changeFieldOptions(wrapper, {
-      include_all_select_options: false,
-      allowed_select_options: [1],
+      order: 2,
+      name: 'Your size',
+      allowed_select_options: [1, 2],
     })
-
+    expect(radios.props('value')).toEqual(options[1])
+    await changeFieldOptions(wrapper, { allowed_select_options: [1] })
     expect(radios.props('value')).toBeNull()
   })
 })

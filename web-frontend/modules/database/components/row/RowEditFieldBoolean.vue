@@ -9,7 +9,7 @@
         type="checkbox"
         :checked="!!value"
         :disabled="readOnly"
-        :aria-label="field.name"
+        :aria-label="questionName || field.name"
         @change="toggle(value)"
       />
       <i class="iconoir-check check field-boolean__checkbox-icon"></i>
