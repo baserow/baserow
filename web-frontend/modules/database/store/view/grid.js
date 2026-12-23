@@ -162,6 +162,31 @@ function getEmptyGroupByState() {
   }
 }
 
+/**
+ * Rows that are already in the buffer keep their object, so their selection and the
+ * edits that are still being saved survive a reload of the whole buffer. A selected
+ * last row stays last, even when the view would hide or move it.
+ */
+function mergeReloadedRows(
+  bufferedRows,
+  reloadedRows,
+  bufferLimit,
+  reachesEnd
+) {
+  const buffered = new Map(bufferedRows.map((row) => [row.id, row]))
+  const rows = reloadedRows.map((row) => buffered.get(row.id) ?? row)
+  const lastRow = bufferedRows.at(-1)
+  if (!reachesEnd || !lastRow?._.selected || !rowHasViewWarning(lastRow)) {
+    return { rows, keepsLastRow: false }
+  }
+  return {
+    rows: [...rows.filter((row) => row !== lastRow), lastRow].slice(
+      -bufferLimit
+    ),
+    keepsLastRow: true,
+  }
+}
+
 function rowHasViewWarning(row) {
   return (
     row && (!row._.matchFilters || !row._.matchSortings || !row._.matchSearch)
@@ -1805,7 +1830,6 @@ export const mutations = {
 const fireScrollTop = {
   last: Date.now(),
   timeout: null,
-  flush: null,
   processing: false,
   distance: 0,
 }
@@ -1816,6 +1840,10 @@ const createAndUpdateRowQueue = new GroupTaskQueue()
 let lastRequest = null
 let lastRequestOffset = null
 let lastRequestLimit = null
+let lastRequestGridId = null
+// A scroll load that overlaps rows being added at the end can answer without them, so it
+// is discarded and the whole buffer is loaded again once they are saved.
+let endOfGrid = { rowsBeingAdded: 0, outOfPlace: false }
 let lastRefreshRequest = null
 let lastRefreshRequestController = null
 let lastQueryController = null
@@ -2586,11 +2614,19 @@ export const actions = {
       requestLimit = prependToBuffer
     }
 
+    const replaceBuffer = endOfGrid.outOfPlace && endOfGrid.rowsBeingAdded === 0
+    if (replaceBuffer) {
+      requestOffset = bufferStartIndex
+      requestLimit = bufferLimit
+    }
+
     // Checks if we need to request anything and if there are any changes since the
     // last request we made. If so we need to initialize a new request.
     if (
       requestLimit > 0 &&
-      (lastRequestOffset !== requestOffset || lastRequestLimit !== requestLimit)
+      ((replaceBuffer && lastRequest === null) ||
+        lastRequestOffset !== requestOffset ||
+        lastRequestLimit !== requestLimit)
     ) {
       fireScrollTop.processing = true
       // If another request is running we need to cancel that one because it won't
@@ -2599,6 +2635,8 @@ export const actions = {
         lastQueryController.abort()
       }
 
+      const overlapsAddedRow = endOfGrid.rowsBeingAdded > 0
+      lastRequestGridId = gridId
       // Doing the actual request and remember what we are requesting so we can compare
       // it when making a new request.
       lastRequestOffset = requestOffset
@@ -2632,18 +2670,42 @@ export const actions = {
             return
           }
 
+          if (overlapsAddedRow || endOfGrid.rowsBeingAdded > 0) {
+            lastRequest = null
+            endOfGrid.outOfPlace = true
+            fireScrollTop.processing = false
+            return dispatch('reloadBufferOutOfPlace', { fields })
+          }
           data.results.forEach((row) => {
             const metadata = extractRowMetadata(data, row.id)
             populateRow(row, metadata, false)
           })
-          commit('ADD_ROWS', {
-            rows: data.results,
-            prependToRows: prependToBuffer,
-            appendToRows: appendToBuffer,
-            count: data.count,
-            bufferStartIndex,
-            bufferLimit,
-          })
+          if (replaceBuffer) {
+            endOfGrid.outOfPlace = false
+            const { rows, keepsLastRow } = mergeReloadedRows(
+              getters.getAllRows,
+              data.results,
+              bufferLimit,
+              bufferEndIndex === getters.getCount
+            )
+            commit('ADD_ROWS', {
+              rows,
+              prependToRows: -getters.getAllRows.length,
+              appendToRows: rows.length,
+              count: keepsLastRow ? getters.getCount : data.count,
+              bufferStartIndex,
+              bufferLimit: rows.length,
+            })
+          } else {
+            commit('ADD_ROWS', {
+              rows: data.results,
+              prependToRows: prependToBuffer,
+              appendToRows: appendToBuffer,
+              count: data.count,
+              bufferStartIndex,
+              bufferLimit,
+            })
+          }
           dispatch('visibleByScrollTop')
           dispatch('updateSearch', { fields })
           lastRequest = null
@@ -2656,6 +2718,14 @@ export const actions = {
           }
           fireScrollTop.processing = false
         })
+    }
+  },
+  reloadBufferOutOfPlace({ dispatch, getters }, { fields }) {
+    if (endOfGrid.outOfPlace && endOfGrid.rowsBeingAdded === 0) {
+      return dispatch('fetchByScrollTop', {
+        scrollTop: getters.getScrollTop,
+        fields,
+      })
     }
   },
   /**
@@ -2740,7 +2810,6 @@ export const actions = {
     const now = Date.now()
 
     const fire = (scrollTop) => {
-      fireScrollTop.flush = null
       fireScrollTop.distance = scrollTop
       fireScrollTop.last = now
       dispatch('fetchByScrollTop', {
@@ -2764,24 +2833,9 @@ export const actions = {
         fireScrollTop.last = now
       }
       clearTimeout(fireScrollTop.timeout)
-      fireScrollTop.flush = () => {
-        clearTimeout(fireScrollTop.timeout)
+      fireScrollTop.timeout = setTimeout(() => {
         fire(scrollTop)
-      }
-      fireScrollTop.timeout = setTimeout(fireScrollTop.flush, 100)
-    }
-  },
-  /**
-   * Resolves once the rows the user scrolled to are in the buffer. The scroll fetch
-   * replaces the buffer based on what it held when the request started, so a row added
-   * in the meantime would be dropped together with its selection.
-   */
-  async waitForScrollFetch() {
-    fireScrollTop.flush?.()
-    let request = null
-    while (lastRequest !== null && lastRequest !== request) {
-      request = lastRequest
-      await request.catch(() => {})
+      }, 100)
     }
   },
   /**
@@ -2796,6 +2850,7 @@ export const actions = {
     fireScrollTop.distance = 0
     fireScrollTop.last = Date.now()
     fireScrollTop.processing = false
+    endOfGrid = { rowsBeingAdded: 0, outOfPlace: false }
 
     commit('SET_SEARCH', {
       activeSearchTerm: '',
@@ -4374,38 +4429,26 @@ export const actions = {
     const taskQueue = createAndUpdateRowQueue.getOrCreateQueue(
       `table_${table.id}`
     )
-    const gridId = getters.getLastGridId
-    const taskId = taskQueue.add(async () => {
-      if (before === null && !getters.isGroupByMode) {
-        await dispatch('waitForScrollFetch')
+    const addsAtEnd = before === null && !getters.isGroupByMode
+    const addedTo = endOfGrid
+    if (addsAtEnd) {
+      addedTo.rowsBeingAdded += 1
+      const loading =
+        lastRequest !== null && lastRequestGridId === getters.getLastGridId
+      if (loading) {
+        lastQueryController.abort()
+        lastRequest = null
       }
-
+      // Without the last rows in the buffer the new row lands in the wrong place.
+      addedTo.outOfPlace ||=
+        loading || getters.getBufferEndIndex < getters.getCount
+    }
+    const taskId = taskQueue.add(async () => {
       const fieldNewRowValueMap = buildNewRowDefaults({
         view,
         fields,
         registry: $registry,
       })
-
-      // The backend expects slightly different values than what we have in the row
-      // buffer. Therefore, we need to prepare the rows before we can send them to the
-      // backend.
-      const rowsPrepared = rows.map((row) => {
-        row = { ...clone(fieldNewRowValueMap), ...row }
-        row = prepareRowForRequest(row, fields, $registry)
-        return row
-      })
-
-      const otherGridOpened = gridId !== getters.getLastGridId
-      if (otherGridOpened) {
-        await RowService($client).batchCreate(
-          table.id,
-          rowsPrepared,
-          before?.id ?? null,
-          undoRedoActionGroupId,
-          gridId
-        )
-        return
-      }
 
       const step = before ? ORDER_STEP_BEFORE : ORDER_STEP
 
@@ -4629,6 +4672,15 @@ export const actions = {
         })
       }
 
+      // The backend expects slightly different values than what we have in the row
+      // buffer. Therefore, we need to prepare the rows before we can send them to the
+      // backend.
+      const rowsPrepared = rows.map((row) => {
+        row = { ...clone(fieldNewRowValueMap), ...row }
+        row = prepareRowForRequest(row, fields, $registry)
+        return row
+      })
+
       // Lock the newly created rows with their persistent ID, so that if the user
       // changes the value before the row is created, that request is queued.
       rowsPopulated.forEach((row) => {
@@ -4776,7 +4828,16 @@ export const actions = {
         }
       }
     })
-    await taskQueue.waitFor(taskId)
+    try {
+      await taskQueue.waitFor(taskId)
+    } finally {
+      if (addsAtEnd) {
+        addedTo.rowsBeingAdded -= 1
+        if (addedTo === endOfGrid) {
+          dispatch('reloadBufferOutOfPlace', { fields })
+        }
+      }
+    }
 
     if (
       !skipFetchByScrollTop &&
