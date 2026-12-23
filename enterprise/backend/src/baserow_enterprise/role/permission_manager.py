@@ -41,7 +41,8 @@ class RolePermissionManagerType(PermissionManagerType):
     def is_enabled(self, workspace: Workspace):
         """
         Checks whether this permission manager should be enabled or not for a
-        particular workspace.
+        particular workspace. `get_workspace_user_role_uids` applies the same rule in
+        bulk, so change them together.
 
         :param workspace: The workspace in which we want to use this permission manager.
         """

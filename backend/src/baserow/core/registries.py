@@ -1270,7 +1270,8 @@ class PermissionManagerType(abc.ABC, Instance):
         Bulk variant of `get_workspace_user_role_uid`. Override it when resolving the
         memberships one by one repeats a lookup for every workspace.
 
-        :param workspace_users: The memberships, possibly of different workspaces.
+        :param workspace_users: The memberships, possibly of different workspaces, with
+            their workspace already loaded.
         :return: The role UID per membership id, without the memberships that are
             deferred to another manager.
         """
