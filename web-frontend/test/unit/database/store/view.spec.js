@@ -70,4 +70,19 @@ describe('view store', () => {
       ])
     }
   )
+
+  test('create returns a prepared view after opening another table', async () => {
+    await openTable(20, [gridView(2, 'Team list')])
+    testApp.mock
+      .onPost('/database/views/table/10/')
+      .reply(200, { ...gridView(4, 'Weekly plan 2'), table_id: 10 })
+
+    const { view } = await store.dispatch('view/create', {
+      type: 'grid',
+      table: { id: 10 },
+      values: {},
+    })
+
+    expect(view._).toMatchObject({ selected: false, loading: false })
+  })
 })

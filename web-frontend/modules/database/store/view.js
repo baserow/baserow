@@ -479,10 +479,11 @@ export const actions = {
     postData.type = type
 
     const { data } = await ViewService($client).create(table.id, postData)
-    if (data.table_id === state.tableId) {
-      await dispatch('forceCreate', { data })
+    const view = populateView(data, $registry)
+    if (view.table_id === state.tableId) {
+      commit('ADD_ITEM', view)
     }
-    return { view: data }
+    return { view }
   },
   /**
    * Forcefully create a new view without making a request to the server.
