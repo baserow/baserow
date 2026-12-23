@@ -8,10 +8,6 @@
   flex-flow: column wrap;
   align-content: flex-start;
   padding: 8px;
-
-  &:hover a {
-    visibility: visible;
-  }
 }
 
 .calendar-month-day__cards {
@@ -49,6 +45,8 @@
 }
 
 .calendar-month-day__create-row-btn {
+  @extend %button-reset;
+
   border: 1px solid $color-neutral-200;
   display: flex;
   justify-content: center;
@@ -56,7 +54,8 @@
   color: $color-neutral-400;
   background-color: $white;
   text-decoration: none;
-  visibility: hidden;
+  opacity: 0;
+  pointer-events: none;
   font-size: 16px;
 
   @include rounded($rounded);
@@ -69,6 +68,12 @@
   }
 
   @include center-text(24px, 13px);
+
+  &:focus-visible,
+  .calendar-month-day:hover & {
+    opacity: 1;
+    pointer-events: auto;
+  }
 }
 
 .calendar-month-day__read-only-filler {
