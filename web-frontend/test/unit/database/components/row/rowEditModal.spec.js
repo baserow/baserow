@@ -136,7 +136,8 @@ describe('RowEditModal', () => {
   })
 
   test.each([
-    ['visibleFields', { type: 'text', text_default: '' }],
+    ['visibleFields', { type: 'phone_number' }],
+    ['hiddenFields', { type: 'phone_number' }],
     [
       'hiddenFields',
       {
@@ -149,7 +150,7 @@ describe('RowEditModal', () => {
       },
     ],
   ])(
-    'saves a focused field of the %s to its own row when moving to another row',
+    'keeps what is typed in a field of the %s with its own row when moving to another row',
     async (fieldsProp, fieldValues) => {
       const field = populateField(
         { id: 1, name: 'Amount', ...fieldValues },
@@ -192,12 +193,16 @@ describe('RowEditModal', () => {
       const lastInput = await openWithFocusedField(3)
       lastInput.element.blur()
       await flushPromises()
+      const tooLongInput = await openWithFocusedField(3)
+      await tooLongInput.setValue('9'.repeat(101))
+      const nextInput = await openWithFocusedField(1)
 
       const changes = wrapper
         .emitted('update')
         .map(([{ row, value }]) => [row, String(value)])
         .filter(([row, value]) => value !== row.field_1)
       expect(changes).toEqual([[rows[1], '25']])
+      expect(nextInput.element.value).toBe('1')
       wrapper.unmount()
     }
   )
