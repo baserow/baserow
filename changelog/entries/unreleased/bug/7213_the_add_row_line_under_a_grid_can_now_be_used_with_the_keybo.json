@@ -1,6 +1,6 @@
 {
     "type": "bug",
-    "message": "The add row line under a grid can now be used with the keyboard, screen readers now name the grid's add row and row select controls and the floating add buttons, and pressing Enter after a right or middle click on the add row line of a grouped grid no longer adds an extra row.",
+    "message": "The add row line under a grid can now be used with the keyboard, screen readers now name the grid's add row and row select controls and the floating add buttons, and pressing Enter after clicking the add row line of a grouped grid no longer adds an extra row.",
     "issue_origin": "github",
     "issue_number": 7213,
     "domain": "database",
