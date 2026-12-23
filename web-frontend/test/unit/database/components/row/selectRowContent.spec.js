@@ -124,10 +124,12 @@ describe('SelectRowContent', () => {
   test('arrows return from Hide fields to the picker and Enter selects the highlighted row', async () => {
     const picker = await mountPicker()
     const hide = picker.get('.select-row-modal__fields button')
+    await hide.trigger('click')
+    await hide.trigger('click')
     hide.element.focus()
-    await hide.trigger('click')
-    await hide.trigger('click')
+    expect(document.activeElement).toBe(hide.element)
     await hide.trigger('keydown', { key: 'ArrowDown' })
+    expect(document.activeElement).toBe(picker.get('.simple-grid').element)
     expect(
       picker.get('.simple-grid__left .simple-grid__row--hover').text()
     ).toContain('Alice')
