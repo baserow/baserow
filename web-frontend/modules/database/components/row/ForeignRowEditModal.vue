@@ -170,7 +170,7 @@ export default {
       // the foreign row that's being edited in a real-time manner:
       try {
         const app = useNuxtApp()
-        const source = app.$announcer.activeDialog.value
+        const announce = app.$announcer.captureAnnouncer()
         const { data } = await RowService(this.$client).update(
           table.id,
           row.id,
@@ -189,7 +189,7 @@ export default {
           dispatch: this.$store.dispatch,
           app,
           tableId: table.id,
-          source,
+          announce,
         })
         this.$emit('refresh-row')
         // In case the above fails, previous row values should be restored:

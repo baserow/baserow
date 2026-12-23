@@ -6,6 +6,7 @@ import Alert from '@baserow/modules/core/components/Alert'
 import TrashModal from '@baserow/modules/core/components/trash/TrashModal'
 import Toasts from '@baserow/modules/core/components/toasts/Toasts'
 import LiveRegion from '@baserow/modules/core/components/LiveRegion'
+import { onClickOutside } from '@baserow/modules/core/utils/dom'
 import { createAnnouncer } from '@baserow/modules/core/utils/announcement'
 
 describe('Action announcements', () => {
@@ -68,6 +69,25 @@ describe('Action announcements', () => {
     unregister()
     await vi.advanceTimersByTimeAsync(60)
     expect(messages.status).toBe('')
+  })
+
+  test('a late save can reach its parent but not a replacement dialog', async () => {
+    vi.useFakeTimers()
+    const parent = mount(LiveRegion)
+    const child = mount(LiveRegion)
+    const saved = app.nuxtApp.$announcer.captureAnnouncer()
+    child.unmount()
+    saved('Changes saved.')
+    await vi.advanceTimersByTimeAsync(60)
+    expect(parent.text()).toBe('Changes saved.')
+    expect(region.text()).toBe('')
+
+    const other = mount(LiveRegion)
+    saved('Unrelated save')
+    await vi.advanceTimersByTimeAsync(60)
+    expect(other.text()).toBe('')
+    other.unmount()
+    parent.unmount()
   })
 
   test('a teleported menu can only announce in its own active dialog', async () => {
@@ -165,6 +185,21 @@ describe('Action announcements', () => {
     input.remove()
   })
 
+  test('closing an error toast reaches the outside-click listener on the page', async () => {
+    const wrapper = await app.mount(Toasts)
+    const onOutside = vi.fn()
+    const remove = onClickOutside(region.element, onOutside)
+    try {
+      await app.store.dispatch('toast/error', { title: 'Save failed' })
+      const close = wrapper.get('.toast__close')
+      await close.trigger('mousedown')
+      await close.trigger('click')
+      expect(onOutside).toHaveBeenCalledOnce()
+    } finally {
+      remove()
+    }
+  })
+
   test('the restore button consumes both Escape events before the modal sees them', async () => {
     const wrapper = await app.mount(Toasts)
     await app.store.dispatch('toast/restore', {
@@ -251,7 +286,7 @@ describe('Action announcements', () => {
     await app.store.dispatch('toast/restore', {
       trash_item_type: 'field',
       trash_item_id: 7,
-      returnFocus: '#adjacent',
+      returnFocus: { target: '#adjacent', focusOnMount: true },
     })
     await vi.advanceTimersByTimeAsync(6000)
     const button = wrapper.get('button.toast-button')

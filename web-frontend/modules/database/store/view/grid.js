@@ -3166,6 +3166,15 @@ export const actions = {
       collapseInitialized: true,
     }
 
+    const query = {
+      gridId,
+      search: getters.getServerSearchTerm,
+      searchMode: getDefaultSearchModeFromEnv($config),
+      publicUrl: rootGetters['page/view/public/getIsPublic'],
+      publicAuthToken: rootGetters['page/view/public/getAuthToken'],
+      filters: getFilters(view, getters.getAdhocFiltering),
+    }
+
     // With no collapsed exceptions, rows render in sorted order from offset 0, so the
     // first page is independent of the new tree and can be fetched in parallel with the
     // skeleton. Mixed/collapsed states tie their offsets to the tree, so they can't.
@@ -3173,17 +3182,12 @@ export const actions = {
       scrollTop === 0 && effectiveExpandAll
         ? GridService($client).fetchRowsInChunks({
             chunkSize: $config.public.baserowRowPageSizeLimit,
-            gridId,
+            ...query,
             offset: 0,
             limit: getters.getBufferRequestSize,
             includeFieldOptions,
-            search: getters.getServerSearchTerm,
-            searchMode: getDefaultSearchModeFromEnv($config),
-            publicUrl: rootGetters['page/view/public/getIsPublic'],
-            publicAuthToken: rootGetters['page/view/public/getAuthToken'],
             groupBy: getGroupBy(rootGetters, gridId, getters.getAdhocGrouping),
             orderBy: getOrderBy(view, getters.getAdhocSorting),
-            filters: getFilters(view, getters.getAdhocFiltering),
             excludeCount: getters.canExcludeCount,
           })
         : null
@@ -3192,12 +3196,7 @@ export const actions = {
     }
 
     const { data: groupByData } = await GridService($client).fetchGroupByData({
-      gridId,
-      search: getters.getServerSearchTerm,
-      searchMode: getDefaultSearchModeFromEnv($config),
-      publicUrl: rootGetters['page/view/public/getIsPublic'],
-      publicAuthToken: rootGetters['page/view/public/getAuthToken'],
-      filters: getFilters(view, getters.getAdhocFiltering),
+      ...query,
       offset: 0,
       limit: getters.getBufferRequestSize,
       includeDescendants:
@@ -3294,17 +3293,12 @@ export const actions = {
         windows.map(({ offset, limit }, index) =>
           GridService($client).fetchRowsInChunks({
             chunkSize: $config.public.baserowRowPageSizeLimit,
-            gridId,
+            ...query,
             offset,
             limit,
             includeFieldOptions: includeFieldOptions && index === 0,
-            search: getters.getServerSearchTerm,
-            searchMode: getDefaultSearchModeFromEnv($config),
-            publicUrl: rootGetters['page/view/public/getIsPublic'],
-            publicAuthToken: rootGetters['page/view/public/getAuthToken'],
             groupBy: getGroupBy(rootGetters, gridId, getters.getAdhocGrouping),
             orderBy: getOrderBy(view, getters.getAdhocSorting),
-            filters: getFilters(view, getters.getAdhocFiltering),
             excludeCount: index > 0 || getters.canExcludeCount,
           })
         )
@@ -3318,10 +3312,32 @@ export const actions = {
       rowData = responses[0]?.data ?? null
     }
 
+    // A refresh can change the total even when rows omit it or all groups
+    // are collapsed. Only a complete root page counts each matching row once.
+    let count = rowData?.count
+    if (count == null) {
+      const root = groupByData.pages?.find(
+        (page) => Object.keys(page.parent).length === 0
+      )
+      if (
+        root &&
+        root.offset === 0 &&
+        root.groups.length === root.group_count &&
+        root.groups.every((group) => Number.isInteger(group.row_count))
+      ) {
+        count = root.groups.reduce((sum, group) => sum + group.row_count, 0)
+      } else if (preserveScroll) {
+        const { data } = await GridService($client).fetchCount(query)
+        if (state.groupBy.generation !== groupByGeneration) {
+          return true
+        }
+        count = data.count
+      }
+    }
     commit('APPLY_GROUP_BY_STATE', {
       activeGroupBys: nextGroupBys,
       groupBy: snapshot,
-      count: rowData?.count,
+      count,
     })
     if (includeFieldOptions && rowData?.field_options) {
       if (rootGetters['page/view/public/getIsPublic']) {

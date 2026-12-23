@@ -76,5 +76,16 @@ export function createAnnouncer() {
     return () => pending.delete(entry)
   }
 
-  return { register, announce, activeDialog }
+  // A save can finish after its dialog closes. Only the original region
+  // or one of its parents may receive the result, never a newly opened dialog.
+  function captureAnnouncer() {
+    const targets = regions.slice()
+    return (message) => {
+      if (targets.includes(regions.at(-1))) {
+        return announce(message)
+      }
+    }
+  }
+
+  return { register, announce, activeDialog, captureAnnouncer }
 }

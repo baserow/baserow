@@ -214,8 +214,7 @@ export default {
 
       try {
         const { data } = await this.$store.dispatch('field/deleteCall', field)
-        // Keyboard and assistive technology activation have no pointer clicks.
-        const returnFocus = event.detail === 0 ? this.getReturnFocus() : null
+        const target = this.getReturnFocus()
         this.$emit('delete')
         this.hide()
         this.deleteLoading = false
@@ -224,7 +223,10 @@ export default {
           fields: data.related_fields,
         })
         await this.$store.dispatch('toast/restore', {
-          returnFocus,
+          // A pointer deletion can still be followed by a keyboard restore.
+          returnFocus: target
+            ? { target, focusOnMount: event.detail === 0 }
+            : null,
           trash_item_type: 'field',
           trash_item_id: field.id,
         })

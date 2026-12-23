@@ -55,7 +55,10 @@ export default {
     this.$announcer.announce(
       this.$t('restoreToast.deleted', { type: this.itemType })
     )
-    if (this.toast.returnFocus && document.activeElement === document.body) {
+    if (
+      this.toast.returnFocus?.focusOnMount &&
+      document.activeElement === document.body
+    ) {
       this.$el.focus()
     }
   },
@@ -63,7 +66,7 @@ export default {
     close() {
       if (document.activeElement === this.$el && this.toast.returnFocus) {
         const scope = this.$el.closest('.modal__box') ?? document
-        scope.querySelector(this.toast.returnFocus)?.focus()
+        scope.querySelector(this.toast.returnFocus.target)?.focus()
       }
       this.$store.dispatch('toast/remove', this.toast)
     },

@@ -1,3 +1,4 @@
+import type { WorkspacePage } from "../../pages/workspacePage";
 import { expect, test } from "../baserowTest";
 import { getClient } from "../../client";
 import { createDatabase } from "../../fixtures/database/database";
@@ -70,11 +71,11 @@ test("a field menu announces its error in the row dialog", async ({
   await expect(page.locator(".live-region").first()).toBeEmpty();
 });
 
-test("a linked row announces a confirmed save without moving focus", async ({
+async function openTasksWithLinkedProject({
   page,
-  workspacePage,
-}) => {
-  const { user, workspace } = workspacePage;
+  user,
+  workspace,
+}: WorkspacePage) {
   const database = await createDatabase(user, "Projects", workspace);
   const projects = await createTable(user, "Projects", database, [
     ["Project", "Notes", "City"],
@@ -96,6 +97,14 @@ test("a linked row announces a confirmed save without moving focus", async ({
   await updateRows(user, tasks, [{ id: task.id, Project: [project.id] }]);
   const grid = new GridPage(page, user);
   await grid.goTo(database, tasks);
+  return { grid, projects };
+}
+
+test("a linked row announces a confirmed save without moving focus", async ({
+  page,
+  workspacePage,
+}) => {
+  const { grid, projects } = await openTasksWithLinkedProject(workspacePage);
   await grid.fieldCellAt(0, 0).click();
   await page.getByText("Launch", { exact: true }).click();
   const notes = grid.rowEditModalTextField("Notes");
@@ -107,5 +116,34 @@ test("a linked row announces a confirmed save without moving focus", async ({
   );
   await expect(grid.rowEditModalTextField("City")).toBeFocused();
   await expect(page.locator(".live-region").first()).toBeEmpty();
-  expect((await listRows(user, projects))[0].Notes).toBe("Approved");
+  expect((await listRows(workspacePage.user, projects))[0].Notes).toBe(
+    "Approved"
+  );
 });
+
+for (const close of ["Close button", "Escape"]) {
+  test(`closing a linked row with ${close} announces the confirmed save in its parent`, async ({
+    page,
+    workspacePage,
+  }) => {
+    const { grid, projects } = await openTasksWithLinkedProject(workspacePage);
+    await grid.openRowModalFromContext(0);
+    await grid.rowEditModal().getByText("Launch", { exact: true }).click();
+    await expect(grid.rowEditModal()).toHaveCount(2);
+    const notes = grid.rowEditModalTextField("Notes");
+    await notes.fill("Approved");
+    if (close === "Escape") {
+      await notes.press("Escape");
+    } else {
+      await grid.rowEditModal().last().locator(".modal__close").click();
+    }
+    await expect(grid.rowEditModal()).toHaveCount(1);
+    await expect(
+      grid.rowEditModal().locator(".live-region [role=status]")
+    ).toHaveText("Changes saved.");
+    await expect(page.locator(".live-region").first()).toBeEmpty();
+    expect((await listRows(workspacePage.user, projects))[0].Notes).toBe(
+      "Approved"
+    );
+  });
+}

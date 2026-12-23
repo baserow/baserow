@@ -745,7 +745,10 @@ export function getDefaultView(app, store, workspaceId, showRowModal) {
  * Only call after the server confirms a local edit. Hidden rows already have
  * a more specific toast. Realtime updates never pass through this path.
  */
-export function reportRowSave(data, { dispatch, app, tableId, source }) {
+export function reportRowSave(
+  data,
+  { dispatch, app, tableId, announce = app.$announcer.announce }
+) {
   const hidden = reportHiddenRows(data, {
     dispatch,
     i18n: app.$i18n,
@@ -753,7 +756,7 @@ export function reportRowSave(data, { dispatch, app, tableId, source }) {
     created: false,
   })
   if (!hidden.size) {
-    app.$announcer.announce(app.$i18n.t('rowEditModal.saved'), { source })
+    announce(app.$i18n.t('rowEditModal.saved'))
   }
   return hidden
 }
