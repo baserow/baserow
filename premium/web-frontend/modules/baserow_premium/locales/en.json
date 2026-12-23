@@ -171,6 +171,9 @@
     "previousYear": "Previous year",
     "nextYear": "Next year"
   },
+  "calendarCard": {
+    "openRow": "Open row {id}"
+  },
   "calendarMonthDay": {
     "hiddenRowsCount": "0 | 1 more... | {hiddenRowsCount} more...",
     "addRow": "Add row on {date}"

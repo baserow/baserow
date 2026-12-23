@@ -54,6 +54,32 @@ describe('Calendar and timeline keyboard access', () => {
     expect(wrapper.emitted('edit-row')).toEqual([[row]])
   })
 
+  test.each([
+    ['its shown fields are empty', ['', ' '], [3], 'calendarCard.openRow'],
+    [
+      'all its fields are hidden',
+      ['Plan', 'Kickoff'],
+      [1, 2, 3],
+      'calendarCard.openRow',
+    ],
+    ['a shown field has text', ['', 'Kickoff'], [3], undefined],
+  ])('a calendar card where %s', async (_, [first, second], hidden, label) => {
+    const fields = [1, 2, 3].map((id) => ({ id, type: 'text' }))
+    testApp.store.commit(
+      'page/view/calendar/REPLACE_ALL_FIELD_OPTIONS',
+      Object.fromEntries(
+        fields.map(({ id }) => [id, { hidden: hidden.includes(id), order: id }])
+      )
+    )
+    const row = { id: 2, field_1: first, field_2: second, field_3: 'Secret' }
+    const wrapper = await testApp.mount(CalendarCard, {
+      props: { row, fields, storePrefix: 'page/' },
+    })
+
+    expect(wrapper.attributes('aria-label')).toBe(label)
+    expect(wrapper.html()).not.toContain('Secret')
+  })
+
   test('the day "+" is a named button asking for a new row on that day', async () => {
     const day = { date: moment.utc('2024-12-18'), dateString: '2024-12-18' }
     const wrapper = await testApp.mount(CalendarMonthDay, {

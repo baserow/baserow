@@ -3,6 +3,7 @@
     class="calendar-card"
     role="button"
     tabindex="0"
+    :aria-label="fallbackName"
     @click="$emit('edit-row', row)"
     @keydown.enter.self="$emit('edit-row', row)"
     @keydown.space.self.prevent="$emit('edit-row', row)"
@@ -71,14 +72,20 @@ export default {
         .filter(filterVisibleFieldsFunction(fieldOptions))
         .sort(sortFieldsByOrderAndIdFunction(fieldOptions))
     },
+    labels() {
+      return this.visibleCardFields.map((f) => {
+        const fieldType = this.$registry.get('field', f.type)
+        const cellValue = this.row[`field_${f.id}`]
+        return fieldType.toHumanReadableString(f, cellValue)
+      })
+    },
     labelsText() {
-      return this.visibleCardFields
-        .map((f) => {
-          const fieldType = this.$registry.get('field', f.type)
-          const cellValue = this.row[`field_${f.id}`]
-          return fieldType.toHumanReadableString(f, cellValue)
-        })
-        .join(' - ')
+      return this.labels.join(' - ')
+    },
+    fallbackName() {
+      return this.labels.join('').trim() === ''
+        ? this.$t('calendarCard.openRow', { id: this.row.id })
+        : null
     },
     firstCellDecorations() {
       return this.decorationsByPlace?.first_cell || []
