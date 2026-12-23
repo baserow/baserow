@@ -10,6 +10,8 @@ import { afterAll, beforeAll, describe, expect, test } from 'vitest'
 import { devCompiler } from '../../../config/devCompiler'
 
 const require = createRequire(import.meta.url)
+// Vue re-renders in place only when the module exports this flag, otherwise it recreates the component.
+const keepsState = 'export const _rerender_only'
 const optionsScript = `<script>
 export default { data: () => ({ label: 'before' }) }
 </script>
@@ -76,6 +78,7 @@ describe('Hot reload of the low memory dev server', () => {
     expect(updated).toHaveLength(1)
     expect(code).toContain("'after'")
     expect(code).not.toContain("'before'")
+    expect(code).not.toContain(keepsState)
   })
 
   test('serves the new script when the template changed in the same save', async () => {
@@ -110,6 +113,6 @@ describe('Hot reload of the low memory dev server', () => {
     )
 
     expect(code).toContain('Hello ')
-    expect(code).toContain('_rerender_only')
+    expect(code).toContain(keepsState)
   })
 })

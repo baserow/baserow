@@ -77,6 +77,8 @@ services:
     stop_signal: SIGHUP
     environment:
       BASEROW_FRONTEND_LOW_MEMORY:
+      # Renamed so a host NODE_OPTIONS, like an editor's debugger hook, can't leak in.
+      NODE_OPTIONS: ${BASEROW_FRONTEND_NODE_OPTIONS:-}
     ports:
       - "${BASEROW_HOST_PUBLISH_IP:-127.0.0.1}:${BASEROW_WEB_FRONTEND_DEV_PORT:-3000}:3000"
     volumes:
