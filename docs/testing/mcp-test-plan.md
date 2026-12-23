@@ -58,9 +58,9 @@ from each client.
 server config with skills that teach the agent how to use the tools:
 `baserow-basics` (rows, errors, undo and missing tools), `baserow-databases`,
 `baserow-automations`, `baserow-dashboards`, `baserow-app-builder` and
-`baserow-workspace` (search, row comments and the audit log). Version 1.0.0
-needs Baserow 2.5.0 or newer: the 2.4 releases have only the database tools and
-no tool choice. Test it once on a release candidate:
+`baserow-workspace` (search, row comments and the audit log). It needs Baserow
+3.0.0 or newer: older releases don't have `/mcp` or sign-in. Test it once on a
+release candidate:
 
 - **Claude Code**: the plugin asks for the server URL:
   ```
@@ -77,12 +77,17 @@ no tool choice. Test it once on a release candidate:
   ```bash
   npx skills add baserow/baserow-mcp
   ```
+- **ChatGPT**: the [Baserow plugin](https://chatgpt.com/plugins/plugin_asdk_app_6ad1e88b30448191a7c737bf94273c9e)
+  bundles its own copy of the skills, which only changes when OpenAI publishes
+  a new version. After a baserow-mcp release, check that the plugin page lists
+  every skill. Then connect it to baserow.io with **Create and change** under
+  **Databases** turned on and ask it to create a table. Expected: it calls
+  `create_tables`.
 
 ### Endpoint key
 
-Create an endpoint. With OAuth on, this is on the **Endpoint** tab; with OAuth
-off there are no tabs and the page lists the endpoints directly. The UI shows
-the SSE URL with the key pre-filled:
+The SSE URL is deprecated and will be removed. Create an endpoint on the
+**Endpoint** tab. The UI shows the SSE URL with the key pre-filled:
 
 ```
 <backend url>/mcp/YOUR_ENDPOINT_KEY/sse
@@ -115,6 +120,8 @@ The following tools are currently enabled:
 | Tool | Description |
 |---|---|
 | `search_workspace` | Search the workspace by name or content |
+| `undo` | Undo the latest change made through the same connection |
+| `redo` | Redo the latest change undone with `undo` |
 | `list_applications` | List the workspace's databases |
 | `list_databases` | List all databases in the workspace |
 | `list_tables` | List tables, optionally filtered by database or table name |
@@ -188,14 +195,14 @@ The following tools are currently enabled:
 | `set_theme` | Replace the theme of an application builder |
 | `list_audit_log` | List who did what in this workspace, with an optional text search (advanced or enterprise, admin) |
 
-The automation, data source and audit log tools are off in the "Read only"
+The undo, automation, data source and audit log tools are off in the "Read only"
 preset. Turn them on at consent or with **Edit tools** next to the app under
 **My settings > MCP server**. The "Read only" preset includes reading dashboards
 and application builders, not changing them. The application builder tools need
 no licence, but `setup_user_source` is enterprise: a `BASEROW_OSS_ONLY` instance
 doesn't list it. Every `update_` and `delete_` tool is marked destructive, as are
-`set_view_sorts`, `set_theme`, `move_elements`, `publish_workflow` and
-`pause_workflow`, so clients ask before running them.
+`set_view_sorts`, `set_theme`, `move_elements`, `publish_workflow`,
+`pause_workflow`, `undo` and `redo`, so clients ask before running them.
 
 ## 4. Test scenarios
 
@@ -203,8 +210,8 @@ doesn't list it. Every `update_` and `delete_` tool is marked destructive, as ar
 
 Ask Claude: *"What databases do I have in Baserow?"*
 
-Expected: Claude calls `list_databases`, then `list_tables`, and returns the
-names and IDs.
+Expected: Claude calls `list_applications` or `list_databases`, then
+`list_tables`, and returns the names and IDs.
 
 ### Read table schema
 
@@ -353,6 +360,18 @@ and the sidebar shows the new name. A name of only spaces is refused.
 These writes can't be undone with Ctrl+Z in Baserow, which only undoes the
 browser's own changes. With the `undo` tool turned on, ask Claude to undo the
 last rename: the old name is back in the sidebar.
+
+### Undo and redo
+
+Turn on **Undo and redo changes** under **Workspace** and the edit tools for
+databases. Ask Claude to create a table with three fields, then to undo that.
+
+Expected: one `undo` call removes the table and its fields. Ask Claude to redo
+it: `redo` brings them back.
+
+Change a row of another table in the Baserow web app, then ask Claude to undo the
+last change. Expected: the new table disappears again, because creating it is the
+latest change made over MCP. The change made in the web app stays.
 
 ### Create a new application website
 

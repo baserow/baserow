@@ -1,4 +1,7 @@
-from django.core.exceptions import FieldDoesNotExist
+from unittest.mock import patch
+
+from django.core.exceptions import FieldDoesNotExist, ObjectDoesNotExist
+from django.db import OperationalError
 
 import pytest
 
@@ -20,3 +23,13 @@ def test_dynamic_get_attr(premium_data_fixture):
 
     with pytest.raises(AttributeError):
         field.non_existing_property
+
+    with pytest.raises(ObjectDoesNotExist):
+        field.textfield
+
+    deferred_field = AIField.objects.defer("ai_output_type").get(id=field.id)
+    with patch.object(AIField, "refresh_from_db", side_effect=OperationalError):
+        with pytest.raises(OperationalError):
+            deferred_field.single_select_default
+
+    assert deferred_field.single_select_default is field.single_select_default

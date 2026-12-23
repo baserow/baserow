@@ -14,7 +14,7 @@ from baserow.api.user.jwt import get_user_from_token, user_is_valid_for_token
 from baserow.api.user.serializers import check_user_can_log_in_with_password
 from baserow.contrib.database.api.tokens.authentications import TokenAuthentication
 from baserow.core.identities.handler import IdentityHandler
-from baserow.core.mcp.auth import INVALID_TOKEN, _resolve_bearer_sync
+from baserow.core.mcp.auth import INVALID_TOKEN, _resolve_bearer_sync, _resolve_key_sync
 from baserow.core.models import User
 from baserow.core.user.cache import set_cached_user
 from baserow.ws.auth import get_user
@@ -151,6 +151,7 @@ def test_identity_cannot_use_current_human_mcp_credentials(
             user=identity_account, workspace=workspace
         )
         value = endpoint.key
+        assert _resolve_key_sync(value) is None
     else:
         client = Application.objects.create(
             name="Test",
