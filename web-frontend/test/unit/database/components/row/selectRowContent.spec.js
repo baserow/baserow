@@ -155,6 +155,9 @@ describe('SelectRowContent', () => {
       new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true })
     )
     await flushPromises()
+    // Firefox can report the stationary pointer after the first arrow key
+    // when the creation modal disappears.
+    await add.trigger('mouseover')
     const highlighted = picker.findAll(
       '.simple-grid__left .simple-grid__row--hover'
     )
