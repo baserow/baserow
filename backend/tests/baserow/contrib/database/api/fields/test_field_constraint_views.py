@@ -1,7 +1,11 @@
 from django.urls import reverse
 
 import pytest
-from rest_framework.status import HTTP_200_OK, HTTP_400_BAD_REQUEST
+from rest_framework.status import (
+    HTTP_200_OK,
+    HTTP_204_NO_CONTENT,
+    HTTP_400_BAD_REQUEST,
+)
 
 from baserow.contrib.database.action.scopes import TableActionScopeType
 from baserow.contrib.database.fields.actions import UpdateFieldActionType
@@ -12,8 +16,10 @@ from baserow.contrib.database.fields.field_constraints import (
 )
 from baserow.contrib.database.fields.handler import FieldHandler
 from baserow.contrib.database.fields.models import NumberField
+from baserow.contrib.database.rows.handler import RowHandler
 from baserow.core.action.handler import ActionHandler
 from baserow.core.action.registries import action_type_registry
+from baserow.core.models import TrashEntry
 from baserow.test_utils.helpers import assert_undo_redo_actions_are_valid
 
 
@@ -561,6 +567,61 @@ def test_batch_update_rows_with_constraint_violation(api_client, data_fixture):
     assert response.status_code == HTTP_400_BAD_REQUEST
     response_json = response.json()
     assert response_json["error"] == "ERROR_FIELD_DATA_CONSTRAINT"
+
+
+@pytest.mark.django_db
+@pytest.mark.api_rows
+@pytest.mark.field_constraints
+def test_restore_rows_deleted_together_with_constraint_violation(
+    api_client, data_fixture
+):
+    user, jwt_token = data_fixture.create_user_and_token()
+    table = data_fixture.create_database_table(user=user)
+    number_field = FieldHandler().create_field(
+        user=user,
+        table=table,
+        type_name="number",
+        name="Number",
+        field_constraints=[{"type_name": UniqueWithEmptyConstraint.constraint_name}],
+    )
+    model = table.get_model()
+    row1, row2 = [
+        model.objects.create(**{f"field_{number_field.id}": number})
+        for number in (1041, 1042)
+    ]
+    RowHandler().delete_rows(user, table, [row1.id, row2.id])
+    conflicting_row = model.objects.create(**{f"field_{number_field.id}": 1041})
+    trash_entry = TrashEntry.objects.get(trash_item_type="rows")
+
+    def restore():
+        return api_client.patch(
+            reverse("api:trash:restore"),
+            {
+                "trash_item_type": "rows",
+                "trash_item_id": trash_entry.trash_item_id,
+                "parent_trash_item_id": table.id,
+            },
+            format="json",
+            HTTP_AUTHORIZATION=f"JWT {jwt_token}",
+        )
+
+    response = restore()
+
+    assert response.status_code == HTTP_400_BAD_REQUEST
+    assert response.json()["error"] == "ERROR_FIELD_DATA_CONSTRAINT"
+    assert TrashEntry.objects.filter(id=trash_entry.id).exists()
+    assert list(model.objects.values_list("id", flat=True)) == [conflicting_row.id]
+
+    model.objects.filter(id=conflicting_row.id).update(
+        **{f"field_{number_field.id}": 1044}
+    )
+
+    assert restore().status_code == HTTP_204_NO_CONTENT
+    assert set(model.objects.values_list("id", flat=True)) == {
+        row1.id,
+        row2.id,
+        conflicting_row.id,
+    }
 
 
 @pytest.mark.django_db
