@@ -33,6 +33,11 @@ export default {
       // Opened while the click is being handled, because a browser may block
       // a tab that is opened after the request returns.
       const tab = window.open('', '_blank')
+      if (tab) {
+        // Not `noopener`, that makes `window.open` return null. Without this, a
+        // page the form redirects to could navigate the public view.
+        tab.opener = null
+      }
       linksInFlight.add(key)
       try {
         const { data } = await ViewService(

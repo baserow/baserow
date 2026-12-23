@@ -1,5 +1,6 @@
 from typing import Tuple
 
+from itsdangerous import SignatureExpired
 from rest_framework.fields import empty
 
 from baserow.contrib.database.fields.models import FormViewEditRowField
@@ -10,7 +11,7 @@ from baserow.contrib.database.views.validators import (
     no_empty_form_values_when_required_validator,
 )
 
-from .exceptions import InvalidEditRowTokenError
+from .exceptions import ExpiredEditRowTokenError, InvalidEditRowTokenError
 
 
 def decode_and_validate_edit_token(form: FormView, token: str) -> Tuple[str, int]:
@@ -30,6 +31,7 @@ def decode_and_validate_edit_token(form: FormView, token: str) -> Tuple[str, int
 
     :param form: The form view the token must belong to.
     :param token: The signed edit token string.
+    :raises ExpiredEditRowTokenError: If the token of a public view ran out.
     :raises InvalidEditRowTokenError: If the token is missing, invalid, or
         does not match the form view.
     :return: A (cell_uuid, field_id) tuple extracted from the valid token.
@@ -38,7 +40,10 @@ def decode_and_validate_edit_token(form: FormView, token: str) -> Tuple[str, int
     if not token:
         raise InvalidEditRowTokenError()
 
-    data = verify_and_decode_edit_token(token)
+    try:
+        data = verify_and_decode_edit_token(token)
+    except SignatureExpired as exc:
+        raise ExpiredEditRowTokenError() from exc
     if data is None or data.get("view_slug") != form.slug:
         raise InvalidEditRowTokenError()
 
@@ -89,7 +94,11 @@ def build_field_kwargs_for_options(
                     allowed_ids.extend(existing)
                 elif existing is not None:
                     allowed_ids.append(existing)
-            validators.append(allow_only_specific_select_options_factory(allowed_ids))
+            validators.append(
+                allow_only_specific_select_options_factory(
+                    allowed_ids, list(field_object["field"].select_options.all())
+                )
+            )
         if len(validators) > 0:
             o["validators"] = validators
             field_kwargs[name] = o

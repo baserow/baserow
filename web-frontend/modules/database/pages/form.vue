@@ -2,7 +2,22 @@
   <div class="form-view__page-container">
     <Toasts></Toasts>
     <div class="form-view__page">
-      <div v-if="fields.length === 0" class="form-view__body">
+      <div v-if="editLinkExpired" class="form-view__body">
+        <div class="form-view__no-fields margin-bottom-4">
+          <div class="form-view__no-fields-title">
+            {{ $t('editRowLink.expiredTitle') }}
+          </div>
+          <div class="form-view__no-fields-content">
+            {{ $t('editRowLink.expiredMessage') }}
+          </div>
+        </div>
+        <FormViewFooterLinks
+          :show-logo="showLogo"
+          show-report-abuse
+          :identifier="route.params.slug"
+        ></FormViewFooterLinks>
+      </div>
+      <div v-else-if="fields.length === 0" class="form-view__body">
         <div class="form-view__no-fields margin-bottom-4">
           <div class="form-view__no-fields-title">
             This form doesn't have any fields
@@ -66,7 +81,7 @@ definePageMeta({
 const route = useRoute()
 const router = useRouter()
 const nuxtApp = useNuxtApp()
-const { $store, $client, $registry } = nuxtApp
+const { $store, $client, $registry, $i18n } = nuxtApp
 
 const loading = ref(false)
 const submitted = ref(false)
@@ -170,6 +185,7 @@ const { data, error } = await useAsyncData(
     // If an edit token is present, prefill form with the existing row values so that
     // the visitor can update them.
     const editToken = route.query.edit_token || null
+    let editLinkExpired = false
     if (editToken) {
       try {
         const { data: rowData } = await FormService($client).getEditRow(
@@ -179,7 +195,9 @@ const { data, error } = await useAsyncData(
         )
         Object.assign(values, rowData)
       } catch (e) {
-        if (e.response.status === 404) {
+        if (e.response?.data?.error === 'ERROR_EDIT_ROW_TOKEN_EXPIRED') {
+          editLinkExpired = true
+        } else if (e.response?.status === 404) {
           throw createError({
             statusCode: 404,
             message: 'Invalid edit token.',
@@ -188,8 +206,9 @@ const { data, error } = await useAsyncData(
             },
             fatal: true,
           })
+        } else {
+          throw e
         }
-        throw e
       }
     }
 
@@ -215,6 +234,7 @@ const { data, error } = await useAsyncData(
       values,
       publicAuthToken,
       editToken,
+      editLinkExpired,
     }
   },
   {
@@ -244,6 +264,7 @@ const showLogo = computed(() => data.value.showLogo)
 const publicAuthToken = computed(() => data.value.publicAuthToken)
 const editToken = computed(() => data.value.editToken || null)
 const isEditMode = computed(() => !!editToken.value)
+const editLinkExpired = computed(() => data.value.editLinkExpired)
 const values = ref(data.value.values)
 
 useHead(() => {
@@ -407,7 +428,14 @@ async function submit() {
       }, 4000)
     }
   } catch (err) {
-    notifyIf(err, 'view')
+    if (err.handler?.code === 'ERROR_EDIT_ROW_TOKEN_EXPIRED') {
+      err.handler.notifyIf('view', {
+        title: $i18n.t('editRowLink.expiredTitle'),
+        message: $i18n.t('editRowLink.expiredMessage'),
+      })
+    } else {
+      notifyIf(err, 'view')
+    }
   }
 
   loading.value = false

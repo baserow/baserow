@@ -16,6 +16,7 @@ from rest_framework.status import (
 )
 
 from baserow.contrib.database.export.handler import ExportHandler
+from baserow.contrib.database.fields.exceptions import FieldDoesNotExist
 from baserow.contrib.database.fields.handler import FieldHandler
 from baserow.contrib.database.fields.utils.row_edit import generate_row_edit_token
 from baserow.contrib.database.rows.handler import RowHandler
@@ -189,8 +190,9 @@ def test_link_of_a_public_view_expires(data_fixture, api_client):
 
     assert in_time.status_code == HTTP_200_OK
     assert too_late_get.status_code == HTTP_404_NOT_FOUND
-    assert too_late_get.json()["error"] == "ERROR_INVALID_EDIT_ROW_TOKEN"
+    assert too_late_get.json()["error"] == "ERROR_EDIT_ROW_TOKEN_EXPIRED"
     assert too_late_patch.status_code == HTTP_404_NOT_FOUND
+    assert too_late_patch.json()["error"] == "ERROR_EDIT_ROW_TOKEN_EXPIRED"
     row.refresh_from_db()
     assert getattr(row, text_field.db_column) == "Hello"
 
@@ -705,3 +707,175 @@ def test_submit_without_a_value_for_a_required_field_is_a_client_error(
     assert response.status_code == HTTP_400_BAD_REQUEST
     assert response.json()["error"] == "ERROR_REQUEST_BODY_VALIDATION"
     assert text_field.db_column in response.json()["detail"]
+
+
+@pytest.mark.django_db
+def test_edit_does_not_empty_a_required_link_row_field(data_fixture, api_client):
+    user, table, _, form_view, edit_field, _, row = _setup(data_fixture)
+    other_table = data_fixture.create_database_table(user=user, database=table.database)
+    data_fixture.create_text_field(table=other_table, primary=True)
+    link_field = FieldHandler().create_field(
+        user=user,
+        table=table,
+        type_name="link_row",
+        name="Link",
+        link_row_table=other_table,
+    )
+    data_fixture.create_form_view_field_option(
+        form_view, link_field, enabled=True, required=True
+    )
+    other_row = RowHandler().create_row(user=user, table=other_table, values={})
+    url = _permanent_edit_url(table, form_view, edit_field, row)
+
+    already_empty = api_client.patch(url, {link_field.db_column: []}, format="json")
+    linked = api_client.patch(
+        url, {link_field.db_column: [other_row.id]}, format="json"
+    )
+    emptied = api_client.patch(url, {link_field.db_column: []}, format="json")
+
+    assert already_empty.status_code == HTTP_200_OK
+    assert linked.status_code == HTTP_200_OK
+    assert emptied.status_code == HTTP_400_BAD_REQUEST
+    assert emptied.json()["detail"][link_field.db_column][0]["code"] == "required"
+    row = table.get_model().objects.get(id=row.id)
+    assert [r.id for r in getattr(row, link_field.db_column).all()] == [other_row.id]
+
+
+@pytest.mark.django_db
+def test_edit_empties_a_field_that_is_not_required(data_fixture, api_client):
+    user, table, text_field, _, _, _, form_view, edit = _form_with_restricted_select(
+        data_fixture
+    )
+    row = RowHandler().create_row(
+        user=user, table=table, values={text_field.db_column: "Hello"}
+    )
+    url = _permanent_edit_url(table, form_view, edit, row)
+
+    response = api_client.patch(url, {text_field.db_column: ""}, format="json")
+
+    assert response.status_code == HTTP_200_OK
+    row.refresh_from_db()
+    assert getattr(row, text_field.db_column) == ""
+
+
+def _add_restricted_multiple_select(data_fixture, table, form_view):
+    field = data_fixture.create_multiple_select_field(table=table, name="Tags")
+    allowed = data_fixture.create_select_option(field=field, value="Red", order=1)
+    not_allowed = data_fixture.create_select_option(field=field, value="Blue", order=2)
+    option = data_fixture.create_form_view_field_option(
+        form_view, field, enabled=True, required=False, include_all_select_options=False
+    )
+    option.allowed_select_options.set([allowed])
+    return field, allowed, not_allowed
+
+
+@pytest.mark.django_db
+def test_edit_accepts_the_multiple_select_options_the_row_already_holds(
+    data_fixture, api_client
+):
+    user, table, _, _, _, _, form_view, edit = _form_with_restricted_select(
+        data_fixture
+    )
+    field, allowed, not_allowed = _add_restricted_multiple_select(
+        data_fixture, table, form_view
+    )
+    values = {field.db_column: [allowed.id, not_allowed.id]}
+    holds_it = RowHandler().create_row(user=user, table=table, values=values)
+    lacks_it = RowHandler().create_row(user=user, table=table, values={})
+
+    unchanged = api_client.patch(
+        _permanent_edit_url(table, form_view, edit, holds_it), values, format="json"
+    )
+    added = api_client.patch(
+        _permanent_edit_url(table, form_view, edit, lacks_it), values, format="json"
+    )
+
+    assert unchanged.status_code == HTTP_200_OK
+    assert added.status_code == HTTP_400_BAD_REQUEST
+
+
+@pytest.mark.django_db
+def test_allowed_select_options_are_accepted_by_name(data_fixture, api_client):
+    user, table, _, single, allowed, not_allowed, form_view, edit = (
+        _form_with_restricted_select(data_fixture)
+    )
+    multiple, red, blue = _add_restricted_multiple_select(
+        data_fixture, table, form_view
+    )
+    row = RowHandler().create_row(user=user, table=table, values={})
+    submit_url = reverse(
+        "api:database:views:form:submit", kwargs={"slug": form_view.slug}
+    )
+    edit_url = _permanent_edit_url(table, form_view, edit, row)
+
+    for send, url in ((api_client.post, submit_url), (api_client.patch, edit_url)):
+
+        def status_of(values):
+            return send(url, values, format="json").status_code
+
+        assert status_of({single.db_column: "Allowed"}) == HTTP_200_OK
+        assert status_of({multiple.db_column: ["Red"]}) == HTTP_200_OK
+        assert status_of({multiple.db_column: "Red"}) == HTTP_200_OK
+        assert status_of({single.db_column: "Staff"}) == HTTP_400_BAD_REQUEST
+        assert status_of({multiple.db_column: ["Red", "Blue"]}) == HTTP_400_BAD_REQUEST
+        assert status_of({multiple.db_column: ["Unknown"]}) == HTTP_400_BAD_REQUEST
+
+
+@pytest.mark.django_db
+def test_select_option_name_shared_with_an_option_that_is_not_allowed(
+    data_fixture, api_client
+):
+    user, _, _, single, allowed, not_allowed, form_view, _ = (
+        _form_with_restricted_select(data_fixture)
+    )
+    # Saving by name picks the first option with that name, so the name is only
+    # accepted when that one is allowed.
+    not_allowed.value, not_allowed.order = "Same", 1
+    not_allowed.save()
+    allowed.value, allowed.order = "Same", 2
+    allowed.save()
+    url = reverse("api:database:views:form:submit", kwargs={"slug": form_view.slug})
+
+    by_name = api_client.post(url, {single.db_column: "Same"}, format="json")
+    by_id = api_client.post(url, {single.db_column: allowed.id}, format="json")
+
+    assert by_name.status_code == HTTP_400_BAD_REQUEST
+    assert by_id.status_code == HTTP_200_OK
+    rows = single.table.get_model().objects.all()
+    assert [getattr(r, f"{single.db_column}_id") for r in rows] == [allowed.id]
+
+    # With the order swapped the name stands for the allowed option.
+    FieldHandler().update_field(
+        user=user,
+        field=single,
+        select_options=[
+            {"id": option.id, "value": "Same", "color": option.color}
+            for option in (allowed, not_allowed)
+        ],
+    )
+    by_name = api_client.post(url, {single.db_column: "Same"}, format="json")
+
+    assert by_name.status_code == HTTP_200_OK
+    assert [getattr(r, f"{single.db_column}_id") for r in rows.all()] == [
+        allowed.id,
+        allowed.id,
+    ]
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("reason", ["switched_off", "not_public", "trashed", "unset"])
+def test_no_link_for_a_field_that_is_not_allowed_in_public_views(data_fixture, reason):
+    _, _, _, form_view, edit_field, grid_view, row = _setup(data_fixture)
+    if reason == "switched_off":
+        edit_field.allow_public_view_edit = False
+        edit_field.save()
+    elif reason == "unset":
+        edit_field.form_view = None
+        edit_field.save()
+    else:
+        form_view.public = reason != "not_public"
+        form_view.trashed = reason == "trashed"
+        form_view.save()
+
+    with pytest.raises(FieldDoesNotExist):
+        ViewHandler().create_public_view_row_edit_url(grid_view, edit_field.id, row.id)

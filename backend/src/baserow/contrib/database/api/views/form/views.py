@@ -57,12 +57,14 @@ from baserow.core.user_files.exceptions import (
 from baserow.core.user_files.handler import UserFileHandler
 
 from .errors import (
+    ERROR_EDIT_ROW_TOKEN_EXPIRED,
     ERROR_FORM_DOES_NOT_EXIST,
     ERROR_INVALID_EDIT_ROW_TOKEN,
     ERROR_NO_PERMISSION_TO_PUBLICLY_SHARED_FORM,
     ERROR_VIEW_HAS_NO_PUBLIC_FILE_FIELD,
 )
 from .exceptions import (
+    ExpiredEditRowTokenError,
     InvalidEditRowTokenError,
     ViewHasNoPublicFileFieldError,
 )
@@ -233,6 +235,7 @@ class EditRowFormViewView(APIView):
                     "ERROR_FORM_DOES_NOT_EXIST",
                     "ERROR_ROW_DOES_NOT_EXIST",
                     "ERROR_INVALID_EDIT_ROW_TOKEN",
+                    "ERROR_EDIT_ROW_TOKEN_EXPIRED",
                 ]
             ),
         },
@@ -242,6 +245,7 @@ class EditRowFormViewView(APIView):
             ViewDoesNotExist: ERROR_FORM_DOES_NOT_EXIST,
             NoAuthorizationToPubliclySharedView: ERROR_NO_PERMISSION_TO_PUBLICLY_SHARED_FORM,
             InvalidEditRowTokenError: ERROR_INVALID_EDIT_ROW_TOKEN,
+            ExpiredEditRowTokenError: ERROR_EDIT_ROW_TOKEN_EXPIRED,
             RowDoesNotExist: ERROR_ROW_DOES_NOT_EXIST,
         }
     )
@@ -317,6 +321,7 @@ class EditRowFormViewView(APIView):
                     "ERROR_FORM_DOES_NOT_EXIST",
                     "ERROR_ROW_DOES_NOT_EXIST",
                     "ERROR_INVALID_EDIT_ROW_TOKEN",
+                    "ERROR_EDIT_ROW_TOKEN_EXPIRED",
                 ]
             ),
         },
@@ -326,6 +331,7 @@ class EditRowFormViewView(APIView):
             ViewDoesNotExist: ERROR_FORM_DOES_NOT_EXIST,
             NoAuthorizationToPubliclySharedView: ERROR_NO_PERMISSION_TO_PUBLICLY_SHARED_FORM,
             InvalidEditRowTokenError: ERROR_INVALID_EDIT_ROW_TOKEN,
+            ExpiredEditRowTokenError: ERROR_EDIT_ROW_TOKEN_EXPIRED,
             RowDoesNotExist: ERROR_ROW_DOES_NOT_EXIST,
             FieldDataConstraintException: ERROR_FIELD_DATA_CONSTRAINT,
         }

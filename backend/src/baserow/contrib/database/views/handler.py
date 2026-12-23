@@ -4118,7 +4118,13 @@ class ViewHandler:
             already_empty = field_object["type"].empty_query(
                 field_name, model._meta.get_field(field_name), field_object["field"]
             )
-            if not model.objects.filter(already_empty, id=row_id).exists():
+            # Some field types need an annotation next to the condition.
+            if (
+                not FilterBuilder()
+                .filter(already_empty)
+                .apply_to_queryset(model.objects.filter(id=row_id))
+                .exists()
+            ):
                 field_errors[field_name] = [
                     ValidationError("This field is required.", code="required")
                 ]
@@ -4352,20 +4358,16 @@ class ViewHandler:
             self.get_public_rows_queryset_and_field_ids(view, view_type=view_type)
         )
 
-        field = (
-            FormViewEditRowField.objects.filter(
-                id=field_id, table_id=view.table_id, allow_public_view_edit=True
+        field = None
+        # The visible options already leave out an edit row field that isn't
+        # allowed in public views, or whose form can't be used.
+        if any(option.field_id == field_id for option in visible_field_options):
+            field = (
+                FormViewEditRowField.objects.filter(id=field_id)
+                .select_related("form_view")
+                .first()
             )
-            .select_related("form_view")
-            .first()
-        )
-        form = field.form_view if field is not None else None
-        if (
-            form is None
-            or form.trashed
-            or not form.public
-            or all(option.field_id != field_id for option in visible_field_options)
-        ):
+        if field is None:
             raise FieldDoesNotExist(
                 f"The field {field_id} can't be edited from the view."
             )
@@ -4376,7 +4378,7 @@ class ViewHandler:
         if cell_uuid is None:
             raise RowDoesNotExist(row_id)
 
-        return build_public_view_row_edit_url(str(cell_uuid), form, field.id)
+        return build_public_view_row_edit_url(str(cell_uuid), field.form_view, field.id)
 
     def get_group_by_metadata_in_rows(
         self,

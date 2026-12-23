@@ -2729,7 +2729,8 @@ class PublicViewRowEditLinkView(APIView):
                     "ERROR_ROW_DOES_NOT_EXIST",
                 ]
             ),
-            429: get_error_schema(["ERROR_THROTTLED"]),
+            # DRF's own `Throttled` body carries a `detail`, not an `error`.
+            429: None,
         },
     )
     @map_exceptions(

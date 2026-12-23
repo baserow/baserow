@@ -2,7 +2,12 @@ from typing import TYPE_CHECKING, Any, Dict, Optional
 
 from django.conf import settings
 
-from itsdangerous import BadSignature, URLSafeSerializer, URLSafeTimedSerializer
+from itsdangerous import (
+    BadSignature,
+    SignatureExpired,
+    URLSafeSerializer,
+    URLSafeTimedSerializer,
+)
 
 from baserow.core.utils import get_embedded_share_url
 
@@ -77,7 +82,8 @@ def verify_and_decode_edit_token(token: str) -> Optional[Dict[str, Any]]:
 
     :param token: The signed token string to verify.
     :return: The payload dict containing `view_slug`, `field_id`, `cell_uuid`
-        and `from_public_view`, or `None` if the token is invalid or expired.
+        and `from_public_view`, or `None` if the token is invalid.
+    :raises SignatureExpired: If it's a valid short-lived token that ran out.
     """
 
     try:
@@ -89,6 +95,8 @@ def verify_and_decode_edit_token(token: str) -> Optional[Dict[str, Any]]:
         data = _get_public_view_row_edit_signer().loads(
             token, max_age=settings.BASEROW_PUBLIC_VIEW_ROW_EDIT_LINK_MAX_AGE_SECONDS
         )
+    except SignatureExpired:
+        raise
     except BadSignature:
         return None
     return {**data, "from_public_view": True}
