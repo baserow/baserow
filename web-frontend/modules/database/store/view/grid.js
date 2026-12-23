@@ -162,31 +162,6 @@ function getEmptyGroupByState() {
   }
 }
 
-/**
- * Rows that are already in the buffer keep their object, so their selection and the
- * edits that are still being saved survive a reload of the whole buffer. A selected
- * last row stays last, even when the view would hide or move it.
- */
-function mergeReloadedRows(
-  bufferedRows,
-  reloadedRows,
-  bufferLimit,
-  reachesEnd
-) {
-  const buffered = new Map(bufferedRows.map((row) => [row.id, row]))
-  const rows = reloadedRows.map((row) => buffered.get(row.id) ?? row)
-  const lastRow = bufferedRows.at(-1)
-  if (!reachesEnd || !lastRow?._.selected || !rowHasViewWarning(lastRow)) {
-    return { rows, keepsLastRow: false }
-  }
-  return {
-    rows: [...rows.filter((row) => row !== lastRow), lastRow].slice(
-      -bufferLimit
-    ),
-    keepsLastRow: true,
-  }
-}
-
 function rowHasViewWarning(row) {
   return (
     row && (!row._.matchFilters || !row._.matchSortings || !row._.matchSearch)
@@ -1840,10 +1815,6 @@ const createAndUpdateRowQueue = new GroupTaskQueue()
 let lastRequest = null
 let lastRequestOffset = null
 let lastRequestLimit = null
-let lastRequestGridId = null
-// A scroll load that overlaps rows being added at the end can answer without them, so it
-// is discarded and the whole buffer is loaded again once they are saved.
-let endOfGrid = { rowsBeingAdded: 0, outOfPlace: false }
 let lastRefreshRequest = null
 let lastRefreshRequestController = null
 let lastQueryController = null
@@ -2614,19 +2585,11 @@ export const actions = {
       requestLimit = prependToBuffer
     }
 
-    const replaceBuffer = endOfGrid.outOfPlace && endOfGrid.rowsBeingAdded === 0
-    if (replaceBuffer) {
-      requestOffset = bufferStartIndex
-      requestLimit = bufferLimit
-    }
-
     // Checks if we need to request anything and if there are any changes since the
     // last request we made. If so we need to initialize a new request.
     if (
       requestLimit > 0 &&
-      ((replaceBuffer && lastRequest === null) ||
-        lastRequestOffset !== requestOffset ||
-        lastRequestLimit !== requestLimit)
+      (lastRequestOffset !== requestOffset || lastRequestLimit !== requestLimit)
     ) {
       fireScrollTop.processing = true
       // If another request is running we need to cancel that one because it won't
@@ -2635,12 +2598,11 @@ export const actions = {
         lastQueryController.abort()
       }
 
-      const overlapsAddedRow = endOfGrid.rowsBeingAdded > 0
-      lastRequestGridId = gridId
       // Doing the actual request and remember what we are requesting so we can compare
       // it when making a new request.
       lastRequestOffset = requestOffset
       lastRequestLimit = requestLimit
+      const oldBufferLimit = getters.getBufferLimit
       lastQueryController = new AbortController()
       lastRequest = GridService($client)
         .fetchRowsInChunks({
@@ -2670,42 +2632,19 @@ export const actions = {
             return
           }
 
-          if (overlapsAddedRow || endOfGrid.rowsBeingAdded > 0) {
-            lastRequest = null
-            endOfGrid.outOfPlace = true
-            fireScrollTop.processing = false
-            return dispatch('reloadBufferOutOfPlace', { fields })
-          }
           data.results.forEach((row) => {
             const metadata = extractRowMetadata(data, row.id)
             populateRow(row, metadata, false)
           })
-          if (replaceBuffer) {
-            endOfGrid.outOfPlace = false
-            const { rows, keepsLastRow } = mergeReloadedRows(
-              getters.getAllRows,
-              data.results,
-              bufferLimit,
-              bufferEndIndex === getters.getCount
-            )
-            commit('ADD_ROWS', {
-              rows,
-              prependToRows: -getters.getAllRows.length,
-              appendToRows: rows.length,
-              count: keepsLastRow ? getters.getCount : data.count,
-              bufferStartIndex,
-              bufferLimit: rows.length,
-            })
-          } else {
-            commit('ADD_ROWS', {
-              rows: data.results,
-              prependToRows: prependToBuffer,
-              appendToRows: appendToBuffer,
-              count: data.count,
-              bufferStartIndex,
-              bufferLimit,
-            })
-          }
+          commit('ADD_ROWS', {
+            rows: data.results,
+            prependToRows: prependToBuffer,
+            appendToRows: appendToBuffer,
+            count: data.count,
+            bufferStartIndex,
+            // Rows can be added to or removed from the buffer during the request.
+            bufferLimit: bufferLimit + getters.getBufferLimit - oldBufferLimit,
+          })
           dispatch('visibleByScrollTop')
           dispatch('updateSearch', { fields })
           lastRequest = null
@@ -2718,14 +2657,6 @@ export const actions = {
           }
           fireScrollTop.processing = false
         })
-    }
-  },
-  reloadBufferOutOfPlace({ dispatch, getters }, { fields }) {
-    if (endOfGrid.outOfPlace && endOfGrid.rowsBeingAdded === 0) {
-      return dispatch('fetchByScrollTop', {
-        scrollTop: getters.getScrollTop,
-        fields,
-      })
     }
   },
   /**
@@ -2850,7 +2781,6 @@ export const actions = {
     fireScrollTop.distance = 0
     fireScrollTop.last = Date.now()
     fireScrollTop.processing = false
-    endOfGrid = { rowsBeingAdded: 0, outOfPlace: false }
 
     commit('SET_SEARCH', {
       activeSearchTerm: '',
@@ -4408,6 +4338,35 @@ export const actions = {
       skipFetchByScrollTop,
     })
   },
+  /**
+   * Starts the buffer at the end of the grid, so that a row can be added there while
+   * the last rows are not loaded yet. The load in flight is dropped because its answer
+   * would be added to the old buffer.
+   */
+  moveBufferToEnd({ commit, getters }) {
+    if (lastRequest !== null) {
+      lastQueryController.abort()
+      lastRequest = null
+    }
+    lastRequestOffset = null
+    lastRequestLimit = null
+
+    const count = getters.getCount
+    commit('ADD_ROWS', {
+      rows: [],
+      prependToRows: -getters.getAllRows.length,
+      appendToRows: 0,
+      bufferStartIndex: count,
+      bufferLimit: 0,
+    })
+    commit(
+      'SET_SCROLL_TOP',
+      Math.max(
+        getters.getScrollTop,
+        count * getters.getRowHeight - getters.getWindowHeight
+      )
+    )
+  },
   async createNewRows(
     { commit, getters, dispatch, state },
     {
@@ -4429,20 +4388,6 @@ export const actions = {
     const taskQueue = createAndUpdateRowQueue.getOrCreateQueue(
       `table_${table.id}`
     )
-    const addsAtEnd = before === null && !getters.isGroupByMode
-    const addedTo = endOfGrid
-    if (addsAtEnd) {
-      addedTo.rowsBeingAdded += 1
-      const loading =
-        lastRequest !== null && lastRequestGridId === getters.getLastGridId
-      if (loading) {
-        lastQueryController.abort()
-        lastRequest = null
-      }
-      // Without the last rows in the buffer the new row lands in the wrong place.
-      addedTo.outOfPlace ||=
-        loading || getters.getBufferEndIndex < getters.getCount
-    }
     const taskId = taskQueue.add(async () => {
       const fieldNewRowValueMap = buildNewRowDefaults({
         view,
@@ -4466,6 +4411,15 @@ export const actions = {
         order = new BigNumber(before.order)
           .minus(new BigNumber(step * rows.length))
           .toString()
+      }
+
+      const addsBelowBuffer =
+        before === null &&
+        selectPrimaryCell &&
+        !getters.isGroupByMode &&
+        getters.getBufferEndIndex < getters.getCount
+      if (addsBelowBuffer) {
+        dispatch('moveBufferToEnd')
       }
 
       const index =
@@ -4629,6 +4583,12 @@ export const actions = {
       )
 
       dispatch('visibleByScrollTop')
+      if (addsBelowBuffer) {
+        dispatch('fetchByScrollTop', {
+          scrollTop: getters.getScrollTop,
+          fields,
+        })
+      }
 
       // Check if not all rows are visible.
       const diff = oldCount - getters.getCount + rowsPopulated.length
@@ -4828,16 +4788,7 @@ export const actions = {
         }
       }
     })
-    try {
-      await taskQueue.waitFor(taskId)
-    } finally {
-      if (addsAtEnd) {
-        addedTo.rowsBeingAdded -= 1
-        if (addedTo === endOfGrid) {
-          dispatch('reloadBufferOutOfPlace', { fields })
-        }
-      }
-    }
+    await taskQueue.waitFor(taskId)
 
     if (
       !skipFetchByScrollTop &&
