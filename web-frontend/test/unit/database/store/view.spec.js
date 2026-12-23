@@ -1,4 +1,5 @@
 import { TestApp } from '@baserow/test/helpers/testApp'
+import flushPromises from 'flush-promises'
 
 describe('view store', () => {
   let testApp
@@ -58,6 +59,7 @@ describe('view store', () => {
         () => undefined,
         (error) => error.response?.status ?? error
       )
+      await flushPromises()
       await openTable(20, [gridView(2, 'Team list'), gridView(3, 'Offices')])
       answer([status, { ...gridView(4, 'Weekly plan 2'), table_id: 10 }])
 
@@ -70,6 +72,50 @@ describe('view store', () => {
       ])
     }
   )
+
+  test.each(['create', 'duplicate'])(
+    'a finished %s adds the view for someone who stayed',
+    async (action) => {
+      const [view] = await openTable(10, [gridView(1, 'Weekly plan')])
+      testApp.mock
+        .onPost(/\/views\/(1|table\/10)\//)
+        .reply(200, { ...gridView(4, 'Weekly plan 2'), table_id: 10 })
+
+      await store.dispatch(
+        `view/${action}`,
+        action === 'create'
+          ? { type: 'grid', table: { id: 10 }, values: {} }
+          : view
+      )
+
+      expect(store.getters['view/getAll'].map(({ name }) => name)).toEqual([
+        'Weekly plan',
+        'Weekly plan 2',
+      ])
+    }
+  )
+
+  test('a refused reorder restores the order for someone who stayed', async () => {
+    await openTable(10, [gridView(1, 'Weekly plan'), gridView(2, 'Offices')])
+    testApp.dontFailOnErrorResponses()
+    testApp.mock.onPost('/database/views/table/10/order/').reply(400, {})
+
+    await expect(
+      store.dispatch('view/order', {
+        table: { id: 10 },
+        ownershipType: 'collaborative',
+        order: [2, 1],
+        oldOrder: [1, 2],
+      })
+    ).rejects.toThrow()
+
+    expect(
+      store.getters['view/getAll'].map(({ name, order }) => [name, order])
+    ).toEqual([
+      ['Weekly plan', 1],
+      ['Offices', 2],
+    ])
+  })
 
   test('create returns a prepared view after opening another table', async () => {
     await openTable(20, [gridView(2, 'Team list')])
