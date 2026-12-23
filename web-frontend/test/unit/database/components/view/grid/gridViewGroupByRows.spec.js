@@ -136,6 +136,9 @@ describe('GridViewGroupByRows component', () => {
       expect(button.attributes('aria-hidden')).toBe('true')
       expect(button.attributes('tabindex')).toBe('-1')
     })
+    hidden[0].element.focus()
+    await hidden[0].trigger('mousedown', { button: 2 })
+    expect(document.activeElement).not.toBe(hidden[0].element)
     await hidden[0].trigger('contextmenu', { button: 2 })
     expect(right.emitted('add-rows')).toHaveLength(1)
 

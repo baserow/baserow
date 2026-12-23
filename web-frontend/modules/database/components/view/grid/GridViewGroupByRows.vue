@@ -98,6 +98,7 @@
           height: item.height + 'px',
           width: sectionWidth + 'px',
         }"
+        @mousedown="$event.currentTarget.blur()"
         @focus="dropMouseFocus"
         @click="addRow($event, item.path)"
         @click.right.prevent="addRows($event, item.path)"

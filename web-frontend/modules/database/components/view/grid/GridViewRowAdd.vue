@@ -11,6 +11,7 @@
         v-bind="addRowButtonAttrs(includeRowDetails)"
         @mouseover="setHover(true)"
         @mouseleave="setHover(false)"
+        @mousedown="$event.currentTarget.blur()"
         @focus="dropMouseFocus"
         @click="addRow"
         @click.right.prevent="addRows"

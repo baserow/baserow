@@ -46,6 +46,9 @@ describe('GridViewRowAdd component', () => {
 
     expect(wrapper.emitted('add-row')).toHaveLength(1)
 
+    button.element.focus()
+    await button.trigger('mousedown', { button: 2 })
+    expect(document.activeElement).not.toBe(button.element)
     await button.trigger('contextmenu', { button: 2 })
 
     expect(wrapper.emitted('add-rows')).toHaveLength(1)
