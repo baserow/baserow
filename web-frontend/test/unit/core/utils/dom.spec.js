@@ -66,6 +66,14 @@ describe('trapFocus', () => {
     expect(document.activeElement.id).toBe('first')
   })
 
+  test('can take the focus itself, leaving the first field alone', () => {
+    trapFocus(dialog, { focusFirst: false })
+
+    expect(document.activeElement).toBe(dialog)
+    expect(tab().defaultPrevented).toBe(true)
+    expect(document.activeElement.id).toBe('first')
+  })
+
   test('Tab and Shift+Tab go round within the dialog', () => {
     trapFocus(dialog)
 

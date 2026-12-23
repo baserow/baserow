@@ -11,7 +11,7 @@
           type="button"
           class="field-link-row__name field-link-row__name--button"
           :class="{ 'field-link-row__name--unnamed': isUnnamed(item) }"
-          @click.prevent="showForeignRowModal(item)"
+          @click.prevent="showForeignRowModal(item, $event)"
         >
           {{ linkedRowName(item) }}
         </button>
@@ -49,7 +49,7 @@
       v-if="!shouldFetchRow && !readOnly && canAddValue && canAccessLinkedTable"
       type="button"
       class="add"
-      @click.prevent="$refs.selectModal.show()"
+      @click.prevent="showSelectModal($event)"
     >
       <i class="iconoir-plus add__icon"></i>
       {{ $t('rowEditFieldLinkRow.addLink') }}
@@ -69,6 +69,7 @@
       :multiple="field.link_row_multiple_relationships"
       :new-row-presets="presetsForNewRowInLinkedTable"
       :persistent-field-options-key="getPersistentFieldOptionsKey(field.id)"
+      @hidden="returnFocus()"
       @selected="addValue(value, $event)"
       @unselected="removeValue({}, value, $event.row.id)"
     ></SelectRowModal>
@@ -79,7 +80,7 @@
       :fields-sortable="false"
       :can-modify-fields="false"
       :read-only="readOnly"
-      @hidden="modalOpen = false"
+      @hidden="returnFocus()"
       @refresh-row="$emit('refresh-row')"
     ></ForeignRowEditModal>
   </div>
@@ -93,6 +94,7 @@ import linkRowField from '@baserow/modules/database/mixins/linkRowField'
 import SelectRowModal from '@baserow/modules/database/components/row/SelectRowModal'
 import ForeignRowEditModal from '@baserow/modules/database/components/row/ForeignRowEditModal'
 import { notifyIf } from '@baserow/modules/core/utils/error'
+import { trapFocus } from '@baserow/modules/core/utils/dom'
 
 export default {
   components: { SelectRowModal, ForeignRowEditModal },
@@ -148,10 +150,33 @@ export default {
       linkRowField.methods.addValue.call(this, ...args)
       this.touch()
     },
-    async showForeignRowModal(item) {
+    async keepFocusIn(modal, opener) {
+      this.modalOpener = opener
+      await this.$nextTick()
+      const element = modal?.getTeleportedElement()
+      if (element) {
+        trapFocus(element, { focusFirst: false })
+      }
+    },
+    returnFocus() {
+      const opener = this.modalOpener
+      this.modalOpener = null
+      // The modal is removed a tick after it emits `hidden`.
+      setTimeout(async () => {
+        await this.$nextTick()
+        opener?.focus()
+      })
+    },
+    showSelectModal(event) {
+      this.$refs.selectModal.show()
+      this.keepFocusIn(this.$refs.selectModal, event.currentTarget)
+    },
+    async showForeignRowModal(item, event) {
+      const opener = event.currentTarget
       this.itemLoadingId = item.id
       try {
         await this.$refs.rowEditModal.show(item.id)
+        await this.keepFocusIn(this.$refs.rowEditModal, opener)
       } catch (error) {
         notifyIf(error)
       }

@@ -375,8 +375,11 @@ const isShown = (element) =>
  * removed when it closes, taking the listener with it.
  *
  * @param {HTMLElement} element The element to keep the focus in.
+ * @param {Object} options
+ * @param {boolean} options.focusFirst Set to `false` to leave the focus where it is
+ *   when it's already within `element`, and otherwise move it to `element` itself.
  */
-export const trapFocus = (element) => {
+export const trapFocus = (element, { focusFirst = true } = {}) => {
   const focusables = () =>
     [...element.querySelectorAll(FOCUSABLE_SELECTOR)].filter(isShown)
 
@@ -401,7 +404,7 @@ export const trapFocus = (element) => {
   })
 
   const [first] = focusables()
-  if (first) {
+  if (first && focusFirst) {
     first.focus()
   }
   // Nothing to focus yet, or it can't be: the dialog itself takes it.
