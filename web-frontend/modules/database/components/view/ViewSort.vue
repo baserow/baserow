@@ -1,7 +1,8 @@
 <template>
   <div>
-    <a
+    <button
       ref="contextLink"
+      type="button"
       class="header__filter-link"
       :class="{
         'active active--warning': view.sortings.length > 0,
@@ -14,7 +15,7 @@
           count: view.sortings.length,
         })
       }}</span>
-    </a>
+    </button>
     <ViewSortContext
       ref="context"
       :database="database"

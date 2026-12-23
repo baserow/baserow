@@ -343,8 +343,10 @@
 </template>
 
 <script>
+import { computed } from 'vue'
 import { mapGetters } from 'vuex'
 
+import { isButtonOrLinkEvent } from '@baserow/modules/core/utils/events'
 import { notifyIf } from '@baserow/modules/core/utils/error'
 import GridViewSection from '@baserow/modules/database/components/view/grid/GridViewSection'
 import GridViewFieldDragging from '@baserow/modules/database/components/view/grid/GridViewFieldDragging'
@@ -400,6 +402,10 @@ export default {
     RowCreateModal,
   },
   mixins: [viewHelpers, gridViewHelpers, viewDecoration, copyPasteHelper],
+  provide() {
+    // A formula cell is read-only even when the user can insert a row.
+    return { canCreateGridRow: computed(() => this.canCreateRow) }
+  },
   props: {
     fields: {
       type: Array,
@@ -1224,6 +1230,14 @@ export default {
       }
     },
     async addRow(before = null, values = {}) {
+      // A new primary cell takes over keyboard input from the grid action.
+      const focused = document.activeElement
+      if (
+        focused instanceof HTMLButtonElement &&
+        this.$refs.gridView.contains(focused)
+      ) {
+        focused.blur()
+      }
       try {
         const groupInsertion = this.getGroupInsertionForBefore(before)
         if (groupInsertion !== null) {
@@ -1760,6 +1774,17 @@ export default {
       }
     },
     async keyDownEvent(event) {
+      const { key, shiftKey } = event
+      if (
+        isButtonOrLinkEvent(event) &&
+        !(key === 'Escape' && event.target.closest('.header__filter')) &&
+        !this.selectedCellComponents.some((cell) =>
+          cell.getRootCell().contains(event.target)
+        )
+      ) {
+        return
+      }
+
       const arrowKeys = ['ArrowRight', 'ArrowLeft', 'ArrowUp', 'ArrowDown']
       const arrowShiftKeysMapping = {
         ArrowLeft: 'previous',
@@ -1767,7 +1792,6 @@ export default {
         ArrowUp: 'above',
         ArrowDown: 'below',
       }
-      const { key, shiftKey } = event
       if (
         arrowKeys.includes(key) &&
         shiftKey &&
@@ -1857,10 +1881,19 @@ export default {
         return
       }
 
-      if (
-        this.$store.getters[this.storePrefix + 'view/grid/isMultiSelectActive']
-      ) {
+      if (this.isMultiSelectActive) {
         if (key === 'Escape') {
+          // A context can keep focus on the toolbar button that opened it.
+          // Modals handle Escape on keyup, after this listener runs.
+          if (
+            event.defaultPrevented ||
+            event.isComposing ||
+            event.repeat ||
+            document.body.classList.contains('prevent-scroll') ||
+            document.querySelector('.context:not(.visibility-hidden)')
+          ) {
+            return
+          }
           event.preventDefault()
           this.$store.dispatch(
             this.storePrefix + 'view/grid/clearAndDisableMultiSelect'

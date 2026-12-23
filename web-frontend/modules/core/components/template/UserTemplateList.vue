@@ -172,6 +172,7 @@
               <div class="user-template-list__cell user-template-list__actions">
                 <ButtonIcon
                   v-if="!deleteOnly && template.state !== 'blocked'"
+                  :aria-label="$t('userTemplateList.privateLink')"
                   type="secondary"
                   size="small"
                   icon="iconoir-link"
@@ -185,6 +186,7 @@
                   @click.stop="togglePrivateLink($event, template)"
                 ></ButtonIcon>
                 <ButtonIcon
+                  :aria-label="$t('userTemplateList.actions')"
                   type="secondary"
                   size="small"
                   icon="iconoir-more-vert"

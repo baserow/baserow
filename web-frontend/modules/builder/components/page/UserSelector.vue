@@ -1,7 +1,8 @@
 <template>
   <div class="inline-block">
-    <a
+    <button
       ref="button_user_source_users"
+      type="button"
       class="header__filter-link"
       @click="
         $refs['user_source_users_context'].toggle(
@@ -23,7 +24,7 @@
         }}
         {{ userRole }}
       </span>
-    </a>
+    </button>
     <UserSourceUsersContext ref="user_source_users_context" />
   </div>
 </template>

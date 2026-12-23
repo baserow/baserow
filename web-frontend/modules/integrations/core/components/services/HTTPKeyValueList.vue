@@ -74,7 +74,11 @@
           />
         </div>
         <div class="http-key-value-list__action">
-          <ButtonIcon icon="iconoir-bin" @click="deleteRow(row)" />
+          <ButtonIcon
+            :aria-label="$t('action.delete')"
+            icon="iconoir-bin"
+            @click="deleteRow(row)"
+          />
         </div>
         <div v-show="errorAt(index)" class="error http-key-value-list__error">
           {{ errorAt(index) }}

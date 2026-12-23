@@ -6,8 +6,9 @@
       class="header__filter-item"
       :data-highlight="`builder-${itemType.type}`"
     >
-      <a
+      <button
         :ref="`button_${itemType.type}`"
+        type="button"
         :data-item-type="itemType.type"
         class="header__filter-link"
         :class="{
@@ -29,7 +30,7 @@
           v-if="itemType.isInError({ builder, page: currentPage })"
           class="header__filter-error-icon iconoir-warning-circle"
         ></i>
-      </a>
+      </button>
       <component
         :is="itemType.component"
         :ref="`component_${itemType.type}`"

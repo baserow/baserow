@@ -18,6 +18,9 @@
 }
 
 .field-file__icon {
+  @extend %button-focus;
+  @extend %button-reset;
+
   display: block;
   border: solid 1px $color-neutral-400;
   color: $color-neutral-600;

@@ -1,10 +1,14 @@
 <template>
   <div class="grid-view__head-row-identifier">
-    <i
+    <button
       ref="contextAnchor"
-      class="grid-view__head-row-identifier-dropdown iconoir-numbered-list-left"
-      @click.prevent="toggle"
-    ></i>
+      type="button"
+      class="grid-view__head-row-identifier-dropdown"
+      :aria-label="$t('gridView.rowIdentifier')"
+      @click="toggle"
+    >
+      <i class="iconoir-numbered-list-left"></i>
+    </button>
 
     <Context ref="context" overflow-scroll max-height-if-outside-viewport>
       <ul v-auto-overflow-scroll class="select__items">

@@ -119,7 +119,11 @@
             />
           </div>
           <div class="col col-2">
-            <ButtonIcon icon="iconoir-bin" @click="deleteOption(option)" />
+            <ButtonIcon
+              :aria-label="$t('action.delete')"
+              icon="iconoir-bin"
+              @click="deleteOption(option)"
+            />
           </div>
         </div>
       </template>

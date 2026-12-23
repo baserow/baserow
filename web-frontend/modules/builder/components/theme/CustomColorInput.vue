@@ -23,7 +23,11 @@
         @input="update({ color: $event })"
       />
     </FormGroup>
-    <ButtonIcon icon="iconoir-bin" @click="$emit('deleteCustomColor')" />
+    <ButtonIcon
+      :aria-label="$t('action.delete')"
+      icon="iconoir-bin"
+      @click="$emit('deleteCustomColor')"
+    />
   </div>
 </template>
 

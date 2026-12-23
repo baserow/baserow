@@ -87,6 +87,31 @@ describe('GridViewFieldButtonField', () => {
     expect(wrapper.find('.grid-view__cell').classes()).toContain('active')
   })
 
+  test('the button keeps its native activation keys in a selected cell', async () => {
+    const cell = await mountCell(
+      { selected: true },
+      {},
+      { global: { provide: { canCreateGridRow: true } } }
+    )
+    const button = cell.get('button').element
+    button.focus()
+    for (const options of [
+      { key: ' ' },
+      { key: 'Enter' },
+      { key: 'Enter', shiftKey: true },
+    ]) {
+      const event = new KeyboardEvent('keydown', {
+        ...options,
+        bubbles: true,
+        cancelable: true,
+      })
+      button.dispatchEvent(event)
+      expect(event.defaultPrevented).toBe(false)
+    }
+    expect(cell.emitted('edit-modal')).toBeUndefined()
+    expect(cell.emitted('add-row-after')).toBeUndefined()
+  })
+
   test('a user who may not click gets a disabled button', async () => {
     const hasPermission = vi.fn().mockReturnValue(false)
     const wrapper = await mountCell(

@@ -88,7 +88,11 @@
             />
           </div>
           <div class="col col-2">
-            <ButtonIcon icon="iconoir-bin" @click="deleteHeader(header)" />
+            <ButtonIcon
+              :aria-label="$t('action.delete')"
+              icon="iconoir-bin"
+              @click="deleteHeader(header)"
+            />
           </div>
           <div
             v-show="v$.values.headers.$each.$message[index]?.[0]"

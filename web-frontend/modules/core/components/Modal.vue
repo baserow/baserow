@@ -39,19 +39,27 @@
           >
             <slot name="content"></slot>
             <div class="modal__actions">
-              <a
+              <button
                 v-if="closeButton && canClose"
-                role="button"
+                type="button"
                 :title="$t('action.close')"
                 class="modal__close"
+                :aria-label="$t('action.close')"
                 @click="hide()"
               >
                 <i class="iconoir-xmark"></i>
-              </a>
+              </button>
 
-              <a
+              <button
                 v-if="collapsibleRightSidebar"
+                type="button"
                 class="modal__collapse"
+                :aria-expanded="!sidebarCollapsed"
+                :aria-label="
+                  sidebarCollapsed
+                    ? $t('modal.expandSidebar')
+                    : $t('modal.collapseSidebar')
+                "
                 @click="collapseSidebar"
               >
                 <i
@@ -60,7 +68,7 @@
                     'iconoir-fast-arrow-left': sidebarCollapsed,
                   }"
                 ></i>
-              </a>
+              </button>
               <slot name="actions"></slot>
             </div>
           </div>
@@ -80,13 +88,15 @@
           <slot></slot>
           <slot name="content"></slot>
           <div class="modal__actions">
-            <a
+            <button
               v-if="closeButton && canClose"
+              type="button"
               class="modal__close"
+              :aria-label="$t('action.close')"
               @click="hide()"
             >
               <i class="iconoir-xmark"></i>
-            </a>
+            </button>
             <slot name="actions"></slot>
           </div>
         </template>

@@ -187,6 +187,10 @@
     "title": "Note",
     "show": "Show note"
   },
+  "modal": {
+    "expandSidebar": "Expand sidebar",
+    "collapseSidebar": "Collapse sidebar"
+  },
   "action": {
     "cancel": "Cancel",
     "submit": "Submit"
@@ -1955,7 +1959,11 @@
     "watchVideo": "Watch video",
     "stopTour": "Stop tour"
   },
+  "fileUploaded": {
+    "preview": "Preview {name}"
+  },
   "guidedTourVideoModal": {
+    "play": "Play video {number}",
     "previous": "Previous video",
     "next": "Next video",
     "close": "Close"

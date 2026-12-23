@@ -63,6 +63,7 @@
       <ButtonIcon
         v-if="hasOtherMenuItems || installableUserTemplate"
         ref="moreButton"
+        :aria-label="$t('templateInstall.more')"
         type="secondary"
         icon="iconoir-more-vert"
         :title="$t('templateInstall.more')"
