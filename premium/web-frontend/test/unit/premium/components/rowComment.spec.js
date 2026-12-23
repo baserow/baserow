@@ -57,6 +57,7 @@ describe('RowComment component', () => {
     const editor = wrapper.find('.tiptap')
 
     expect(editor.attributes('contenteditable')).toBe('false')
+    expect(editor.attributes('aria-label')).toBeUndefined()
     expect(editor.text()).toContain('Ping')
     expect(editor.text()).toContain('second line')
     expect(editor.find('br').exists()).toBe(true)
@@ -87,6 +88,9 @@ describe('RowComment component', () => {
     await flushPromises()
 
     expect(wrapper.find('.tiptap').attributes('contenteditable')).toBe('true')
+    expect(wrapper.find('.tiptap').attributes('aria-label')).toBe(
+      'rowCommentSidebar.comment'
+    )
     expect(wrapper.find('.row-comments__comment-text-actions').exists()).toBe(
       true
     )

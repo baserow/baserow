@@ -6,32 +6,37 @@
         :key="item.id"
         class="field-link-row__item"
       >
-        <component
-          :is="
-            readOnly || isInForeignRowEditModal || !canAccessLinkedTable
-              ? 'span'
-              : 'a'
-          "
-          class="field-link-row__name"
-          :class="{
-            'field-link-row__name--unnamed':
-              item.value === null || item.value === '',
-          }"
+        <button
+          v-if="canOpenLinkedRow"
+          type="button"
+          class="field-link-row__name field-link-row__name--button"
+          :class="{ 'field-link-row__name--unnamed': isUnnamed(item) }"
           @click.prevent="showForeignRowModal(item)"
         >
-          {{ item.value || 'unnamed row ' + item.id }}
-        </component>
+          {{ linkedRowName(item) }}
+        </button>
+        <span
+          v-else
+          class="field-link-row__name"
+          :class="{ 'field-link-row__name--unnamed': isUnnamed(item) }"
+        >
+          {{ linkedRowName(item) }}
+        </span>
         <span
           v-if="itemLoadingId === item.id"
           class="field-link-row__loading"
         ></span>
-        <a
+        <button
           v-else-if="!shouldFetchRow && !readOnly && canAccessLinkedTable"
+          type="button"
           class="field-link-row__remove"
+          :aria-label="
+            $t('rowEditFieldLinkRow.removeLink', { name: linkedRowName(item) })
+          "
           @click.prevent.stop="removeValue($event, value, item.id)"
         >
           <i class="iconoir-xmark"></i>
-        </a>
+        </button>
       </li>
       <li
         v-if="shouldFetchRow && isFetchingRow"
@@ -40,14 +45,15 @@
         <div class="loading"></div>
       </li>
     </ul>
-    <a
+    <button
       v-if="!shouldFetchRow && !readOnly && canAddValue && canAccessLinkedTable"
+      type="button"
       class="add"
-      @click.prevent="$refs.selectModal.show()"
+      @click.prevent="showSelectModal()"
     >
       <i class="iconoir-plus add__icon"></i>
       {{ $t('rowEditFieldLinkRow.addLink') }}
-    </a>
+    </button>
     <div v-show="removingRelationships" class="error">
       {{ $t('rowEditFieldLinkRow.keepOnlyOneValue') }}
     </div>
@@ -63,6 +69,8 @@
       :multiple="field.link_row_multiple_relationships"
       :new-row-presets="presetsForNewRowInLinkedTable"
       :persistent-field-options-key="getPersistentFieldOptionsKey(field.id)"
+      @hidden="returnFocus()"
+      @vue:unmounted="releaseRowBehind()"
       @selected="addValue(value, $event)"
       @unselected="removeValue({}, value, $event.row.id)"
     ></SelectRowModal>
@@ -73,7 +81,8 @@
       :fields-sortable="false"
       :can-modify-fields="false"
       :read-only="readOnly"
-      @hidden="modalOpen = false"
+      @hidden="returnFocus()"
+      @vue:unmounted="releaseRowBehind()"
       @refresh-row="$emit('refresh-row')"
     ></ForeignRowEditModal>
   </div>
@@ -87,11 +96,16 @@ import linkRowField from '@baserow/modules/database/mixins/linkRowField'
 import SelectRowModal from '@baserow/modules/database/components/row/SelectRowModal'
 import ForeignRowEditModal from '@baserow/modules/database/components/row/ForeignRowEditModal'
 import { notifyIf } from '@baserow/modules/core/utils/error'
+import { focusWithin } from '@baserow/modules/core/utils/dom'
+import { useReturnFocus } from '@baserow/modules/core/composables/useReturnFocus'
 
 export default {
   components: { SelectRowModal, ForeignRowEditModal },
   mixins: [rowEditField, linkRowField, arrayLoading],
   emits: ['refresh-row'],
+  setup() {
+    return { openerFocus: useReturnFocus() }
+  },
   data() {
     return {
       itemLoadingId: -1,
@@ -113,8 +127,24 @@ export default {
       }
       return false
     },
+    canOpenLinkedRow() {
+      return (
+        !this.readOnly &&
+        !this.isInForeignRowEditModal &&
+        this.canAccessLinkedTable
+      )
+    },
   },
   methods: {
+    isUnnamed(item) {
+      return item.value === null || item.value === ''
+    },
+    linkedRowName(item) {
+      return (
+        item.value ||
+        this.$t('gridViewFieldLinkRow.unnamed', { value: item.id })
+      )
+    },
     getPersistentFieldOptionsKey(fieldId) {
       return getPersistentFieldOptionsKey(fieldId)
     },
@@ -126,18 +156,41 @@ export default {
       linkRowField.methods.addValue.call(this, ...args)
       this.touch()
     },
-    async showForeignRowModal(item) {
-      if (
-        this.readOnly ||
-        this.isInForeignRowEditModal ||
-        !this.canAccessLinkedTable
-      ) {
-        return
+    async moveFocusTo(modal) {
+      await this.$nextTick()
+      const element = modal?.getTeleportedElement()
+      if (element) {
+        focusWithin(element)
+        this.rowBehind = this.$el.closest('.modal__wrapper')
+        this.rowBehind?.setAttribute('inert', '')
       }
-
+    },
+    releaseRowBehind() {
+      this.rowBehind?.removeAttribute('inert')
+      this.rowBehind = null
+    },
+    returnFocus() {
+      this.releaseRowBehind()
+      // The modal is removed a tick after it emits `hidden`.
+      setTimeout(async () => {
+        await this.$nextTick()
+        this.openerFocus.restore()
+        if (document.activeElement === document.body) {
+          this.$el?.querySelector('button')?.focus()
+        }
+      })
+    },
+    showSelectModal() {
+      this.openerFocus.remember()
+      this.$refs.selectModal.show()
+      this.moveFocusTo(this.$refs.selectModal)
+    },
+    async showForeignRowModal(item) {
+      this.openerFocus.remember()
       this.itemLoadingId = item.id
       try {
         await this.$refs.rowEditModal.show(item.id)
+        await this.moveFocusTo(this.$refs.rowEditModal)
       } catch (error) {
         notifyIf(error)
       }

@@ -4,7 +4,10 @@
 }
 
 .row-edit-modal__navigation-item {
+  @extend %button-reset;
+
   padding: 5px;
+  margin: -5px 0;
   color: $color-neutral-500;
   font-size: 18px;
 }

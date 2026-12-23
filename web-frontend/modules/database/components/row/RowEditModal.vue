@@ -24,18 +24,24 @@
       <div v-if="enableNavigation" class="row-edit-modal__navigation">
         <div v-if="navigationLoading" class="loading"></div>
         <template v-else>
-          <a
+          <button
+            ref="previousRowButton"
+            type="button"
             class="row-edit-modal__navigation-item"
+            :aria-label="$t('rowEditModal.previousRow')"
             @click="$emit('navigate-previous', previousRow)"
           >
             <i class="iconoir-nav-arrow-up"></i>
-          </a>
-          <a
+          </button>
+          <button
+            ref="nextRowButton"
+            type="button"
             class="row-edit-modal__navigation-item"
+            :aria-label="$t('rowEditModal.nextRow')"
             @click="$emit('navigate-next', nextRow)"
           >
             <i class="iconoir-nav-arrow-down"></i>
-          </a>
+          </button>
         </template>
       </div>
       <div class="box__title">
@@ -44,6 +50,8 @@
         </h2>
       </div>
       <RowEditModalFieldsList
+        :key="fieldsRowId"
+        ref="fieldsList"
         :primary-is-sortable="primaryIsSortable"
         :fields="visibleFields"
         :sortable="!readOnly && fieldsSortable"
@@ -70,6 +78,8 @@
         "
       >
         <RowEditModalFieldsList
+          :key="fieldsRowId"
+          ref="hiddenFieldsList"
           :primary-is-sortable="primaryIsSortable"
           :fields="hiddenFields"
           :sortable="false"
@@ -152,6 +162,7 @@ import RowEditModalFieldsList from './RowEditModalFieldsList.vue'
 import RowEditModalHiddenFieldsSection from './RowEditModalHiddenFieldsSection.vue'
 import RowEditModalSidebar from './RowEditModalSidebar.vue'
 import { getPrimaryOrFirstField } from '@baserow/modules/database/utils/field'
+import { focusWithin } from '@baserow/modules/core/utils/dom'
 
 export default {
   name: 'RowEditModal',
@@ -245,6 +256,8 @@ export default {
   data() {
     return {
       presenceSpaceName: null,
+      navigationButtonToRefocus: null,
+      fieldsRowId: null,
     }
   },
   computed: {
@@ -381,6 +394,17 @@ export default {
       modal?.hide()
     },
     rowId(newValue, oldValue) {
+      if (newValue !== -1) {
+        if (this.saveFocusedField()) {
+          this.$nextTick(() => {
+            const element = this.getTeleportedElement()
+            if (element) {
+              focusWithin(element)
+            }
+          })
+        }
+        this.fieldsRowId = newValue
+      }
       if (this.canSubscribeToRowUpdates) {
         if (oldValue > 0) {
           this.$realtime.unsubscribe('row', {
@@ -399,6 +423,21 @@ export default {
         this.presenceFocus.emitRowFocus(newValue)
       }
     },
+    async navigationLoading(loading) {
+      if (loading) {
+        this.navigationButtonToRefocus =
+          ['previousRowButton', 'nextRowButton'].find(
+            (ref) => this.$refs[ref] === document.activeElement
+          ) ?? null
+      } else if (this.navigationButtonToRefocus) {
+        const ref = this.navigationButtonToRefocus
+        this.navigationButtonToRefocus = null
+        await this.$nextTick()
+        if (document.activeElement === document.body) {
+          this.$refs[ref]?.focus()
+        }
+      }
+    },
     hasOtherPresenceMembers(hasMembers) {
       if (hasMembers && this.presenceFocus) {
         this.presenceFocus.reemitLastFocus()
@@ -409,6 +448,23 @@ export default {
     this.clearPresenceFocus()
   },
   methods: {
+    /**
+     * Runs before the fields render the new row, so it saves to the old one. Returns
+     * whether a field, or a dialog opened from one, had the focus.
+     */
+    saveFocusedField() {
+      const { fieldsList, hiddenFieldsList } = this.$refs
+      const hasFocusedField = [fieldsList, hiddenFieldsList].some((list) =>
+        list?.$el.contains(document.activeElement)
+      )
+      const isBehindDialog =
+        this.getTeleportedElement()?.hasAttribute('inert') ?? false
+      if (hasFocusedField || isBehindDialog) {
+        document.activeElement.blur()
+        return true
+      }
+      return false
+    },
     show(rowId, rowFallback = {}, ...args) {
       const row = this.rows.find((r) => r !== null && r.id === rowId)
       this.$store.dispatch('rowModal/open', {

@@ -370,6 +370,16 @@ const isShown = (element) =>
   element.offsetParent !== null || element.getClientRects().length > 0
 
 /**
+ * Moves the focus to `element` itself, unless it's already within it.
+ */
+export const focusWithin = (element) => {
+  if (!element.contains(document.activeElement)) {
+    element.setAttribute('tabindex', '-1')
+    element.focus()
+  }
+}
+
+/**
  * Moves the focus into `element`, on its first field, and keeps Tab and
  * Shift+Tab going round within it. Meant for a dialog's root, which is
  * removed when it closes, taking the listener with it.
@@ -405,8 +415,5 @@ export const trapFocus = (element) => {
     first.focus()
   }
   // Nothing to focus yet, or it can't be: the dialog itself takes it.
-  if (!element.contains(document.activeElement)) {
-    element.setAttribute('tabindex', '-1')
-    element.focus()
-  }
+  focusWithin(element)
 }

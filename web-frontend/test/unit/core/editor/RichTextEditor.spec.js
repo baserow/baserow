@@ -41,6 +41,15 @@ describe('RichTextEditor Markdown persistence', () => {
     expect(wrapper.vm.serializeToMarkdown()).toBe('A\n\n\n\nB')
   })
 
+  test('names the editor with its aria label', async () => {
+    const wrapper = await mountEditor('', { ariaLabel: 'Comment' })
+
+    expect(wrapper.get('.tiptap').attributes()).toMatchObject({
+      role: 'textbox',
+      'aria-label': 'Comment',
+    })
+  })
+
   test('treats a nullable database value as empty content', async () => {
     const wrapper = await mountEditor(null)
 

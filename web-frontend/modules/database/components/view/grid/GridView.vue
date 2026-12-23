@@ -1771,6 +1771,7 @@ export default {
       if (
         arrowKeys.includes(key) &&
         shiftKey &&
+        !this.row &&
         // Only allow this event if there is an active single cell selection, or
         // multiple selection.
         (this.$store.getters[this.storePrefix + 'view/grid/hasSelectedCell'] ||

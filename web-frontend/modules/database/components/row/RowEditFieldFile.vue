@@ -115,17 +115,21 @@ export default {
     },
   },
   watch: {
-    /**
-     * The row modal reuses this field when the user moves to another row, and
-     * clears the row when it closes. Uploads that started on the previous row
-     * are stopped, so they never show on, or get saved to, another row.
-     */
+    // The row modal clears the row when it closes.
     'row.id'() {
+      this.stopUploads()
+    },
+  },
+  // The row modal renders new fields when the user moves to another row.
+  beforeUnmount() {
+    this.stopUploads()
+  },
+  methods: {
+    /** Uploads never show on, or get saved to, another row. */
+    stopUploads() {
       this.cancelToken?.cancel()
       this.filesInProgress = []
     },
-  },
-  methods: {
     showModal() {
       this.$refs.uploadModal.show(UploadFileUserFileUploadType.getType())
     },
