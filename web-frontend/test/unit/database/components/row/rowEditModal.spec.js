@@ -210,6 +210,75 @@ describe('RowEditModal', () => {
     }
   )
 
+  test('saves what is typed in a linked row and takes the focus back when moving to another row closes it', async () => {
+    await testApp.store.dispatch('workspace/forceCreate', { id: 1, users: [] })
+    await testApp.store.dispatch('application/forceCreate', {
+      id: 1,
+      type: 'database',
+      workspace: { id: 1 },
+      tables: [{ id: 2 }],
+    })
+    const kitchen = { id: 7, value: 'Kitchen' }
+    const link = populateField(
+      { id: 1, name: 'Team', type: 'link_row', link_row_table_id: 2 },
+      testApp.$registry
+    )
+    const save = vi.fn()
+    const ForeignRowEditModal = {
+      data: () => ({ open: false }),
+      methods: {
+        async show() {
+          this.open = true
+        },
+        getTeleportedElement() {
+          return this.$refs.dialog
+        },
+        save,
+      },
+      template:
+        '<Teleport to="body"><div v-if="open" ref="dialog"><input class="linked-row-name" @blur="save($event.target.value)" /></div></Teleport>',
+    }
+    const wrapper = await testApp.mount(RowEditModal, {
+      props: {
+        database,
+        table,
+        view,
+        allFieldsInTable: [link],
+        visibleFields: [link],
+        rows: [
+          { id: 1, _: {}, field_1: [kitchen] },
+          { id: 2, _: {}, field_1: [kitchen] },
+        ],
+        readOnly: false,
+        canModifyFields: false,
+      },
+      global: {
+        stubs: {
+          RowEditModalSidebar: true,
+          Teleport: false,
+          SelectRowModal: true,
+          ForeignRowEditModal,
+        },
+      },
+      attachTo: document.body,
+    })
+    wrapper.vm.show(1)
+    await flushPromises()
+    const field = wrapper.getComponent({ name: 'RowEditModalField' })
+    await field.get('.field-link-row__name').trigger('click')
+    await flushPromises()
+    const input = document.querySelector('.linked-row-name')
+    input.focus()
+    input.value = 'Kitchen 2'
+
+    wrapper.vm.show(2)
+    await flushPromises()
+
+    expect(save.mock.calls).toEqual([['Kitchen 2']])
+    expect(document.activeElement).toBe(wrapper.vm.getTeleportedElement())
+    wrapper.unmount()
+  })
+
   test('stays open when its row leaves the view buffer', async () => {
     const wrapper = await openModal()
 

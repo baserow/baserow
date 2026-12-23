@@ -450,17 +450,20 @@ export default {
   methods: {
     /**
      * Runs before the fields render the new row, so it saves to the old one. Returns
-     * whether a field had the focus.
+     * whether a field, or a dialog opened from one, had the focus.
      */
     saveFocusedField() {
       const { fieldsList, hiddenFieldsList } = this.$refs
       const hasFocusedField = [fieldsList, hiddenFieldsList].some((list) =>
         list?.$el.contains(document.activeElement)
       )
-      if (hasFocusedField) {
+      const isBehindDialog =
+        this.getTeleportedElement()?.hasAttribute('inert') ?? false
+      if (hasFocusedField || isBehindDialog) {
         document.activeElement.blur()
+        return true
       }
-      return hasFocusedField
+      return false
     },
     show(rowId, rowFallback = {}, ...args) {
       const row = this.rows.find((r) => r !== null && r.id === rowId)
