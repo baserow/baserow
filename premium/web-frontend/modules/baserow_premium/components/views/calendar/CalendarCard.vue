@@ -83,7 +83,7 @@ export default {
       return this.labels.join(' - ')
     },
     fallbackName() {
-      return this.labels.join('').trim() === ''
+      return /^[\s,]*$/.test(this.labels.join(''))
         ? this.$t('calendarCard.openRow', { id: this.row.id })
         : null
     },

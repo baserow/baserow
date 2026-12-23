@@ -55,23 +55,31 @@ describe('Calendar and timeline keyboard access', () => {
   })
 
   test.each([
-    ['its shown fields are empty', ['', ' '], [3], 'calendarCard.openRow'],
+    [
+      'its shown fields are empty',
+      [[{ value: '' }, { value: '' }], ' '],
+      [3],
+      'calendarCard.openRow',
+    ],
     [
       'all its fields are hidden',
-      ['Plan', 'Kickoff'],
+      [[{ value: 'Plan' }], 'Kickoff'],
       [1, 2, 3],
       'calendarCard.openRow',
     ],
-    ['a shown field has text', ['', 'Kickoff'], [3], undefined],
-  ])('a calendar card where %s', async (_, [first, second], hidden, label) => {
-    const fields = [1, 2, 3].map((id) => ({ id, type: 'text' }))
+    ['a shown field has text', [[], 'Kickoff'], [3], undefined],
+  ])('a calendar card where %s', async (_, [links, text], hidden, label) => {
+    const fields = ['link_row', 'text', 'text'].map((type, i) => ({
+      id: i + 1,
+      type,
+    }))
     testApp.store.commit(
       'page/view/calendar/REPLACE_ALL_FIELD_OPTIONS',
       Object.fromEntries(
         fields.map(({ id }) => [id, { hidden: hidden.includes(id), order: id }])
       )
     )
-    const row = { id: 2, field_1: first, field_2: second, field_3: 'Secret' }
+    const row = { id: 2, field_1: links, field_2: text, field_3: 'Secret' }
     const wrapper = await testApp.mount(CalendarCard, {
       props: { row, fields, storePrefix: 'page/' },
     })
