@@ -35,9 +35,15 @@ exports[`GridView component with decoration > Default component with first_cell 
           <div
             class="grid-view__head-row-identifier"
           >
-            <i
-              class="grid-view__head-row-identifier-dropdown iconoir-numbered-list-left"
-            />
+            <button
+              aria-label="gridView.rowIdentifier"
+              class="grid-view__head-row-identifier-dropdown"
+              type="button"
+            >
+              <i
+                class="iconoir-numbered-list-left"
+              />
+            </button>
             <teleport-stub
               to="body"
             >
@@ -304,14 +310,16 @@ exports[`GridView component with decoration > Default component with first_cell 
           class="grid-view__column"
           style="width: 100px;"
         >
-          <a
+          <button
+            aria-label="gridView.addField"
             class="grid-view__add-column"
             data-highlight="add-field"
+            type="button"
           >
             <i
               class="grid-view__add-column-icon iconoir-plus"
             />
-          </a>
+          </button>
           <teleport-stub
             to="body"
           >
@@ -574,9 +582,15 @@ exports[`GridView component with decoration > Default component with row wrapper
           <div
             class="grid-view__head-row-identifier"
           >
-            <i
-              class="grid-view__head-row-identifier-dropdown iconoir-numbered-list-left"
-            />
+            <button
+              aria-label="gridView.rowIdentifier"
+              class="grid-view__head-row-identifier-dropdown"
+              type="button"
+            >
+              <i
+                class="iconoir-numbered-list-left"
+              />
+            </button>
             <teleport-stub
               to="body"
             >
@@ -845,14 +859,16 @@ exports[`GridView component with decoration > Default component with row wrapper
           class="grid-view__column"
           style="width: 100px;"
         >
-          <a
+          <button
+            aria-label="gridView.addField"
             class="grid-view__add-column"
             data-highlight="add-field"
+            type="button"
           >
             <i
               class="grid-view__add-column-icon iconoir-plus"
             />
-          </a>
+          </button>
           <teleport-stub
             to="body"
           >
@@ -1123,9 +1139,15 @@ exports[`GridView component with decoration > Default component with unavailable
           <div
             class="grid-view__head-row-identifier"
           >
-            <i
-              class="grid-view__head-row-identifier-dropdown iconoir-numbered-list-left"
-            />
+            <button
+              aria-label="gridView.rowIdentifier"
+              class="grid-view__head-row-identifier-dropdown"
+              type="button"
+            >
+              <i
+                class="iconoir-numbered-list-left"
+              />
+            </button>
             <teleport-stub
               to="body"
             >
@@ -1386,14 +1408,16 @@ exports[`GridView component with decoration > Default component with unavailable
           class="grid-view__column"
           style="width: 100px;"
         >
-          <a
+          <button
+            aria-label="gridView.addField"
             class="grid-view__add-column"
             data-highlight="add-field"
+            type="button"
           >
             <i
               class="grid-view__add-column-icon iconoir-plus"
             />
-          </a>
+          </button>
           <teleport-stub
             to="body"
           >

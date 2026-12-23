@@ -2,7 +2,6 @@ import {
   defineNuxtModule,
   addPlugin,
   extendPages,
-  addLayout,
   createResolver,
   addRouteMiddleware,
 } from '@nuxt/kit'
@@ -19,6 +18,7 @@ import {
   getLocalModuleDirectories,
   findUsedIconoirIcons,
   removeUnusedIconoirIcons,
+  splitIconoirCss,
 } from './iconoir'
 
 import { locales } from '../../config/locales.js'
@@ -119,12 +119,6 @@ export default defineNuxtModule({
       })
     })
 
-    addLayout({ src: resolve('layouts/app.vue'), filename: 'app.vue' }, 'app')
-    addLayout(
-      { src: resolve('layouts/login.vue'), filename: 'login.vue' },
-      'login'
-    )
-
     addPlugin(resolve('plugins/store.js'))
     addPlugin(resolve('plugins/filters.js'))
     addPlugin(resolve('plugins/vuexState.js'))
@@ -200,13 +194,12 @@ export default defineNuxtModule({
     const iconoirCssPath = require.resolve('iconoir/css/iconoir.css')
     // A production build writes a separate file, so that it doesn't replace the
     // full set of a dev server that's running at the same time.
-    const patchedIconoirPath = resolve(
+    let patchedIconoirPath = resolve(
       nuxt.options.dev
         ? './assets/scss/vendor/iconoir.scss'
         : './assets/scss/vendor/iconoir.subset.scss'
     )
 
-    mkdirSync(pathe.dirname(patchedIconoirPath), { recursive: true })
     let patchedIconoirCss = patchIconoirStrokeWidth(
       readFileSync(iconoirCssPath, 'utf-8')
     )
@@ -220,7 +213,23 @@ export default defineNuxtModule({
         pathe.dirname(patchedIconoirPath)
       )
       patchedIconoirCss = removeUnusedIconoirIcons(patchedIconoirCss, usedIcons)
+    } else if (process.env.BASEROW_FRONTEND_LOW_MEMORY === 'true') {
+      // Keep the inline SVGs out of every Sass rebuild without limiting new icons.
+      const { scss, css } = splitIconoirCss(patchedIconoirCss)
+      const dir = pathe.join(nuxt.options.buildDir, 'iconoir')
+      mkdirSync(dir, { recursive: true })
+      writeFileSync(pathe.join(dir, 'iconoir.css'), css)
+      nuxt.hook('nitro:config', (config) => {
+        config.publicAssets.push({ baseURL: '/_iconoir/', dir })
+      })
+      nuxt.options.app.head.link.push({
+        rel: 'stylesheet',
+        href: '/_iconoir/iconoir.css',
+      })
+      patchedIconoirPath = pathe.join(nuxt.options.buildDir, 'iconoir.scss')
+      patchedIconoirCss = scss
     }
+    mkdirSync(pathe.dirname(patchedIconoirPath), { recursive: true })
     writeFileSync(patchedIconoirPath, patchedIconoirCss, 'utf-8')
 
     // Alias the npm import to our patched file

@@ -20,7 +20,7 @@
       </div>
 
       <ButtonIcon
-        tag="a"
+        :aria-label="$t('action.delete')"
         icon="iconoir-bin"
         @click.stop.prevent="removeConstraint"
       ></ButtonIcon>

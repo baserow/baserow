@@ -11,6 +11,9 @@
 }
 
 .guided-tour-video-modal__close {
+  @extend %button-focus;
+  @extend %button-reset;
+
   color: $white;
 
   @include center-text(32px, 20px);
@@ -46,6 +49,9 @@
 }
 
 .guided-tour-video-modal__nav {
+  @extend %button-focus-inset;
+  @extend %button-reset;
+
   display: flex;
   align-items: center;
   justify-content: center;
@@ -89,13 +95,16 @@
   display: flex;
   gap: 12px;
   margin: 0;
-  padding: 0 12px;
+  padding: 4px 12px;
   list-style: none;
   max-width: 100%;
   overflow-x: auto;
 }
 
 .guided-tour-video-modal__thumbnail {
+  @extend %button-focus;
+  @extend %button-reset;
+
   display: block;
   overflow: hidden;
   border: solid 2px transparent;

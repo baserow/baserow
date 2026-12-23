@@ -255,9 +255,12 @@ exports[`GridViewRows component with decoration > View with decoration configure
               class="decorator-context__decorator-header-trash"
             >
               <button
+                aria-label="action.delete"
                 class="button-icon"
+                type="button"
               >
                 <i
+                  aria-hidden="true"
                   class="button-icon__icon iconoir-bin"
                 />
               </button>
@@ -311,9 +314,12 @@ exports[`GridViewRows component with decoration > View with decoration configure
               class="decorator-context__decorator-header-trash"
             >
               <button
+                aria-label="action.delete"
                 class="button-icon"
+                type="button"
               >
                 <i
+                  aria-hidden="true"
                   class="button-icon__icon iconoir-bin"
                 />
               </button>

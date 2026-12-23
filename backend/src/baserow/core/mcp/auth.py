@@ -4,6 +4,7 @@ from django.conf import settings
 
 from asgiref.sync import sync_to_async
 
+from baserow.core.db import with_usable_db_connection
 from baserow.core.mcp.models import MCPEndpoint
 from baserow.core.user.identity import is_human
 
@@ -92,6 +93,7 @@ def _resolve_oauth_token(value: str):
     return endpoint, None
 
 
+@with_usable_db_connection
 def _resolve_bearer_sync(value: str):
     result = _resolve_oauth_token(value)
     if result is not None:
@@ -112,3 +114,18 @@ async def resolve_bearer(value: str) -> tuple[MCPEndpoint | None, str | None]:
     """
 
     return await sync_to_async(_resolve_bearer_sync)(value)
+
+
+@with_usable_db_connection
+def _resolve_key_sync(key: str) -> MCPEndpoint | None:
+    return _load_member_endpoint(key=key)
+
+
+async def resolve_key(key: str) -> MCPEndpoint | None:
+    """
+    Resolves the endpoint key of an SSE connection to its endpoint, or `None` when
+    there is none or its user is not a person who is still an active member of its
+    workspace.
+    """
+
+    return await sync_to_async(_resolve_key_sync)(key)

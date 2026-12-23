@@ -1,5 +1,6 @@
 <template>
   <ButtonIcon
+    :aria-label="title"
     type="secondary"
     v-bind="restProps"
     :loading="loading"

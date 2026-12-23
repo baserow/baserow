@@ -56,6 +56,7 @@
         :toggle="toggleRawMode"
       >
         <ButtonIcon
+          :aria-label="rawModeToggleTitle"
           class="formula-input-field__mode-toggle"
           :class="{
             'formula-input-field__mode-toggle--active': !isRawMode,

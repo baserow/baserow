@@ -82,6 +82,17 @@ export class OnboardingType extends Registerable {
   }
 
   /**
+   * Can optionally keep the user on the loading screen until what this step started
+   * is done. It's called after all steps have been completed and the onboarding has
+   * been marked as completed, so leaving or reloading the page in the meantime doesn't
+   * start the onboarding again.
+   * @param data contains the data that was collected by the form component.
+   * @param responses the returned values of the `complete` methods.
+   * @param callback can be called if the message or loading component must be changed.
+   */
+  async waitUntilReady(data, responses, callback) {}
+
+  /**
    * Can optionally return a route to where the user must be redirected after
    * completing all steps. Note that the last route will be used as we can only
    * redirect to one.

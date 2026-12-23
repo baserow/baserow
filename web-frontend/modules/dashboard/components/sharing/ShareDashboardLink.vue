@@ -1,7 +1,8 @@
 <template>
   <div>
-    <a
+    <button
       ref="contextLink"
+      type="button"
       class="header__filter-link"
       :class="{ 'active active--primary': dashboard.public }"
       @click="context.toggle(contextLink, 'bottom', 'left', 4)"
@@ -10,7 +11,7 @@
       <span class="header__filter-name">
         {{ $t('shareDashboardLink.shareDashboard') }}
       </span>
-    </a>
+    </button>
 
     <Context ref="context" max-height-if-outside-viewport>
       <div class="dashboard-sharing">

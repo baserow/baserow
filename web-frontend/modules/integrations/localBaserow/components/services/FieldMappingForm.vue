@@ -22,6 +22,7 @@
       <template #after-input>
         <div :ref="`editFieldMappingOpener`">
           <ButtonIcon
+            :aria-label="$t('action.moreOptions')"
             type="secondary"
             icon="iconoir-more-vert"
             @click="openContext()"

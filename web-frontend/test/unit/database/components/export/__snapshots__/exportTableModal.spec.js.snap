@@ -2026,13 +2026,15 @@ exports[`Preview exportTableModal > Modal with no view 1`] = `
       <div
         class="modal__actions"
       >
-        <a
+        <button
+          aria-label="action.close"
           class="modal__close"
+          type="button"
         >
           <i
             class="iconoir-xmark"
           />
-        </a>
+        </button>
         
         
       </div>
@@ -4070,13 +4072,15 @@ exports[`Preview exportTableModal > Modal with view 1`] = `
       <div
         class="modal__actions"
       >
-        <a
+        <button
+          aria-label="action.close"
           class="modal__close"
+          type="button"
         >
           <i
             class="iconoir-xmark"
           />
-        </a>
+        </button>
         
         
       </div>

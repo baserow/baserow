@@ -110,8 +110,6 @@ export default {
     return {
       modalOpen: false,
       itemLoadingId: -1,
-      // Event handler reference for cleanup
-      keydownEvent: null,
     }
   },
   computed: {
@@ -128,42 +126,13 @@ export default {
     getPersistentFieldOptionsKey(fieldId) {
       return getPersistentFieldOptionsKey(fieldId)
     },
-    select() {
-      // While the field is selected we want to open the select row toast by pressing
-      // the enter key.
-      this.keydownEvent = (event) => {
-        // If the tab or arrow keys are pressed we don't want to do anything because
-        // the GridViewField component will select the next field.
-        const ignoredKeys = [
-          'Tab',
-          'ArrowLeft',
-          'ArrowUp',
-          'ArrowRight',
-          'ArrowDown',
-        ]
-        if (ignoredKeys.includes(event.key)) {
-          return
-        }
-
-        // If the space bar key is pressed, we don't want to do anything because it
-        // should open the row edit modal.
-        if (event.key === ' ') {
-          return
-        }
-
-        // When the enter key, or any printable character is pressed when not editing
-        // the value we want to show the select row modal.
-        if (
-          !this.modalOpen &&
-          (event.key === 'Enter' || isPrintableUnicodeCharacterKeyPress(event))
-        ) {
-          this.showModal()
-        }
+    onCellKeyDown(event) {
+      if (
+        event.key === 'Enter' ||
+        (event.key !== ' ' && isPrintableUnicodeCharacterKeyPress(event))
+      ) {
+        this.showModal()
       }
-      document.body.addEventListener('keydown', this.keydownEvent)
-    },
-    beforeUnSelect() {
-      document.body.removeEventListener('keydown', this.keydownEvent)
     },
     /**
      * If the user clicks inside the select row or file modal we do not want to

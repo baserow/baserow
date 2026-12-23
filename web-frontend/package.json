@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "postinstall": "APP_ENV=dev nuxt prepare",
-    "dev": "APP_ENV=dev node --import ./env-remap.mjs ./node_modules/.bin/nuxt dev",
+    "dev": "APP_ENV=dev NODE_OPTIONS=\"$(node ./config/devNodeOptions.mjs)\" node --import ./config/devAllocator.mjs --import ./env-remap.mjs ./node_modules/.bin/nuxt dev",
     "build": "APP_ENV=production NODE_OPTIONS=--max-old-space-size=8192 nuxt build",
     "preview": "node --import ./env-remap.mjs ./node_modules/.bin/nuxt preview",
     "prod": "node --import ./env-remap.mjs .output/server/index.mjs",
@@ -36,7 +36,8 @@
     "prosemirror-transform": "1.12.0",
     "prosemirror-view": "1.42.3",
     "**/@mapbox/node-pre-gyp/tar": "^8.1.0",
-    "**/css-what": "^8.1.0"
+    "**/css-what": "^8.1.0",
+    "**/domutils": "^4.1.2"
   },
   "dependencies": {
     "@nuxtjs/i18n": "10.6.0",
@@ -113,7 +114,7 @@
     "moment-timezone": "0.5.43",
     "normalize.css": "^8.0.1",
     "nuxt": "^4.6.4",
-    "papaparse": "5.5.4",
+    "papaparse": "5.7.2",
     "path-to-regexp": "8.4.0",
     "posthog-js": "^1.422.5",
     "sass": "1.105.0",
