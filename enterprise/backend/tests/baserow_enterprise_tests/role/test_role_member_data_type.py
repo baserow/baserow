@@ -12,6 +12,7 @@ from baserow.core.models import WorkspaceUser
 from baserow_enterprise.license_types import EnterpriseLicenseType
 from baserow_enterprise.role.handler import RoleAssignmentHandler
 from baserow_enterprise.role.member_data_types import EnterpriseRolesDataType
+from baserow_premium.license.license_types import PremiumLicenseType
 from baserow_premium.license.plugin import LicensePlugin
 from baserow_premium.plugins import PremiumPlugin
 
@@ -106,14 +107,13 @@ def test_listing_workspaces_queries_do_not_grow_with_workspaces(
 
 
 class OneByOneLicensePlugin(LicensePlugin):
-    licensed_ids = set()
+    license_types = {}
 
     def get_active_instance_wide_license_types(self, user):
         return iter(())
 
     def get_active_workspace_licenses(self, workspace):
-        if workspace.id in self.licensed_ids:
-            yield EnterpriseLicenseType()
+        yield from self.license_types.get(workspace.id, [])
 
 
 class BulkLicensePlugin(OneByOneLicensePlugin):
@@ -127,7 +127,7 @@ class BulkLicensePlugin(OneByOneLicensePlugin):
     def get_active_licenses_for_workspaces(self, workspaces):
         self.bulk_lookups += 1
         assert self.bulk_lookups == 1
-        return {id: [EnterpriseLicenseType()] for id in self.licensed_ids}
+        return self.license_types
 
 
 @pytest.mark.django_db
@@ -136,14 +136,18 @@ def test_listing_workspaces_resolves_roles_by_the_license_of_each_workspace(
     api_client, data_fixture, synced_roles, monkeypatch, plugin_class
 ):
     user, token = data_fixture.create_user_and_token()
-    licensed, unlicensed, other_licensed = [
+    licensed, unlicensed, without_roles, other_licensed = [
         data_fixture.create_user_workspace(
             workspace=data_fixture.create_workspace(user=user), permissions="MEMBER"
         )
-        for _ in range(3)
+        for _ in range(4)
     ]
     plugin = plugin_class()
-    plugin.licensed_ids = {licensed.workspace_id, other_licensed.workspace_id}
+    plugin.license_types = {
+        licensed.workspace_id: [EnterpriseLicenseType()],
+        without_roles.workspace_id: [PremiumLicenseType()],
+        other_licensed.workspace_id: [EnterpriseLicenseType()],
+    }
     monkeypatch.setattr(PremiumPlugin, "get_license_plugin", lambda *a, **kw: plugin)
 
     response = api_client.get(
@@ -153,6 +157,7 @@ def test_listing_workspaces_resolves_roles_by_the_license_of_each_workspace(
     roles = {u["id"]: u["role_uid"] for w in response.json() for u in w["users"]}
     assert roles[licensed.id] == "BUILDER"
     assert roles[unlicensed.id] == "MEMBER"
+    assert roles[without_roles.id] == "MEMBER"
     assert roles[other_licensed.id] == "BUILDER"
 
 
