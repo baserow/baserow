@@ -147,3 +147,80 @@ for (const close of ["Close button", "Escape"]) {
     );
   });
 }
+
+test("Escape saves only valid number changes in a row and still cancels a grid edit", async ({
+  page,
+  workspacePage,
+}) => {
+  const { user, workspace } = workspacePage;
+  const database = await createDatabase(user, "Projects", workspace);
+  const table = await createTable(user, "Tasks", database, [
+    ["Task"],
+    ["Review notes"],
+  ]);
+  await createField(
+    user,
+    "Budget",
+    "number",
+    {
+      number_decimal_places: 2,
+      number_separator: "PERIOD_COMMA",
+    },
+    table
+  );
+  const [row] = await listRows(user, table);
+  await updateRows(user, table, [{ id: row.id, Budget: "1234.50" }]);
+  const grid = new GridPage(page, user);
+  await grid.goTo(database, table);
+  let saves = 0;
+  page.on("request", (request) => {
+    if (
+      request.method() === "PATCH" &&
+      request.url().includes("/database/rows/table/")
+    ) {
+      saves++;
+    }
+  });
+  const status = page.locator(".live-region [role=status]").first();
+  await grid.startEditingField(0, 0);
+  await grid.type("9");
+  await page.keyboard.press("Escape");
+  await expect(grid.fieldCellAt(0, 0)).toHaveText("1.234,50");
+
+  const budget = grid.rowEditModalTextField("Budget");
+  const openBudget = async () => {
+    const loaded = page.waitForResponse(
+      (r) =>
+        r.request().method() === "GET" &&
+        r.url().includes(`/database/rows/table/${table.id}/${row.id}/`)
+    );
+    await grid.openRowModalFromContext(0);
+    await (await loaded).finished();
+    await budget.focus();
+    await expect(budget).toBeFocused();
+  };
+  for (const value of ["abc", "1.234,50", "1234,5"]) {
+    await openBudget();
+    await budget.fill(value);
+    await budget.press("Escape");
+    await expect(grid.rowEditModal()).toHaveCount(0);
+    await expect(grid.fieldCellAt(0, 0)).toHaveText("1.234,50");
+    await expect(status).toBeEmpty();
+  }
+  expect(saves).toBe(0);
+  await openBudget();
+  await budget.fill("25,50");
+  await expect(budget).toHaveValue("25,50");
+  await budget.press("Escape");
+  await expect(grid.rowEditModal()).toHaveCount(0);
+  await expect(status).toHaveText("Changes saved.");
+  expect((await listRows(user, table))[0].Budget).toBe("25.50");
+  await openBudget();
+  await expect(budget).toHaveValue("25,50");
+  await budget.clear();
+  await budget.press("Escape");
+  await expect(grid.rowEditModal()).toHaveCount(0);
+  await expect(status).toHaveText("Changes saved.");
+  expect((await listRows(user, table))[0].Budget).toBeNull();
+  expect(saves).toBe(2);
+});

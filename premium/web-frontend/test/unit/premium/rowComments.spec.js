@@ -45,7 +45,8 @@ describe('Premium Row Comments Component Tests', () => {
     expect(rowCommentSidebar.text()).toContain('rowCommentSidebar.onlyPremium')
     expect(rowCommentSidebar.text()).not.toContain('test comment')
   })
-  test('only a confirmed local comment is announced', async () => {
+
+  async function postPendingComment() {
     testApp.authenticate({ id: 1, first_name: 'Jane', preferences: {} })
     testApp.giveCurrentUserGlobalPremiumFeatures()
     await testApp.store.dispatch('workspace/forceCreate', { id: 30, users: [] })
@@ -86,7 +87,17 @@ describe('Premium Row Comments Component Tests', () => {
     await flushPromises()
     expect(wrapper.find('row-comment-stub').exists()).toBe(true)
     expect(region.text()).toBe('')
-    confirm([200, rowComment])
+    return {
+      wrapper,
+      region,
+      confirm: () => confirm([200, rowComment]),
+      rowComment,
+    }
+  }
+
+  test('only a confirmed local comment is announced', async () => {
+    const { region, confirm, rowComment } = await postPendingComment()
+    confirm()
     await vi.waitFor(() =>
       expect(region.text()).toBe('rowCommentSidebar.added')
     )
@@ -94,6 +105,37 @@ describe('Premium Row Comments Component Tests', () => {
     await flushPromises()
     expect(region.text()).toBe('rowCommentSidebar.added')
   })
+
+  test.each([false, true])(
+    'a linked row closes before its comment is confirmed (replacement dialog: %s)',
+    async (replaced) => {
+      const announcer = testApp.nuxtApp.$announcer
+      const parent = { status: '', alert: '' }
+      const other = { status: '', alert: '' }
+      const closeParent = announcer.register(
+        parent,
+        document.createElement('div')
+      )
+      const { wrapper, region, confirm } = await postPendingComment()
+      wrapper.unmount()
+      region.unmount()
+      const closeOther = replaced
+        ? announcer.register(other, document.createElement('div'))
+        : null
+      vi.useFakeTimers()
+      try {
+        confirm()
+        await flushPromises()
+        await vi.advanceTimersByTimeAsync(100)
+        expect(parent.status).toBe(replaced ? '' : 'rowCommentSidebar.added')
+        expect(other.status).toBe('')
+      } finally {
+        vi.useRealTimers()
+        closeOther?.()
+        closeParent()
+      }
+    }
+  )
 
   test.skip('User with global premium features can see comments', async () => {
     // TODO: This test doesn't pass after latest dependency updates

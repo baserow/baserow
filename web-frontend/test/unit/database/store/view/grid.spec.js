@@ -7578,10 +7578,11 @@ describe('Grid view store', () => {
     { groups: 0, expected: 0 },
     { groups: 1, expected: 3 },
     { groups: 100, expected: 123 },
+    { groups: 100, saved: true, expected: 124 },
     { groups: 100, superseded: true, expected: 5 },
   ])(
     'uses $expected rows for $groups collapsed groups without fetching rows',
-    async ({ groups, expected, superseded }) => {
+    async ({ groups, expected, saved, superseded }) => {
       const groupBys = [{ field: 2, order: 'ASC', type: 'default' }]
       const state = Object.assign(gridStore.state(), {
         lastGridId: 1,
@@ -7615,6 +7616,12 @@ describe('Grid view store', () => {
           ],
         })
       const countQuery = vi.fn(() => {
+        if (saved) {
+          if (countQuery.mock.calls.length > 1) {
+            return [200, { count: 124 }]
+          }
+          store.commit('grid/GROUPED_ROW_SAVED')
+        }
         if (superseded) {
           store.commit('grid/INVALIDATE_GROUP_BY_REQUESTS')
         }
@@ -7631,8 +7638,8 @@ describe('Grid view store', () => {
 
       expect(store.getters['grid/getCount']).toBe(expected)
       if (groups === 100) {
-        expect(countQuery).toHaveBeenCalledOnce()
-        const { params } = countQuery.mock.calls[0][0]
+        expect(countQuery).toHaveBeenCalledTimes(saved ? 2 : 1)
+        const { params } = countQuery.mock.lastCall[0]
         expect(params.get('count')).toBe('true')
         expect(params.get('search')).toBe('Berlin')
       } else {

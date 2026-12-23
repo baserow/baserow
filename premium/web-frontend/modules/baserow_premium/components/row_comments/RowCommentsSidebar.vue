@@ -242,6 +242,7 @@ export default {
       if (!comment || !this.canCreateComments) {
         return
       }
+      const announce = this.$announcer.captureAnnouncer()
       try {
         this.comment = ''
         await this.$store.dispatch('row_comments/postComment', {
@@ -250,9 +251,7 @@ export default {
           message: comment,
           viewId: this.view?.id,
         })
-        this.$announcer.announce(this.$t('rowCommentSidebar.added'), {
-          source: this.$el,
-        })
+        announce(this.$t('rowCommentSidebar.added'))
         this.$refs.infiniteScroll?.scrollToStart()
       } catch (e) {
         notifyIf(e, 'application')

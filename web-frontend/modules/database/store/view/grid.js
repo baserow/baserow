@@ -142,6 +142,7 @@ function getEmptyGroupByState() {
     pages: {},
     absoluteRows: {},
     revision: 0,
+    savedRowRevision: 0,
     generation: 0,
     // True while a lean values-only aggregation refresh is in flight, so the group
     // header cells show a loading spinner without rebuilding the layout.
@@ -1046,6 +1047,9 @@ export const mutations = {
   },
   SET_ACTIVE_GROUP_BYS(state, groupBys) {
     state.activeGroupBys = groupBys
+  },
+  GROUPED_ROW_SAVED(state) {
+    state.groupBy.savedRowRevision = (state.groupBy.savedRowRevision || 0) + 1
   },
   INVALIDATE_GROUP_BY_REQUESTS(state) {
     state.groupBy.generation = getNextGroupByGeneration(state)
@@ -3158,6 +3162,7 @@ export const actions = {
       (groupByCollapse.mode === 'expand' && groupByCollapse.paths.length === 0)
 
     commit('INVALIDATE_GROUP_BY_REQUESTS')
+    const savedRowRevision = state.groupBy.savedRowRevision
     const groupByGeneration = state.groupBy.generation || 0
     const snapshot = {
       ...getEmptyGroupByState(),
@@ -3333,6 +3338,18 @@ export const actions = {
         }
         count = data.count
       }
+    }
+    // A local edit may have been confirmed while the groups, rows or total
+    // were loading. Keep the edited grid visible and rebuild from the server:
+    // the edit can also affect group membership, sorting or the filter count.
+    if (state.groupBy.savedRowRevision !== savedRowRevision) {
+      return dispatch('refreshActiveGroupBys', {
+        view,
+        fields,
+        scrollTop: getters.getScrollTop,
+        includeFieldOptions,
+        preserveScroll,
+      })
     }
     commit('APPLY_GROUP_BY_STATE', {
       activeGroupBys: nextGroupBys,
@@ -5337,6 +5354,9 @@ export const actions = {
           field.id,
         ])
 
+        if (getters.isGroupByMode) {
+          commit('GROUPED_ROW_SAVED')
+        }
         const hiddenRowIds = reportRowSave(batchResponse.data, {
           dispatch,
           app: this.app,
