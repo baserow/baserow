@@ -112,7 +112,7 @@ describe('FormViewField', () => {
     expect(input.element.value).toBe('42')
   })
 
-  test('a select question keeps its sample answer until the picked option is taken off', async () => {
+  test('a moved or renamed select question keeps its sample answer, taking the picked option off clears it', async () => {
     const options = [
       { id: 1, value: 'Small', color: 'blue' },
       { id: 2, value: 'Large', color: 'red' },
