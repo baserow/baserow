@@ -15,9 +15,10 @@
       <button
         type="button"
         class="form-view__clear-value"
+        :aria-label="$t('formViewField.clearValueFor', { name: questionName })"
         @click=";[touch(), updateValue(null, value)]"
       >
-        clear value
+        {{ $t('formViewField.clearValue') }}
       </button>
     </div>
     <div v-show="touched && !valid" class="error">

@@ -968,6 +968,8 @@
     "showFieldAs": "Show field as",
     "noSelectOptions": "There are no select options available.",
     "noCollaboratorsAvailable": "There are no collaborators available.",
+    "clearValue": "clear value",
+    "clearValueFor": "Clear value for {name}",
     "cannotSumitValues": "This field is read-only and won't be displayed in the form."
   },
   "duplicateFieldContext": {
