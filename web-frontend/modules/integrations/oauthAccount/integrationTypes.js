@@ -1,5 +1,11 @@
+import { lazyComponent } from '@baserow/modules/core/utils/lazyComponent'
 import { IntegrationType } from '@baserow/modules/core/integrationTypes'
-import OAuthAccountForm from '@baserow/modules/integrations/oauthAccount/components/OAuthAccountForm'
+
+const OAuthAccountForm = lazyComponent(() =>
+  import('@baserow/modules/integrations/components/authoringBundle').then(
+    (bundle) => bundle.integrationTypesOAuthAccountForm
+  )
+)
 
 /**
  * An integration that holds one person's account at a provider, connected by

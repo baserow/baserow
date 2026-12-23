@@ -41,11 +41,7 @@
       <a
         ref="contextLink"
         class="tree__options"
-        @click="
-          whenMounted(() =>
-            $refs.context.toggle($refs.contextLink, 'bottom', 'right', 0)
-          )
-        "
+        @click="whenMounted(toggleContext)"
         @mousedown.stop
       >
         <i class="baserow-icon-more-vertical"></i>
@@ -59,6 +55,7 @@
 
       <component
         :is="getApplicationContextComponent(application)"
+        v-if="bundleLoaded"
         ref="context"
         :application="application"
         :workspace="workspace"
@@ -91,6 +88,9 @@
 </template>
 
 <script>
+import { isApplicationBundleLoaded } from '@baserow/modules/core/utils/applicationBundles'
+import { nextTick } from 'vue'
+import { notifyIf } from '@baserow/modules/core/utils/error'
 import BadgeCounter from '@baserow/modules/core/components/BadgeCounter'
 import SidebarDuplicateApplicationContextItem from '@baserow/modules/core/components/sidebar/SidebarDuplicateApplicationContextItem.vue'
 import TrashModal from '@baserow/modules/core/components/trash/TrashModal'
@@ -125,9 +125,16 @@ export default {
   data() {
     return {
       deleting: false,
+      contextLoaded: false,
     }
   },
   computed: {
+    bundleLoaded() {
+      return (
+        this.contextLoaded ||
+        isApplicationBundleLoaded(this.$nuxt, this.application.type)
+      )
+    },
     bodyExpanded: {
       get() {
         return (
@@ -183,6 +190,19 @@ export default {
     this.bodyExpanded = false
   },
   methods: {
+    /** Load hidden controls before opening their context menu. */
+    async toggleContext() {
+      try {
+        if (!this.bundleLoaded) {
+          await this.applicationType.load()
+          this.contextLoaded = true
+          await nextTick()
+        }
+        this.$refs.context.toggle(this.$refs.contextLink, 'bottom', 'right', 0)
+      } catch (error) {
+        notifyIf(error, 'application')
+      }
+    },
     onTitleClick(event) {
       if (event.target.isContentEditable) {
         return
