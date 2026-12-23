@@ -72,11 +72,13 @@ describe('ViewContext', () => {
 
   test('an unexpected error does not leave Duplicate or Delete loading', async () => {
     const { wrapper } = await mountMenu()
+    const hide = vi.spyOn(wrapper.vm.$refs.context, 'hide')
     vi.spyOn(testApp.store, 'dispatch').mockRejectedValue(new Error('broken'))
 
     await expect(wrapper.vm.duplicateView()).rejects.toThrow('broken')
     await expect(wrapper.vm.deleteView()).rejects.toThrow('broken')
 
+    expect(hide).toHaveBeenCalledOnce()
     expect(wrapper.vm.duplicateLoading).toBe(false)
     expect(wrapper.vm.deleteLoading).toBe(false)
   })
