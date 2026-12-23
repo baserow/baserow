@@ -1,6 +1,6 @@
 <template>
   <RowFieldControl
-    v-slot="{ controlAttrs }"
+    v-slot="{ controlAttrs, invalid, errorId }"
     group
     :label="field.name"
     :error="visibleError"
@@ -19,14 +19,13 @@
         </span>
         <PaginatedDropdown
           :aria-labelledby="`${controlAttrs['aria-labelledby'] || labelId} ${labelId}-${index}`"
-          :aria-describedby="
-            isInvalidValue(v) ? controlAttrs['aria-describedby'] : hintId
-          "
+          :aria-describedby="hintId"
+          :error-description-id="errorId"
           :fetch-page="fetchPage"
           :value="v.id"
           :add-empty-item="false"
           :initial-display-name="rowDisplayName(v)"
-          :error="!!visibleError && isInvalidValue(v)"
+          :error="invalid && isInvalidValue(v)"
           :fetch-on-open="lazyLoad"
           :disabled="readOnly"
           :include-display-name-in-selected-event="true"

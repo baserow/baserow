@@ -4,7 +4,11 @@
     :role="group ? 'group' : undefined"
     v-bind="group ? controlAttrs : undefined"
   >
-    <slot :control-attrs="controlAttrs" :invalid="!!error" />
+    <slot
+      :control-attrs="controlAttrs"
+      :invalid="!!error"
+      :error-id="errorId"
+    />
     <div v-if="error" :id="errorId" class="error">{{ error }}</div>
   </div>
 </template>

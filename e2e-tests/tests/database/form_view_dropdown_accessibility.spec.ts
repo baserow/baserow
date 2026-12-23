@@ -108,6 +108,12 @@ test("Multiple linked rows expose the question, row number and only their own er
   const rows = question.locator(".dropdown");
   await expect(rows).toHaveCount(1);
   await question.getByRole("button", { name: "Add" }).click();
+  const added = rows.nth(1);
+  await expect(added).toHaveRole("group");
+  await expect(added).toHaveAccessibleName(`${name} Row 2`);
+  await expect(added).toHaveAccessibleDescription(description);
+  await expect(added).not.toHaveAttribute("aria-invalid");
+
   await page.getByRole("button", { name: "Submit" }).click();
   const error = "This field is required.";
   await expect(question.getByText(error)).toBeVisible();

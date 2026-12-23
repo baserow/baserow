@@ -97,6 +97,11 @@
 
 .dashboard-widget--layout-editable .dashboard-filter-widget > .control__label {
   cursor: move;
+
+  // A badge or validation icon puts the title in its own native label.
+  > span:first-child > label {
+    cursor: inherit;
+  }
 }
 
 .dashboard-widget--selected
