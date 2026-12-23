@@ -11,7 +11,7 @@
           type="button"
           class="field-link-row__name field-link-row__name--button"
           :class="{ 'field-link-row__name--unnamed': isUnnamed(item) }"
-          @click.prevent="showForeignRowModal(item, $event)"
+          @click.prevent="showForeignRowModal(item)"
         >
           {{ linkedRowName(item) }}
         </button>
@@ -49,7 +49,7 @@
       v-if="!shouldFetchRow && !readOnly && canAddValue && canAccessLinkedTable"
       type="button"
       class="add"
-      @click.prevent="showSelectModal($event)"
+      @click.prevent="showSelectModal()"
     >
       <i class="iconoir-plus add__icon"></i>
       {{ $t('rowEditFieldLinkRow.addLink') }}
@@ -70,6 +70,7 @@
       :new-row-presets="presetsForNewRowInLinkedTable"
       :persistent-field-options-key="getPersistentFieldOptionsKey(field.id)"
       @hidden="returnFocus()"
+      @vue:unmounted="releaseRowBehind()"
       @selected="addValue(value, $event)"
       @unselected="removeValue({}, value, $event.row.id)"
     ></SelectRowModal>
@@ -81,6 +82,7 @@
       :can-modify-fields="false"
       :read-only="readOnly"
       @hidden="returnFocus()"
+      @vue:unmounted="releaseRowBehind()"
       @refresh-row="$emit('refresh-row')"
     ></ForeignRowEditModal>
   </div>
@@ -94,12 +96,16 @@ import linkRowField from '@baserow/modules/database/mixins/linkRowField'
 import SelectRowModal from '@baserow/modules/database/components/row/SelectRowModal'
 import ForeignRowEditModal from '@baserow/modules/database/components/row/ForeignRowEditModal'
 import { notifyIf } from '@baserow/modules/core/utils/error'
-import { trapFocus } from '@baserow/modules/core/utils/dom'
+import { focusWithin } from '@baserow/modules/core/utils/dom'
+import { useReturnFocus } from '@baserow/modules/core/composables/useReturnFocus'
 
 export default {
   components: { SelectRowModal, ForeignRowEditModal },
   mixins: [rowEditField, linkRowField, arrayLoading],
   emits: ['refresh-row'],
+  setup() {
+    return { openerFocus: useReturnFocus() }
+  },
   data() {
     return {
       itemLoadingId: -1,
@@ -150,33 +156,41 @@ export default {
       linkRowField.methods.addValue.call(this, ...args)
       this.touch()
     },
-    async keepFocusIn(modal, opener) {
-      this.modalOpener = opener
+    async moveFocusTo(modal) {
       await this.$nextTick()
       const element = modal?.getTeleportedElement()
       if (element) {
-        trapFocus(element, { focusFirst: false })
+        focusWithin(element)
+        this.rowBehind = this.$el.closest('.modal__wrapper')
+        this.rowBehind?.setAttribute('inert', '')
       }
     },
+    releaseRowBehind() {
+      this.rowBehind?.removeAttribute('inert')
+      this.rowBehind = null
+    },
     returnFocus() {
-      const opener = this.modalOpener
-      this.modalOpener = null
+      this.releaseRowBehind()
       // The modal is removed a tick after it emits `hidden`.
       setTimeout(async () => {
         await this.$nextTick()
-        opener?.focus()
+        this.openerFocus.restore()
+        if (document.activeElement === document.body) {
+          this.$el?.querySelector('button')?.focus()
+        }
       })
     },
-    showSelectModal(event) {
+    showSelectModal() {
+      this.openerFocus.remember()
       this.$refs.selectModal.show()
-      this.keepFocusIn(this.$refs.selectModal, event.currentTarget)
+      this.moveFocusTo(this.$refs.selectModal)
     },
-    async showForeignRowModal(item, event) {
-      const opener = event.currentTarget
+    async showForeignRowModal(item) {
+      this.openerFocus.remember()
       this.itemLoadingId = item.id
       try {
         await this.$refs.rowEditModal.show(item.id)
-        await this.keepFocusIn(this.$refs.rowEditModal, opener)
+        await this.moveFocusTo(this.$refs.rowEditModal)
       } catch (error) {
         notifyIf(error)
       }

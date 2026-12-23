@@ -370,16 +370,23 @@ const isShown = (element) =>
   element.offsetParent !== null || element.getClientRects().length > 0
 
 /**
+ * Moves the focus to `element` itself, unless it's already within it.
+ */
+export const focusWithin = (element) => {
+  if (!element.contains(document.activeElement)) {
+    element.setAttribute('tabindex', '-1')
+    element.focus()
+  }
+}
+
+/**
  * Moves the focus into `element`, on its first field, and keeps Tab and
  * Shift+Tab going round within it. Meant for a dialog's root, which is
  * removed when it closes, taking the listener with it.
  *
  * @param {HTMLElement} element The element to keep the focus in.
- * @param {Object} options
- * @param {boolean} options.focusFirst Set to `false` to leave the focus where it is
- *   when it's already within `element`, and otherwise move it to `element` itself.
  */
-export const trapFocus = (element, { focusFirst = true } = {}) => {
+export const trapFocus = (element) => {
   const focusables = () =>
     [...element.querySelectorAll(FOCUSABLE_SELECTOR)].filter(isShown)
 
@@ -404,12 +411,9 @@ export const trapFocus = (element, { focusFirst = true } = {}) => {
   })
 
   const [first] = focusables()
-  if (first && focusFirst) {
+  if (first) {
     first.focus()
   }
   // Nothing to focus yet, or it can't be: the dialog itself takes it.
-  if (!element.contains(document.activeElement)) {
-    element.setAttribute('tabindex', '-1')
-    element.focus()
-  }
+  focusWithin(element)
 }

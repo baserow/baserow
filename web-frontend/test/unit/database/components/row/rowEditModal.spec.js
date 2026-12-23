@@ -177,9 +177,11 @@ describe('RowEditModal', () => {
         global: { stubs: { RowEditModalSidebar: true, Teleport: false } },
         attachTo: document.body,
       })
+      const focusedAfterShow = []
       const openWithFocusedField = async (rowId) => {
         wrapper.vm.show(rowId)
         await flushPromises()
+        focusedAfterShow.push(document.activeElement)
         const input = wrapper
           .getComponent({ name: 'RowEditModalField' })
           .get('input')
@@ -203,6 +205,7 @@ describe('RowEditModal', () => {
         .filter(([row, value]) => value !== row.field_1)
       expect(changes).toEqual([[rows[1], '25']])
       expect(nextInput.element.value).toBe('1')
+      expect(focusedAfterShow[1]).toBe(wrapper.vm.getTeleportedElement())
       wrapper.unmount()
     }
   )

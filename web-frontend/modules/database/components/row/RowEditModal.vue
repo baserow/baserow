@@ -162,6 +162,7 @@ import RowEditModalFieldsList from './RowEditModalFieldsList.vue'
 import RowEditModalHiddenFieldsSection from './RowEditModalHiddenFieldsSection.vue'
 import RowEditModalSidebar from './RowEditModalSidebar.vue'
 import { getPrimaryOrFirstField } from '@baserow/modules/database/utils/field'
+import { focusWithin } from '@baserow/modules/core/utils/dom'
 
 export default {
   name: 'RowEditModal',
@@ -394,7 +395,14 @@ export default {
     },
     rowId(newValue, oldValue) {
       if (newValue !== -1) {
-        this.saveFocusedField()
+        if (this.saveFocusedField()) {
+          this.$nextTick(() => {
+            const element = this.getTeleportedElement()
+            if (element) {
+              focusWithin(element)
+            }
+          })
+        }
         this.fieldsRowId = newValue
       }
       if (this.canSubscribeToRowUpdates) {
@@ -440,16 +448,19 @@ export default {
     this.clearPresenceFocus()
   },
   methods: {
-    /** Runs before the fields render the new row, so it saves to the old one. */
+    /**
+     * Runs before the fields render the new row, so it saves to the old one. Returns
+     * whether a field had the focus.
+     */
     saveFocusedField() {
       const { fieldsList, hiddenFieldsList } = this.$refs
-      if (
-        [fieldsList, hiddenFieldsList].some((list) =>
-          list?.$el.contains(document.activeElement)
-        )
-      ) {
+      const hasFocusedField = [fieldsList, hiddenFieldsList].some((list) =>
+        list?.$el.contains(document.activeElement)
+      )
+      if (hasFocusedField) {
         document.activeElement.blur()
       }
+      return hasFocusedField
     },
     show(rowId, rowFallback = {}, ...args) {
       const row = this.rows.find((r) => r !== null && r.id === rowId)

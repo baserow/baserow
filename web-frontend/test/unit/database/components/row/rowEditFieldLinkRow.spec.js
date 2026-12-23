@@ -4,13 +4,18 @@ import RowEditFieldLinkRow from '@baserow/modules/database/components/row/RowEdi
 
 describe('RowEditFieldLinkRow', () => {
   let testApp = null
+  let expandedRow = null
 
   beforeEach(() => {
     testApp = new TestApp()
+    expandedRow = document.createElement('div')
+    expandedRow.className = 'modal__wrapper'
+    document.body.appendChild(expandedRow)
   })
 
   afterEach(async () => {
     await testApp.afterEach()
+    expandedRow.remove()
   })
 
   const mountField = async (modals, props = {}) => {
@@ -42,7 +47,7 @@ describe('RowEditFieldLinkRow', () => {
         },
         stubs: modals,
       },
-      attachTo: document.body,
+      attachTo: expandedRow,
     })
   }
 
@@ -82,7 +87,7 @@ describe('RowEditFieldLinkRow', () => {
     ['linked row', 'button.field-link-row__name', 'ForeignRowEditModal'],
     ['row picker', 'button.add', 'SelectRowModal'],
   ])(
-    'keeps the focus in the opened %s, and returns it when that closes',
+    'moves the focus to the opened %s, with the row behind out of reach until it closes',
     async (_, openerSelector, name) => {
       const modals = {
         ForeignRowEditModal: modalStub(() => {}),
@@ -95,15 +100,64 @@ describe('RowEditFieldLinkRow', () => {
       await flushPromises()
       const modal = wrapper.findComponent(modals[name])
       const focusedAfterOpening = document.activeElement
+      const reachableWhileOpen = !expandedRow.hasAttribute('inert')
       modal.vm.$emit('hidden')
       await new Promise((resolve) => setTimeout(resolve))
       await flushPromises()
 
       expect(focusedAfterOpening).toBe(modal.element)
+      expect(reachableWhileOpen).toBe(false)
+      expect(expandedRow.hasAttribute('inert')).toBe(false)
       expect(document.activeElement).toBe(opener.element)
       wrapper.unmount()
     }
   )
+
+  test('keeps the focus in the field when picking its only link removes the button that opened the picker', async () => {
+    const modals = {
+      ForeignRowEditModal: modalStub(() => {}),
+      SelectRowModal: modalStub(() => {}),
+    }
+    const wrapper = await mountField(modals, {
+      field: {
+        id: 1,
+        type: 'link_row',
+        link_row_table_id: 2,
+        link_row_multiple_relationships: false,
+      },
+      value: [],
+    })
+    const opener = wrapper.get('button.add')
+    opener.element.focus()
+    await opener.trigger('click')
+    await flushPromises()
+    document.activeElement.blur()
+    wrapper.findComponent(modals.SelectRowModal).vm.$emit('hidden')
+    await wrapper.setProps({ value: [{ id: 5, value: 'Kitchen' }] })
+    await new Promise((resolve) => setTimeout(resolve))
+    await flushPromises()
+
+    expect(wrapper.find('button.add').exists()).toBe(false)
+    expect(document.activeElement).toBe(
+      wrapper.get('button.field-link-row__name').element
+    )
+    wrapper.unmount()
+  })
+
+  test('the row can be used again when the open picker goes away with the access to it', async () => {
+    const wrapper = await mountField({
+      ForeignRowEditModal: modalStub(() => {}),
+      SelectRowModal: modalStub(() => {}),
+    })
+    await wrapper.get('button.add').trigger('click')
+    await flushPromises()
+    const reachableWhileOpen = !expandedRow.hasAttribute('inert')
+    await wrapper.setProps({ readOnly: true })
+
+    expect(reachableWhileOpen).toBe(false)
+    expect(expandedRow.hasAttribute('inert')).toBe(false)
+    wrapper.unmount()
+  })
 
   test('a linked row that fails to open keeps the focus on its name', async () => {
     const error = Object.assign(new Error(), { handler: { notifyIf() {} } })
@@ -117,6 +171,7 @@ describe('RowEditFieldLinkRow', () => {
     await flushPromises()
 
     expect(wrapper.find('.field-link-row__loading').exists()).toBe(false)
+    expect(expandedRow.hasAttribute('inert')).toBe(false)
     expect(document.activeElement).toBe(opener.element)
     wrapper.unmount()
   })
