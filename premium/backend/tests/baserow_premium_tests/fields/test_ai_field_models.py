@@ -33,3 +33,7 @@ def test_dynamic_get_attr(premium_data_fixture):
             deferred_field.single_select_default
 
     assert deferred_field.single_select_default is field.single_select_default
+
+    field.ai_output_type = "unknown"
+    with pytest.raises(ObjectDoesNotExist):
+        field.textfield

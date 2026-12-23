@@ -140,12 +140,25 @@ def test_endpoint_key_lists_tools(data_fixture):
     }
 
 
+@pytest.fixture(params=[0, None], ids=["closed_after_use", "kept_open"])
+def conn_max_age(request, transactional_db, monkeypatch):
+    connection.close()
+    monkeypatch.setitem(connection.settings_dict, "CONN_MAX_AGE", request.param)
+    monkeypatch.setitem(connection.settings_dict, "CONN_HEALTH_CHECKS", True)
+    yield
+    connection.close()
+
+
 @pytest.mark.django_db(transaction=True)
-def test_endpoint_key_works_after_the_database_closed_the_connection(data_fixture):
+def test_endpoint_key_works_after_the_database_closed_the_connection(
+    data_fixture, conn_max_age
+):
     endpoint = data_fixture.create_mcp_endpoint()
     connection.connection.close()
     assert _post(INIT, endpoint.key).status_code == 200
     assert _post(LIST, endpoint.key).status_code == 200
+    result = _post(_call("list_databases"), endpoint.key).json()["result"]
+    assert result["isError"] is False
 
 
 @pytest.mark.django_db(transaction=True)
@@ -544,7 +557,9 @@ def test_get_endpoint_resolves_grants_by_id_only(data_fixture):
 
 
 @pytest.mark.django_db(transaction=True)
-def test_sse_key_resolves_after_the_database_closed_the_connection(data_fixture):
+def test_sse_key_resolves_after_the_database_closed_the_connection(
+    data_fixture, conn_max_age
+):
     endpoint = data_fixture.create_mcp_endpoint()
     connection.connection.close()
 

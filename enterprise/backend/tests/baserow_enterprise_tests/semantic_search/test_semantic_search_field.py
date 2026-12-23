@@ -965,6 +965,7 @@ def test_related_fields_dont_query_semantic_search_per_field(
 
 
 @pytest.mark.django_db(transaction=True)
+@pytest.mark.field_ai
 def test_changes_of_a_field_used_by_an_ai_field_reach_other_users(
     api_client, data_fixture, premium_data_fixture, subtests
 ):
