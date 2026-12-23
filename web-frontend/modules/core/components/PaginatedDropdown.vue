@@ -8,7 +8,7 @@
       'dropdown--error': error,
     }"
     :tabindex="realTabindex"
-    @focusin="show()"
+    @focusin="focusin($event)"
     @focusout="focusout($event)"
   >
     <a v-if="showInput" class="dropdown__selected" @click="show()">

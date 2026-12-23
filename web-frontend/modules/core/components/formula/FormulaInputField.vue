@@ -712,10 +712,10 @@ export default {
         (entries) => {
           entries.forEach((entry) => {
             if (!entry.isIntersecting && this.isFocused) {
-              this.isFocused = false
-              if (this.editor) {
-                this.editor.commands.blur()
-              }
+              // The explorer's search can have focus instead of the editor,
+              // so blur alone won't remove the explorer's key listener.
+              this.editor?.commands.hideContext()
+              this.editor?.commands.blur()
             }
           })
         },

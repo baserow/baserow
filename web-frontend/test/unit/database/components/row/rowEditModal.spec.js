@@ -42,17 +42,12 @@ describe('RowEditModal', () => {
     return wrapper
   }
 
-  test('Escape saves the focused rich text field before closing the row', async () => {
+  async function openEditableRow(fieldOptions, value) {
     const field = populateField(
-      {
-        id: 1,
-        type: 'long_text',
-        name: 'Notes',
-        long_text_enable_rich_text: true,
-      },
+      { id: 1, ...fieldOptions },
       testApp.getRegistry()
     )
-    const editedRow = { ...row, field_1: 'Previous' }
+    const editedRow = { ...row, field_1: value }
     const wrapper = await testApp.mount(RowEditModal, {
       props: {
         database,
@@ -67,6 +62,14 @@ describe('RowEditModal', () => {
     })
     wrapper.vm.show(row.id)
     await flushPromises()
+    return { wrapper, field, editedRow }
+  }
+
+  test('Escape saves the focused rich text field before closing the row', async () => {
+    const { wrapper, field, editedRow } = await openEditableRow(
+      { type: 'long_text', name: 'Notes', long_text_enable_rich_text: true },
+      'Previous'
+    )
     const editor = wrapper.getComponent(RichTextEditor)
     const input = testApp.body.get('.field-rich-text .tiptap')
     input.element.focus()
@@ -86,6 +89,35 @@ describe('RowEditModal', () => {
       ],
     ])
   })
+
+  test.each([
+    ['64', '64'],
+    ['', null],
+    ['1a2', undefined],
+    ['42.00', undefined],
+  ])(
+    'Escape closes the row with number draft "%s"',
+    async (draft, expected) => {
+      const { wrapper } = await openEditableRow(
+        { type: 'number', name: 'Budget', number_decimal_places: 2 },
+        '42.00'
+      )
+      const input = testApp.body.get('.row-modal__field-item input')
+      input.element.focus()
+      await input.setValue(draft)
+      await input.trigger('keydown', { key: 'Escape' })
+
+      expect(wrapper.emitted('hidden')).toHaveLength(1)
+      const updates = wrapper.emitted('update')
+      if (expected === undefined) {
+        expect(updates).toBeUndefined()
+      } else {
+        expect(updates).toHaveLength(1)
+        const value = updates[0][0].value
+        expect(value === null ? null : value.toString()).toBe(expected)
+      }
+    }
+  )
 
   test('closes when the backend hides its row', async () => {
     const wrapper = await openModal()

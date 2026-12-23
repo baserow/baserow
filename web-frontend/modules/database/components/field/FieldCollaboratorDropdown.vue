@@ -9,7 +9,7 @@
     }"
     :tabindex="realTabindex"
     @contextmenu.stop
-    @focusin="show()"
+    @focusin="focusin($event)"
     @focusout="focusout($event)"
   >
     <a

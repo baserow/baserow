@@ -1884,7 +1884,7 @@ export default {
       if (this.isMultiSelectActive) {
         if (key === 'Escape') {
           // A context can keep focus on the toolbar button that opened it.
-          // Modals handle Escape on keyup, after this listener runs.
+          // Modal keydown listeners may run after this grid listener.
           if (
             event.defaultPrevented ||
             event.isComposing ||

@@ -66,6 +66,27 @@ describe('Modal Escape handling', () => {
     expect(testApp.body.find('.modal__wrapper').exists()).toBe(false)
   })
 
+  test('returning to the browser tab does not reopen a dismissed dropdown', async () => {
+    await openModal('<Dropdown /><button>Next</button>')
+    const dropdown = testApp.body.get('.dropdown')
+    dropdown.element.focus()
+    await flushPromises()
+    expect(document.activeElement).toBe(dropdown.get('input').element)
+    await pressEscape()
+    expect(document.activeElement).toBe(dropdown.element)
+
+    // The browser keeps the active element while the window loses focus.
+    await dropdown.trigger('focusout')
+    await dropdown.trigger('focusin')
+    expect(dropdown.get('.dropdown__items').classes()).toContain('hidden')
+    expect(document.activeElement).toBe(dropdown.element)
+
+    testApp.body.get('button').element.focus()
+    dropdown.element.focus()
+    await flushPromises()
+    expect(document.activeElement).toBe(dropdown.get('input').element)
+  })
+
   test('keeps the dropdown open when a footer control handles Escape', async () => {
     await openModal(`
       <Dropdown :show-search="false" show-footer>
@@ -213,28 +234,32 @@ describe('Modal Escape handling', () => {
     expect(dialog.emitted('hidden')).toHaveLength(1)
   })
 
+  async function openFormulaExplorer(target) {
+    const dialog = await openModal(() =>
+      h(FormulaInputField, {
+        value: '42',
+        mode: 'advanced',
+        nodesHierarchy: [{ type: 'data', name: 'Data', nodes: [] }],
+      })
+    )
+    const input = testApp.body.get('.formula-input-field .tiptap')
+    input.element.focus()
+    await flushPromises()
+    const explorer = () => testApp.body.find('.formula-input-explorer-context')
+    expect(explorer().exists()).toBe(true)
+    if (target === 'search') {
+      const search = explorer().get('input')
+      await search.trigger('mousedown')
+      search.element.focus()
+      expect(document.activeElement).toBe(search.element)
+    }
+    return { dialog, input, explorer }
+  }
+
   test.each(['editor', 'search'])(
     'Escape from the formula %s dismisses the explorer before the dialog',
     async (target) => {
-      const dialog = await openModal(() =>
-        h(FormulaInputField, {
-          value: '42',
-          mode: 'advanced',
-          nodesHierarchy: [{ type: 'data', name: 'Data', nodes: [] }],
-        })
-      )
-      const input = testApp.body.get('.formula-input-field .tiptap')
-      input.element.focus()
-      await flushPromises()
-      const explorer = () =>
-        testApp.body.find('.formula-input-explorer-context')
-      expect(explorer().exists()).toBe(true)
-      if (target === 'search') {
-        const search = explorer().get('input')
-        await search.trigger('mousedown')
-        search.element.focus()
-        expect(document.activeElement).toBe(search.element)
-      }
+      const { dialog, input, explorer } = await openFormulaExplorer(target)
       await pressEscape({ repeat: true })
       expect(explorer().exists()).toBe(true)
       await pressEscape()
@@ -247,6 +272,36 @@ describe('Modal Escape handling', () => {
       expect(dialog.emitted('hidden')).toHaveLength(1)
     }
   )
+
+  test('a scrolled-away formula explorer with focus in search releases Escape', async () => {
+    let onIntersection
+    vi.stubGlobal(
+      'IntersectionObserver',
+      class {
+        constructor(callback) {
+          this.callback = callback
+        }
+
+        observe(target) {
+          if (target.querySelector('.formula-input-field')) {
+            onIntersection = this.callback
+          }
+        }
+
+        disconnect() {}
+      }
+    )
+    try {
+      const { dialog, explorer } = await openFormulaExplorer('search')
+      onIntersection([{ isIntersecting: false }])
+      await flushPromises()
+      expect(explorer().exists()).toBe(false)
+      await pressEscape()
+      expect(dialog.emitted('hidden')).toHaveLength(1)
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
 
   test('a comment mention takes Escape before the dialog around the editor', async () => {
     const dialog = await openModal(() =>

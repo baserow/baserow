@@ -189,6 +189,7 @@ export default {
       hasDropdownItem: false,
       focusedDropdownItem: null,
       opening: false,
+      retainedFocus: false,
       fixedItemsImmutable: this.fixedItems,
       reactiveMultiple: { value: this.multiple }, // Used for provide
       isDropdown: true, // Used for dropdown items to retrieve the parent dropdown component
@@ -350,7 +351,16 @@ export default {
     getDropdownItemComponents() {
       return this.registeredDropdownItems
     },
+    focusin(event) {
+      if (!this.retainedFocus || event.relatedTarget) {
+        this.show()
+      }
+      this.retainedFocus = false
+    },
     focusout(event) {
+      // Switching tabs leaves the active element in place. Its next focusin
+      // restores window focus, not a new request to open the dropdown.
+      this.retainedFocus = event.target === document.activeElement
       if (event.relatedTarget && !isElement(this.$el, event.relatedTarget)) {
         this.hide()
       }

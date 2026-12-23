@@ -6,7 +6,9 @@ export function listenForPopupKeys(target, handlers) {
   function handleKey(event) {
     if (
       stack.at(-1) !== handleKey ||
-      event.defaultPrevented ||
+      // Forms prevent Enter to block submission, but the open dropdown
+      // still needs it to select the highlighted option.
+      (event.defaultPrevented && event.key !== 'Enter') ||
       event.isComposing ||
       (event.key === 'Escape' && event.repeat)
     ) {
