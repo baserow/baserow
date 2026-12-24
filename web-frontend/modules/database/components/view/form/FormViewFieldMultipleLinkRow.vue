@@ -21,8 +21,10 @@
       </div>
       <div class="align-right">
         <Button
+          button-type="button"
+          :aria-label="$t('action.remove')"
+          :disabled="readOnly"
           type="secondary"
-          tag="a"
           icon="iconoir-bin"
           @click="remove(index)"
         ></Button>
@@ -30,8 +32,10 @@
     </div>
     <div>
       <Button
+        button-type="button"
+        :aria-label="$t('action.add')"
+        :disabled="readOnly"
         type="secondary"
-        tag="a"
         icon="iconoir-plus"
         @click="add"
       ></Button>

@@ -1,10 +1,15 @@
 <template>
   <div class="upload-files__file-uploaded">
     <div class="field-file__preview">
-      <a class="field-file__icon" @click="$emit('click')">
-        <img v-if="file.is_image" :src="file.thumbnails.small.url" />
+      <button
+        type="button"
+        class="field-file__icon"
+        :aria-label="$t('fileUploaded.preview', { name: file.visible_name })"
+        @click="$emit('click')"
+      >
+        <img v-if="file.is_image" :src="file.thumbnails.small.url" alt="" />
         <i v-else :class="iconClass"></i>
-      </a>
+      </button>
     </div>
     <div class="field-file__description">
       <div class="field-file__name">
@@ -25,12 +30,13 @@
       <ButtonIcon
         v-if="!readOnly"
         v-tooltip="$t('action.rename')"
-        tag="a"
+        :aria-label="$t('action.rename')"
         size="small"
         icon="iconoir-edit-pencil"
         @click="$refs.nameEditable.edit()"
       ></ButtonIcon>
       <DownloadLink
+        :aria-label="$t('action.download')"
         :filename="file.visible_name"
         :url="file.url"
         class="button-icon button-icon--small"
@@ -43,7 +49,7 @@
       <ButtonIcon
         v-if="!readOnly"
         v-tooltip="$t('action.delete')"
-        tag="a"
+        :aria-label="$t('action.delete')"
         size="small"
         icon="iconoir-bin"
         @click="$emit('delete')"

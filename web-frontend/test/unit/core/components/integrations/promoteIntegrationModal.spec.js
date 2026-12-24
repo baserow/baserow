@@ -89,8 +89,7 @@ describe('PromoteIntegrationModal', () => {
   }
 
   const confirm = async (wrapper) => {
-    const buttons = [...element(wrapper).querySelectorAll('button')]
-    buttons[buttons.length - 1].click()
+    element(wrapper).querySelector('.actions button.button').click()
     await flushPromises()
   }
 

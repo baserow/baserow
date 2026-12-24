@@ -48,6 +48,51 @@ describe('gridField', () => {
   })
 })
 
+describe('Keyboard focus outside a selected cell', () => {
+  test.each(['button', 'a'])('a focused <%s> keeps its native keys', (tag) => {
+    const wrapper = mount(Cell, {
+      props: {
+        workspaceId: 1,
+        field: { id: 1, type: 'text' },
+        value: 'Alice',
+        selected: true,
+        readOnly: false,
+        storePrefix: '',
+      },
+    })
+    const action = document.createElement(tag)
+    if (tag === 'a') action.href = '/report'
+    document.body.appendChild(action)
+    const edit = vi.spyOn(wrapper.vm, 'edit').mockImplementation(() => {})
+    const press = (target, key) =>
+      target.dispatchEvent(
+        new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true })
+      )
+
+    try {
+      action.focus()
+      for (const key of ['Tab', ' ', 'Enter', 'Delete', 'a']) {
+        expect(press(action, key)).toBe(true)
+      }
+      expect(edit).not.toHaveBeenCalled()
+      expect(wrapper.emitted('edit-modal')).toBeUndefined()
+      expect(wrapper.emitted('selectNext')).toBeUndefined()
+      expect(wrapper.emitted('update')).toBeUndefined()
+
+      action.blur()
+      press(document.body, 'Tab')
+      press(document.body, ' ')
+      press(document.body, 'Enter')
+      expect(wrapper.emitted('selectNext')).toHaveLength(1)
+      expect(wrapper.emitted('edit-modal')).toHaveLength(1)
+      expect(edit).toHaveBeenCalledOnce()
+    } finally {
+      wrapper.unmount()
+      action.remove()
+    }
+  })
+})
+
 describe('copying when the page may not use the clipboard API', () => {
   let copied, wrapper
   const field = { id: 1, type: 'text', name: 'Name' }

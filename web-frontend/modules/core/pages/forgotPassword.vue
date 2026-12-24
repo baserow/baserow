@@ -76,7 +76,9 @@
       </div>
     </div>
     <div v-if="success" class="auth__wrapper auth__wrapper--small-centered">
-      <ButtonIcon icon="iconoir-mail" type="secondary"></ButtonIcon>
+      <span class="button-icon" aria-hidden="true"
+        ><i class="button-icon__icon iconoir-mail"
+      /></span>
       <h2>
         {{ $t('forgotPassword.confirmationTitle') }}
       </h2>

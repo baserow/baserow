@@ -2,6 +2,7 @@ from datetime import timedelta
 from uuid import uuid4
 
 from django.conf import settings
+from django.db import connection
 from django.urls import reverse
 from django.utils import timezone
 
@@ -137,6 +138,27 @@ def test_endpoint_key_lists_tools(data_fixture):
         "destructiveHint": False,
         "openWorldHint": False,
     }
+
+
+@pytest.fixture(params=[0, None], ids=["closed_after_use", "kept_open"])
+def conn_max_age(request, transactional_db, monkeypatch):
+    connection.close()
+    monkeypatch.setitem(connection.settings_dict, "CONN_MAX_AGE", request.param)
+    monkeypatch.setitem(connection.settings_dict, "CONN_HEALTH_CHECKS", True)
+    yield
+    connection.close()
+
+
+@pytest.mark.django_db(transaction=True)
+def test_endpoint_key_works_after_the_database_closed_the_connection(
+    data_fixture, conn_max_age
+):
+    endpoint = data_fixture.create_mcp_endpoint()
+    connection.connection.close()
+    assert _post(INIT, endpoint.key).status_code == 200
+    assert _post(LIST, endpoint.key).status_code == 200
+    result = _post(_call("list_databases"), endpoint.key).json()["result"]
+    assert result["isError"] is False
 
 
 @pytest.mark.django_db(transaction=True)
@@ -532,6 +554,23 @@ def test_get_endpoint_resolves_grants_by_id_only(data_fixture):
     assert grant.key is None
     assert get(current_key, manual.key).id == manual.id
     assert get(current_endpoint, grant).id == grant.id
+
+
+@pytest.mark.django_db(transaction=True)
+def test_sse_key_resolves_after_the_database_closed_the_connection(
+    data_fixture, conn_max_age
+):
+    endpoint = data_fixture.create_mcp_endpoint()
+    connection.connection.close()
+
+    async def lookup():
+        ctx = current_key.set(endpoint.key)
+        try:
+            return await BaserowMCPServer().get_endpoint()
+        finally:
+            current_key.reset(ctx)
+
+    assert async_to_sync(lookup)().id == endpoint.id
 
 
 @pytest.mark.django_db(transaction=True)

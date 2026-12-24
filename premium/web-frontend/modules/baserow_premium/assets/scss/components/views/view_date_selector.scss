@@ -8,6 +8,8 @@
 }
 
 .view-date-selector__prev {
+  @extend %button-reset;
+
   color: $color-neutral-900;
   height: 44px;
   vertical-align: middle;
@@ -16,6 +18,8 @@
 }
 
 .view-date-selector__next {
+  @extend %button-reset;
+
   color: $color-neutral-900;
   height: 44px;
   vertical-align: middle;

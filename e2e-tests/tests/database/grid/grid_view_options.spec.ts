@@ -291,6 +291,58 @@ test.describe("7.2 Group-by refresh", () => {
   });
 });
 
+test("7.2.2 keyboard toolbar actions and search with a selected cell", async ({
+  page,
+}) => {
+  const g = await setupGrid({
+    dbName: "KeyboardToolbarDb",
+    fields: [{ name: "Team", type: "text" }],
+    rows: [
+      { Name: "Alice", Team: "Design" },
+      { Name: "Bob", Team: "Marketing" },
+    ],
+    groupBys: [{ fieldName: "Team", order: "ASC" }],
+  });
+  const grid = new GridPage(page, g.user);
+  await grid.goTo(g.database, g.table);
+  await grid.expectGroupByBanner("Design", 1);
+
+  const button = (name: string) =>
+    page.getByRole("button", { name, exact: true });
+  await button("Filter").press("Enter");
+  await expect(
+    page.getByText("You have not yet created a filter")
+  ).toBeVisible();
+  await page.keyboard.press("Space");
+  await expect(
+    page.getByText("You have not yet created a filter")
+  ).toBeHidden();
+
+  await page.keyboard.press("Tab");
+  await expect(button("Sort")).toBeFocused();
+  await page.keyboard.press("Space");
+  await expect(page.getByText("You have not yet created a sort")).toBeVisible();
+  await page.keyboard.press("Enter");
+  await expect(page.getByText("You have not yet created a sort")).toBeHidden();
+
+  // A selected cell also listens for Tab and Space on the document.
+  await grid.selectFieldCell(0, 0);
+  await grid.expectFieldSelected(0, 0);
+  await button("Height").press("Tab");
+  await expect(button("Search")).toBeFocused();
+  await page.keyboard.press("Space");
+  const search = page.getByPlaceholder("Search in all rows", { exact: true });
+  await expect(search).toBeFocused();
+  await search.fill("Alice");
+  await grid.expectRowCount(1);
+  await button("Clear search").press("Space");
+  await expect(button("Search")).toBeFocused();
+  await grid.expectRowCount(2);
+
+  await grid.expectGroupByBanner("Design", 1);
+  await grid.expectGroupByBanner("Marketing", 1);
+});
+
 // -----------------------------------------------------------------------------
 // section 5  Filters
 // -----------------------------------------------------------------------------

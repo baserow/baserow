@@ -1,7 +1,8 @@
 <template>
   <div>
-    <a
+    <button
       ref="contextLink"
+      type="button"
       class="header__filter-link"
       :class="{
         'active active--purple': view.group_bys.length > 0,
@@ -14,7 +15,7 @@
           count: view.group_bys.length,
         })
       }}</span>
-    </a>
+    </button>
     <ViewGroupByContext
       ref="context"
       :database="database"

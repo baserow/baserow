@@ -125,7 +125,7 @@ def serialize_row_for_action(row, model) -> Tuple[Dict[str, Any], Dict[str, Any]
     fields_metadata = row_handler.get_fields_metadata_for_rows(
         [row], model.get_fields()
     )[row.id]
-    cache = {}
+    cache = {"row_ids": [row.id]}
     serialized_values = {
         f["name"]: f["type"].get_export_serialized_value(
             row, f["name"], cache=cache, files_zip=None, storage=None

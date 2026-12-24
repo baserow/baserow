@@ -21,7 +21,6 @@ export default {
        */
       copy: null,
       leftMouseDownListener: null,
-      keydownListener: null,
     }
   },
   watch: {
@@ -57,78 +56,30 @@ export default {
     cellElement.removeEventListener('click', this.leftMouseDownListener)
   },
   methods: {
-    /**
-     * Event that is called when the column is selected. Here we will add an event
-     * keydown event listener so we monitor if the enter key is pressed which should
-     * start the editing or save the current changes. We also look check if other
-     * characters are pressed because that should replace the value.
-     */
-    select() {
-      this.keydownListener = (event) => {
-        // If the tab or arrow keys are pressed we don't want to do anything because
-        // the GridViewField component will select the next field.
-        const ignoredKeys = [
-          'Tab',
-          'ArrowLeft',
-          'ArrowUp',
-          'ArrowRight',
-          'ArrowDown',
-        ]
-        if (ignoredKeys.includes(event.key)) {
-          return
-        }
-
-        // If the space bar key is pressed, and not editing, we don't want to do
-        // anything because it should open the row edit modal.
-        if (event.key === ' ' && !this.editing) {
-          return
-        }
-
-        // If the escape key is pressed while editing we want to cancel the current
-        // input and undo the editing state.
-        if (event.key === 'Escape' && this.editing) {
+    onCellKeyDown(event) {
+      const { key } = event
+      if (this.editing) {
+        if (key === 'Escape') {
           this.cancel()
-          return
+        } else if (
+          key === 'Enter' &&
+          this.isValid() &&
+          this.canSaveByPressingEnter(event)
+        ) {
+          this.save()
+          this.$emit('selectBelow')
         }
-
-        // If the enter key is pressed.
-        if (event.key === 'Enter') {
-          if (
-            this.editing &&
-            this.isValid() &&
-            this.canSaveByPressingEnter(event)
-          ) {
-            // While editing we want to save the changes and select the cell below
-            // to improve the spreadsheet like experience.
-            this.save()
-            this.$emit('selectBelow')
-          } else if (!this.editing) {
-            // If only selected we will start the editing mode.
-            this.edit(null, event)
-          }
-        }
-
-        // If F2 is pressed we want to switch into editing mode
-        // with the current value of the cell
-        if (event.key === 'F2' && !this.editing) {
-          this.edit(null, event)
-        }
-
-        // If a printable key was pressed while not editing we want to replace the
-        // exiting value with something new.
-        if (!this.editing && isPrintableUnicodeCharacterKeyPress(event)) {
-          this.edit('', event)
-        }
+        return
       }
-      document.body.addEventListener('keydown', this.keydownListener)
+
+      // Space opens the row. Other printable keys replace the current value.
+      if (key === 'Enter' || key === 'F2') {
+        this.edit(null, event)
+      } else if (key !== ' ' && isPrintableUnicodeCharacterKeyPress(event)) {
+        this.edit('', event)
+      }
     },
-    /**
-     * Event that is called wen the column is unselected, for example when clicked
-     * outside. Here we will remove the added keydown event because we don't longer
-     * need it. We will also save the changes if the user was editing.
-     */
     beforeUnSelect() {
-      document.body.removeEventListener('keydown', this.keydownListener)
       this.opened = false
       if (this.editing && this.isValid()) {
         this.save()

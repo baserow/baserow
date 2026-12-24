@@ -59,14 +59,18 @@
         class="form-input__icon form-input__icon-right"
         :class="iconRight"
       />
-      <a
+      <button
         v-if="canClear"
         v-show="fromValue(innerValue) !== ''"
+        type="button"
+        :disabled="disabled"
+        :aria-label="$t('action.clear')"
         class="form-input__clear"
+        @keydown.enter.stop
         @click="updateValue('')"
       >
         <i class="iconoir-xmark"></i>
-      </a>
+      </button>
     </div>
 
     <div v-if="$slots.suffix" class="form-input__suffix">

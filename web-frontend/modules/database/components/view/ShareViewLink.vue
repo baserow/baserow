@@ -1,8 +1,9 @@
 <template>
   <!-- toolbar icon -->
   <div>
-    <a
+    <button
       ref="contextLink"
+      type="button"
       class="header__filter-link"
       :class="{ 'active active--primary': view.isShared }"
       @click="$refs.context.toggle($refs.contextLink, 'bottom', 'left', 4)"
@@ -11,7 +12,7 @@
       <span class="header__filter-name">
         {{ $t('shareViewLink.shareView', { viewTypeSharingLinkName }) }}
       </span>
-    </a>
+    </button>
 
     <!-- modal -->
     <Context ref="context" max-height-if-outside-viewport>

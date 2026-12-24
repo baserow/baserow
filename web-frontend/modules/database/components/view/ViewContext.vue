@@ -310,32 +310,33 @@ export default {
         await this.$store.dispatch('view/delete', this.view)
       } catch (error) {
         notifyIf(error, 'view')
+      } finally {
+        this.deleteLoading = false
       }
-
-      this.deleteLoading = false
     },
     async duplicateView() {
       this.duplicateLoading = true
-      let newView
 
       try {
-        newView = await this.$store.dispatch('view/duplicate', this.view)
+        const newView = await this.$store.dispatch('view/duplicate', this.view)
+
+        if (this.$store.getters['table/getSelectedId'] === newView.table_id) {
+          // Redirect to the newly created view.
+          this.$router.push({
+            name: 'database-table',
+            params: {
+              databaseId: this.table.database_id,
+              tableId: this.table.id,
+              viewId: newView.id,
+            },
+          })
+        }
       } catch (error) {
         notifyIf(error, 'view')
+      } finally {
+        this.hide()
+        this.duplicateLoading = false
       }
-
-      this.$refs.context.hide()
-      this.duplicateLoading = false
-
-      // Redirect to the newly created view.
-      this.$router.push({
-        name: 'database-table',
-        params: {
-          databaseId: this.table.database_id,
-          tableId: this.table.id,
-          viewId: newView.id,
-        },
-      })
     },
     exportView() {
       this.$refs.context.hide()

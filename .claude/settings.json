@@ -1,0 +1,11 @@
+{
+  "extraKnownMarketplaces": {
+    "baserow-dev-skills": {
+      "source": {
+        "source": "github",
+        "repo": "baserow/baserow-dev-skills"
+      },
+      "autoUpdate": true
+    }
+  }
+}

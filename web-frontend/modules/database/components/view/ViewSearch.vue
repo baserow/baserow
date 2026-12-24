@@ -1,7 +1,13 @@
 <template>
   <div class="header__search">
-    <a
+    <button
       ref="contextLink"
+      type="button"
+      :aria-label="
+        headerSearchTerm
+          ? $t('viewSearch.searchFor', { term: headerSearchTerm })
+          : $t('action.search')
+      "
       class="header__filter-link"
       :class="{
         'active active--primary': headerSearchTerm.length > 0,
@@ -10,15 +16,16 @@
     >
       <i class="header__search-icon iconoir-search"></i>
       {{ headerSearchTerm }}
-    </a>
-    <a
+    </button>
+    <button
       v-show="headerSearchTerm.length > 0"
+      type="button"
       class="header__search-clear"
       :aria-label="$t('viewSearch.clearSearch')"
       @click.stop.prevent="clear"
     >
       <i class="iconoir-xmark"></i>
-    </a>
+    </button>
     <ViewSearchContext
       ref="context"
       :view="view"
@@ -110,6 +117,7 @@ export default {
         context.hide()
       }
       ref.setActiveSearchTerm('')
+      this.$refs.contextLink.focus()
     },
   },
 }

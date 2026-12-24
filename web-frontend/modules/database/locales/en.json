@@ -591,6 +591,7 @@
     "examples": "Examples"
   },
   "viewSearch": {
+    "searchFor": "Search for {term}",
     "clearSearch": "Clear search"
   },
   "viewSearchContext": {
@@ -824,6 +825,8 @@
     "updatedMessage": "The row no longer matches the filters of this view, so it's hidden. | {count} rows no longer match the filters of this view, so they're hidden."
   },
   "gridView": {
+    "addField": "Add field",
+    "rowIdentifier": "Choose row identifier",
     "selectRow": "Select row",
     "insertRowAbove": "Insert row above",
     "insertRowBelow": "Insert row below",
@@ -1120,6 +1123,10 @@
       }
     },
     "chooseView": "Choose view"
+  },
+  "fileFieldModal": {
+    "previous": "Previous file",
+    "next": "Next file"
   },
   "fileField": {
     "errorEmptyFileNameTitle": "Invalid file name",

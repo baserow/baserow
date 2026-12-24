@@ -68,4 +68,40 @@ describe('FieldForm', () => {
 
     expect(afterFieldSaved).toHaveBeenCalledWith(7, {})
   })
+
+  test('a select field is only submitted once its choices are loaded', async () => {
+    let answerLookup
+    const lookup = new Promise((resolve) => (answerLookup = resolve))
+    testApp.mock
+      .onGet('/database/fields/5/unique_row_values/')
+      .reply(() => lookup)
+    const wrapper = await testApp.mount(FieldForm, {
+      props: {
+        table: { id: 1 },
+        view: null,
+        primary: false,
+        allFieldsInTable: [],
+        database: { id: 1, workspace: { id: 1 } },
+        defaultValues: { id: 5, name: 'Stage', type: 'text' },
+      },
+      global: { stubs: { Dropdown: true, FieldConstraintsSubForm: true } },
+    })
+    wrapper.vm.$refs.fieldTypesDropdown.$emit(
+      'update:modelValue',
+      'single_select'
+    )
+    await vi.waitUntil(() => wrapper.find('.loading').exists())
+
+    await wrapper.vm.submit()
+    expect(wrapper.emitted('submitted')).toBeUndefined()
+
+    answerLookup([200, { values: ['Open', 'Done'] }])
+    await vi.waitUntil(() => !wrapper.find('.loading').exists())
+    await wrapper.vm.submit()
+    expect(wrapper.emitted('submitted')).toHaveLength(1)
+    expect(wrapper.emitted('submitted')[0][0]).toMatchObject({
+      type: 'single_select',
+      select_options: [{ value: 'Open' }, { value: 'Done' }],
+    })
+  })
 })

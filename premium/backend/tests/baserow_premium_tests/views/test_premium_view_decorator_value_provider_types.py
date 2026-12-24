@@ -37,6 +37,7 @@ def test_import_export_grid_view_w_decorator(data_fixture):
     imported_option = data_fixture.create_select_option(
         field=imported_single_select, value="A", color="blue"
     )
+    unmapped_option_id = imported_option.id + 1
 
     view_decoration = data_fixture.create_view_decoration(
         view=grid_view,
@@ -84,7 +85,7 @@ def test_import_export_grid_view_w_decorator(data_fixture):
                             "type": "single_select_is_any_of",
                             "field": single_select.id,
                             "group": 1,
-                            "value": f"{option.id},100",
+                            "value": f"{option.id},{unmapped_option_id}",
                         },
                         {
                             "type": "boolean",
@@ -102,7 +103,7 @@ def test_import_export_grid_view_w_decorator(data_fixture):
                             "type": "single_select_is_any_of",
                             "field": single_select.id,
                             "group": 1,
-                            "value": f"100,{option.id}",
+                            "value": f"{unmapped_option_id},{option.id}",
                         },
                     ],
                 },
@@ -189,8 +190,7 @@ def test_import_export_grid_view_w_decorator(data_fixture):
                     "type": "single_select_is_any_of",
                     "field": imported_single_select.id,
                     "group": 1,
-                    # old 100 option will be scrapped, because
-                    # it's not in the mapping
+                    # the unmapped option is dropped
                     "value": f"{imported_option.id}",
                 },
                 # boolean should not be modified
@@ -198,8 +198,6 @@ def test_import_export_grid_view_w_decorator(data_fixture):
                     "type": "boolean",
                     "field": imported_single_select.id,
                     "group": 1,
-                    # old 100 option will be scrapped, because
-                    # it's not in the mapping
                     "value": "true",
                 },
                 # no invalid_filter
@@ -207,8 +205,7 @@ def test_import_export_grid_view_w_decorator(data_fixture):
                     "type": "single_select_is_any_of",
                     "field": imported_single_select.id,
                     "group": 1,
-                    # old 100 option will be scrapped, because
-                    # it's not in the mapping
+                    # the unmapped option is dropped
                     "value": f"{imported_option.id}",
                 },
             ],

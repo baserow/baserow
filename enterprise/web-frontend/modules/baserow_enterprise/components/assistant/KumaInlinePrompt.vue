@@ -69,7 +69,6 @@
             type="secondary"
             size="small"
             :aria-label="$t('kumaInlinePrompt.dismiss')"
-            button-type="button"
             @click="dismiss()"
           ></ButtonIcon>
         </span>

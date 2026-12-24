@@ -177,10 +177,13 @@ export const mutations = {
   },
   UPDATE_ITEM(state, { id, view, values, repopulate, readOnly, registry }) {
     if (!readOnly) {
-      const index = state.items.findIndex((item) => item.id === id)
-      Object.assign(state.items[index], state.items[index], values)
+      const item = state.items.find((item) => item.id === id)
+      if (item === undefined) {
+        return
+      }
+      Object.assign(item, values)
       if (repopulate === true) {
-        populateView(state.items[index], registry)
+        populateView(item, registry)
       }
     } else {
       Object.assign(view, view, values)
@@ -201,7 +204,9 @@ export const mutations = {
   },
   DELETE_ITEM(state, id) {
     const index = state.items.findIndex((item) => item.id === id)
-    state.items.splice(index, 1)
+    if (index !== -1) {
+      state.items.splice(index, 1)
+    }
   },
   SET_SELECTED(state, view) {
     Object.values(state.items).forEach((item) => {
@@ -454,7 +459,7 @@ export const actions = {
    * Creates a new view with the provided type for the given table.
    */
   async create(
-    { commit, getters, rootGetters, dispatch },
+    { state, commit, getters, rootGetters, dispatch },
     { type, table, values }
   ) {
     const { $registry, $client } = this
@@ -474,7 +479,11 @@ export const actions = {
     postData.type = type
 
     const { data } = await ViewService($client).create(table.id, postData)
-    return await dispatch('forceCreate', { data })
+    const view = populateView(data, $registry)
+    if (view.table_id === state.tableId) {
+      commit('ADD_ITEM', view)
+    }
+    return { view }
   },
   /**
    * Forcefully create a new view without making a request to the server.
@@ -574,14 +583,19 @@ export const actions = {
   /**
    * Updates the order of all the views in a table.
    */
-  async order({ commit, getters }, { table, ownershipType, order, oldOrder }) {
+  async order(
+    { state, commit, getters },
+    { table, ownershipType, order, oldOrder }
+  ) {
     const { $registry, $client } = this
     commit('ORDER_ITEMS', { ownershipType, order })
 
     try {
       await ViewService($client).order(table.id, ownershipType, order)
     } catch (error) {
-      commit('ORDER_ITEMS', { ownershipType, order: oldOrder })
+      if (table.id === state.tableId) {
+        commit('ORDER_ITEMS', { ownershipType, order: oldOrder })
+      }
       throw error
     }
   },
@@ -631,10 +645,12 @@ export const actions = {
   /**
    * Duplicates an existing view.
    */
-  async duplicate({ commit, dispatch }, view) {
+  async duplicate({ state, commit, dispatch }, view) {
     const { $client } = this
     const { data } = await ViewService($client).duplicate(view.id)
-    await dispatch('forceCreate', { data })
+    if (data.table_id === state.tableId) {
+      await dispatch('forceCreate', { data })
+    }
     return data
   },
   /**

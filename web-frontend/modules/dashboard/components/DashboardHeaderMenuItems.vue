@@ -1,12 +1,17 @@
 <template>
   <div class="header__filter">
     <li class="header__filter-item">
-      <a v-if="canEdit" class="header__filter-link" @click="toggleEditMode">
+      <button
+        v-if="canEdit"
+        type="button"
+        class="header__filter-link"
+        @click="toggleEditMode"
+      >
         <i class="header__filter-icon iconoir-edit"></i>
         <span class="header__filter-name">{{
           $t('dashboardHeaderMenuItems.editMode')
         }}</span>
-      </a>
+      </button>
     </li>
     <li v-if="canEdit" class="header__filter-item">
       <ShareDashboardLink :dashboard="dashboard" />

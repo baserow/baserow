@@ -19,6 +19,7 @@
     <ButtonIcon
       v-else
       v-tooltip="$t('customStyle.configureThemeOverrides')"
+      :aria-label="$t('customStyle.configureThemeOverrides')"
       class="custom-style__button"
       icon="baserow-icon-settings"
       tooltip-position="bottom-left"

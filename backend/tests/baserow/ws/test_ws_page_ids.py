@@ -136,8 +136,8 @@ async def _connect(token):
         f"ws/core/?jwt_token={token}",
         headers=[(b"origin", b"http://localhost")],
     )
-    await communicator.connect()
-    await communicator.receive_json_from()
+    await communicator.connect(timeout=5)
+    await communicator.receive_json_from(timeout=5)
     return communicator
 
 
@@ -285,11 +285,11 @@ async def test_unsubscribing_a_page_that_is_not_subscribed(
     await communicator.disconnect()
 
 
-async def _receive_all(communicator):
-    frames = []
-    while not await communicator.receive_nothing(timeout=0.3):
-        frames.append(await communicator.receive_json_from())
-    return frames
+async def _receive_until(communicator, message_type):
+    while True:
+        frame = await communicator.receive_json_from(timeout=5)
+        if frame["type"] == message_type:
+            return frame
 
 
 @pytest.mark.asyncio
@@ -309,18 +309,16 @@ async def test_unsubscribing_with_parameters_that_map_to_the_same_group(data_fix
     communicator = await _connect(token)
 
     await communicator.send_json_to({"page": "view", "slug": view.slug})
-    frames = await _receive_all(communicator)
-    assert frames[0]["type"] == "page_add"
+    await _receive_until(communicator, "page_add")
     await channel_layer.group_send(group_name, event)
-    assert {"type": "test_event"} in await _receive_all(communicator)
+    await _receive_until(communicator, "test_event")
 
     # The token doesn't change the group, so this leaves the page subscribed
     # without one.
     await communicator.send_json_to(
         {"remove_page": "view", "slug": view.slug, "token": "other"}
     )
-    frames = await _receive_all(communicator)
-    assert frames[-1] == {
+    assert await _receive_until(communicator, "page_discard") == {
         "type": "page_discard",
         "page": "view",
         "parameters": {"slug": view.slug, "token": "other"},

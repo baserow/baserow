@@ -223,6 +223,10 @@ describe('test key press event helper', () => {
     platformGetter = vi.spyOn(window.navigator, 'platform', 'get')
   })
 
+  afterEach(() => {
+    platformGetter.mockRestore()
+  })
+
   test.each(allCharacters)('non control keys should return true', (value) => {
     const event = {
       key: value,
@@ -256,6 +260,31 @@ describe('test key press event helper', () => {
   test('passing string instead of event should return false', () => {
     const charWithoutEvent = 'a'
     expect(isPrintableUnicodeCharacterKeyPress(charWithoutEvent)).toBeFalsy()
+  })
+
+  test.each(['Win32', 'Linux x86_64'])(
+    'distinguishes Alt shortcuts from AltGr input on %s',
+    (platform) => {
+      platformGetter.mockReturnValue(platform)
+      const alt = { key: 'a', altKey: true }
+      expect(isPrintableUnicodeCharacterKeyPress(alt)).toBe(false)
+      const altGr = {
+        ...alt,
+        key: '@',
+        getModifierState: (name) => name === 'AltGraph',
+      }
+      expect(isPrintableUnicodeCharacterKeyPress(altGr)).toBe(true)
+      expect(
+        isPrintableUnicodeCharacterKeyPress({ ...altGr, ctrlKey: true })
+      ).toBe(true)
+    }
+  )
+
+  test('Option can produce a printable character on macOS', () => {
+    platformGetter.mockReturnValue('MacIntel')
+    expect(
+      isPrintableUnicodeCharacterKeyPress({ key: 'å', altKey: true })
+    ).toBe(true)
   })
 
   test('passing null or undefined should return false', () => {

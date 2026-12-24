@@ -796,6 +796,64 @@ def test_moving_a_looked_up_row_updates_the_order(
 
 
 @pytest.mark.django_db
+def test_lookups_of_arrays_follow_the_linked_rows_order(data_fixture):
+    user = data_fixture.create_user()
+    steps = data_fixture.create_database_table(user=user)
+    parts = data_fixture.create_database_table(database=steps.database)
+    orders = data_fixture.create_database_table(database=steps.database)
+    code = data_fixture.create_text_field(table=steps, name="code", primary=True)
+    file_field = data_fixture.create_file_field(table=parts, name="file")
+    handler = FieldHandler()
+    step = handler.create_field(
+        user, parts, "link_row", name="step", link_row_table=steps
+    )
+    handler.create_field(
+        user,
+        parts,
+        "lookup",
+        name="code",
+        through_field_id=step.id,
+        target_field_id=code.id,
+    )
+    link = handler.create_field(
+        user, orders, "link_row", name="parts", link_row_table=parts
+    )
+    part_codes = handler.create_field(
+        user, orders, "formula", name="codes", formula="lookup('parts', 'code')"
+    )
+    part_files = handler.create_field(
+        user, orders, "formula", name="files", formula="lookup('parts', 'file')"
+    )
+    row_handler = RowHandler()
+    step_rows = row_handler.create_rows(
+        user, steps, [{code.db_column: f"A{i}"} for i in range(1, 4)]
+    ).created_rows
+    part_rows = row_handler.create_rows(
+        user,
+        parts,
+        [
+            {
+                step.db_column: [step_row.id],
+                file_field.db_column: [
+                    {
+                        "name": data_fixture.create_user_file().name,
+                        "visible_name": f"f{i}",
+                    }
+                ],
+            }
+            for i, step_row in enumerate(step_rows, start=1)
+        ],
+    ).created_rows
+    row_handler.create_rows(user, orders, [{link.db_column: [r.id for r in part_rows]}])
+
+    row_handler.move_row(user, parts, part_rows[2], before_row=part_rows[0])
+
+    [[codes, files]] = data_fixture.get_rows(fields=[part_codes, part_files])
+    assert [value["value"] for value in codes] == ["A3", "A1", "A2"]
+    assert [file["visible_name"] for file in files] == ["f3", "f1", "f2"]
+
+
+@pytest.mark.django_db
 def test_can_modify_row_containing_lookup(
     data_fixture, api_client, django_assert_num_queries
 ):

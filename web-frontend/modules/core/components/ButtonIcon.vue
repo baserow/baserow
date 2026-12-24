@@ -1,34 +1,35 @@
 <template>
   <button
-    v-if="tag === 'button'"
-    :type="buttonType"
+    v-if="!linkAttributes"
+    type="button"
     class="button-icon"
     :class="classes"
-    :disabled="disabled"
-    v-bind="customBind"
-    :to="to"
+    :disabled="disabled || loading"
+    @keydown.enter.stop
   >
-    <i v-if="!loading" class="button-icon__icon" :class="icon" />
+    <i
+      v-if="!loading"
+      class="button-icon__icon"
+      :class="icon"
+      aria-hidden="true"
+    />
   </button>
   <component
     :is="tag"
     v-else
     class="button-icon"
     :class="classes"
-    :disabled="disabled"
-    v-bind="customBind"
-    :to="to"
+    v-bind="linkAttributes"
   >
-    <i v-if="!loading" class="button-icon__icon" :class="icon" />
+    <i class="button-icon__icon" :class="icon" aria-hidden="true" />
   </component>
 </template>
 
 <script>
 export default {
   props: {
-    buttonType: { type: String, default: null },
     /**
-     * The HTML tag to use for the button. Available tags are: a, button.
+     * The HTML tag to use for the button. Available tags are a, button and nuxt-link.
      */
     tag: {
       required: false,
@@ -82,10 +83,10 @@ export default {
     disabled: {
       required: false,
       type: Boolean,
-      default: undefined,
+      default: false,
     },
     /**
-     * If true the button will be disabled.
+     * If true the button will be highlighted.
      */
     active: {
       required: false,
@@ -144,30 +145,29 @@ export default {
   },
   computed: {
     classes() {
-      const classObj = {
+      return {
         'button-icon--loading': this.loading,
         'button-icon--secondary': this.type === 'secondary',
         'button-icon--small': this.size === 'small',
         active: this.active,
       }
-      return classObj
     },
-    customBind() {
-      const attr = { ...this.$attrs }
-      if (this.tag === 'a') {
-        attr.href = this.href
-        attr.target = this.target
-        attr.rel = this.rel
-        attr.download = this.download
+    linkAttributes() {
+      if (this.disabled || this.loading) {
+        return null
       }
-
-      Object.keys(attr).forEach((key) => {
-        if (attr[key] === null) {
-          delete attr[key]
+      if (this.tag === 'nuxt-link' && this.to) {
+        return { to: this.to }
+      }
+      if (this.tag === 'a' && this.href) {
+        return {
+          href: this.href,
+          target: this.target,
+          rel: this.rel,
+          download: this.download,
         }
-      })
-
-      return attr
+      }
+      return null
     },
   },
 }

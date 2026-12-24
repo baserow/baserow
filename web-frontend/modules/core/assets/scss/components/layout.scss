@@ -60,13 +60,13 @@
   left: 0;
   top: 0;
   right: 0;
-  height: 51px;
+  height: $layout-header-height;
 }
 
 .layout__col-2-2 {
   position: absolute;
   z-index: $z-index-layout-col-3-2;
-  inset: 51px 0 0;
+  inset: $layout-header-height 0 0;
 }
 
 .layout__col-3 {

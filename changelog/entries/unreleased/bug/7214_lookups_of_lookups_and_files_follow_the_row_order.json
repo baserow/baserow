@@ -1,0 +1,11 @@
+{
+    "type": "bug",
+    "message": "Lookups of lookups and files follow the row order",
+    "issue_origin": "github",
+    "issue_number": 7214,
+    "domain": "database",
+    "bullet_points": [
+        "Save a lookup again to reorder existing values"
+    ],
+    "created_at": "2026-12-16"
+}

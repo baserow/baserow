@@ -108,6 +108,7 @@
           >{{ $t('allWorkspaces.settings') }}</Button
         >
         <ButtonIcon
+          :aria-label="$t('action.moreActionsFor', { name: workspace.name })"
           class="workspace-box__action workspace-box__more"
           type="secondary"
           size="small"

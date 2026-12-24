@@ -21,18 +21,9 @@
 </template>
 
 <script>
-import gridField from '@baserow/modules/database/mixins/gridField'
-import gridFieldInput from '@baserow/modules/database/mixins/gridFieldInput'
+import gridFieldText from '@baserow/modules/database/mixins/gridFieldText'
 
 export default {
-  mixins: [gridField, gridFieldInput],
-  methods: {
-    afterEdit() {
-      this.$nextTick(() => {
-        this.$refs.input.focus()
-        this.$refs.input.selectionStart = this.$refs.input.selectionEnd = 100000
-      })
-    },
-  },
+  mixins: [gridFieldText],
 }
 </script>
