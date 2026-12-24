@@ -107,7 +107,6 @@ export default {
     },
     disabled(disabled) {
       if (disabled) {
-        this.hide()
         this.invalidate()
       } else {
         this.refresh()
@@ -222,20 +221,13 @@ export default {
     async show(...args) {
       if (this.disabled || this.open || this.opening) return
       await dropdown.methods.show.call(this, ...args)
-      if (!this.fetched || this.refreshOnOpen) {
+      if (this.open && (!this.fetched || this.refreshOnOpen)) {
         await this.fetch(1, this.query)
       }
     },
-    /**
-     * Normally, when the dropdown hides, the search is reset, but in this case we
-     * don't want to do that because otherwise results are refreshed everytime the
-     * user closes dropdown.
-     */
     hide() {
-      this.open = false
-      this.$emit('hide')
-      this.hideCleanupFunctions.forEach((cleanup) => cleanup())
-      this.hideCleanupFunctions = []
+      // Keep the search to avoid fetching the first page again on close.
+      dropdown.methods.hide.call(this, false)
     },
     reset() {
       this.hide()

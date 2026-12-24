@@ -6,7 +6,7 @@
       'ab-dropdown--disabled': disabled,
     }"
     :tabindex="selectOnly ? undefined : realTabindex"
-    @focusin="show()"
+    @focusin="focusin($event)"
     @focusout="focusout($event)"
   >
     <a

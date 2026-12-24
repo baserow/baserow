@@ -217,6 +217,21 @@ describe('PaginatedDropdown component', () => {
     expect(items.text()).not.toContain('First choice')
   })
 
+  test('Escape returns focus to the external trigger and hides the list once', async () => {
+    const trigger = await testApp.mount({
+      template: '<button>Choose</button>',
+    })
+    const wrapper = await mountComponent({ showInput: false })
+    await wrapper.vm.show(trigger.element)
+    await flushPromises()
+    const search = wrapper.get('.select__search-input')
+    expect(document.activeElement).toBe(search.element)
+
+    await search.trigger('keydown', { key: 'Escape' })
+    expect(document.activeElement).toBe(trigger.element)
+    expect(wrapper.emitted('hide')).toHaveLength(1)
+  })
+
   test('removes positioning listeners when a paginated dropdown closes', async () => {
     const add = vi.spyOn(window, 'addEventListener')
     const remove = vi.spyOn(window, 'removeEventListener')

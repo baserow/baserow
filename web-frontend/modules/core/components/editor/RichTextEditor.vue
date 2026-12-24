@@ -41,6 +41,7 @@ import { isActive } from '@tiptap/core'
 
 import RichTextEditorBubbleMenu from '@baserow/modules/core/components/editor/RichTextEditorBubbleMenu'
 import RichTextEditorFloatingMenu from '@baserow/modules/core/components/editor/RichTextEditorFloatingMenu'
+import { handleEditorKeydown } from '@baserow/modules/core/editor/richTextKeyboard'
 import { EnterStopEditExtension } from '@baserow/modules/core/editor/enterStopEditExtension'
 import {
   createPlainTextEditorExtensions,
@@ -369,6 +370,7 @@ export default {
         contentType: this.getContentType(this.modelValue),
         editable: this.editable,
         editorProps: {
+          handleDOMEvents: { keydown: handleEditorKeydown },
           // Open links in a new tab when the user clicks on them while holding Cmd/Ctrl.
           handleClickOn: (view, pos, node, nodePos, event, direct) => {
             if (

@@ -428,6 +428,16 @@ export default {
       this.getRootModal().show(...args)
     },
     hidden(...args) {
+      // Closing without a pointer click can unmount an editor before blur
+      // commits its value. Finish that edit while the row is still available.
+      const active = document.activeElement
+      if (
+        !this.rowHiddenByBackend &&
+        active?.closest('.row-modal__field-item') &&
+        this.getTeleportedElement()?.contains(active)
+      ) {
+        active.blur()
+      }
       this.clearPresenceFocus()
       if (this.canSubscribeToRowUpdates) {
         this.$realtime.unsubscribe('row', {

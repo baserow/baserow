@@ -984,7 +984,7 @@ describe('Agent tool approvals', () => {
       expect(sentBodies(testApp)).toEqual([])
 
       if (dismiss === 'cancel') modalButton('action.cancel').click()
-      else window.dispatchEvent(new KeyboardEvent('keyup', { key: 'Escape' }))
+      else window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
       await flushPromises()
       expect(document.activeElement).toBe(opener.element)
       expect(sentBodies(testApp)).toEqual([])

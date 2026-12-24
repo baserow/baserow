@@ -4,6 +4,7 @@ import {
   onClickOutside,
 } from '@baserow/modules/core/utils/dom'
 import { clone } from '@baserow/modules/core/utils/object'
+import { listenForPopupKeys } from '@baserow/modules/core/utils/popupKeyboard'
 
 import dropdownHelpers from './dropdownHelpers'
 import _ from 'lodash'
@@ -188,6 +189,7 @@ export default {
       hasDropdownItem: false,
       focusedDropdownItem: null,
       opening: false,
+      retainedFocus: false,
       fixedItemsImmutable: this.fixedItems,
       reactiveMultiple: { value: this.multiple }, // Used for provide
       isDropdown: true, // Used for dropdown items to retrieve the parent dropdown component
@@ -265,15 +267,20 @@ export default {
       return this.getSelectedProperty(this.currentValue, 'image')
     },
     realTabindex() {
-      // We don't want to be able focus if the dropdown is disabled or if we have
-      // opened it and the search input is currently focused
-      if (this.disabled || (this.open && this.showSearch)) {
+      if (this.disabled) {
         return ''
       }
-      return this.tabindex
+      // Keep the trigger out of the tab order while searching, but allow
+      // Escape to focus it before the search input is hidden.
+      return this.open && this.showSearch ? -1 : this.tabindex
     },
   },
   watch: {
+    disabled(disabled) {
+      if (disabled) {
+        this.hide()
+      }
+    },
     value() {
       // Update selected display properties when value changes
       this.forceRefreshSelectedValue()
@@ -313,9 +320,8 @@ export default {
     }
   },
   beforeUnmount() {
-    // Clean up any remaining event listeners
-    this.hideCleanupFunctions.forEach((cleanup) => cleanup())
-    this.hideCleanupFunctions = []
+    this.opening = false
+    this.cleanupDropdown()
     if (this.observer) {
       this.observer.disconnect()
     }
@@ -345,11 +351,16 @@ export default {
     getDropdownItemComponents() {
       return this.registeredDropdownItems
     },
+    focusin(event) {
+      if (!this.retainedFocus || event.relatedTarget) {
+        this.show()
+      }
+      this.retainedFocus = false
+    },
     focusout(event) {
-      // Hide only if we loose focus in favor of another element which is not a
-      // child of this one. This will make sure the `show` and `hide` will not be
-      // called multiple times when the search of being focussed on immediately
-      // after opening.
+      // Switching tabs leaves the active element in place. Its next focusin
+      // restores window focus, not a new request to open the dropdown.
+      this.retainedFocus = event.target === document.activeElement
       if (event.relatedTarget && !isElement(this.$el, event.relatedTarget)) {
         this.hide()
       }
@@ -378,20 +389,33 @@ export default {
 
       if (this.beforeShow) {
         this.opening = true
-        await this.beforeShow()
-        this.opening = false
+        try {
+          await this.beforeShow()
+          // Loading options can outlive the dropdown.
+          if (!this.opening || this.disabled) {
+            return
+          }
+        } finally {
+          this.opening = false
+        }
       }
 
       const isElementOrigin = isDomElement(target)
 
       this.open = true
+      this.opener = isElementOrigin ? target : null
       if (this.handleKeyboardOnBody) {
         this.focusedDropdownItem = this.currentValue
+        // Handle keys before they reach window-level shortcuts (e.g. ABModal).
+        this.hideCleanupFunctions.push(
+          listenForPopupKeys(document.body, { keydown: this.onDropdownKeydown })
+        )
       }
-      this.opener = isElementOrigin ? target : null
-      this.$emit('show')
 
       this.$nextTick(() => {
+        if (!this.open) {
+          return
+        }
         // We have to wait for the input to be visible before we can focus.
         this.showSearch && this.$refs.search.focus()
 
@@ -445,58 +469,6 @@ export default {
         }
       })
       this.hideCleanupFunctions.push(clickOutsideEventCancel)
-
-      const keydownEvent = (event) => {
-        if (!this.handleKeyboardOnBody) {
-          return
-        }
-        if (
-          // Check if the context menu is still open
-          this.open &&
-          // Check if the user has hit either of the keys we care about. If not,
-          // ignore.
-          (event.key === 'ArrowUp' || event.key === 'ArrowDown')
-        ) {
-          // Prevent scrolling up and down while pressing the up and down key.
-          event.stopPropagation()
-          event.preventDefault()
-          this.handleUpAndDownArrowPress(event)
-        }
-        // A button in the dropdown, such as an item's own action or the
-        // footer's, answers the Enter key itself.
-        if (
-          this.open &&
-          event.key === 'Enter' &&
-          event.target instanceof HTMLButtonElement &&
-          this.$el.contains(event.target)
-        ) {
-          return
-        }
-        // Allow the Enter key to select the value that is currently being focused
-        if (this.open && event.key === 'Enter') {
-          // Prevent submitting the whole form when pressing the enter key while the
-          // dropdown is open.
-          event.preventDefault()
-          if (
-            this.selectableDropdownItems.some((item) =>
-              _.isEqual(item.value, this.focusedDropdownItem)
-            )
-          ) {
-            this.select(this.focusedDropdownItem)
-          }
-        }
-        // Close on escape
-        if (this.open && event.key === 'Escape') {
-          // Tells the parent components (a modal for instance) that the Escape
-          // key has already been handled.
-          event.preventDefault()
-          this.hide()
-        }
-      }
-      document.body.addEventListener('keydown', keydownEvent)
-      this.hideCleanupFunctions.push(() => {
-        document.body.removeEventListener('keydown', keydownEvent)
-      })
 
       if (this.fixedItemsImmutable) {
         const updatePosition = () => {
@@ -555,6 +527,9 @@ export default {
         // Delay the position update to the next tick to let the Context content
         // be available in DOM for accurate positioning.
         this.$nextTick(() => {
+          if (!this.open) {
+            return
+          }
           updatePosition()
 
           window.addEventListener('scroll', updatePosition, true)
@@ -565,27 +540,55 @@ export default {
           })
         })
       }
+      this.$emit('show')
     },
-    /**
-     * Hides the list of choices. If something change in this method, you might need
-     * to update the hide method of the `PaginatedDropdown` component because it
-     * contains a partial copy of this code.
-     */
-    hide() {
-      if (this.disabled || !this.open) {
+    onDropdownKeydown(event) {
+      if (event.key === 'Escape') {
+        event.preventDefault()
+        // Focus before hiding so the trigger's focusin won't reopen the list.
+        const trigger = this.showInput ? this.$el : this.opener
+        trigger?.focus({ preventScroll: true })
+        this.hide()
+      } else if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
+        event.stopPropagation()
+        event.preventDefault()
+        this.handleUpAndDownArrowPress(event)
+      } else if (event.key === 'Enter') {
+        // A button in an item or the footer handles Enter itself.
+        if (
+          event.target instanceof HTMLButtonElement &&
+          this.$el.contains(event.target)
+        ) {
+          return
+        }
+
+        // Prevent submitting the form while choosing an option.
+        event.preventDefault()
+        if (
+          this.selectableDropdownItems.some((item) =>
+            _.isEqual(item.value, this.focusedDropdownItem)
+          )
+        ) {
+          this.select(this.focusedDropdownItem)
+        }
+      }
+    },
+    cleanupDropdown() {
+      this.open = false
+      this.hideCleanupFunctions.forEach((cleanup) => cleanup())
+      this.hideCleanupFunctions = []
+    },
+    hide(resetSearch = true) {
+      if (!this.open) {
         return
       }
 
-      this.open = false
+      this.cleanupDropdown()
       this.$emit('hide')
-
-      // Call all cleanup functions
-      this.hideCleanupFunctions.forEach((cleanup) => cleanup())
-      this.hideCleanupFunctions = []
-
-      // Make sure that all the items are visible the next time we open the dropdown.
-      this.query = ''
-      this.search(this.query)
+      if (resetSearch) {
+        this.query = ''
+        this.search(this.query)
+      }
     },
     /**
      * Selects a new value which will also be

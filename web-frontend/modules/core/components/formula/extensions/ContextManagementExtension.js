@@ -1,6 +1,8 @@
 import { Extension } from '@tiptap/core'
 import { Plugin, PluginKey } from '@tiptap/pm/state'
+import { handleEditorKeydown } from '@baserow/modules/core/editor/richTextKeyboard'
 import { onClickOutside, isElement } from '@baserow/modules/core/utils/dom'
+import { listenForPopupKeys } from '@baserow/modules/core/utils/popupKeyboard'
 
 const contextManagementPluginKey = new PluginKey('contextManagement')
 
@@ -41,7 +43,7 @@ export const ContextManagementExtension = Extension.create({
   addStorage() {
     return {
       ignoreNextBlur: false,
-      clickOutsideEventCancel: null,
+      stopListening: null,
     }
   },
 
@@ -68,14 +70,11 @@ export const ContextManagementExtension = Extension.create({
           this.options.showExplorerContextMenu()
 
           // Focus and click can both show the context before it is hidden.
-          if (this.storage.clickOutsideEventCancel) {
-            this.storage.clickOutsideEventCancel()
-            this.storage.clickOutsideEventCancel = null
-          }
+          this.storage.stopListening?.()
 
           const rootEl = this.options.getRootEl()
           if (rootEl) {
-            this.storage.clickOutsideEventCancel = onClickOutside(
+            const stopOutsideClick = onClickOutside(
               rootEl,
               (target, _event) => {
                 const contextEl = this.options.getContextEl()
@@ -87,6 +86,20 @@ export const ContextManagementExtension = Extension.create({
                 }
               }
             )
+            // The editor and the teleported explorer can both have focus.
+            const stopKeys = listenForPopupKeys(document.body, {
+              keydown: (event) => {
+                if (event.key === 'Escape') {
+                  event.preventDefault()
+                  editor.view.focus()
+                  editor.commands.hideContext()
+                }
+              },
+            })
+            this.storage.stopListening = () => {
+              stopKeys()
+              stopOutsideClick()
+            }
           }
 
           return true
@@ -99,10 +112,9 @@ export const ContextManagementExtension = Extension.create({
 
           editor.commands.unselectNode()
 
-          if (this.storage.clickOutsideEventCancel) {
-            this.storage.clickOutsideEventCancel()
-            this.storage.clickOutsideEventCancel = null
-          }
+          this.storage.ignoreNextBlur = false
+          this.storage.stopListening?.()
+          this.storage.stopListening = null
 
           return true
         },
@@ -120,6 +132,7 @@ export const ContextManagementExtension = Extension.create({
         key: contextManagementPluginKey,
         props: {
           handleDOMEvents: {
+            keydown: handleEditorKeydown,
             focus: (_view, _event) => {
               const { disabled, readOnly } = this.options.getState()
               if (!disabled && !readOnly) {
@@ -150,9 +163,6 @@ export const ContextManagementExtension = Extension.create({
   },
 
   onDestroy() {
-    if (this.storage.clickOutsideEventCancel) {
-      this.storage.clickOutsideEventCancel()
-      this.storage.clickOutsideEventCancel = null
-    }
+    this.storage.stopListening?.()
   },
 })

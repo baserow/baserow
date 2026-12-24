@@ -129,6 +129,7 @@
 
 <script>
 import { BubbleMenu } from '@tiptap/vue-3/menus'
+import { listenForEditorMenuEscape } from '@baserow/modules/core/editor/richTextKeyboard'
 import { isRichTextSelectionVisible } from '@baserow/modules/core/editor/richTextMenuPosition'
 import { isElement } from '@baserow/modules/core/utils/dom'
 
@@ -166,6 +167,7 @@ export default {
   },
   data() {
     return {
+      menuOpen: false,
       editLink: false,
       editLinkValue: '',
       unsetLinkMarkHandler: null,
@@ -178,6 +180,13 @@ export default {
         placement: 'top',
         offset: 5,
         onUpdate: this.updateScrollVisibility,
+        onShow: () => {
+          this.menuOpen = true
+        },
+        onHide: () => {
+          this.menuOpen = false
+          this.editLink = false
+        },
       }
       if (this.scrollTarget) {
         opts.scrollTarget = this.scrollTarget
@@ -186,6 +195,13 @@ export default {
     },
   },
   watch: {
+    menuOpen(open, _, onCleanup) {
+      if (open) {
+        onCleanup(
+          listenForEditorMenuEscape(this.editor, this.$el, this.dismissMenu)
+        )
+      }
+    },
     visible(value) {
       if (!value) {
         this.editLink = false
@@ -193,12 +209,8 @@ export default {
     },
   },
   mounted() {
-    // if the space key or escape is pressed, we should unselect the link.
     this.unsetLinkMarkHandler = (event) => {
-      if (
-        this.editor?.isActive('link') &&
-        (event.key === ' ' || event.key === 'Escape')
-      ) {
+      if (this.editor?.isActive('link') && event.key === ' ') {
         this.unselectLink()
       }
     }
@@ -210,6 +222,12 @@ export default {
     }
   },
   methods: {
+    dismissMenu() {
+      if (this.editLink) {
+        this.unselectLink()
+      }
+      this.editor.commands.setMeta(this.pluginKey, 'hide')
+    },
     updateScrollVisibility() {
       this.$el.style.visibility = isRichTextSelectionVisible(
         this.editor,
