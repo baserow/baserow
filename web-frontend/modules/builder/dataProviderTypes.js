@@ -1,7 +1,12 @@
 import _ from 'lodash'
+import { computed } from 'vue'
 import { DataProviderType } from '@baserow/modules/core/dataProviderTypes'
 import { getBrowserTimezone } from '@baserow/modules/core/utils/date'
 import { getValueAtPath } from '@baserow/modules/core/utils/object'
+import {
+  SampleListCount,
+  isPlaceholderSampleData,
+} from '@baserow/modules/core/utils/samplePreview'
 
 import { defaultValueForParameterType } from '@baserow/modules/builder/utils/params'
 import {
@@ -14,6 +19,26 @@ import {
 } from '@baserow/modules/builder/enums'
 import { extractSubSchema } from '@baserow/modules/core/utils/schema'
 import { handleDispatchError } from '@baserow/modules/builder/utils/error'
+import {
+  getExplorerActions,
+  getExplorerSource,
+  getPageSourceIndex,
+} from '@baserow/modules/builder/utils/explorerData'
+
+function getResultPreview(serviceType, service, result, path) {
+  const value = serviceType.getResultValue(service, result, path)
+  if (
+    !path.length &&
+    Array.isArray(value) &&
+    serviceType.returnsList(service)
+  ) {
+    return new SampleListCount(value.length, {
+      total: result.total_count ?? result.count,
+      hasMore: result.has_next_page,
+    })
+  }
+  return value
+}
 
 export class DataSourceDataProviderType extends DataProviderType {
   constructor(...args) {
@@ -160,6 +185,26 @@ export class DataSourceDataProviderType extends DataProviderType {
     return getValueAtPath(content, preparedPath)
   }
 
+  getSampleValue(applicationContext, [sourceId, ...path]) {
+    if (path.includes('*')) return undefined
+    const { source: dataSource, owner } =
+      getExplorerSource(this.app.$store, applicationContext, sourceId) || {}
+    if (!dataSource?.type) {
+      return undefined
+    }
+    // The editor displays dispatched content, even if a more recent test
+    // returned something different. A failed dispatch stores null here.
+    const result =
+      this.app.$store.getters['dataSourceContent/getDataSourceContents'](owner)[
+        dataSource.id
+      ]
+    if (result == null) {
+      return undefined
+    }
+    const serviceType = this.app.$registry.get('service', dataSource.type)
+    return getResultPreview(serviceType, dataSource, result, path)
+  }
+
   getDataSourceContent(applicationContext, dataSource) {
     if (!dataSource?.type) {
       return null
@@ -210,70 +255,40 @@ export class DataSourceDataProviderType extends DataProviderType {
   }
 
   getDataSchema(applicationContext) {
-    const pages = [
-      this.app.$store.getters['page/getSharedPage'](applicationContext.builder),
-      applicationContext.page,
-    ]
-
-    const allDataSources =
-      this.app.$store.getters['dataSource/getPagesDataSources'](pages)
-
-    // If we have a data source id in the application context we keep data sources
-    // until this one because we can't use the ones after
-    const dataSources = applicationContext.dataSource?.id
-      ? _.takeWhile(
-          allDataSources,
-          ({ id }) => id !== applicationContext.dataSource.id
-        )
-      : allDataSources
-
-    const result = Object.fromEntries(
-      dataSources
-        .map((dataSource, index) => {
-          const dsSchema = this.getDataSourceSchema(dataSource)
-          if (dsSchema) {
-            // We don't use the schema directly as it comes from the store and can't
-            // be mutated
-            return [dataSource.id, { ...dsSchema, order: index }]
-          }
-          return [dataSource.id, null]
-        })
-        .filter(([, schema]) => schema)
-    )
-
-    return { type: 'object', properties: result }
+    const { builder, page, dataSource } = applicationContext
+    const shared = this.app.$store.getters['page/getSharedPage'](builder)
+    const properties = {}
+    let order = 0
+    // A data source can only reference sources that run before it.
+    for (const owner of new Set([shared, page])) {
+      for (const { source } of getPageSourceIndex(owner).values()) {
+        if (source.id === dataSource?.id) return { type: 'object', properties }
+        const schema = this.getDataSourceSchema(source)
+        if (schema) properties[source.id] = { ...schema, order }
+        order++
+      }
+    }
+    return { type: 'object', properties }
   }
 
   getPathTitle(applicationContext, pathParts) {
     if (pathParts.length === 2) {
-      const dataSourceId = parseInt(pathParts[1])
-      const pages = [
-        applicationContext.page,
-        this.app.$store.getters['page/getSharedPage'](
-          applicationContext.builder
-        ),
-      ]
-      const dataSource = this.app.$store.getters[
-        'dataSource/getPagesDataSourceById'
-      ](pages, dataSourceId)
-
-      if (dataSource) {
-        return dataSource.name
-      }
-
-      return `data_source_${dataSourceId}`
+      const entry = getExplorerSource(
+        this.app.$store,
+        applicationContext,
+        pathParts[1]
+      )
+      return entry?.source.name ?? `data_source_${pathParts[1]}`
     }
     return super.getPathTitle(applicationContext, pathParts)
   }
 
   getSourceIcon(applicationContext, identifier) {
-    const pages = [
-      applicationContext.page,
-      this.app.$store.getters['page/getSharedPage'](applicationContext.builder),
-    ]
-    const dataSource = this.app.$store.getters[
-      'dataSource/getPagesDataSourceById'
-    ](pages, parseInt(identifier))
+    const dataSource = getExplorerSource(
+      this.app.$store,
+      applicationContext,
+      identifier
+    )?.source
     if (!dataSource?.type) {
       return null
     }
@@ -288,6 +303,18 @@ export class DataSourceContextDataProviderType extends DataProviderType {
 
   get name() {
     return this.app.$i18n.t('dataProviderType.dataSourceContext')
+  }
+
+  getSampleValue(applicationContext, [sourceId, ...path]) {
+    if (path.includes('*')) return undefined
+    const { source: dataSource } =
+      getExplorerSource(this.app.$store, applicationContext, sourceId) || {}
+    if (dataSource?.context_data == null) {
+      return undefined
+    }
+    return path.length
+      ? _.get(dataSource.context_data, path)
+      : dataSource.context_data
   }
 
   getDataChunk(applicationContext, path) {
@@ -349,19 +376,12 @@ export class DataSourceContextDataProviderType extends DataProviderType {
 
   getPathTitle(applicationContext, pathParts) {
     if (pathParts.length === 2) {
-      const pages = [
-        applicationContext.page,
-        this.app.$store.getters['page/getSharedPage'](
-          applicationContext.builder
-        ),
-      ]
-      const dataSourceId = parseInt(pathParts[1])
-      return (
-        this.app.$store.getters['dataSource/getPagesDataSourceById'](
-          pages,
-          dataSourceId
-        )?.name || `data_source_context_${dataSourceId}`
+      const entry = getExplorerSource(
+        this.app.$store,
+        applicationContext,
+        pathParts[1]
       )
+      return entry?.source.name ?? `data_source_context_${pathParts[1]}`
     }
     return super.getPathTitle(applicationContext, pathParts)
   }
@@ -374,6 +394,11 @@ export class PageParameterDataProviderType extends DataProviderType {
 
   get name() {
     return this.app.$i18n.t('dataProviderType.pageParameter')
+  }
+
+  getSampleValue(applicationContext, [name]) {
+    const parameters = this.getDataContent(applicationContext)
+    return parameters?.[name]
   }
 
   async init(applicationContext) {
@@ -571,7 +596,43 @@ export class CurrentRecordDataProviderType extends DataProviderType {
       )
       .map(({ schema_property: schemaProperty }) => schemaProperty)
 
-    return [dataSource, schemaProperties]
+    return [dataSource, schemaProperties, firstCollectionElement]
+  }
+
+  getSampleValue({ builder, page, element, dataScope, recordIndexPath }, path) {
+    if (!element || path.includes('*')) {
+      return undefined
+    }
+    const [source, properties, collection] = this.getDataSourceAndSchemaPath(
+      builder,
+      page,
+      element,
+      dataScope
+    )
+    if (!source?.type) {
+      return undefined
+    }
+
+    // Only the collection's own content reflects its active filters and sort.
+    const content =
+      this.app.$store.getters['elementContent/getElementContent'](collection)
+    const service = this.app.$registry.get('service', source.type)
+    const isList = service.returnsList(source)
+    const result = isList ? { results: content } : content
+    const rowPath = []
+    let depth = 0
+    if (isList) {
+      rowPath.push(recordIndexPath?.[depth++] ?? 0)
+    }
+    for (const property of properties) {
+      rowPath.push(property, recordIndexPath?.[depth++] ?? 0)
+    }
+    if (path.length === 1 && path[0] === this.indexKey) {
+      // No index is available for an empty or unloaded row.
+      const row = service.getResultValue(source, result, rowPath)
+      return row == null ? undefined : rowPath.at(-1)
+    }
+    return service.getResultValue(source, result, [...rowPath, ...path])
   }
 
   getDataSchema(applicationContext) {
@@ -827,6 +888,39 @@ export class FormDataProviderType extends DataProviderType {
     return getValueAtPath(content, path.join('.'))
   }
 
+  getSampleValue(applicationContext, [elementId, ...path]) {
+    const { page } = applicationContext
+    const element = this.app.$store.getters['element/getElementById'](
+      page,
+      elementId
+    )
+    if (!element || element.input_type === 'password' || path.includes('*')) {
+      return undefined
+    }
+    const elementType = this.app.$registry.get('element', element.type)
+    const namespace = this.app.$store.getters['element/getElementNamespacePath']
+    const inputPath = namespace(element)
+    const targetPath = namespace(applicationContext.element)
+    if (
+      !elementType.isFormElement ||
+      !inputPath.every((id, i) => targetPath[i] === id)
+    ) {
+      return undefined
+    }
+    const recordIndexPath = inputPath.map(
+      (_, i) => applicationContext.recordIndexPath?.[i] ?? 0
+    )
+    const uniqueId = elementType.uniqueElementId({
+      element,
+      applicationContext: { ...applicationContext, recordIndexPath },
+    })
+    const { value } = this.app.$store.getters['formData/getElementFormEntry'](
+      page,
+      uniqueId
+    )
+    return path.length ? _.get(value, path) : value
+  }
+
   getDataContent(applicationContext) {
     const { element: targetElement } = applicationContext
     const formData = this.app.$store.getters['formData/getFormData'](
@@ -850,6 +944,16 @@ export class FormDataProviderType extends DataProviderType {
     )
   }
 
+  // Resolving a dynamic label could read form values, including passwords.
+  // Use only literal text for both searchable names and saved references.
+  getInputName(input) {
+    const { formula, mode } = input.label || input.placeholder || {}
+    const literal = formula?.trim().match(/^(['"])((?:\\.|(?!\1)[^\\])*)\1$/s)
+    const name =
+      mode === 'raw' ? formula : literal?.[2].replace(/\\(['"\\])/g, '$1')
+    return name?.trim() || this.app.$registry.get('element', input.type).name
+  }
+
   getDataSchema(applicationContext) {
     const { page, element: targetElement } = applicationContext
     const accessibleFormElements = this.formElementsInNamespacePath(
@@ -861,7 +965,7 @@ export class FormDataProviderType extends DataProviderType {
       properties: Object.fromEntries(
         accessibleFormElements.map((element) => {
           const elementType = this.app.$registry.get('element', element.type)
-          const name = elementType.getDisplayName(element, applicationContext)
+          const name = this.getInputName(element)
           const order = this.app.$store.getters['element/getElementPosition'](
             page,
             element
@@ -893,9 +997,7 @@ export class FormDataProviderType extends DataProviderType {
       // An element that exists is named as the data explorer names it, also
       // when the formula can't read it, like a form element placed after the
       // target: the reference is invalid and its name helps to find it.
-      return this.app.$registry
-        .get('element', element.type)
-        .getDisplayName(element, applicationContext)
+      return this.getInputName(element)
     }
 
     return super.getPathTitle(applicationContext, pathParts)
@@ -903,6 +1005,25 @@ export class FormDataProviderType extends DataProviderType {
 }
 
 export class PreviousActionDataProviderType extends DataProviderType {
+  // A test result can contain thousands of anonymized rows. Check a bounded
+  // prefix once per sample and share the reactive verdict across visible fields.
+  placeholderChecks = new WeakMap()
+
+  isPlaceholder(sample, isList) {
+    if (!this.placeholderChecks.has(sample)) {
+      this.placeholderChecks.set(
+        sample,
+        computed(() =>
+          isPlaceholderSampleData(
+            isList ? sample.data.results : sample.data,
+            64
+          )
+        )
+      )
+    }
+    return this.placeholderChecks.get(sample).value
+  }
+
   static getType() {
     return 'previous_action'
   }
@@ -960,6 +1081,86 @@ export class PreviousActionDataProviderType extends DataProviderType {
     return getValueAtPath(dispatchResult, preparedPath)
   }
 
+  getPreviousActions(applicationContext) {
+    return getExplorerActions(this.app.$store, applicationContext).previous
+  }
+
+  getNodes(applicationContext) {
+    const group = super.getNodes(applicationContext)
+    const nodes = new Map(group.nodes.map((node) => [node.identifier, node]))
+    const hint = this.app.$i18n.t('dataProviderType.requiresTesting')
+    for (const action of this.getPreviousActions(applicationContext).values()) {
+      const node = nodes.get(String(action.id))
+      if (node) {
+        // Evaluate sample availability only for a visible action with no preview.
+        node.sampleLabel = this.app.$i18n.t('dataProviderType.testExample')
+        node.getMissingSampleHint = () =>
+          this.getActionSample(action) ? null : hint
+      } else if (action.service && action.type) {
+        const type = this.app.$registry.get('workflowAction', action.type)
+        if (type.requiresTestForSchema) {
+          // A hint does not introduce a reference before a schema exists.
+          group.nodes.push({
+            identifier: `hint_${action.id}`,
+            name: type.label,
+            icon: type.icon,
+            hintOnly: true,
+            hint,
+          })
+        }
+      }
+    }
+    return group
+  }
+
+  getActionSample(action) {
+    if (!action?.service) {
+      return undefined
+    }
+    const { serviceType } = this.app.$registry.get(
+      'workflowAction',
+      action.type
+    )
+    const isList = serviceType.returnsList(action.service)
+    const sample = serviceType.getSampleData(action.service)
+    if (
+      sample?.data == null ||
+      sample._error !== undefined ||
+      sample.status >= 400 ||
+      (['http_request', 'start_workflow'].includes(action.type) &&
+        sample.data.status_code >= 400) ||
+      (isList && !Array.isArray(sample.data.results))
+    ) {
+      return undefined
+    }
+    const placeholder = this.isPlaceholder(sample, isList)
+    if (placeholder) return undefined
+    return {
+      serviceType,
+      service: action.service,
+      data: sample.data,
+      inconclusive: placeholder === undefined,
+    }
+  }
+
+  getSampleValue(applicationContext, [actionId, ...path]) {
+    if (path.includes('*')) return undefined
+    const action = this.getPreviousActions(applicationContext).get(actionId)
+    const sample = this.getActionSample(action)
+    if (!sample) return undefined
+    const { serviceType, service, data, inconclusive } = sample
+    const value = getResultPreview(serviceType, service, data, path)
+    // A wide sample may have real values beyond the inspected prefix. Show
+    // a requested scalar only if it cannot be a sanitized placeholder.
+    if (
+      inconclusive &&
+      (typeof value === 'object' || isPlaceholderSampleData(value))
+    ) {
+      return undefined
+    }
+    return value
+  }
+
   getWorkflowActionSchema(workflowAction) {
     if (workflowAction?.type) {
       const actionType = this.app.$registry.get(
@@ -976,13 +1177,9 @@ export class PreviousActionDataProviderType extends DataProviderType {
   }
 
   getDataSchema(applicationContext) {
-    const page = applicationContext.page
-
-    const previousActions = this.app.$store.getters[
-      'builderWorkflowAction/getElementPreviousWorkflowActions'
-    ](page, applicationContext.element.id, applicationContext.workflowAction)
-
-    const previousActionSchema = _.chain(previousActions)
+    const previousActionSchema = _.chain(
+      Array.from(this.getPreviousActions(applicationContext).values())
+    )
       // Retrieve the associated schema for each action
       .map((workflowAction) => [
         workflowAction,
@@ -1009,16 +1206,8 @@ export class PreviousActionDataProviderType extends DataProviderType {
 
   getPathTitle(applicationContext, pathParts) {
     if (pathParts.length === 2) {
-      const page = applicationContext?.page
-      const workflowActionId = parseInt(pathParts[1])
-
-      const action = this.app.$store.getters[
-        'builderWorkflowAction/getWorkflowActionById'
-      ](page, workflowActionId)
-
-      if (!action) {
-        return `action_${workflowActionId}`
-      }
+      const { all } = getExplorerActions(this.app.$store, applicationContext)
+      if (!all.has(pathParts[1])) return `action_${pathParts[1]}`
     }
     return super.getPathTitle(applicationContext, pathParts)
   }
@@ -1031,6 +1220,19 @@ export class UserDataProviderType extends DataProviderType {
 
   get name() {
     return this.app.$i18n.t('dataProviderType.user')
+  }
+
+  getSampleValue(applicationContext, path) {
+    // The preview user's stored record includes fields that aren't offered
+    // as expression data.
+    const [field] = path
+    if (
+      path.length !== 1 ||
+      !Object.hasOwn(this.getDataSchema(applicationContext).properties, field)
+    ) {
+      return undefined
+    }
+    return this.getDataContent(applicationContext)[field]
   }
 
   getDataSourceDispatchContext(applicationContext) {
