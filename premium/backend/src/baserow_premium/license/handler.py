@@ -4,7 +4,7 @@ import hashlib
 import json
 from datetime import datetime, timezone
 from os.path import dirname, join
-from typing import Any, Dict, List, Optional, Union
+from typing import Any, Dict, Iterable, List, Optional, Set, Union
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
@@ -155,6 +155,22 @@ class LicenseHandler:
 
         license_plugin = cls._get_license_plugin()
         return license_plugin.workspace_has_feature(feature, workspace)
+
+    @classmethod
+    def get_workspace_ids_with_feature(
+        cls, feature: str, workspaces: Iterable[Workspace]
+    ) -> Set[int]:
+        """
+        Bulk variant of `workspace_has_feature`.
+
+        :param feature: The feature to check to see if active. Look for features.py
+            files for these constant strings to use.
+        :param workspaces: The workspaces to check the feature for.
+        :return: The ids of the given workspaces that have the feature.
+        """
+
+        license_plugin = cls._get_license_plugin()
+        return license_plugin.get_workspace_ids_with_feature(feature, workspaces)
 
     @classmethod
     def user_has_feature_instance_wide(cls, feature: str, user: AbstractUser):
