@@ -15,6 +15,7 @@ from baserow.core.two_factor_auth.models import (
     TwoFactorAuthRecoveryCode,
 )
 from baserow.core.two_factor_auth.registries import TOTPAuthProviderType
+from baserow.test_utils.helpers import unreadable_secret
 
 FULLWIDTH_DIGITS = str.maketrans("0123456789", "０１２３４５６７８９")
 
@@ -332,6 +333,28 @@ def test_verify_with_backup_code(data_fixture):
 
     assert TOTPAuthProviderType().verify(email=user.email, backup_code=backup_code)
     assert TwoFactorAuthRecoveryCode.objects.filter(user=user).count() == 7
+
+
+@pytest.mark.django_db
+def test_an_unreadable_secret_accepts_no_code_but_recovery_codes_still_work(
+    data_fixture,
+):
+    provider_type = TOTPAuthProviderType()
+    user = data_fixture.create_user()
+    provider = data_fixture.configure_base_totp(user)
+    provider.secret = unreadable_secret()
+    provider.save()
+    code_of_an_empty_secret = pyotp.TOTP("").now()
+
+    with pytest.raises(VerificationFailed):
+        provider_type.configure(user, provider, code=code_of_an_empty_secret)
+    provider.enabled = True
+    provider.save()
+    with pytest.raises(VerificationFailed):
+        provider_type.verify(code=code_of_an_empty_secret, email=user.email)
+
+    provider_type.store_backup_codes(provider, ["test1"])
+    assert provider_type.verify(backup_code="test1", email=user.email)
 
 
 @pytest.mark.django_db

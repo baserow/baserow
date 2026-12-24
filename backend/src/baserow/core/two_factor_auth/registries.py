@@ -13,6 +13,7 @@ from django.contrib.auth.models import AbstractUser
 
 from rest_framework import serializers
 
+from baserow.core.fields import is_unreadable_secret
 from baserow.core.registry import (
     CustomFieldsInstanceMixin,
     CustomFieldsRegistryMixin,
@@ -39,6 +40,21 @@ if TYPE_CHECKING:
 TOTP_STEP = timedelta(seconds=30)
 TOTP_CLOCK_TOLERANCE = timedelta(seconds=15)
 TOTP_USED_CODE_RETENTION = TOTP_STEP + 2 * TOTP_CLOCK_TOLERANCE
+
+
+def get_totp(provider: TOTPAuthProviderModel) -> "pyotp.TOTP":
+    """
+    :param provider: The provider whose secret generates the codes.
+    :return: The generator that a code is checked against.
+    :raises VerificationFailed: If the secret can't be decrypted.
+    """
+
+    import pyotp
+
+    # Anyone can generate the codes of an empty secret.
+    if not provider.secret or is_unreadable_secret(provider.secret):
+        raise VerificationFailed
+    return pyotp.TOTP(provider.secret)
 
 
 def is_totp_code_valid(totp: "pyotp.TOTP", code: str, now: datetime) -> bool:
@@ -156,7 +172,7 @@ class TOTPAuthProviderType(TwoFactorAuthProviderType):
                 raise VerificationFailed
 
             code = kwargs.get("code")
-            totp = pyotp.TOTP(provider.secret)
+            totp = get_totp(provider)
 
             if is_totp_code_valid(totp, code, now):
                 provider.enabled = True
@@ -231,8 +247,6 @@ class TOTPAuthProviderType(TwoFactorAuthProviderType):
         return provider.enabled
 
     def verify(self, **kwargs) -> bool:
-        import pyotp
-
         email = kwargs.get("email")
         code = kwargs.get("code")
         backup_code = kwargs.get("backup_code")
@@ -256,7 +270,7 @@ class TOTPAuthProviderType(TwoFactorAuthProviderType):
         if not provider:
             raise VerificationFailed
 
-        totp = pyotp.TOTP(provider.specific.secret)
+        totp = get_totp(provider.specific)
         current_ts = datetime.now(tz=timezone.utc)
         hashed_code = hash_totp_code(code)
 

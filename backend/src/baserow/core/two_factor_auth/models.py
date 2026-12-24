@@ -1,6 +1,7 @@
 from django.contrib.contenttypes.models import ContentType
 from django.db import models
 
+from baserow.core.fields import EncryptedTextField
 from baserow.core.mixins import (
     CreatedAndUpdatedOnMixin,
     PolymorphicContentTypeMixin,
@@ -43,9 +44,22 @@ class TwoFactorAuthProviderModel(
 
 class TOTPAuthProviderModel(TwoFactorAuthProviderModel):
     enabled = models.BooleanField(default=False)
-    secret = models.CharField(max_length=32, help_text="base32 secret")
-    provisioning_url = models.CharField(max_length=255)
-    provisioning_qr_code = models.TextField(blank=True)
+    secret = EncryptedTextField(
+        context="core.totpauthprovidermodel.secret",
+        was_plain_text=True,
+        max_length=32,
+        help_text="base32 secret",
+    )
+    provisioning_url = EncryptedTextField(
+        context="core.totpauthprovidermodel.provisioning_url",
+        was_plain_text=True,
+        max_length=255,
+    )
+    provisioning_qr_code = EncryptedTextField(
+        context="core.totpauthprovidermodel.provisioning_qr_code",
+        was_plain_text=True,
+        blank=True,
+    )
 
     @property
     def backup_codes(self):
