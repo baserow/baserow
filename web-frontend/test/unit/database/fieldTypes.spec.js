@@ -1240,6 +1240,17 @@ describe('FieldType tests', () => {
     }
   )
 
+  test.each(valuesToCall)(
+    'Verify that calling toHumanReadableString will not throw when value is %s',
+    (value) => {
+      for (const [type, fieldType] of Object.entries(fieldRegistry)) {
+        expect(() =>
+          fieldType.toHumanReadableString(mockedFields[type], value)
+        ).not.toThrow()
+      }
+    }
+  )
+
   test.each(datePrepareValueForCopy)(
     'Verify that prepareValueForCopy for DateFieldType returns the expected output',
     (value) => {

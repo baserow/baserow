@@ -1,6 +1,6 @@
 {
     "type": "bug",
-    "message": "Fix enlarged rows that couldn't be closed in tables with a file primary field and a link to table field",
+    "message": "Fix enlarged rows that couldn't be closed",
     "issue_origin": "github",
     "issue_number": 7288,
     "domain": "database",
