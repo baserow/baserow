@@ -11,6 +11,8 @@
 }
 
 .upload-files__dropzone {
+  @extend %button-reset;
+
   position: relative;
   display: flex;
   align-items: center;
@@ -45,6 +47,7 @@
 }
 
 .upload-files__dropzone-text {
+  display: block;
   margin-top: 8px;
   font-size: 13px;
   font-weight: 600;

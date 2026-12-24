@@ -10,10 +10,16 @@
     <form
       v-if="!submitted"
       class="form-view__body"
+      novalidate
       @submit.prevent="$emit('submit')"
     >
       <div class="form-view__heading">
-        <Thumbnail v-if="logoImage !== null" :src="logoImage.url" width="200" />
+        <Thumbnail
+          v-if="logoImage !== null"
+          :src="logoImage.url"
+          width="200"
+          alt=""
+        />
         <h1 v-if="title !== ''" class="form-view__title">{{ title }}</h1>
         <div v-if="description !== ''" class="form-view__description">
           <FormViewDescription

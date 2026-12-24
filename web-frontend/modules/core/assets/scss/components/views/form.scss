@@ -552,6 +552,16 @@
   }
 }
 
+.form-view__clear-value {
+  @extend %button-reset;
+
+  color: $palette-blue-500;
+
+  &:hover {
+    text-decoration: underline;
+  }
+}
+
 .form-view__field-group {
   margin: 12px 0 8px;
   color: $palette-neutral-900;

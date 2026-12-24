@@ -19,7 +19,11 @@
         class="rich-text-editor__floating-menu rich-text-editor__floating-menu--collapsed"
       >
         <div class="rich-text-editor__floating-menu-button">
-          <button class="is-active" @click.stop.prevent="expand()">
+          <button
+            class="is-active"
+            :aria-label="$t('richTextEditorFloatingMenu.blockType')"
+            @click.stop.prevent="expand()"
+          >
             <i :class="activeNodeIcon"></i>
           </button>
         </div>
@@ -34,6 +38,8 @@
         >
           <button
             :class="{ 'is-active': activeNode == 'p' }"
+            :aria-label="$t('richTextEditorFloatingMenu.paragraph')"
+            :aria-pressed="activeNode == 'p'"
             @click.stop.prevent="setBlockType('paragraph')"
           >
             <i class="baserow-icon-paragraph"></i>
@@ -45,6 +51,8 @@
         >
           <button
             :class="{ 'is-active': activeNode == 'h1' }"
+            :aria-label="$t('richTextEditorFloatingMenu.heading1')"
+            :aria-pressed="activeNode == 'h1'"
             @click.stop.prevent="setBlockType('h1')"
           >
             <i class="baserow-icon-heading-1"></i>
@@ -56,6 +64,8 @@
         >
           <button
             :class="{ 'is-active': activeNode == 'h2' }"
+            :aria-label="$t('richTextEditorFloatingMenu.heading2')"
+            :aria-pressed="activeNode == 'h2'"
             @click.stop.prevent="setBlockType('h2')"
           >
             <i class="baserow-icon-heading-2"></i>
@@ -67,6 +77,8 @@
         >
           <button
             :class="{ 'is-active': activeNode == 'h3' }"
+            :aria-label="$t('richTextEditorFloatingMenu.heading3')"
+            :aria-pressed="activeNode == 'h3'"
             @click.stop.prevent="setBlockType('h3')"
           >
             <i class="baserow-icon-heading-3"></i>
@@ -78,6 +90,8 @@
         >
           <button
             :class="{ 'is-active': activeNode == 'code' }"
+            :aria-label="$t('richTextEditorFloatingMenu.code')"
+            :aria-pressed="activeNode == 'code'"
             @click.stop.prevent="setBlockType('code')"
           >
             <i class="iconoir-code"></i>
@@ -89,6 +103,8 @@
         >
           <button
             :class="{ 'is-active': activeNode == 'ol' }"
+            :aria-label="$t('richTextEditorFloatingMenu.orderedList')"
+            :aria-pressed="activeNode == 'ol'"
             @click.stop.prevent="setBlockType('ol')"
           >
             <i class="baserow-icon-ordered-list"></i>
@@ -100,6 +116,8 @@
         >
           <button
             :class="{ 'is-active': activeNode == 'ul' }"
+            :aria-label="$t('richTextEditorFloatingMenu.unorderedList')"
+            :aria-pressed="activeNode == 'ul'"
             @click.stop.prevent="setBlockType('ul')"
           >
             <i class="iconoir-list"></i>
@@ -111,6 +129,8 @@
         >
           <button
             :class="{ 'is-active': activeNode == 'tl' }"
+            :aria-label="$t('richTextEditorFloatingMenu.taskList')"
+            :aria-pressed="activeNode == 'tl'"
             @click.stop.prevent="setBlockType('tl')"
           >
             <i class="iconoir-task-list"></i>

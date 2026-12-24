@@ -17,7 +17,14 @@
       </div>
     </template>
     <div v-if="!required" class="margin-top-1">
-      <a @click=";[touch(), clear(value)]">clear value</a>
+      <button
+        type="button"
+        class="form-view__clear-value"
+        :aria-label="$t('formViewField.clearValueFor', { name: questionName })"
+        @click=";[touch(), clear(value)]"
+      >
+        {{ $t('formViewField.clearValue') }}
+      </button>
     </div>
     <div v-show="touched && !valid" class="error">
       {{ error }}

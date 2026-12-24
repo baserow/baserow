@@ -1,6 +1,6 @@
 <template>
   <Modal ref="modal">
-    <form @submit.prevent="create">
+    <form novalidate @submit.prevent="create">
       <div class="box__title">
         <h2 class="row-modal__title">
           {{ heading }}

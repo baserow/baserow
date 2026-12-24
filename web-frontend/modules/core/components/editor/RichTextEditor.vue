@@ -369,6 +369,7 @@ export default {
         contentType: this.getContentType(this.modelValue),
         editable: this.editable,
         editorProps: {
+          ...(!this.editable && { attributes: { role: 'none' } }),
           // Open links in a new tab when the user clicks on them while holding Cmd/Ctrl.
           handleClickOn: (view, pos, node, nodePos, event, direct) => {
             if (

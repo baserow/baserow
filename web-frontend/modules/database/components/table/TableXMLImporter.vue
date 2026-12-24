@@ -33,7 +33,7 @@
             @change="select($event)"
           />
           <Button
-            tag="a"
+            button-type="button"
             type="upload"
             size="large"
             class="file-upload__button"

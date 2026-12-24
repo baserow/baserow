@@ -1,7 +1,7 @@
 <template>
   <div class="form-view-survey">
     <template v-if="!submitted">
-      <form @submit.prevent="validateAndNext(questionIndex)">
+      <form novalidate @submit.prevent="validateAndNext(questionIndex)">
         <!-- This component must exist for validation purposes. -->
         <FormPageField
           v-for="field in visibleFieldsWithHiddenViaQueryParam"

@@ -1,0 +1,9 @@
+{
+    "type": "bug",
+    "message": "Public form file uploads, clear value links and yes/no questions can now be used with the keyboard, and screen readers now name the form's controls.",
+    "issue_origin": "github",
+    "issue_number": 7213,
+    "domain": "database",
+    "bullet_points": [],
+    "created_at": "2026-12-21"
+}

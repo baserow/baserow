@@ -74,6 +74,7 @@
           :slug="view.slug"
           :workspace-id="database.workspace.id"
           :field="preparedFieldForEditInputComponent"
+          :question-name="fieldOptions.name || field.name"
           :value="value"
           :read-only="readOnly"
           :lazy-load="true"
@@ -177,6 +178,7 @@
 </template>
 
 <script>
+import _ from 'lodash'
 import {
   collectTeleportRootsForOutsideClick,
   onClickOutside,
@@ -296,7 +298,10 @@ export default {
     },
     preparedFieldForEditInputComponent: {
       deep: true,
-      handler() {
+      handler(value, oldValue) {
+        if (_.isEqual(value, oldValue)) {
+          return
+        }
         this.$nextTick(() => {
           this.resetValue()
         })
