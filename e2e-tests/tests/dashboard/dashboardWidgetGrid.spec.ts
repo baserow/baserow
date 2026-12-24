@@ -137,6 +137,50 @@ test.describe('Dashboard widget grid', () => {
     })
   }
 
+  test('opens the date range picker from its title only in view mode', async ({
+    page,
+    workspacePage,
+  }) => {
+    const dashboard = await createDashboard(
+      'Date range filter',
+      workspacePage.workspace
+    )
+    const { data: widget } = await getClient(workspacePage.user).post(
+      `dashboard/${dashboard.id}/widgets/`,
+      { type: 'date_filter', mode: 'range', title: 'Order dates' }
+    )
+    await goToDashboard(page, dashboard)
+    await enterEditMode(page)
+    const item = page.getByTestId(`dashboard-widget-grid-item-${widget.id}`)
+    const title = item.getByText('Order dates', { exact: true })
+    const trigger = item.getByRole('button', { name: /^Order dates/ })
+
+    await title.click()
+    await expect(
+      page.getByRole('textbox', { name: 'Title', exact: true })
+    ).toHaveValue('Order dates')
+    await expect(trigger).toHaveAttribute('aria-expanded', 'false')
+
+    const box = await item.boundingBox()
+    if (!box) throw new Error('Could not measure the date range filter')
+    await dragBy(page, title, box.width + 16, 0)
+    await expectWidgetLayout(dashboard, widget.id, {
+      grid_x: widget.grid_x + widget.grid_width,
+    })
+    await expect(trigger).toHaveAttribute('aria-expanded', 'false')
+
+    await page.getByRole('button', { name: 'Done editing' }).click()
+    await expect(trigger).toHaveAccessibleName('Order dates')
+    await title.click()
+    await expect(trigger).toHaveAttribute('aria-expanded', 'true')
+    for (const key of ['Enter', 'Space']) {
+      await trigger.press(key)
+      await expect(trigger).toHaveAttribute('aria-expanded', 'false')
+      await trigger.press(key)
+      await expect(trigger).toHaveAttribute('aria-expanded', 'true')
+    }
+  })
+
   test('finishes loading widgets after reloading a dashboard', async ({
     page,
     workspacePage,
