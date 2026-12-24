@@ -384,8 +384,9 @@ class EncryptedFieldMixin:
     Values are decrypted when read from the database and by `to_python`, which
     Django calls to load serialized dumps. Whatever is assigned and saved is
     encrypted as given, so a stored ciphertext written back is never decrypted
-    for whoever wrote it. Only trusted input may go through `to_python`, i.e.
-    fixtures and dumps, never values a user sends.
+    for whoever wrote it. `full_clean()` validates without decrypting. Only trusted
+    input may go through `to_python`, i.e. fixtures and dumps, never values a user
+    sends.
     """
 
     allowed_lookups: tuple[str, ...] = ("isnull",)
@@ -494,11 +495,17 @@ class EncryptedFieldMixin:
         return self.map_secrets(value, self._encrypt)
 
     def to_python(self, value):
-        # Loading a dump goes through here: its values are encrypted as
-        # `value_to_string` wrote them, and would be encrypted twice otherwise.
+        # Dumps hold what `value_to_string` wrote, which would be encrypted twice.
         if isinstance(value, UndecryptableSecret):
             return value
         return self.map_secrets(super().to_python(value), self._decrypt)
+
+    def clean(self, value, model_instance):
+        # `to_python` would decrypt a ciphertext that a user entered as their secret.
+        if not is_unreadable_secret(value):
+            self.validate(value, model_instance)
+            self.run_validators(value)
+        return value
 
     def value_to_string(self, obj):
         # Serialized dumps hold the secret the way the column does.

@@ -30,6 +30,19 @@ class TableWebhookEventConfigViewNotInTable(Exception):
         )
 
 
+class TableWebhookHeaderUnreadable(Exception):
+    """Raised when the value of a header can't be decrypted, so it can't be sent."""
+
+    def __init__(self, name: str, *args, **kwargs):
+        self.name = name
+        super().__init__(
+            f"The call wasn't made because the value of the header {name} can't be "
+            "decrypted. Enter it again in the webhook settings.",
+            *args,
+            **kwargs,
+        )
+
+
 class SkipWebhookCall(Exception):
     """Raised when the webhook call must be skipped"""
 
