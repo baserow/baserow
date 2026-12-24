@@ -403,6 +403,14 @@
     "search": "Search rows",
     "hideFields": "Hide fields"
   },
+  "rowCard": {
+    "open": "Open {name}",
+    "openRow": "Open row {id}"
+  },
+  "rowCardFieldBoolean": {
+    "yes": "Yes",
+    "no": "No"
+  },
   "rowEditModal": {
     "addField": "Add field",
     "showHiddenFields": "Show hidden fields",

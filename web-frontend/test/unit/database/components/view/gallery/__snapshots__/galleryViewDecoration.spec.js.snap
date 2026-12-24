@@ -23,6 +23,12 @@ exports[`GalleryView component with decoration > Default component with first_ce
         class="card gallery-view__card"
         style="width: -60px; transform: translateX(30px) translateY(30px);"
       >
+        <button
+          class="visually-hidden"
+          type="button"
+        >
+          rowCard.open
+        </button>
         
         <div>
           fake_decoration: fake_value
@@ -126,6 +132,12 @@ exports[`GalleryView component with decoration > Default component with row wrap
         class="card gallery-view__card"
         style="width: -60px; transform: translateX(30px) translateY(30px);"
       >
+        <button
+          class="visually-hidden"
+          type="button"
+        >
+          rowCard.open
+        </button>
         
         
         <div
@@ -231,6 +243,12 @@ exports[`GalleryView component with decoration > Default component with unavaila
         class="card gallery-view__card"
         style="width: -60px; transform: translateX(30px) translateY(30px);"
       >
+        <button
+          class="visually-hidden"
+          type="button"
+        >
+          rowCard.open
+        </button>
         
         
         
