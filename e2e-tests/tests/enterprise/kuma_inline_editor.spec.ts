@@ -19,7 +19,7 @@ test("a view filter draft follows its editor into chat", async ({
     `${baserowConfig.PUBLIC_WEB_FRONTEND_URL}/database/${table.database.id}/table/${table.id}`,
     { waitUntil: "hydration" }
   );
-  await page.locator('[data-highlight="view-filters"] a').first().click();
+  await page.getByRole("button", { name: "Filter", exact: true }).click();
   await page
     .getByRole("button", { name: "Ask Kuma to set view filters" })
     .click();
@@ -79,7 +79,7 @@ test("filter shortcuts apply real options and switch AND to OR without a model",
     if (request.url().endsWith("/assistant/actions/"))
       modelRequests.push(request.url());
   });
-  await page.locator('[data-highlight="view-filters"] a').first().click();
+  await page.getByRole("button", { name: "Filter", exact: true }).click();
   const open = page.getByRole("button", {
     name: "Ask Kuma to set view filters",
   });
