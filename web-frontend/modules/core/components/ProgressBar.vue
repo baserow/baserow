@@ -13,8 +13,7 @@
       }"
     ></div>
     <span class="progress-bar__status-text">
-      <template v-if="showValue">{{ `${displayValue}%` }}</template>
-      {{ status }}
+      {{ showValue ? `${displayValue}%` : '' }} {{ status }}
     </span>
   </div>
 </template>
