@@ -4,11 +4,14 @@ import element from '@baserow/modules/builder/mixins/element'
 import { FormContainerElementType } from '@baserow/modules/builder/elementTypes'
 import { DATA_SCOPES } from '@baserow/modules/builder/constants'
 
+let formDataOwnerCount = 0
+
 export default {
   mixins: [element],
   data() {
     return {
       inputValue: null,
+      formDataOwner: ++formDataOwnerCount,
     }
   },
   computed: {
@@ -113,6 +116,7 @@ export default {
         payload: {
           value,
           elementId: this.element.id,
+          owner: Math.max(this.formElementData.owner ?? 0, this.formDataOwner),
           touched: this.formElementTouched,
           type: this.elementType.formDataType(
             this.element,
@@ -127,6 +131,10 @@ export default {
       })
     },
     unsetFormData() {
+      // A newer copy of this element, mounted before this one unmounts, owns it.
+      if (this.formElementData.owner !== this.formDataOwner) {
+        return
+      }
       return this.actionRemoveFormData({
         page: this.elementPage,
         uniqueElementId: this.uniqueElementId,
