@@ -17,6 +17,7 @@ from baserow.core.encryption import (
     encrypt,
     get_key_id,
     get_key_ring,
+    is_encrypted,
 )
 from baserow.core.fields import EncryptedFieldMixin
 
@@ -57,15 +58,41 @@ def reencryption(field: EncryptedFieldMixin) -> Conversion:
         return key_id != primary_id
 
     def convert(stored: str) -> str:
-        secret = decrypt(stored, field.context) if get_key_id(stored) else stored
-        encrypted = encrypt(secret, field.context)
-        if decrypt(encrypted, field.context) != secret:
-            raise DecryptionError(
-                f"A value in {field.context} doesn't survive encryption."
-            )
-        return encrypted
+        secret = decrypt(stored, field.context) if is_encrypted(stored) else stored
+        return _encrypt_and_verify(field, secret)
 
     return Conversion(applies, convert)
+
+
+def plain_text_encryption(field: EncryptedFieldMixin) -> Conversion:
+    """
+    :param field: The encrypted field of the column.
+    :return: Only encrypts plain text, unless the column still stores it that way.
+    """
+
+    return Conversion(
+        applies=lambda stored: not (field.writes_plain_text or is_encrypted(stored)),
+        convert=partial(_encrypt_and_verify, field),
+    )
+
+
+def decryption(field: EncryptedFieldMixin) -> Conversion:
+    """
+    :param field: The encrypted field of the column.
+    :return: Turns every secret back into plain text, except one that would be read as
+        encrypted afterwards.
+    """
+
+    def convert(stored: str) -> str:
+        secret = decrypt(stored, field.context)
+        if is_encrypted(secret):
+            raise DecryptionError(
+                f"A secret in {field.context} looks encrypted itself, so it can't be "
+                "stored as plain text."
+            )
+        return secret
+
+    return Conversion(is_encrypted, convert)
 
 
 def stored_rows(model: type[Model], field: EncryptedFieldMixin) -> QuerySet:
@@ -132,6 +159,13 @@ def convert_column(
         converted += batch_converted
         failures.extend(batch_failures)
     return converted, failures
+
+
+def _encrypt_and_verify(field: EncryptedFieldMixin, secret: str) -> str:
+    encrypted = encrypt(secret, field.context)
+    if decrypt(encrypted, field.context) != secret:
+        raise DecryptionError(f"A value in {field.context} doesn't survive encryption.")
+    return encrypted
 
 
 def _manager(model: type[Model]) -> Manager:

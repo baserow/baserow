@@ -1,3 +1,4 @@
+import json
 from datetime import timedelta
 from io import StringIO
 
@@ -14,6 +15,7 @@ from django.utils import timezone
 
 import pytest
 
+from baserow.contrib.integrations.ai.models import AIIntegration
 from baserow.contrib.integrations.mcp.exceptions import MCPServerCredentialUnavailable
 from baserow.contrib.integrations.mcp.handler import MCPServerHandler
 from baserow.contrib.integrations.mcp.models import MCPServerIntegration
@@ -30,6 +32,7 @@ from baserow.core.encryption import (
 from baserow.core.fields import is_unreadable_secret
 from baserow.core.integrations.exceptions import IntegrationCredentialRequired
 from baserow.core.integrations.service import IntegrationService
+from baserow.core.tasks import encrypt_plain_text_secrets
 from baserow.test_utils.helpers import unreadable_secret
 
 KEY_A = "a" * 40
@@ -601,3 +604,70 @@ def test_reencrypting_keeps_a_secret_its_new_value_cant_restore(
     with pytest.raises(CommandError, match="1 secrets"):
         reencrypt()
     assert stored(bot, "token") == "xoxb-1"
+
+
+@pytest.mark.django_db
+def test_the_hourly_task_only_encrypts_leftover_plain_text(data_fixture):
+    plain = data_fixture.create_integration(SlackBotIntegration, token="xoxb-1")
+    unreadable = data_fixture.create_integration(
+        SlackBotIntegration, token=unreadable_secret()
+    )
+    with override_settings(BASEROW_ENCRYPTION_KEY=KEY_A):
+        on_the_old_key = encrypt("xoxb-2", SLACK_CONTEXT)
+    old = data_fixture.create_integration(SlackBotIntegration)
+    write_stored(old, on_the_old_key, "token")
+    left_alone = [stored(unreadable, "token"), on_the_old_key]
+
+    with override_settings(
+        BASEROW_ENCRYPTION_KEY=KEY_B, BASEROW_ENCRYPTION_KEY_FALLBACKS=[KEY_A]
+    ):
+        encrypt_plain_text_secrets()
+        assert stored(plain, "token") == "xoxb-1"
+
+        with override_settings(BASEROW_ENCRYPT_ALL_SECRETS=True):
+            encrypt_plain_text_secrets()
+        assert decrypt(stored(plain, "token"), SLACK_CONTEXT) == "xoxb-1"
+        assert [stored(unreadable, "token"), stored(old, "token")] == left_alone
+
+
+@pytest.mark.django_db
+def test_decrypting_restores_the_plain_text_an_older_release_reads(data_fixture):
+    settings = {"openai": {"api_key": "sk-1", "models": ["gpt-1"]}}
+    with override_settings(BASEROW_ENCRYPT_ALL_SECRETS=True):
+        bot = data_fixture.create_integration(SlackBotIntegration, token="xoxb-1")
+        ai = data_fixture.create_integration(AIIntegration, ai_settings=settings)
+        server = data_fixture.create_integration(
+            MCPServerIntegration, oauth_access_token="mcp-1"
+        )
+        with pytest.raises(CommandError, match="BASEROW_ENCRYPT_ALL_SECRETS"):
+            reencrypt("--decrypt")
+    encrypted_token = stored(server)
+    assert decrypt(stored(bot, "token"), SLACK_CONTEXT) == "xoxb-1"
+
+    assert "SlackBotIntegration.token: decrypted 1" in reencrypt("--decrypt")
+
+    assert stored(bot, "token") == "xoxb-1"
+    assert json.loads(stored(ai, "ai_settings")) == settings
+    assert stored(server) == encrypted_token
+
+
+@pytest.mark.django_db
+def test_decrypting_keeps_and_reports_what_cant_be_plain_text(data_fixture):
+    looks_encrypted = data_fixture.create_integration(
+        SlackBotIntegration, token=encrypt("xoxb-victim", SLACK_CONTEXT)
+    )
+    unreadable = data_fixture.create_integration(
+        SlackBotIntegration, token=unreadable_secret()
+    )
+    before = [stored(looks_encrypted, "token"), stored(unreadable, "token")]
+
+    with pytest.raises(CommandError, match="2 secrets"):
+        reencrypt("--decrypt")
+
+    after = [stored(looks_encrypted, "token"), stored(unreadable, "token")]
+    assert after == before
+
+
+def test_checking_and_decrypting_cant_be_combined():
+    with pytest.raises(CommandError, match="not allowed with"):
+        call_command("reencrypt_secrets", "--check", "--decrypt")
