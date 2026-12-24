@@ -13,7 +13,10 @@ describe('form element validation', () => {
     wrappers.splice(0).forEach((wrapper) => wrapper.unmount())
   })
 
-  const mountElement = async (overrides = {}, { insideForm = false } = {}) => {
+  const mountElement = async (
+    overrides = {},
+    { insideForm = false, methods } = {}
+  ) => {
     const page = reactive({
       id: 1,
       elements: [],
@@ -46,8 +49,11 @@ describe('form element validation', () => {
       })
     }
     await store.dispatch('element/forceCreate', { page, element })
+    const component = store.$registry.get('element', element.type).component
     const wrapper = await mountSuspended(
-      store.$registry.get('element', element.type).component,
+      methods
+        ? { ...component, methods: { ...component.methods, ...methods } }
+        : component,
       {
         props: { element },
         global: {
@@ -106,6 +112,29 @@ describe('form element validation', () => {
     expect(wrapper.find(errorSelector).exists()).toBe(false)
     await wrapper.get('input[type="checkbox"]').setValue(false)
     expect(wrapper.get(errorSelector).text()).toContain('error.requiredField')
+  })
+
+  test('a checkbox can override the form mixin methods', async () => {
+    const { default: formElement } =
+      await import('@baserow/modules/builder/mixins/formElement')
+    const methods = {
+      setFormData: vi.fn(formElement.methods.setFormData),
+      onFormElementTouch: vi.fn(formElement.methods.onFormElementTouch),
+      handleFormElementChange: vi.fn(
+        formElement.methods.handleFormElementChange
+      ),
+      onFormElementEdit: vi.fn(formElement.methods.onFormElementEdit),
+    }
+    const { wrapper } = await mountElement({ type: 'checkbox' }, { methods })
+    expect(methods.setFormData).toHaveBeenCalledTimes(1)
+
+    await wrapper.get('input[type="checkbox"]').setValue(true)
+
+    expect(methods.setFormData).toHaveBeenCalledTimes(2)
+    expect(methods.setFormData).toHaveBeenLastCalledWith(true)
+    expect(methods.handleFormElementChange).toHaveBeenCalledTimes(1)
+    expect(methods.onFormElementTouch).toHaveBeenCalledTimes(1)
+    expect(methods.onFormElementEdit).toHaveBeenCalledTimes(1)
   })
 
   test('formula defaults changing do not touch the input', async () => {

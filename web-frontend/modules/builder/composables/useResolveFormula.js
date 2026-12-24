@@ -1,38 +1,28 @@
-// composables/useResolveFormula.js
 import { computed, unref } from 'vue'
 import { useNuxtApp } from '#app'
 import RuntimeFormulaContext from '@baserow/modules/core/runtimeFormulaContext'
 import { resolveFormula as coreResolveFormula } from '@baserow/modules/core/formula'
 
-/**
- * Composable replacement for the resolveFormula mixin.
- *
- * @param {Object|Ref<Object>} applicationContext
- *   Usually the result of useApplicationContext().applicationContext
- *
- * Usage:
- *   const { applicationContext } = useApplicationContext(props)
- *   const { runtimeFormulaContext, formulaFunctions, resolveFormula } =
- *     useResolveFormula(applicationContext)
- */
 export function useResolveFormula({ applicationContext }) {
   const { $registry } = useNuxtApp()
 
-  const runtimeFormulaContext = computed(() => {
-    /**
-     * This proxy allows the RuntimeFormulaContext class to act like a regular object.
-     */
-    const ctx = new RuntimeFormulaContext(
-      $registry.getAll('builderDataProvider'),
-      unref(applicationContext)
+  function getRuntimeFormulaContext(context) {
+    return new Proxy(
+      new RuntimeFormulaContext(
+        $registry.getAll('builderDataProvider'),
+        context
+      ),
+      {
+        get(target, prop) {
+          return target.get(prop)
+        },
+      }
     )
+  }
 
-    return new Proxy(ctx, {
-      get(target, prop) {
-        return target.get(prop)
-      },
-    })
-  })
+  const runtimeFormulaContext = computed(() =>
+    getRuntimeFormulaContext(unref(applicationContext))
+  )
 
   const formulaFunctions = {
     get(name) {
@@ -42,19 +32,15 @@ export function useResolveFormula({ applicationContext }) {
 
   function resolveFormula(formula, formulaContext = null, defaultIfError = '') {
     try {
-      return coreResolveFormula(
-        formula,
-        formulaFunctions,
-        formulaContext || unref(runtimeFormulaContext)
-      )
-    } catch (e) {
+      const context =
+        typeof formulaContext === 'function'
+          ? getRuntimeFormulaContext(formulaContext(unref(applicationContext)))
+          : formulaContext || runtimeFormulaContext.value
+      return coreResolveFormula(formula, formulaFunctions, context)
+    } catch {
       return defaultIfError
     }
   }
 
-  return {
-    //runtimeFormulaContext,
-    //formulaFunctions,
-    resolveFormula,
-  }
+  return { resolveFormula }
 }
