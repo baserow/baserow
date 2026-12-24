@@ -1,3 +1,6 @@
+from unittest.mock import patch
+
+from django.db import OperationalError
 from django.urls import reverse
 
 import pytest
@@ -17,9 +20,11 @@ from baserow.contrib.database.fields.field_constraints import (
 from baserow.contrib.database.fields.handler import FieldHandler
 from baserow.contrib.database.fields.models import NumberField
 from baserow.contrib.database.rows.handler import RowHandler
+from baserow.contrib.database.table.models import GeneratedTableModel
 from baserow.core.action.handler import ActionHandler
 from baserow.core.action.registries import action_type_registry
 from baserow.core.models import TrashEntry
+from baserow.core.trash.handler import TrashHandler
 from baserow.test_utils.helpers import assert_undo_redo_actions_are_valid
 
 
@@ -572,8 +577,9 @@ def test_batch_update_rows_with_constraint_violation(api_client, data_fixture):
 @pytest.mark.django_db
 @pytest.mark.api_rows
 @pytest.mark.field_constraints
-def test_restore_rows_deleted_together_with_constraint_violation(
-    api_client, data_fixture
+@pytest.mark.parametrize("trash_item_type", ["row", "rows"])
+def test_restore_rows_with_constraint_violation(
+    api_client, data_fixture, trash_item_type
 ):
     user, jwt_token = data_fixture.create_user_and_token()
     table = data_fixture.create_database_table(user=user)
@@ -589,15 +595,19 @@ def test_restore_rows_deleted_together_with_constraint_violation(
         model.objects.create(**{f"field_{number_field.id}": number})
         for number in (1041, 1042)
     ]
-    RowHandler().delete_rows(user, table, [row1.id, row2.id])
+    if trash_item_type == "rows":
+        RowHandler().delete_rows(user, table, [row1.id, row2.id])
+    else:
+        RowHandler().delete_row_by_id(user, table, row1.id)
     conflicting_row = model.objects.create(**{f"field_{number_field.id}": 1041})
-    trash_entry = TrashEntry.objects.get(trash_item_type="rows")
+    row_ids_before_restore = set(model.objects.values_list("id", flat=True))
+    trash_entry = TrashEntry.objects.get(trash_item_type=trash_item_type)
 
     def restore():
         return api_client.patch(
             reverse("api:trash:restore"),
             {
-                "trash_item_type": "rows",
+                "trash_item_type": trash_item_type,
                 "trash_item_id": trash_entry.trash_item_id,
                 "parent_trash_item_id": table.id,
             },
@@ -610,7 +620,7 @@ def test_restore_rows_deleted_together_with_constraint_violation(
     assert response.status_code == HTTP_400_BAD_REQUEST
     assert response.json()["error"] == "ERROR_FIELD_DATA_CONSTRAINT"
     assert TrashEntry.objects.filter(id=trash_entry.id).exists()
-    assert list(model.objects.values_list("id", flat=True)) == [conflicting_row.id]
+    assert set(model.objects.values_list("id", flat=True)) == row_ids_before_restore
 
     model.objects.filter(id=conflicting_row.id).update(
         **{f"field_{number_field.id}": 1044}
@@ -622,6 +632,26 @@ def test_restore_rows_deleted_together_with_constraint_violation(
         row2.id,
         conflicting_row.id,
     }
+
+
+@pytest.mark.django_db
+@pytest.mark.field_constraints
+def test_restore_row_does_not_report_other_errors_as_constraint_violation(
+    data_fixture,
+):
+    user = data_fixture.create_user()
+    table = data_fixture.create_database_table(user=user)
+    model = table.get_model()
+    row = model.objects.create()
+    RowHandler().delete_row_by_id(user, table, row.id)
+
+    with (
+        patch.object(
+            GeneratedTableModel, "save", side_effect=OperationalError("deadlock")
+        ),
+        pytest.raises(OperationalError),
+    ):
+        TrashHandler.restore_item(user, "row", row.id, parent_trash_item_id=table.id)
 
 
 @pytest.mark.django_db

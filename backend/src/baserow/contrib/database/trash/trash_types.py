@@ -354,8 +354,10 @@ class RowTrashableItemType(TrashableItemType):
     def restore(self, trashed_item, trash_entry: TrashEntry):
         try:
             super().restore(trashed_item, trash_entry)
-        except Exception:
-            raise FieldDataConstraintException()
+        except IntegrityError as exc:
+            if is_unique_violation_error(exc):
+                raise FieldDataConstraintException()
+            raise
 
         table = self.get_parent(trashed_item)
         model = table.get_model()
