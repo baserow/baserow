@@ -1,6 +1,6 @@
 <template>
   <div
-    v-if="elementMode === 'editing' || isVisible"
+    v-if="elementMode === 'editing' || isVisible || keepMounted"
     class="element__wrapper"
     :class="wrapperClasses"
     :style="elementStyles"
@@ -42,6 +42,13 @@ import ClickableElementWrapper from '@baserow/modules/builder/components/element
 
 import { mapGetters } from 'vuex'
 
+// Showing or hiding an element can change form data that other visibility
+// conditions read; when that feeds back, the page would loop forever. A valid
+// page can flip an element twice in one update (shown by one part of its
+// condition, hidden again when a later element sets its default), so only a
+// third flip is treated as a loop.
+const MAX_VISIBILITY_FLIPS_PER_UPDATE = 2
+
 export default {
   name: 'PageElement',
   components: { ClickableElementWrapper },
@@ -67,6 +74,13 @@ export default {
     },
   },
   emits: ['move'],
+  data() {
+    return {
+      // Once set, the element stays mounted (hidden through its styles while
+      // its visibility condition is false) so that it stops changing form data.
+      keepMounted: false,
+    }
+  },
   computed: {
     BACKGROUND_TYPES: () => BACKGROUND_TYPES,
     CHILD_WIDTH_TYPES: () => CHILD_WIDTH_TYPES,
@@ -133,6 +147,11 @@ export default {
         element: this.element,
         applicationContext: this.applicationContext,
       })
+    },
+    guardedVisibility() {
+      // What the loop guard watches. The editor shows every element, so the
+      // visibility is not resolved there.
+      return this.elementMode === 'editing' || this.isVisible
     },
     wrapperClasses() {
       if (
@@ -231,11 +250,57 @@ export default {
         }
       }
 
+      if (this.elementMode !== 'editing' && !this.isVisible) {
+        // A kept element is hidden here rather than with `v-show`: a parent can
+        // put its own `v-show` on this component (the repeat element does),
+        // and two `v-show` on the same node override each other.
+        styles.display = 'none'
+      }
+
       return styles
     },
   },
+  watch: {
+    guardedVisibility() {
+      if (this.elementMode === 'editing' || this.keepMounted) {
+        return
+      }
+      if (this.visibilityFlips === 0) {
+        // Resolves after the whole cascading flush, so the count is per update.
+        this.$nextTick(() => {
+          this.visibilityFlips = 0
+        })
+      }
+      this.visibilityFlips += 1
+      if (this.visibilityFlips > MAX_VISIBILITY_FLIPS_PER_UPDATE) {
+        this.keepMounted = true
+        if (this.mode === 'preview') {
+          this.notifyVisibilityLoop()
+        }
+      }
+    },
+  },
+  created() {
+    // Not reactive on purpose: it only counts visibility flips per update.
+    this.visibilityFlips = 0
+  },
   methods: {
     resolveColor,
+    /**
+     * Warns the builder that this element kept showing and hiding, so its
+     * visibility loop was stopped.
+     */
+    notifyVisibilityLoop() {
+      this.$store.dispatch('builderToast/warning', {
+        title: this.$t('builderToast.visibilityLoopTitle'),
+        message: this.$t('builderToast.visibilityLoopMessage', {
+          name: this.elementType.getDisplayName(
+            this.element,
+            this.applicationContext
+          ),
+        }),
+      })
+    },
     border(size, color) {
       if (!size) {
         return 'none'
