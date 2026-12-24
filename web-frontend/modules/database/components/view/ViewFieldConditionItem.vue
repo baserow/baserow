@@ -2,6 +2,8 @@
   <div
     class="filters__condition-item"
     :class="{
+      'filters__condition-item--highlighted':
+        filter.highlighted || highlightedViewFilters?.has(filter.id),
       'filters__condition-item--loading': filter._?.loading,
       'filters__condition-item--misconfigured': filterMisconfigured,
     }"
@@ -113,6 +115,7 @@ import viewFilterTypes from '@baserow/modules/database/mixins/viewFilterTypes'
 export default {
   name: 'ViewFieldConditionItem',
   mixins: [viewFilterTypes],
+  inject: { highlightedViewFilters: { default: null } },
   props: {
     // Lock filter configuration independently of database-view read permissions.
     filterReadOnly: { type: Boolean, default: false },

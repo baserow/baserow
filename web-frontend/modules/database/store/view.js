@@ -505,6 +505,7 @@ export const actions = {
       readOnly = false,
       refreshFromFetch = false,
       optimisticUpdate = true,
+      undoRedoActionGroupId = null,
     }
   ) {
     const { $client, $registry } = this
@@ -554,8 +555,13 @@ export const actions = {
           }
         )
         // in some cases view may return extra data that were not present in values
-        const newValues = (await ViewService($client).update(view.id, values))
-          .data
+        const newValues = (
+          await ViewService($client).update(
+            view.id,
+            values,
+            undoRedoActionGroupId
+          )
+        ).data
         if (refreshFromFetch || !optimisticUpdate) {
           dispatch('forceUpdate', {
             view,
@@ -786,6 +792,8 @@ export const actions = {
       readOnly = false,
       filterGroupId = null,
       parentGroupId = null,
+      undoRedoActionGroupId = createNewUndoRedoActionGroupId(),
+      focus = true,
     }
   ) {
     const { $client, $registry, $bus } = this
@@ -849,9 +857,8 @@ export const actions = {
     if (emitEvent) {
       $bus.$emit('view-filter-created', { view, filter })
     }
-    commit('SET_FILTER_FOCUS', { view, filterId: filter.id })
+    if (focus) commit('SET_FILTER_FOCUS', { view, filterId: filter.id })
 
-    const undoRedoActionGroupId = createNewUndoRedoActionGroupId()
     if (!readOnly) {
       if (createNewFilterGroup) {
         // The group needs to be created first before we can create the filter
@@ -1025,13 +1032,16 @@ export const actions = {
    * Deletes an existing filter. A request to the server will be made first and
    * after that it will be deleted.
    */
-  async deleteFilter({ dispatch, commit }, { view, filter, readOnly = false }) {
+  async deleteFilter(
+    { dispatch, commit },
+    { view, filter, readOnly = false, undoRedoActionGroupId = null }
+  ) {
     const { $client } = this
     commit('SET_FILTER_LOADING', { filter, value: true })
 
     try {
       if (!readOnly) {
-        await FilterService($client).delete(filter.id)
+        await FilterService($client).delete(filter.id, undoRedoActionGroupId)
       }
       dispatch('forceDeleteFilter', { view, filter })
     } catch (error) {
@@ -1157,7 +1167,7 @@ export const actions = {
    */
   async updateDecoration(
     { dispatch, commit },
-    { decoration, values, readOnly = false }
+    { decoration, values, readOnly = false, undoRedoActionGroupId = null }
   ) {
     const { $client } = this
     commit('SET_DECORATION_LOADING', { decoration, value: true })
@@ -1175,7 +1185,11 @@ export const actions = {
 
     try {
       if (!readOnly) {
-        await DecorationService($client).update(decoration.id, values)
+        await DecorationService($client).update(
+          decoration.id,
+          values,
+          undoRedoActionGroupId
+        )
       }
       commit('SET_DECORATION_LOADING', { decoration, value: false })
     } catch (error) {

@@ -3,6 +3,7 @@
 exports[`ViewFilterForm match snapshots > Default view filter component 1`] = `
 <div
   class="filters__content"
+  data-editor-prompt-host=""
 >
   <div
     class="filters__none filters__none--scrollable"
@@ -20,7 +21,7 @@ exports[`ViewFilterForm match snapshots > Default view filter component 1`] = `
   </div>
   <!--v-if-->
   <div
-    class="context__footer"
+    class="context__footer filters__footer"
   >
     <button
       class="button-text"
@@ -53,7 +54,12 @@ exports[`ViewFilterForm match snapshots > Default view filter component 1`] = `
       </span>
     </button>
     <!--v-if-->
-    <!--v-if-->
+    <div
+      class="filters__footer-end"
+    >
+      <!--v-if-->
+      <!--v-if-->
+    </div>
   </div>
   <teleport-stub
     to="body"
@@ -66,6 +72,7 @@ exports[`ViewFilterForm match snapshots > Default view filter component 1`] = `
 exports[`ViewFilterForm match snapshots > Full view filter component 1`] = `
 <div
   class="filters__content"
+  data-editor-prompt-host=""
 >
   <!--v-if-->
   <div
@@ -1168,7 +1175,7 @@ exports[`ViewFilterForm match snapshots > Full view filter component 1`] = `
     
   </div>
   <div
-    class="context__footer"
+    class="context__footer filters__footer"
   >
     <button
       class="button-text"
@@ -1202,7 +1209,7 @@ exports[`ViewFilterForm match snapshots > Full view filter component 1`] = `
     </button>
     <!--v-if-->
     <div
-      class="margin-left-auto"
+      class="filters__footer-end"
     >
       <div
         class="switch switch--small switch--color-green"
@@ -1215,6 +1222,7 @@ exports[`ViewFilterForm match snapshots > Full view filter component 1`] = `
           
         </div>
       </div>
+      <!--v-if-->
     </div>
   </div>
   <teleport-stub
@@ -1228,6 +1236,7 @@ exports[`ViewFilterForm match snapshots > Full view filter component 1`] = `
 exports[`ViewFilterForm match snapshots > rating filter 1`] = `
 <div
   class="filters__content"
+  data-editor-prompt-host=""
 >
   <!--v-if-->
   <div
@@ -1684,7 +1693,7 @@ exports[`ViewFilterForm match snapshots > rating filter 1`] = `
     
   </div>
   <div
-    class="context__footer"
+    class="context__footer filters__footer"
   >
     <button
       class="button-text"
@@ -1718,7 +1727,7 @@ exports[`ViewFilterForm match snapshots > rating filter 1`] = `
     </button>
     <!--v-if-->
     <div
-      class="margin-left-auto"
+      class="filters__footer-end"
     >
       <div
         class="switch switch--small switch--color-green"
@@ -1731,6 +1740,7 @@ exports[`ViewFilterForm match snapshots > rating filter 1`] = `
           
         </div>
       </div>
+      <!--v-if-->
     </div>
   </div>
   <teleport-stub

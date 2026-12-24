@@ -41,10 +41,11 @@ export const mutations = {
 let hideTimeout = null
 
 export const actions = {
-  async undo({ dispatch }, { showLoadingToast }) {
+  async undo({ dispatch }, { showLoadingToast, untilActionGroupId }) {
     return await dispatch('action', {
       showLoadingToast,
       serviceMethod: 'undo',
+      untilActionGroupId,
       doingToastState: UNDO_REDO_STATES.UNDOING,
       doneToastState: UNDO_REDO_STATES.UNDONE,
       nothingToDoToastState: UNDO_REDO_STATES.NO_MORE_UNDO,
@@ -68,6 +69,7 @@ export const actions = {
     {
       showLoadingToast,
       serviceMethod,
+      untilActionGroupId,
       doingToastState,
       doneToastState,
       nothingToDoToastState,
@@ -89,7 +91,8 @@ export const actions = {
 
     try {
       const { data } = await UndoRedoService(this.$client)[serviceMethod](
-        getters.getCurrentScope
+        getters.getCurrentScope,
+        untilActionGroupId
       )
       const resultCodeToToastState = {
         [UNDO_REDO_RESULT_CODES.SUCCESS]: doneToastState,
@@ -104,6 +107,7 @@ export const actions = {
           root: true,
         }
       )
+      return data
     } finally {
       hideTimeout = setTimeout(
         () =>

@@ -45,6 +45,7 @@ from baserow.contrib.database.views.handler import ViewHandler
 from baserow.contrib.database.views.models import FormView, View, ViewFilter
 from baserow.contrib.database.views.operations import CreateViewFilterOperationType
 from baserow.contrib.database.views.registries import (
+    view_filter_type_registry,
     view_ownership_type_registry,
     view_type_registry,
 )
@@ -681,6 +682,14 @@ _LINK_ROW_ORM_TYPE = {
     "has_not": "link_row_has_not",
 }
 
+
+def _boolean_orm_type(f, field, **kwargs) -> str:
+    """The equal filter doesn't support every field with boolean values."""
+
+    equal = view_filter_type_registry.get("equal")
+    return "equal" if equal.field_is_compatible(field) else "boolean"
+
+
 _GET_ORM_TYPE = {
     "text": lambda f, field, **kw: f.operator,
     "number": lambda f, field, **kw: (
@@ -694,7 +703,7 @@ _GET_ORM_TYPE = {
     "single_select": lambda f, field, **kw: _SINGLE_SELECT_ORM_TYPE[f.operator],
     "multiple_select": lambda f, field, **kw: _MULTIPLE_SELECT_ORM_TYPE[f.operator],
     "link_row": lambda f, field, **kw: _LINK_ROW_ORM_TYPE[f.operator],
-    "boolean": lambda f, field, **kw: "equal",
+    "boolean": _boolean_orm_type,
 }
 
 
@@ -859,7 +868,13 @@ class ViewFilterItemCreate(BaseModel):
     model_config = ConfigDict(extra="forbid", coerce_numbers_to_str=True)
 
     field_id: int = Field(..., description="Field ID to filter on.")
-    type: FilterType = Field(..., description="Must match field type.")
+    type: FilterType = Field(
+        ...,
+        description=(
+            "The field type. For a scalar formula, use its formula_type: text "
+            "(including char and url), number, date, or boolean."
+        ),
+    )
     operator: str = Field(
         ...,
         description=(
@@ -980,12 +995,16 @@ def resolve_view_filter(
             f"Field {view_filter_item.field_id} is not in this view's table.",
             f"Available field IDs: {sorted(table_fields.keys())}",
         )
-    field_type = field_type_registry.get_by_model(field.specific_class)
-    if field_type.type != view_filter_item.type:
+    expected_type = field.get_type().get_filter_value_type(field)
+    if expected_type is None:
         raise ToolInputError(
-            f"Field '{field.name}' is a {field_type.type} field, not "
+            f"Filtering field '{field.name}' is unsupported for the type of its values."
+        )
+    if expected_type != view_filter_item.type:
+        raise ToolInputError(
+            f"Field '{field.name}' is a {expected_type} field, not "
             f"{view_filter_item.type}.",
-            f"Use type '{field_type.type}' for field {field.id}.",
+            f"Use type '{expected_type}' for field {field.id}.",
         )
 
     return (
@@ -1173,12 +1192,11 @@ def create_view_filters(
 ) -> dict[str, Any]:
     """
     Add filters to views, so a view shows only the rows that match all of them.
-    Each filter names a field, its type, which must match the field's type, an
-    operator and a value. A filter whose field is missing from the view's table,
-    has another type, has a value of the wrong format, has a label that matches no
-    select option, or that the view refuses (a form view takes no filters) is not
-    created and is returned in errors with the reason. When a view is not
-    found, nothing is created.
+    Each filter names a field, a type, an operator and a value. For a formula
+    use its scalar result type. For other fields use their field type. A missing
+    field, mismatched type, invalid value, unknown option, or unsupported filter
+    is returned in errors with its reason. When a view is not found, nothing
+    is created.
 
     Value formats by type:
     - text: string
