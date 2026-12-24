@@ -1718,4 +1718,54 @@ describe('Calendar view store', () => {
       JSON.parse(JSON.stringify(store.state.calendar.dateStacks))
     ).toStrictEqual(before)
   })
+
+  test('stores the options when fields are added and hidden and the month changes while the view reloads', async () => {
+    const calendarStoreWithView = testApp.createStore({
+      modules: {
+        calendar: calendarStore,
+        view: {
+          namespaced: true,
+          getters: { get: () => () => view },
+        },
+      },
+    })
+    await calendarStoreWithView.dispatch(
+      'calendar/forceUpdateAllFieldOptions',
+      { 1: { hidden: false }, 2: { hidden: false } }
+    )
+    testApp.mock.onGet('/database/views/calendar/1/').reply(async () => {
+      for (const id of [2, 3]) {
+        await calendarStoreWithView.dispatch(
+          'calendar/setFieldOptionsOfField',
+          { field: { id }, values: { hidden: true } }
+        )
+      }
+      calendarStoreWithView.commit(
+        'calendar/SET_SELECTED_DATE',
+        moment('2020-01-01')
+      )
+      return [
+        200,
+        {
+          rows: {},
+          field_options: { 1: { hidden: true }, 2: { hidden: false } },
+        },
+      ]
+    })
+
+    await calendarStoreWithView.dispatch('calendar/refreshAndFetchInitial', {
+      calendarId: 1,
+      dateFieldId: 2,
+      fields,
+      adhocFiltering: false,
+    })
+
+    expect(
+      calendarStoreWithView.getters['calendar/getAllFieldOptions']
+    ).toEqual({
+      1: { hidden: true },
+      2: { hidden: true },
+      3: { hidden: true },
+    })
+  })
 })

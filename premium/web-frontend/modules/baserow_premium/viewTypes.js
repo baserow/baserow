@@ -121,9 +121,8 @@ export class KanbanViewType extends PremiumViewType {
     // If the single select field is `null` we can't fetch the initial data anyway,
     // we don't have to do anything. The KanbanView component will handle it by
     // showing a form to choose or create a single select field.
-    if (view.single_select_field === null) {
-      await store.dispatch(storePrefix + 'view/kanban/reset')
-    } else {
+    await store.dispatch(storePrefix + 'view/kanban/reset')
+    if (view.single_select_field !== null) {
       await store.dispatch(storePrefix + 'view/kanban/fetchInitial', {
         kanbanId: view.id,
         singleSelectFieldId: view.single_select_field,
@@ -167,7 +166,11 @@ export class KanbanViewType extends PremiumViewType {
       if (
         error.handler.code === 'ERROR_KANBAN_VIEW_HAS_NO_SINGLE_SELECT_FIELD'
       ) {
-        store.dispatch(storePrefix + 'view/kanban/reset')
+        if (
+          store.getters[storePrefix + 'view/kanban/getLastKanbanId'] === view.id
+        ) {
+          store.dispatch(storePrefix + 'view/kanban/reset')
+        }
       } else {
         throw error
       }
@@ -250,31 +253,20 @@ export class KanbanViewType extends PremiumViewType {
     }
   }
 
-  async afterFieldCreated(
-    { dispatch },
-    table,
-    field,
-    fieldType,
-    storePrefix = ''
-  ) {
+  async afterFieldCreated(context, table, field, fieldType, storePrefix = '') {
     const value = fieldType.getDefaultValue(field)
-    await dispatch(
+    await context.dispatch(
       storePrefix + 'view/kanban/addField',
       { field, value },
       { root: true }
     )
-    await dispatch(
-      storePrefix + 'view/kanban/setFieldOptionsOfField',
-      {
-        field,
-        // The default values should be the same as in the `KanbanViewFieldOptions`
-        // model in the backend to stay consistent.
-        values: {
-          hidden: true,
-          order: maxPossibleOrderValue,
-        },
-      },
-      { root: true }
+    await this.addDefaultFieldOptions(
+      context,
+      field,
+      // The default values should be the same as in the `KanbanViewFieldOptions`
+      // model in the backend to stay consistent.
+      { hidden: true, order: maxPossibleOrderValue },
+      storePrefix
     )
   }
 
@@ -481,31 +473,20 @@ export class CalendarViewType extends PremiumViewType {
     }
   }
 
-  async afterFieldCreated(
-    { dispatch },
-    table,
-    field,
-    fieldType,
-    storePrefix = ''
-  ) {
+  async afterFieldCreated(context, table, field, fieldType, storePrefix = '') {
     const value = fieldType.getDefaultValue(field)
-    await dispatch(
+    await context.dispatch(
       storePrefix + 'view/calendar/addField',
       { field, value },
       { root: true }
     )
-    await dispatch(
-      storePrefix + 'view/calendar/setFieldOptionsOfField',
-      {
-        field,
-        // The default values should be the same as in the `CalendarViewFieldOptions`
-        // model in the backend to stay consistent.
-        values: {
-          hidden: true,
-          order: maxPossibleOrderValue,
-        },
-      },
-      { root: true }
+    await this.addDefaultFieldOptions(
+      context,
+      field,
+      // The default values should be the same as in the `CalendarViewFieldOptions`
+      // model in the backend to stay consistent.
+      { hidden: true, order: maxPossibleOrderValue },
+      storePrefix
     )
   }
 

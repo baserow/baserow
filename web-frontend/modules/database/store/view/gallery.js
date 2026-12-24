@@ -29,14 +29,13 @@ export const actions = {
     { dispatch },
     { viewId, fields, adhocFiltering, adhocSorting }
   ) {
-    const data = await dispatch('fetchInitialRows', {
+    await dispatch('fetchInitialRows', {
       viewId,
       fields,
       initialRowArguments: { includeFieldOptions: true },
       adhocFiltering,
       adhocSorting,
     })
-    await dispatch('forceUpdateAllFieldOptions', data.field_options)
   },
 }
 
