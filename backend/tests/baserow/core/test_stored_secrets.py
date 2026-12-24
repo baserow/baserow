@@ -16,12 +16,6 @@ SECRET_NAME = re.compile(
 )
 
 NOT_SWITCHED_YET = {
-    "baserow_enterprise.FacebookAuthProviderModel.secret",
-    "baserow_enterprise.GitHubAuthProviderModel.secret",
-    "baserow_enterprise.GitLabAuthProviderModel.secret",
-    "baserow_enterprise.GoogleAuthProviderModel.secret",
-    "baserow_enterprise.OpenIdConnectAppAuthProviderModel.secret",
-    "baserow_enterprise.OpenIdConnectAuthProviderModel.secret",
     "core.AIProviderConfig.api_key",
     "core.ImportExportTrustedSource.private_key",
     "core.TOTPAuthProviderModel.provisioning_qr_code",

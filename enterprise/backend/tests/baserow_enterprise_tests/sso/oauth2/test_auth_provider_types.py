@@ -16,6 +16,7 @@ from cryptography.hazmat.primitives.asymmetric import rsa
 import advocate
 from advocate.exceptions import UnacceptableAddressException
 from baserow.core.registries import auth_provider_type_registry
+from baserow.test_utils.helpers import unreadable_secret
 from baserow_enterprise.sso.exceptions import AuthFlowError, InvalidProviderUrl
 from baserow_enterprise.sso.oauth2.auth_provider_types import (
     OAuth2AuthProviderMixin,
@@ -735,6 +736,19 @@ def test_openid_get_wellknown_urls_private_address_blocked():
     with pytest.raises(InvalidProviderUrl) as err:
         OpenIdConnectAuthProviderType().get_wellknown_urls("http://127.0.0.1")
     assert isinstance(err.value.__cause__, UnacceptableAddressException)
+
+
+@pytest.mark.django_db
+@responses.activate
+def test_a_login_with_an_unreadable_secret_contacts_nothing(enterprise_data_fixture):
+    provider = enterprise_data_fixture.create_oauth_provider(
+        type="gitlab", base_url="https://gitlab.com", secret=unreadable_secret()
+    )
+
+    with pytest.raises(AuthFlowError, match="can't be read"):
+        provider.get_type().get_oauth_token_and_response(provider, "code")
+
+    assert len(responses.calls) == 0
 
 
 @pytest.mark.django_db
