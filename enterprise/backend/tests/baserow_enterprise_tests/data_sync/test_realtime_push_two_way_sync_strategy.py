@@ -584,7 +584,11 @@ def test_two_way_sync_is_deactivated_by_the_periodic_check_when_license_is_gone(
 @override_settings(DEBUG=True)
 @pytest.mark.parametrize("push", ["rows_created", "rows_updated", "rows_deleted"])
 def test_two_way_sync_update_without_valid_license(
-    enterprise_data_fixture, create_postgresql_test_table, api_client, push
+    enterprise_data_fixture,
+    create_postgresql_test_table,
+    api_client,
+    push,
+    synced_roles,
 ):
     enterprise_data_fixture.enable_enterprise()
     default_database = settings.DATABASES["default"]

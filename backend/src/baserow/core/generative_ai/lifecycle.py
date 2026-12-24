@@ -1,4 +1,5 @@
 import asyncio
+import time
 from typing import Any
 
 from asgiref.sync import async_to_sync
@@ -10,14 +11,25 @@ async def run_agent_with_model(
     *,
     model: Any,
     timeout_seconds: float | None = None,
+    task_deadline: float | None = None,
     **run_kwargs: Any,
 ) -> Any:
     """Run an agent with a managed model client and an optional overall deadline.
 
     :param timeout_seconds: Wall-clock budget including provider retries, or None.
+    :param task_deadline: Monotonic limit passed from the caller's thread.
     """
 
     async with model:
+        if task_deadline is not None:
+            remaining = task_deadline - time.monotonic()
+            if remaining <= 0:
+                raise TimeoutError("The task deadline has passed.")
+            timeout_seconds = (
+                remaining
+                if timeout_seconds is None
+                else min(remaining, timeout_seconds)
+            )
         deadline = asyncio.timeout(timeout_seconds)
         try:
             async with deadline:

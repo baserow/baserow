@@ -1,6 +1,7 @@
 import ipaddress
 import socket
 import threading
+import time
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
 from django.test.utils import override_settings
@@ -9,14 +10,59 @@ import netifaces
 import pytest
 import requests
 import responses
+from celery.exceptions import SoftTimeLimitExceeded
 
 from advocate.exceptions import UnacceptableAddressException
+from baserow.config.celery import _TaskRun
 from baserow.contrib.database.data_sync.utils import (
     ServerLocalAddressValidator,
     SpooledRows,
     get_data_sync_request_function,
     get_data_sync_session,
 )
+from tests.baserow.core.test_http_client import answer, local_server, stall, trickle
+
+
+@override_settings(BASEROW_DATA_SYNC_ALLOW_PRIVATE_ADDRESS=True)
+def test_data_sync_session_bounds_each_read_and_recovers_after_timeout(monkeypatch):
+    base = "http://example.test/"
+    routes = {
+        base: answer(),
+        base + "slow": trickle(length=10),
+        base + "stalled": stall(seconds=3),
+    }
+    with local_server(routes) as (proxy, seen), get_data_sync_session() as session:
+        monkeypatch.setenv("http_proxy", proxy)
+        monkeypatch.setenv("no_proxy", "")
+        assert session.get(base, timeout=1).json() == {}
+        # Takes a second in total, but never half a second without a byte.
+        assert session.get(base + "slow", timeout=0.5).content == b"x" * 10
+        start = time.monotonic()
+        with pytest.raises(requests.Timeout):
+            session.get(base + "stalled", timeout=0.5)
+        assert time.monotonic() - start < 2
+        assert session.get(base, timeout=1).json() == {}
+        assert [path for _, path in seen] == [
+            base,
+            base + "slow",
+            base + "stalled",
+            base,
+        ]
+
+
+@override_settings(BASEROW_DATA_SYNC_ALLOW_PRIVATE_ADDRESS=True)
+def test_data_sync_proxy_cannot_trickle_past_task_deadline(monkeypatch):
+    url = "http://example.test/ical.ics"
+    with local_server({url: trickle(length=30)}) as (proxy, seen):
+        monkeypatch.setenv("http_proxy", proxy)
+        monkeypatch.setenv("no_proxy", "")
+        run = _TaskRun("data-sync")
+        run.set_time_limits(0.5, None, None)
+        start = time.monotonic()
+        with pytest.raises(SoftTimeLimitExceeded):
+            run.call(get_data_sync_request_function(), "GET", url, timeout=5)
+        assert time.monotonic() - start < 2
+        assert seen == [("GET", url)]
 
 
 @pytest.mark.parametrize(
@@ -118,3 +164,18 @@ def test_spooled_rows_without_rows():
         assert len(rows) == 0
         assert rows.property_keys == set()
         assert list(rows) == []
+
+
+def test_spooling_stops_before_fetching_another_batch(mocker):
+    run = _TaskRun("spool")
+    run.set_time_limits(10, None, None)
+    file = mocker.patch("tempfile.TemporaryFile").return_value
+
+    def rows():
+        run.check_time_limits(float("inf"))
+        yield {"id": 1}
+        pytest.fail("Started the next batch")
+
+    with pytest.raises(SoftTimeLimitExceeded):
+        run.call(SpooledRows, rows(), batch_size=1)
+    file.close.assert_called_once()

@@ -66,8 +66,9 @@ def _call(endpoint, name, arguments):
 
 
 @pytest.mark.django_db
-def test_create_views_reports_names_already_used(data_fixture, table_ctx):
+def test_create_views_reports_names_already_used(data_fixture, table_ctx, mocker):
     ctx, table = table_ctx
+    ctx.record_progress = mocker.Mock()
     data_fixture.create_grid_view(table=table, name="Grid")
 
     result = create_views(
@@ -81,6 +82,7 @@ def test_create_views_reports_names_already_used(data_fixture, table_ctx):
     )
 
     assert [view["name"] for view in result["created_views"]] == ["Open"]
+    ctx.record_progress.assert_called_once_with()
     assert [(e["item"], e["code"]) for e in result["errors"]] == [
         ("Grid", "conflict"),
         ("Open", "conflict"),

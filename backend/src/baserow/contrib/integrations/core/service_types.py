@@ -26,6 +26,7 @@ from django.urls import path
 from django.utils import timezone
 from django.utils.translation import gettext as _
 
+from celery.exceptions import SoftTimeLimitExceeded, TimeLimitExceeded
 from genson import SchemaBuilder
 from loguru import logger
 from requests import exceptions as request_exceptions
@@ -926,6 +927,8 @@ class CoreHTTPRequestServiceType(CoreServiceType):
             # Dropped connection, broken chunked encoding and the like, which a
             # later attempt may not hit again.
             raise RuntimeDispatchException(without_key(str(e))) from e
+        except (SoftTimeLimitExceeded, TimeLimitExceeded):
+            raise
         except Exception as e:
             # Not `logger.exception`: loguru prints the frame locals beside the
             # traceback, and this frame holds the URL, every resolved header

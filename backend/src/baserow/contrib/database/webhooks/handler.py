@@ -1,4 +1,5 @@
 import json
+import time
 import uuid
 from typing import TYPE_CHECKING, List, Optional
 
@@ -7,12 +8,13 @@ from django.contrib.auth.models import User as DjangoUser
 from django.db.models import Q
 from django.db.models.query import QuerySet
 
-from requests import PreparedRequest, Response
+from requests import PreparedRequest, RequestException, Response
 
 from baserow.contrib.database.fields.models import Field
 from baserow.contrib.database.table.models import Table
 from baserow.contrib.database.views.models import View
 from baserow.core.handler import CoreHandler
+from baserow.core.http_client import stream_http_request
 from baserow.core.utils import extract_allowed, set_allowed_attrs
 
 from .exceptions import (
@@ -37,7 +39,7 @@ from .operations import (
 )
 from .registries import webhook_event_type_registry
 from .typing import EventConfigItem
-from .validators import get_webhook_request_function
+from .validators import get_advocate_address_validator
 
 WEBHOOK_CALL_LOG_MAX_BODY_BYTES = 5 * 1024 * 1024
 WEBHOOK_CALL_LOG_TRUNCATED_MARKER = "\n[truncated at 5 MB]"
@@ -409,45 +411,43 @@ class WebhookHandler:
 
     def make_request(
         self, method: str, url: str, headers: dict, payload: dict
-    ) -> Response:
-        """
-        Makes a request to the provided URL with the provided settings. In production
-        mode, the advocate library is used so that the internal network can't be
-        reached.
-
-        :param method: The HTTP request method that must be used.
-        :param url: The URL that must called.
-        :param headers: The headers that must be sent. The key is the name and the
-            value the value.
-        :param payload: The JSON pay as dict that must be sent.
-        :return: The request and response as the tuple (request, response)
-        """
-
-        request = get_webhook_request_function()
-
-        response = request(
-            method,
-            url,
-            headers=headers,
-            json=payload,
-            timeout=settings.BASEROW_WEBHOOKS_REQUEST_TIMEOUT_SECONDS,
-            stream=True,
+    ) -> tuple[PreparedRequest, Response]:
+        """Deliver the webhook and retain a bounded preview for the call log."""
+        validator = (
+            None
+            if settings.BASEROW_WEBHOOKS_ALLOW_PRIVATE_ADDRESS is True
+            else get_advocate_address_validator()
         )
-        # The body only ends up in the call log, so no more of the final response
-        # is read than what's kept there. The body of a redirect is still read
-        # completely by `requests` before it follows it.
+        deadline = time.monotonic() + settings.BASEROW_WEBHOOKS_REQUEST_TIMEOUT_SECONDS
+        response = None
         body = bytearray()
         try:
-            for chunk in response.iter_content(chunk_size=64 * 1024):
-                body += chunk
-                if len(body) > WEBHOOK_CALL_LOG_MAX_BODY_BYTES:
-                    break
-        finally:
-            response.close()
-        content = bytes(body[:WEBHOOK_CALL_LOG_MAX_BODY_BYTES])
-        if len(body) > WEBHOOK_CALL_LOG_MAX_BODY_BYTES:
-            content += WEBHOOK_CALL_LOG_TRUNCATED_MARKER.encode()
+            with stream_http_request(
+                method,
+                url,
+                headers=headers,
+                json=payload,
+                deadline=deadline,
+                validator=validator,
+            ) as response:
+                for chunk in response.iter_content(chunk_size=64 * 1024):
+                    body += chunk
+                    if len(body) > WEBHOOK_CALL_LOG_MAX_BODY_BYTES:
+                        break
+        except RequestException:
+            if response is None:
+                raise
+            # A failed log preview must not replay a delivery already acknowledged.
+            content = (
+                bytes(body[:WEBHOOK_CALL_LOG_MAX_BODY_BYTES])
+                + b"\n[incomplete response]"
+            )
+        else:
+            content = bytes(body[:WEBHOOK_CALL_LOG_MAX_BODY_BYTES])
+            if len(body) > WEBHOOK_CALL_LOG_MAX_BODY_BYTES:
+                content += WEBHOOK_CALL_LOG_TRUNCATED_MARKER.encode()
         response._content = content
+        response._content_consumed = True
 
         if response.history:
             # If there is a redirect, response.request will point to the final request

@@ -392,6 +392,10 @@ case "$1" in
         exec just check-migrations
     ;;
     celery-worker)
+      # Leave waiting tasks in Redis for another worker when all threads are busy.
+      if [[ "$BASEROW_CELERY_POOL" == "threads" ]]; then
+        set -- "$@" --disable-prefetch
+      fi
       if runs_single_celery_worker; then
         export OTEL_SERVICE_NAME="celery-worker-combined"
         echo "Starting combined celery and export worker..."

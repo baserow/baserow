@@ -4,6 +4,7 @@ from contextlib import contextmanager
 from unittest.mock import ANY, MagicMock, Mock, patch
 
 import pytest
+from celery.exceptions import SoftTimeLimitExceeded
 from requests import exceptions as request_exceptions
 
 from advocate.exceptions import UnacceptableAddressException
@@ -1231,3 +1232,13 @@ def test_the_lock_budget_covers_a_read_already_waiting_at_the_deadline(
     )
 
     assert service.get_type().max_dispatch_seconds(service) == 60
+
+
+@pytest.mark.django_db
+def test_http_task_limit_is_not_a_504(data_fixture):
+    service = data_fixture.create_core_http_request_service(
+        url="'http://foo.localhost/'", timeout=1, http_method=HTTP_METHOD.POST
+    )
+    with mock_advocate_request(raise_exception=SoftTimeLimitExceeded()):
+        with pytest.raises(SoftTimeLimitExceeded):
+            service.get_type().dispatch(service, FakeDispatchContext())

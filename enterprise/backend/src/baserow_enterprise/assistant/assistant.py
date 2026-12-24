@@ -44,7 +44,10 @@ from baserow.core.generative_ai.exceptions import (
 from baserow.core.models import Workspace
 from baserow.core.sentry import was_sent_to_sentry
 from baserow.core.utils import exception_capturer
-from baserow_enterprise.assistant.action_memory import get_verified_tool_outcomes
+from baserow_enterprise.assistant.action_memory import (
+    get_verified_tool_outcomes,
+    is_failed_tool_result,
+)
 from baserow_enterprise.assistant.agents import main_agent, title_agent
 from baserow_enterprise.assistant.deps import (
     AgentMode,
@@ -572,7 +575,9 @@ class Assistant:
                             queue, reasoning, separator + tool_reasoning
                         )
                     continue
-                case FunctionToolResultEvent():
+                case FunctionToolResultEvent(part=part):
+                    if not is_failed_tool_result(part.content, part.outcome):
+                        self._tool_helpers.record_progress()
                     reasoning = ""
                     continue
                 case PartStartEvent(index=0):
@@ -688,6 +693,7 @@ class BackgroundAssistant(Assistant):
             update_status=self._report_progress,
             navigate_to=self._report_navigation,
             model_profile=self._model_profile,
+            record_progress=self._journal.record_progress,
         )
 
     def _cancelled_by_user(self) -> bool:
@@ -820,6 +826,11 @@ class BackgroundAssistant(Assistant):
         :param message: A message the agent streamed.
         """
 
+        if (
+            isinstance(message, AiMessageChunk)
+            and message.content.removeprefix(self._latest_text).strip()
+        ):
+            self._journal.record_progress()
         self._latest_text = message.content
         self._journal.emit_text(message.content, variant=message.type)
 

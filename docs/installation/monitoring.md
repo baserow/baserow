@@ -162,6 +162,12 @@ the original pool is unknown.
 | `baserow.chat_run.output_unavailable` | Counts runs where the worker stopped streaming output. The final reply can still be saved. |
 | `baserow.chat_run.queued`, `baserow.chat_run.oldest_queued_age`, `baserow.chat_run.expired_leases` | The recovery sweep samples queued runs, the oldest wait in seconds and expired leases before recovery. An idle sweep records zeros. Summing samples across sweeps can count the same run repeatedly. |
 | `baserow.celery.worker.slots` | Current slots by `worker_pool` and `state`. Occupied slots include both `running` and `overdue` across all queues the worker serves. |
+| `baserow.celery.task.time_limit` | Counts threaded tasks reaching each `limit` by `task_name`. A single task can count once each for `soft`, `hard` and `overdue`. |
+
+Investigate overdue slots alongside queue age and throughput. A ping only
+checks whether the worker can answer control messages. See
+[Writing Celery tasks for threaded workers](../technical/celery-threads.md)
+for how to find and bound the wait.
 
 ## WebSocket and realtime metrics
 

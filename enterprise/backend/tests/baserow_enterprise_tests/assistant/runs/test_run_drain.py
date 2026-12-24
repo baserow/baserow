@@ -8,7 +8,7 @@ from django.db import connections
 
 import pytest
 from asgiref.sync import async_to_sync, sync_to_async
-from pydantic_ai.models.function import FunctionModel
+from pydantic_ai.models.function import DeltaToolCall, FunctionModel
 
 from baserow.contrib.database.models import Database
 from baserow.core.chat_runs.constants import ChatRunErrorCode
@@ -24,6 +24,47 @@ from baserow_enterprise_tests.assistant.runs.utils import (
     create_a_database,
     terminate_the_run_thread_connection,
 )
+
+
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.parametrize("second_minute", [18, 19])
+def test_a_tool_finishing_at_minute_14_allows_work_until_minute_19(
+    assistant_run, kuma_model, mocker, second_minute
+):
+    run = assistant_run(content="Create two databases")
+    clock = mocker.patch("baserow.core.chat_runs.journal.monotonic", return_value=0)
+    minutes = iter([14, second_minute])
+
+    async def stream(messages, info):
+        minute = next(minutes, None)
+        if minute is None:
+            yield "Created both."
+            return
+        clock.return_value = minute * 60
+        yield {
+            0: DeltaToolCall(
+                name="create_database",
+                json_args=f'{{"name": "DB {minute}", "thought": "Create it"}}',
+                tool_call_id=f"call-{minute}",
+            )
+        }
+
+    kuma_model(stream)
+    execute_chat_run(str(run.id))
+
+    run.refresh_from_db()
+    names = set(
+        Database.objects.filter(workspace=run.workspace).values_list("name", flat=True)
+    )
+    if second_minute == 18:
+        assert names == {"DB 14", "DB 18"}
+        assert run.status == ChatRunStatus.COMPLETED
+    else:
+        assert names == {"DB 14"}
+        assert (run.status, run.error_code) == (
+            ChatRunStatus.FAILED,
+            ChatRunErrorCode.TIMEOUT,
+        )
 
 
 @pytest.mark.django_db(transaction=True)
@@ -103,8 +144,9 @@ def test_expired_drain_releases_the_chat_but_keeps_the_task_until_the_tool_exits
     )
     kuma_model(create_a_database)
     monkeypatch.setattr(
-        "baserow.core.chat_runs.runner.RUN_DEADLINE_SECONDS", 60 if user_stopped else 2
+        "baserow.core.chat_runs.journal.RUN_INITIAL_SECONDS", 60 if user_stopped else 2
     )
+    monkeypatch.setattr("baserow.core.chat_runs.journal.RUN_PROGRESS_WINDOW_SECONDS", 1)
     monkeypatch.setattr("baserow.core.chat_runs.runner.RUN_DRAIN_SECONDS", 0.1)
     with ThreadPoolExecutor(1) as worker:
         task = worker.submit(run_task)

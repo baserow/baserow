@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING, Any, Literal, Optional, get_args, get_origin
 
 from django.conf import settings
 
+from celery.exceptions import SoftTimeLimitExceeded, TimeLimitExceeded
 from loguru import logger
 
 from baserow.core.ai_provider.constants import (
@@ -24,6 +25,7 @@ from baserow.core.ai_provider.resolution import (
 )
 from baserow.core.models import Workspace
 from baserow.core.registry import Instance, Registry
+from baserow.core.task_limits import task_checkpoint
 
 from .constants import REASONING_EFFORTS, ProviderFailure, ReasoningEffort
 from .exceptions import (
@@ -1318,6 +1320,7 @@ class GenerativeAIModelType(Instance):
             model_settings = self.sanitize_model_settings(model, model_settings)
             user_prompt = self._build_user_prompt(prompt, output_type, content)
             agent = self._build_agent(output_type)
+            deadline = task_checkpoint()
             # Construct the model last because provider-owned HTTP clients are
             # allocated immediately and must be scoped as soon as they exist.
             ai_model = UsageReportingModel(
@@ -1337,15 +1340,17 @@ class GenerativeAIModelType(Instance):
                     model=ai_model,
                     model_settings=model_settings,
                     timeout_seconds=timeout_seconds,
+                    task_deadline=deadline,
                 )
 
             if self._is_choices(output_type):
                 return self._resolve_choices(result.output, output_type)
 
             return result.output
-        except GenerativeAIPromptError:
+        except (GenerativeAIPromptError, SoftTimeLimitExceeded, TimeLimitExceeded):
             raise
         except Exception as e:
+            task_checkpoint()
             raise GenerativeAIPromptError(get_user_friendly_error_message(e)) from e
 
     def get_settings_serializer(self) -> type:

@@ -148,24 +148,15 @@ def _run_ai_provider_renderer(
     :param args: The positional arguments passed to ``renderer``.
     """
 
-    from redis.exceptions import LockNotOwnedError
-
     from baserow.cachalot_patch import cachalot_disabled
+    from baserow.core.cache import redis_lock
 
     lock = _ai_provider_renderer_lock(workspace_id)
-    lock.acquire()
-    try:
+    with redis_lock(lock):
         with cachalot_disabled():
             with _ai_provider_snapshot_transaction():
                 rendered = renderer(*args, lock)
         sender(rendered, lock)
-    finally:
-        try:
-            lock.release()
-        except LockNotOwnedError:
-            # If a renderer exceeded the guarded timeout, it must not release a lock
-            # subsequently acquired by another worker.
-            pass
 
 
 @app.task(bind=True)

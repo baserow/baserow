@@ -1,4 +1,5 @@
 import asyncio
+import time
 
 import pytest
 
@@ -96,3 +97,21 @@ async def test_request_deadline_does_not_interrupt_model_cleanup():
         == "result"
     )
     assert model.events == ["enter", ("run", "prompt", {}), "exit"]
+
+
+@pytest.mark.parametrize("local, parent", [(0.01, 30), (30, 0.01), (None, 0.01)])
+def test_sync_call_uses_earliest_deadline_and_closes_the_model(local, parent):
+    class WaitingAgent:
+        async def run(self, *args, **kwargs):
+            await asyncio.sleep(2)
+
+    model = LifecycleModel()
+    with pytest.raises(TimeoutError):
+        run_agent_sync_with_model(
+            WaitingAgent(),
+            "prompt",
+            model=model,
+            timeout_seconds=local,
+            task_deadline=time.monotonic() + parent,
+        )
+    assert model.events == ["enter", "exit"]

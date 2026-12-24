@@ -47,6 +47,15 @@ def _non_empty_tables(cursor, tables):
     return [tables[row[0]] for row in cursor.fetchall()]
 
 
+def _any_table_has_pages(cursor, tables):
+    cursor.execute(
+        "SELECT bool_or(pg_relation_size(quote_ident(name)::regclass) > 0) "
+        "FROM unnest(%s::text[]) AS name",
+        [tables],
+    )
+    return cursor.fetchone()[0]
+
+
 def _table_checksums(cursor, tables):
     if not tables:
         return {}
@@ -74,8 +83,8 @@ def _fast_flush(connection, snapshot):
     content type tables, which makes it slow, and so does refilling the post_migrate
     tables afterwards.
 
-    Returns False without changing anything if a test changed one of the
-    post_migrate tables, in which case a full flush is needed.
+    Returns False if a full flush is needed: a test changed one of the post_migrate
+    tables, or another connection stopped VACUUM from giving back the empty pages.
     """
 
     with transaction.atomic(using=connection.alias), connection.cursor() as cursor:
@@ -97,6 +106,8 @@ def _fast_flush(connection, snapshot):
     if emptied:
         with connection.cursor() as cursor:
             cursor.execute("VACUUM " + ", ".join(f'"{table}"' for table in emptied))
+            # A snapshot held elsewhere, by autovacuum for example, keeps the pages.
+            return not _any_table_has_pages(cursor, emptied)
     return True
 
 

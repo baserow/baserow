@@ -16,6 +16,8 @@ from advocate.adapters import ValidatingHTTPAdapter
 from baserow.contrib.database.fields.models import Field, SelectOption
 from baserow.contrib.database.fields.registries import field_type_registry
 from baserow.contrib.database.fields.select_options import delete_select_options
+from baserow.core.http_client import ValidatingPageSessionMixin
+from baserow.core.task_limits import task_checkpoint
 from baserow.core.utils import is_server_local_address
 
 DATA_SYNC_BLOCKED_URL_ERROR = (
@@ -56,7 +58,12 @@ class SpooledRows:
         self._count = 0
         self._file = tempfile.TemporaryFile(dir=settings.FILE_UPLOAD_TEMP_DIR)
         try:
-            for batch in batched(rows, batch_size):
+            batches = batched(rows, batch_size)
+            while True:
+                task_checkpoint()
+                batch = next(batches, None)
+                if batch is None:
+                    break
                 for row in batch:
                     self.property_keys.update(row)
                 pickle.dump(batch, self._file, protocol=pickle.HIGHEST_PROTOCOL)
@@ -85,6 +92,7 @@ class SpooledRows:
 
         self._file.seek(0)
         while True:
+            task_checkpoint()
             try:
                 # Only reads back what the constructor wrote to this file.
                 yield pickle.load(self._file)  # noqa: S301  # nosec B301
@@ -128,7 +136,11 @@ class DataSyncHTTPAdapter(ValidatingHTTPAdapter):
 
     def proxy_manager_for(self, proxy, **proxy_kwargs):
         if self._allow_private:
-            return HTTPAdapter.proxy_manager_for(self, proxy, **proxy_kwargs)
+            manager = HTTPAdapter.proxy_manager_for(self, proxy, **proxy_kwargs)
+            manager.pool_classes_by_scheme = (
+                ValidatingPageSessionMixin.proxy_pool_classes
+            )
+            return manager
         raise requests.exceptions.ProxyError(
             "Data sync requests can't go through a proxy."
         )
@@ -150,6 +162,10 @@ class DataSyncSession(requests.Session):
         self.mount("https://", DataSyncHTTPAdapter(allow_private))
 
 
+class _DataSyncPageSession(ValidatingPageSessionMixin, DataSyncSession):
+    pass
+
+
 def get_data_sync_request_function() -> Callable:
     """
     Returns the request function that must be used for outgoing data sync HTTP
@@ -159,8 +175,7 @@ def get_data_sync_request_function() -> Callable:
     """
 
     def request(method, url, **kwargs):
-        with get_data_sync_session() as session:
-            return session.request(method=method, url=url, **kwargs)
+        return get_data_sync_session().request(method, url, **kwargs)
 
     return request
 
@@ -172,7 +187,7 @@ def get_data_sync_session() -> requests.Session:
     Works like `get_data_sync_request_function`, but for session based clients.
     """
 
-    return DataSyncSession()
+    return _DataSyncPageSession()
 
 
 def normalize_datetime(d):

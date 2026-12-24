@@ -32,6 +32,10 @@ def _never_cancelled() -> bool:
     return False
 
 
+def _ignore_progress() -> None:
+    pass
+
+
 @dataclass
 class ToolContext:
     """Who a shared tool acts for, and where it reports its progress."""
@@ -44,6 +48,8 @@ class ToolContext:
     tools use the execution timezone for either a user or an identity."""
     is_cancelled: Callable[[], bool] = field(default=_never_cancelled)
     """Whether a batch should stop before its next item, preserving finished work."""
+    record_progress: Callable[[], None] = field(default=_ignore_progress)
+    """Report a completed unit of work independently of status messages."""
 
 
 ToolParams = ParamSpec("ToolParams")

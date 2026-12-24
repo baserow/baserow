@@ -1,3 +1,4 @@
+import ipaddress
 import json
 from unittest.mock import patch
 
@@ -7,6 +8,8 @@ from django.test import override_settings
 import pytest
 import responses
 
+from advocate import AddrValidator
+from advocate.exceptions import UnacceptableAddressException
 from baserow.contrib.database.webhooks.exceptions import (
     TableWebhookDoesNotExist,
     TableWebhookMaxAllowedCountExceeded,
@@ -15,6 +18,12 @@ from baserow.contrib.database.webhooks.handler import WebhookHandler
 from baserow.contrib.database.webhooks.models import TableWebhook, TableWebhookCall
 from baserow.contrib.database.webhooks.registries import webhook_event_type_registry
 from baserow.core.exceptions import UserNotInWorkspace
+from tests.baserow.core.test_http_client import (
+    answer,
+    local_server,
+    redirect,
+    trickle,
+)
 
 
 @pytest.mark.django_db
@@ -434,3 +443,45 @@ def test_clean_webhook_calls(data_fixture):
         ).count()
         == 0
     )
+
+
+@override_settings(
+    BASEROW_WEBHOOKS_ALLOW_PRIVATE_ADDRESS=False,
+    INTEGRATIONS_ALLOW_PRIVATE_ADDRESS=True,
+)
+def test_webhook_redirects_use_the_webhook_validator(mocker):
+    with local_server({"/": answer()}) as (blocked, blocked_seen):
+        with local_server({"/": redirect(blocked + "/")}) as (base, seen):
+            validator = AddrValidator(
+                ip_whitelist={ipaddress.ip_network("127.0.0.1/32")},
+                port_whitelist={int(base.rsplit(":", 1)[1])},
+                autodetect_local_addresses=False,
+            )
+            mocker.patch(
+                "baserow.contrib.database.webhooks.handler.get_advocate_address_validator",
+                return_value=validator,
+            )
+            with pytest.raises(UnacceptableAddressException):
+                WebhookHandler().make_request("POST", base + "/", {}, {})
+    assert seen == [("POST", "/")]
+    assert blocked_seen == []
+
+
+@override_settings(
+    BASEROW_WEBHOOKS_ALLOW_PRIVATE_ADDRESS=True,
+    BASEROW_WEBHOOKS_REQUEST_TIMEOUT_SECONDS=2,
+)
+def test_webhook_skips_a_slow_redirect_body_and_logs_the_original_request():
+    with local_server(
+        {
+            "/start": trickle(status=302, headers={"Location": "/done"}, length=50),
+            "/done": answer(b"ok"),
+        }
+    ) as (base, seen):
+        request, response = WebhookHandler().make_request(
+            "POST", base + "/start", {}, {}
+        )
+    assert seen == [("POST", "/start"), ("GET", "/done")]
+    assert request.method == "POST"
+    assert request.url == base + "/start"
+    assert response.content == b"ok"

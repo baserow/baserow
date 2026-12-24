@@ -9,8 +9,10 @@ from django.test.utils import override_settings
 from django.urls import reverse
 
 import pytest
+from celery.exceptions import SoftTimeLimitExceeded
 from rest_framework.status import HTTP_200_OK, HTTP_400_BAD_REQUEST
 
+from baserow.config.celery import _TaskRun
 from baserow.contrib.database.data_sync.constants import (
     DATA_SYNC_JOB_STATE_DELETING_ROWS,
     DATA_SYNC_JOB_STATE_FETCHING_ROWS,
@@ -1817,3 +1819,20 @@ def test_sync_postgresql_data_sync_keeps_one_row_per_key_also_zero_empty_or_fals
     finally:
         with connection.cursor() as cursor:
             cursor.execute("DROP TABLE IF EXISTS falsy_key")
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("total", [None, 10])
+@override_settings(BASEROW_POSTGRESQL_DATA_SYNC_STATEMENT_TIMEOUT=10)
+def test_unresponsive_postgresql_source_honours_the_task_limit(total):
+    run = _TaskRun("remote_database")
+    with FakePostgreSQLServer("hang_query") as server:
+        instance = PostgreSQLDataSync(**server.source)
+
+        def fetch():
+            with PostgreSQLDataSyncType()._connection(instance, total):
+                pytest.fail("The source never answers")
+
+        run.set_time_limits(0.5, 5, None)
+        with pytest.raises(SoftTimeLimitExceeded):
+            run.call(fetch)
