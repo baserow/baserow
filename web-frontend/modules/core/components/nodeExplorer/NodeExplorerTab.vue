@@ -2,6 +2,7 @@
   <div class="node-explorer-tab">
     <SelectSearch
       v-if="!hierarchyNode.empty"
+      ref="search"
       :value="modelValue"
       :placeholder="$t('action.search')"
       @input="$emit('update:modelValue', $event)"
@@ -45,6 +46,11 @@
           >
             {{ `[ ${row.count}...${row.more - 1} ]` }}
           </button>
+          <NodeExplorerRestrictedRow
+            v-else-if="row.node.restriction"
+            :item="row.node.restriction"
+            :style="rowStyle(row)"
+          />
           <NodeExplorerContent
             v-else
             :node="row.node"
@@ -77,6 +83,7 @@ import {
 } from '@baserow/modules/core/utils/nodeExplorerLayout'
 import { dimensionMixin } from '@baserow/modules/core/mixins/dimensions'
 import SelectSearch from '@baserow/modules/core/components/SelectSearch'
+import NodeExplorerRestrictedRow from '@baserow/modules/core/components/nodeExplorer/NodeExplorerRestrictedRow'
 import NodeExplorerContent from '@baserow/modules/core/components/nodeExplorer/NodeExplorerContent'
 
 const OVERSCAN = 8
@@ -86,6 +93,7 @@ export default {
   components: {
     SelectSearch,
     NodeExplorerContent,
+    NodeExplorerRestrictedRow,
   },
   mixins: [dimensionMixin],
   props: {
@@ -187,6 +195,11 @@ export default {
     this.dimensions.targetElement = this.$refs.viewport
   },
   methods: {
+    focusSearch() {
+      if (!this.$refs.search) return false
+      this.$refs.search.focus()
+      return true
+    },
     onScroll() {
       const viewport = this.$refs.viewport
       const top = viewport.scrollTop

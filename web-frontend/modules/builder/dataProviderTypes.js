@@ -8,6 +8,7 @@ import {
   isPlaceholderSampleData,
 } from '@baserow/modules/core/utils/samplePreview'
 
+import { getFormInputRestriction } from '@baserow/modules/builder/utils/formInputScope'
 import { defaultValueForParameterType } from '@baserow/modules/builder/utils/params'
 import {
   DATA_SCOPES,
@@ -563,7 +564,10 @@ export class CurrentRecordDataProviderType extends DataProviderType {
     element,
     dataScope = DATA_SCOPES.EXCLUDE_TARGET_SUBTREE
   ) {
-    const pages = [page, this.app.$store.getters['page/getSharedPage'](builder)]
+    const pages = [
+      page,
+      this.app.$store.getters['page/getSharedPage'](builder),
+    ].filter(Boolean)
 
     const elementType = this.app.$registry.get('element', element.type)
 
@@ -587,12 +591,30 @@ export class CurrentRecordDataProviderType extends DataProviderType {
       'dataSource/getPagesDataSourceById'
     ](pages, dataSourceId)
 
+    // A blank property on an inner collection must not silently expose the
+    // outer row. While choosing a property, the parent schema is intentional.
+    const selectingProperty = (ancestor) =>
+      ancestor.id === element.id && !dataScope.includeTargetSchemaProperties
+    if (
+      !dataSource?.type ||
+      collectionAncestors
+        .slice(1)
+        .some(
+          (ancestor) =>
+            !selectingProperty(ancestor) && !ancestor.schema_property
+        ) ||
+      (!selectingProperty(firstCollectionElement) &&
+        !firstCollectionElement.schema_property &&
+        !this.app.$registry
+          .get('service', dataSource.type)
+          .returnsList(dataSource))
+    ) {
+      return [null, null, firstCollectionElement]
+    }
+
     const schemaProperties = collectionAncestors
       .filter(
-        (ancestor) =>
-          ancestor.schema_property &&
-          (dataScope.includeTargetSchemaProperties ||
-            ancestor.id !== element.id)
+        (ancestor) => ancestor.schema_property && !selectingProperty(ancestor)
       )
       .map(({ schema_property: schemaProperty }) => schemaProperty)
 
@@ -635,6 +657,18 @@ export class CurrentRecordDataProviderType extends DataProviderType {
     return service.getResultValue(source, result, [...rowPath, ...path])
   }
 
+  // The source can still exist after a nested list property was removed or
+  // changed type. The property picker deliberately stops at its parent.
+  getRecordSchema(dataSource, schemaProperties) {
+    let schema = this.getDataSourceSchema(dataSource)
+    if (!schema) return null
+    for (const property of schemaProperties) {
+      schema = extractSubSchema(schema, [property])
+      if (schema?.type !== 'array') return null
+    }
+    return schema
+  }
+
   getDataSchema(applicationContext) {
     const { builder, page, element, dataScope } = applicationContext
 
@@ -645,13 +679,7 @@ export class CurrentRecordDataProviderType extends DataProviderType {
       dataScope
     )
 
-    if (dataSource === null) {
-      return null
-    }
-
-    // Extract the subSchema corresponding to the schemaProperties path.
-    const schema = this.getDataSourceSchema(dataSource)
-    const subSchema = extractSubSchema(schema, schemaProperties)
+    const subSchema = this.getRecordSchema(dataSource, schemaProperties)
 
     if (subSchema === null) {
       return null
@@ -691,8 +719,7 @@ export class CurrentRecordDataProviderType extends DataProviderType {
       // If we have at least an ancestor with a schema property,
       // we'll find the title using this property.
       if (schemaProperties.length > 0) {
-        const schema = this.getDataSourceSchema(dataSource)
-        const schemaField = extractSubSchema(schema, schemaProperties)
+        const schemaField = this.getRecordSchema(dataSource, schemaProperties)
 
         if (schemaField === null) {
           // The dataSource has probably changed and the schemaProperties are
@@ -731,21 +758,19 @@ export class CurrentRecordDataProviderType extends DataProviderType {
 }
 
 export class FormDataProviderType extends DataProviderType {
-  /**
-   * Validates that a form input is available to the formula's element: it must
-   * be in the element's namespace path and comply with its data scope (see
-   * `formElementsInNamespacePath`).
-   */
   isValid(pathParts, applicationContext) {
     if (!applicationContext?.element) {
       return super.isValid(pathParts)
     }
-
-    const [elementId] = pathParts
-    return this.formElementsInNamespacePath(
-      applicationContext,
-      applicationContext.element
-    ).some((element) => String(element.id) === elementId)
+    const input = this.app.$store.getters['element/getElementById'](
+      applicationContext.page,
+      pathParts[0]
+    )
+    return (
+      !!input &&
+      this.app.$registry.get('element', input.type).isFormElement &&
+      !getFormInputRestriction(this.app.$store, applicationContext, input)
+    )
   }
 
   static getType() {
@@ -792,6 +817,9 @@ export class FormDataProviderType extends DataProviderType {
   }
 
   /**
+   * Runtime evaluation and dispatch keep the historical namespace prefix
+   * comparison for published applications. Editor paths use getFormInputRestriction.
+   *
    * Responsible for filtering down an array of page elements to only those that
    * are form elements, and are in the same 'element namespace path' as one another.
    * For example:
@@ -828,7 +856,7 @@ export class FormDataProviderType extends DataProviderType {
    * @param {Object} targetElement - The target element object.
    * @returns {Array} The filtered array of form elements in the same namespace as the target.
    */
-  formElementsInNamespacePath(applicationContext, targetElement) {
+  getRuntimeFormElements(applicationContext, targetElement) {
     const { page, dataScope = DATA_SCOPES.INCLUDE_TARGET_ELEMENT } =
       applicationContext
 
@@ -900,10 +928,9 @@ export class FormDataProviderType extends DataProviderType {
     const elementType = this.app.$registry.get('element', element.type)
     const namespace = this.app.$store.getters['element/getElementNamespacePath']
     const inputPath = namespace(element)
-    const targetPath = namespace(applicationContext.element)
     if (
       !elementType.isFormElement ||
-      !inputPath.every((id, i) => targetPath[i] === id)
+      getFormInputRestriction(this.app.$store, applicationContext, element)
     ) {
       return undefined
     }
@@ -927,7 +954,7 @@ export class FormDataProviderType extends DataProviderType {
       applicationContext.page
     )
 
-    const accessibleFormElements = this.formElementsInNamespacePath(
+    const accessibleFormElements = this.getRuntimeFormElements(
       applicationContext,
       targetElement
     )
@@ -955,32 +982,25 @@ export class FormDataProviderType extends DataProviderType {
   }
 
   getDataSchema(applicationContext) {
-    const { page, element: targetElement } = applicationContext
-    const accessibleFormElements = this.formElementsInNamespacePath(
-      applicationContext,
-      targetElement
+    const { $store, $registry } = this.app
+    const elements = $store.getters['element/getElementsOrdered'](
+      applicationContext.page
     )
-    return {
-      type: 'object',
-      properties: Object.fromEntries(
-        accessibleFormElements.map((element) => {
-          const elementType = this.app.$registry.get('element', element.type)
-          const name = this.getInputName(element)
-          const order = this.app.$store.getters['element/getElementPosition'](
-            page,
-            element
-          )
-          return [
-            element.id,
-            {
-              title: name,
-              order,
-              ...elementType.getDataSchema(element, applicationContext),
-            },
-          ]
-        })
-      ),
-    }
+    const properties = {}
+    elements.forEach((element, index) => {
+      const type = $registry.get('element', element.type)
+      if (
+        !type.isFormElement ||
+        getFormInputRestriction($store, applicationContext, element)
+      )
+        return
+      properties[element.id] = {
+        title: this.getInputName(element),
+        order: index + 1,
+        ...type.getDataSchema(element, applicationContext),
+      }
+    })
+    return { type: 'object', properties }
   }
 
   getPathTitle(applicationContext, pathParts) {
@@ -1117,10 +1137,11 @@ export class PreviousActionDataProviderType extends DataProviderType {
     if (!action?.service) {
       return undefined
     }
-    const { serviceType } = this.app.$registry.get(
+    const { serviceType, returnsData } = this.app.$registry.get(
       'workflowAction',
       action.type
     )
+    if (returnsData === false) return undefined
     const isList = serviceType.returnsList(action.service)
     const sample = serviceType.getSampleData(action.service)
     if (
@@ -1167,6 +1188,7 @@ export class PreviousActionDataProviderType extends DataProviderType {
         'workflowAction',
         workflowAction.type
       )
+      if (actionType.returnsData === false) return null
       return actionType.getDataSchema(workflowAction)
     }
     return null

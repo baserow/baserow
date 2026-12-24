@@ -116,6 +116,7 @@ export default {
   provide() {
     return {
       dataProvidersAllowed: DATA_PROVIDERS_ALLOWED_DATA_SOURCES,
+      editingDataSourceName: computed(() => this.values.name),
       // Shared by the service form, which can have a Test button of its own,
       // and the test form showing the result.
       dataSourceTest: this.dataSourceTest,

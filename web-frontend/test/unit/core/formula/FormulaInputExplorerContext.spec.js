@@ -1,3 +1,4 @@
+import { nextTick } from 'vue'
 import { TestApp } from '@baserow/test/helpers/testApp'
 import FormulaInputExplorerContext from '@baserow/modules/core/components/formula/FormulaInputExplorerContext.vue'
 
@@ -24,7 +25,7 @@ describe('FormulaInputExplorerContext', () => {
     })
     // The context only renders its content once it has been opened.
     wrapper.vm.getRootContext().forceRender()
-    await wrapper.vm.$nextTick()
+    await nextTick()
     return wrapper
   }
 
@@ -74,6 +75,33 @@ describe('FormulaInputExplorerContext', () => {
         'formulaInputExplorerContext.useSimpleInput'
       )
     })
+
+    it.each([
+      ['simple', 'advanced'],
+      ['advanced', 'simple'],
+    ])(
+      'keeps the %s mode switch available during searches without restrictions',
+      async (mode, nextMode) => {
+        const wrapper = await mountContext(
+          {
+            mode,
+            enabledModes: ['simple', 'advanced'],
+            nodesHierarchy: [
+              {
+                name: 'Data',
+                type: 'data',
+                nodes: [{ name: 'Previous node' }],
+              },
+            ],
+          },
+          { Teleport: false }
+        )
+        await testApp.body.get('.select__search-input').setValue('previous')
+        await nextTick()
+        await footer(testApp.body).get('.button-text').trigger('click')
+        expect(wrapper.emitted('mode-changed')).toEqual([[nextMode]])
+      }
+    )
 
     it('switches to the other mode', async () => {
       const wrapper = await mountContext({

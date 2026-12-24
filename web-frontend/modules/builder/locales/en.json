@@ -33,6 +33,27 @@
     "errorWorkflowActionDispatch": "The \"{name}\" action failed: ",
     "errorDataSourceDispatch": "Failed to load \"{name}\" data: "
   },
+  "dataRestrictions": {
+    "actionSelf": "An action can’t use its own result.",
+    "actionOrder": "Move this action above “{target}” to use its result here.",
+    "workflowOrder": "This action only returns data if the published workflow’s trigger has “Wait for workflow response” enabled. If it does, move this action above “{target}”.",
+    "actionEvent": "This action runs on “{event}”. Actions can only read results from the same event.",
+    "actionNoOutput": "This action doesn’t return any data.",
+    "recordUnbound": "Choose a data source or a list property for this collection to use its current record.",
+    "recordOutside": "Use the current record inside a Repeat or in a Table field or row action.",
+    "inputVisibility": "Visibility can’t depend on an input that this condition shows or hides.",
+    "inputRepeat": "Only expressions inside “{target}” can read this input.",
+    "inputSelf": "An input can’t use its own value in this expression.",
+    "inputOrder": "Move this input above “{target}” to use its value here.",
+    "inputSource": "Data sources load before the form is filled in. Use this input in an action instead.",
+    "inputOptionSuffix": "The suffix is evaluated for each option and can’t use form inputs.",
+    "sharedInput": "Page expressions can’t read inputs from a header or footer.",
+    "inputShared": "Headers and footers can’t read form inputs, including inputs in the header or footer.",
+    "parameterShared": "Shared items run on every page and can’t use parameters from a specific page.",
+    "sourceSelf": "A data source can’t use its own results.",
+    "sourceShared": "Shared data sources run on every page and can’t use data sources from a specific page.",
+    "sourceOrder": "This data source loads after “{target}”. Move it above “{target}” to use its results here."
+  },
   "dataProviderType": {
     "dataSource": "Data records",
     "dataSourceContext": "Available options",

@@ -8,12 +8,14 @@
     :hide-on-click-outside="false"
   >
     <NodeExplorer
+      ref="explorer"
       :node-selected="nodeSelected"
       :reveal-node="revealNode"
       :mode="mode"
-      :nodes-hierarchy="nodesHierarchy"
+      :nodes-hierarchy="explorerHierarchy"
       :allow-node-selection="allowNodeSelection"
       :loading="loading"
+      @view-change="view = $event"
       @node-selected="$emit('node-selected', $event)"
       @node-unselected="$emit('node-unselected')"
       @example-click="$emit('example-click', $event)"
@@ -94,6 +96,10 @@ export default {
       required: false,
       default: null,
     },
+    getExplorerDataNodes: {
+      type: Function,
+      default: null,
+    },
     nodesHierarchy: {
       type: Array,
       required: false,
@@ -165,12 +171,29 @@ export default {
   ],
   data() {
     return {
-      searchQuery: '',
-      tabs: [],
-      isModalVisible: false,
+      view: null,
     }
   },
   computed: {
+    explorerHierarchy() {
+      if (!this.getExplorerDataNodes) return this.nodesHierarchy
+      const data = this.nodesHierarchy.find((node) => node.type === 'data')
+      const nodes = this.getExplorerDataNodes(data?.nodes || [])
+      if (!data) {
+        if (!nodes.length) return this.nodesHierarchy
+        return [
+          {
+            name: this.$t('runtimeFormulaTypes.formulaTypeData'),
+            type: 'data',
+            nodes,
+          },
+          ...this.nodesHierarchy,
+        ]
+      }
+      return this.nodesHierarchy.map((node) =>
+        node === data ? { ...data, nodes } : node
+      )
+    },
     /**
      * The footer button switches between the simple and advanced modes, so it
      * is only shown when both are enabled. An input restricted to one mode
@@ -178,6 +201,7 @@ export default {
      */
     modeToggleEnabled() {
       return (
+        (!this.getExplorerDataNodes || this.view !== 'search') &&
         this.enabledModes.includes('simple') &&
         this.enabledModes.includes('advanced')
       )
@@ -201,19 +225,6 @@ export default {
       return index === -1 ? 0 : index
     },
   },
-  watch: {
-    mode() {
-      this.$nextTick(() => {
-        this.activeTabIndex = 0
-      })
-    },
-    activeTabIndex() {
-      this.searchQuery = ''
-    },
-  },
-  created() {
-    this.tabs = this.nodes
-  },
   methods: {
     show(
       targetElement,
@@ -233,27 +244,8 @@ export default {
     hide() {
       this.$refs.context.hide()
     },
-    getTabTitle(tabName) {
-      const titleMap = {
-        Functions: this.$t('formulaInputExplorerContext.functions'),
-        Operators: this.$t('formulaInputExplorerContext.operators'),
-      }
-      return titleMap[tabName] || tabName
-    },
-
-    getFilteredItems(items, tabName) {
-      if (!items || !this.searchQuery) {
-        return items || []
-      }
-
-      return items.filter(
-        (item) =>
-          item.name.toLowerCase().includes(this.searchQuery.toLowerCase()) ||
-          (item.description &&
-            item.description
-              .toLowerCase()
-              .includes(this.searchQuery.toLowerCase()))
-      )
+    focusSearch() {
+      return this.$refs.explorer?.focusSearch()
     },
     toggleMode() {
       if (this.mode === 'advanced') {
