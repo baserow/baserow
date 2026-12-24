@@ -180,14 +180,18 @@ def make_request_and_save_result(
     webhook, event_id, event_type, method, url, headers, payload
 ):
     from requests import RequestException
+    from requests.exceptions import InvalidHeader
 
     from advocate import UnacceptableAddressException
 
+    from .exceptions import TableWebhookHeaderUnreadable
     from .handler import WebhookHandler
     from .models import TableWebhookCall
     from .notification_types import WebhookDeactivatedNotificationType
 
     handler = WebhookHandler()
+    baserow_headers = handler.get_headers(event_type, event_id)
+    user_header_names = headers.keys() - baserow_headers.keys()
 
     request = None
     response = None
@@ -195,8 +199,17 @@ def make_request_and_save_result(
     error = ""
 
     try:
+        # A value that couldn't be read when the call was scheduled is empty in `headers`.
+        stored_headers = handler.get_stored_headers(webhook)
+        user_header_names |= stored_headers.keys() - baserow_headers.keys()
+        headers = {**headers, **stored_headers, **baserow_headers}
         request, response = handler.make_request(method, url, headers, payload)
         success = response.ok
+    except TableWebhookHeaderUnreadable as exception:
+        error = str(exception)
+    except InvalidHeader:
+        # The message of the exception contains the value.
+        error = "The call wasn't made because the value of a header is invalid."
     except RequestException as exception:
         request = exception.request
         response = exception.response
@@ -212,7 +225,9 @@ def make_request_and_save_result(
         defaults={
             "called_time": datetime.now(tz=timezone.utc),
             "called_url": url,
-            "request": handler.format_request(request) if request is not None else None,
+            "request": handler.format_request(request, hidden_headers=user_header_names)
+            if request is not None
+            else None,
             "response": handler.format_response(response)
             if response is not None
             else None,

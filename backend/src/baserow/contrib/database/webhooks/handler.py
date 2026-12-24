@@ -1,6 +1,6 @@
 import json
 import uuid
-from typing import TYPE_CHECKING, List, Optional
+from typing import TYPE_CHECKING, Dict, Iterable, List, Optional
 
 from django.conf import settings
 from django.contrib.auth.models import User as DjangoUser
@@ -12,6 +12,7 @@ from requests import PreparedRequest, Response
 from baserow.contrib.database.fields.models import Field
 from baserow.contrib.database.table.models import Table
 from baserow.contrib.database.views.models import View
+from baserow.core.fields import is_unreadable_secret
 from baserow.core.handler import CoreHandler
 from baserow.core.utils import extract_allowed, set_allowed_attrs
 
@@ -19,6 +20,7 @@ from .exceptions import (
     TableWebhookDoesNotExist,
     TableWebhookEventConfigFieldNotInTable,
     TableWebhookEventConfigViewNotInTable,
+    TableWebhookHeaderUnreadable,
     TableWebhookMaxAllowedCountExceeded,
 )
 from .models import (
@@ -41,6 +43,7 @@ from .validators import get_webhook_request_function
 
 WEBHOOK_CALL_LOG_MAX_BODY_BYTES = 5 * 1024 * 1024
 WEBHOOK_CALL_LOG_TRUNCATED_MARKER = "\n[truncated at 5 MB]"
+WEBHOOK_CALL_LOG_HIDDEN_HEADER_VALUE = "[hidden]"
 
 if TYPE_CHECKING:
     from baserow.contrib.database.webhooks.registries import WebhookEventType
@@ -373,6 +376,9 @@ class WebhookHandler:
                         for existing_header in existing_headers
                         if existing_header.name == name
                     )
+                    # The API returns an unreadable value as an empty one.
+                    if value == "" and is_unreadable_secret(header.value):
+                        continue
                     header.value = value
                     header.save()
                 except StopIteration:
@@ -467,6 +473,19 @@ class WebhookHandler:
             "X-Baserow-Delivery": str(event_id),
         }
 
+    def get_stored_headers(self, webhook: TableWebhook) -> Dict[str, str]:
+        """
+        :param webhook: The webhook whose own headers must be sent.
+        :return: The headers that the user added to the webhook.
+        :raises TableWebhookHeaderUnreadable: If a value can't be decrypted.
+        """
+
+        headers = webhook.header_dict
+        for name, value in headers.items():
+            if is_unreadable_secret(value):
+                raise TableWebhookHeaderUnreadable(name)
+        return headers
+
     def trigger_test_call(
         self,
         user: DjangoUser,
@@ -520,10 +539,24 @@ class WebhookHandler:
 
         return self.make_request(webhook.request_method, webhook.url, headers, payload)
 
-    def format_request(self, request: PreparedRequest) -> str:
+    def format_request(
+        self, request: PreparedRequest, hidden_headers: Iterable[str] = ()
+    ) -> str:
         """
         Helper function, which will format a requests request object.
+
+        :param request: The request that must be formatted.
+        :param hidden_headers: The names of the headers whose value is left out.
+        :return: The method, URL, headers and body as text.
         """
+
+        hidden_names = {name.lower() for name in hidden_headers}
+        headers = {
+            name: WEBHOOK_CALL_LOG_HIDDEN_HEADER_VALUE
+            if name.lower() in hidden_names
+            else value
+            for name, value in request.headers.items()
+        }
 
         body = request.body or "{}"
         if len(body) > WEBHOOK_CALL_LOG_MAX_BODY_BYTES:
@@ -537,7 +570,7 @@ class WebhookHandler:
 
         return "{}\r\n{}\r\n\r\n{}".format(
             request.method + " " + request.url,
-            "\r\n".join("{}: {}".format(k, v) for k, v in request.headers.items()),
+            "\r\n".join("{}: {}".format(k, v) for k, v in headers.items()),
             body,
         )
 

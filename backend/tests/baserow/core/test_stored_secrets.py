@@ -19,7 +19,6 @@ NOT_SWITCHED_YET = {
     "core.TOTPAuthProviderModel.provisioning_qr_code",
     "core.TOTPAuthProviderModel.provisioning_url",
     "core.TOTPAuthProviderModel.secret",
-    "database.TableWebhookHeader.value",
 }
 
 HASHED = "hashed"

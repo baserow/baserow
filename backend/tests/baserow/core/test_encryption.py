@@ -2,7 +2,11 @@ from datetime import timedelta
 from io import StringIO
 
 from django.core import serializers
-from django.core.exceptions import FieldError, ImproperlyConfigured
+from django.core.exceptions import (
+    FieldError,
+    ImproperlyConfigured,
+    ValidationError,
+)
 from django.core.management import CommandError, call_command
 from django.db import connection
 from django.test import override_settings
@@ -26,6 +30,7 @@ from baserow.core.encryption import (
 from baserow.core.fields import is_unreadable_secret
 from baserow.core.integrations.exceptions import IntegrationCredentialRequired
 from baserow.core.integrations.service import IntegrationService
+from baserow.test_utils.helpers import unreadable_secret
 
 KEY_A = "a" * 40
 KEY_B = "b" * 40
@@ -532,8 +537,21 @@ def test_a_pasted_ciphertext_is_never_decrypted(data_fixture, encrypt_all):
     ciphertext = encrypt("xoxb-victim", SLACK_CONTEXT)
 
     with override_settings(BASEROW_ENCRYPT_ALL_SECRETS=encrypt_all):
-        bot = data_fixture.create_integration(SlackBotIntegration, token=ciphertext)
+        bot = data_fixture.create_integration(
+            SlackBotIntegration, name="Bot", token=ciphertext
+        )
+        bot.full_clean()
+        bot.save()
         assert reload(bot).token == ciphertext
+
+
+def test_validating_an_unreadable_secret_doesnt_report_it_as_blank():
+    field = SlackBotIntegration._meta.get_field("token")
+    secret = unreadable_secret()
+
+    assert field.clean(secret, None) is secret
+    with pytest.raises(ValidationError, match="blank"):
+        field.clean("", None)
 
 
 def test_migrations_write_a_column_that_was_plain_text_like_the_model():
