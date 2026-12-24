@@ -1,0 +1,9 @@
+{
+    "type": "bug",
+    "message": "XML exports now open when field names contain characters like ², º or ½. Check any mappings that rely on tag names, especially units. For example, “Dose µg” now exports as “Dose-g” without changing the value.",
+    "issue_origin": "github",
+    "issue_number": 7303,
+    "domain": "database",
+    "bullet_points": [],
+    "created_at": "2026-12-23"
+}
