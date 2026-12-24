@@ -154,12 +154,6 @@ _TOKEN = re.compile(r"^[A-Za-z0-9_-]+$")
 _MIN_SEALED_SIZE = NONCE_SIZE + 16
 
 
-def encrypted_prefix(key_id: str) -> str:
-    """:return: How every value encrypted with this key starts."""
-
-    return f"{PREFIX}{VERSION}:{key_id}:"
-
-
 def is_encrypted(value: str) -> bool:
     """
     Values starting with ``enc:v<n>:<key id>:`` count, also when what follows
@@ -198,7 +192,7 @@ def encrypt(plaintext: str, context: str) -> str:
         nonce, plaintext.encode(), _associated_data(key_id, context)
     )
     token = base64.urlsafe_b64encode(nonce + sealed).decode().rstrip("=")
-    return f"{encrypted_prefix(key_id)}{token}"
+    return f"{PREFIX}{VERSION}:{key_id}:{token}"
 
 
 def decrypt(value: str, context: str) -> str:

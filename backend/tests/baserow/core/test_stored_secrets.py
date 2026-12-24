@@ -8,7 +8,7 @@ import re
 from django.apps import apps
 from django.db.models import BinaryField, CharField, JSONField, TextField
 
-from baserow.core.fields import EncryptedTextField
+from baserow.core.fields import EncryptedFieldMixin
 
 SECRET_NAME = re.compile(
     r"secret|token|password|passphrase|credential|private_key|api_key|signature"
@@ -16,13 +16,10 @@ SECRET_NAME = re.compile(
 )
 
 NOT_SWITCHED_YET = {
-    "core.AIProviderConfig.api_key",
     "core.TOTPAuthProviderModel.provisioning_qr_code",
     "core.TOTPAuthProviderModel.provisioning_url",
     "core.TOTPAuthProviderModel.secret",
-    "core.Workspace.generative_ai_models_settings",
     "database.TableWebhookHeader.value",
-    "integrations.AIIntegration.ai_settings",
 }
 
 HASHED = "hashed"
@@ -60,7 +57,7 @@ def plain_text_columns() -> set[str]:
         )
         for field in model._meta.local_concrete_fields
         if isinstance(field, (CharField, TextField, JSONField, BinaryField))
-        and not isinstance(field, EncryptedTextField)
+        and not isinstance(field, EncryptedFieldMixin)
     }
 
 
@@ -73,7 +70,7 @@ def test_a_column_named_like_a_secret_is_encrypted_or_listed():
 
     unlisted = named_like_a_secret - NOT_SWITCHED_YET - NEVER_ENCRYPTED.keys()
     assert not unlisted, (
-        "Store these with EncryptedTextField, or add them to NEVER_ENCRYPTED with "
+        "Store these with an encrypted field, or add them to NEVER_ENCRYPTED with "
         f"the reason. See docs/technical/encrypted-secrets.md: {sorted(unlisted)}"
     )
 
@@ -90,7 +87,7 @@ def test_no_two_columns_share_a_context():
         field.context
         for model in apps.get_models()
         for field in model._meta.local_concrete_fields
-        if isinstance(field, EncryptedTextField)
+        if isinstance(field, EncryptedFieldMixin)
     ]
 
     assert len(contexts) == len(set(contexts))
