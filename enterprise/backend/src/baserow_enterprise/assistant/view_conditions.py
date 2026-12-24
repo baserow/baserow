@@ -25,6 +25,10 @@ from baserow.contrib.database.views.actions import (
 from baserow.contrib.database.views.exceptions import (
     ViewFilterNotSupported,
     ViewFilterTypeNotAllowedForField,
+    ViewGroupByFieldNotSupported,
+    ViewGroupByNotSupported,
+    ViewSortFieldNotSupported,
+    ViewSortNotSupported,
 )
 from baserow.contrib.database.views.handler import ViewHandler
 from baserow.contrib.database.views.operations import (
@@ -37,6 +41,7 @@ from baserow.core.tools.errors import ToolInputError
 from baserow.core.tools.types import BaseModel
 
 from .exceptions import EditorGenerationFailed
+from .view_ordering import edit_ordering
 from .view_utils import FILTER_FORMAT, editor_result, generate, table_schema
 
 
@@ -300,6 +305,10 @@ def run_view_action(action, ctx, prompt, parameters, profile):
             return _edit_row_colors(
                 ctx, request, view_id, parameters["colors"], profile
             )
+        if action in ("edit_view_sorts", "edit_view_group_bys"):
+            return edit_ordering(
+                ctx, request, view_id, profile, grouping=action == "edit_view_group_bys"
+            )
         if action == "edit_view_filters":
             return _edit_filters(ctx, request, view_id, profile)
     except (
@@ -308,6 +317,10 @@ def run_view_action(action, ctx, prompt, parameters, profile):
         ModelRetry,
         ToolInputError,
         ViewFilterNotSupported,
+        ViewGroupByFieldNotSupported,
+        ViewGroupByNotSupported,
+        ViewSortFieldNotSupported,
+        ViewSortNotSupported,
         ViewFilterTypeNotAllowedForField,
         ValidationError,
     ) as exc:

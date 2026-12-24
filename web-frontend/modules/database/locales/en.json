@@ -1,5 +1,12 @@
 {
   "fieldSuggestions": {
+    "reverseGroup": "Reverse the group order for {field}",
+    "reverseSort": "Reverse the sort order for {field}",
+    "sortAscending": "Sort by {field} in ascending order",
+    "sortNewest": "Show the newest {field} first",
+    "sortHighest": "Show the highest {field} first",
+    "groupField": "Group rows by {field}",
+    "groupMonth": "Group rows by the month and year of {field}",
     "matchAll": "Switch OR → AND · Match all filters",
     "matchAny": "Switch AND → OR · Match any filter",
     "removeFilter": "Remove the filter on {field}",
@@ -18,6 +25,14 @@
     "colorBlue": "Blue when {condition}"
   },
   "viewEditor": {
+    "sortsUpdated": "Updated sorting by {field}.",
+    "groupsUpdated": "Updated grouping by {field}.",
+    "sorts": "View sorts",
+    "sortsPlaceholder": "How should these rows be sorted?",
+    "sortsTooltip": "Ask Kuma to sort rows",
+    "groups": "View grouping",
+    "groupsPlaceholder": "How should these rows be grouped?",
+    "groupsTooltip": "Ask Kuma to group rows",
     "filterAdded": "Added filter on {field}.",
     "filterRemoved": "Removed filter on {field}.",
     "filtersAdded": "Added {count} filter. | Added {count} filters.",

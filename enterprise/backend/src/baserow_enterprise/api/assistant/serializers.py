@@ -518,6 +518,8 @@ ACTION_PARAMETERS = {
     "update_service_filters": ServiceFiltersRequestSerializer,
     "edit_view_filters": ViewActionParameters,
     "edit_row_colors": RowColorActionParameters,
+    "edit_view_sorts": ViewActionParameters,
+    "edit_view_group_bys": ViewActionParameters,
 }
 
 
