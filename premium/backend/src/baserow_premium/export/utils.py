@@ -34,9 +34,8 @@ def get_unique_name(
     return get_unique_name(data, base_name, count + 1 if count else 2, separator)
 
 
-# XML names don't allow these characters, but `str.isalnum()` accepts some of them, such
-# as "²", "º" and "①".
-XML_ILLEGAL_NAME_CHARACTERS_RE = re.compile(r"[\x80-\xbf\u2190-\u2bff]")
+# The two ranges exclude alphanumerics like ², º and ① that XML names cannot contain.
+XML_TAG_SEPARATORS_RE = re.compile(r"[\W_\x80-\xbf\u2190-\u2bff]+")
 
 
 def safe_xml_tag_name(
@@ -53,22 +52,7 @@ def safe_xml_tag_name(
     :return: A safe name that can be used as xml tag.
     """
 
-    safe_name = ""
-
-    for char in name:
-        if char.isalnum() and not XML_ILLEGAL_NAME_CHARACTERS_RE.match(char):
-            safe_name += char
-        else:
-            safe_name += "-"
-
-    while "--" in safe_name:
-        safe_name = safe_name.replace("--", "-")
-
-    if safe_name.startswith("-"):
-        safe_name = safe_name[1:]
-
-    if safe_name.endswith("-"):
-        safe_name = safe_name[:-1]
+    safe_name = XML_TAG_SEPARATORS_RE.sub("-", name).strip("-")
 
     if len(safe_name) > 0 and safe_name[0].isnumeric():
         safe_name = f"{numeric_prefix}{safe_name}"
