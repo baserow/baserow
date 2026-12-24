@@ -871,7 +871,7 @@ export const actions = {
     const refresh = ensureDataSourceRefresh(state, dispatch)
     if (!refresh.publicConfiguration) {
       refresh.publicConfiguration = PublicDashboardService($client)
-        .fetchInfo(publicSlug, publicAuthToken)
+        .fetchInfo(publicSlug, publicAuthToken, { refresh: true })
         .then(({ data }) => {
           if (
             !isDashboardRequestCurrent(state, {

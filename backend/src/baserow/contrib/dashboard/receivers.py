@@ -1,20 +1,76 @@
 from django.apps import apps
+from django.conf import settings
 from django.core.exceptions import ObjectDoesNotExist
 from django.db import transaction
 from django.db.models.signals import class_prepared, post_delete, post_save
 from django.dispatch import receiver
 
+from baserow.contrib.dashboard.data_sources.signals import (
+    dashboard_data_source_dispatched,
+)
+from baserow.contrib.dashboard.data_sources.telemetry import (
+    record_data_source_dispatched,
+)
 from baserow.contrib.dashboard.last_viewed_types import (
     DashboardLastViewedItemType,
 )
-from baserow.contrib.dashboard.signals import dashboard_loaded
+from baserow.contrib.dashboard.signals import (
+    dashboard_loaded,
+    public_dashboard_auth_failed,
+    public_dashboard_viewed,
+)
 from baserow.core.last_viewed.handler import LastViewedHandler
+from baserow.core.posthog import capture_application_event
 
 
 @receiver(dashboard_loaded)
 def dashboard_loaded_mark_last_viewed(sender, dashboard_id, user, **kwargs):
     LastViewedHandler.schedule_mark_viewed(
         user, DashboardLastViewedItemType.type, dashboard_id
+    )
+
+
+dashboard_data_source_dispatched.connect(record_data_source_dispatched)
+
+
+@receiver(public_dashboard_viewed)
+def capture_public_dashboard_viewed(sender, dashboard, widgets, **kwargs):
+    """
+    A visit to a public dashboard, captured without a person under
+    `dashboard_{id}`: nothing about the visitor is sent.
+    """
+
+    if not settings.POSTHOG_ENABLED:
+        return
+
+    capture_application_event(
+        dashboard,
+        None,
+        "public_dashboard_viewed",
+        {
+            "dashboard_id": dashboard.id,
+            "widget_count": len(widgets),
+            "widget_types": sorted({widget.get_type().type for widget in widgets}),
+            "is_password_protected": dashboard.public_has_password,
+        },
+    )
+
+
+@receiver(public_dashboard_auth_failed)
+def capture_public_dashboard_auth_failed(sender, dashboard, **kwargs):
+    """
+    A wrong password entered on a public dashboard, captured without a person
+    under `dashboard_{id}`.
+    """
+
+    if not settings.POSTHOG_ENABLED:
+        return
+
+    capture_application_event(
+        dashboard,
+        None,
+        "public_dashboard_auth_failed",
+        {"dashboard_id": dashboard.id},
     )
 
 

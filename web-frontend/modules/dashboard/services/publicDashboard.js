@@ -19,8 +19,12 @@ const withAuthToken = (authToken) => {
 
 export default (client) => {
   return {
-    fetchInfo(slug, authToken = null) {
-      return client.get(`/dashboard/public/${slug}/`, withAuthToken(authToken))
+    fetchInfo(slug, authToken = null, { refresh = false } = {}) {
+      const config = withAuthToken(authToken)
+      if (refresh) {
+        config.params = { refresh: true }
+      }
+      return client.get(`/dashboard/public/${slug}/`, config)
     },
     dispatch(slug, dataSourceId, authToken = null, context = {}) {
       return client.post(
