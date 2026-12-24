@@ -29,6 +29,7 @@ from baserow.core.action.models import Action
 from baserow.core.action.registries import ActionType
 from baserow.core.application_types import SharedApplicationType
 from baserow.core.cache import invalidate_cached_settings, set_cached_settings
+from baserow.core.fields import UndecryptableSecret
 from baserow.core.models import Settings, Workspace
 from baserow.core.psycopg import psycopg
 
@@ -761,6 +762,15 @@ def load_test_cases(name: str) -> Union[List, Dict]:
 
     with open(file_path, "r") as file:
         return json.load(file)
+
+
+def unreadable_secret() -> UndecryptableSecret:
+    """
+    :return: A secret encrypted with a key that isn't configured. It can be saved to
+        any encrypted field, and is still unreadable when loaded again.
+    """
+
+    return UndecryptableSecret("enc:v1:00000000:" + "A" * 40)
 
 
 def counter_int(init: int = 0) -> Generator[int, None, None]:

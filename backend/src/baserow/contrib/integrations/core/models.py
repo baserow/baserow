@@ -51,7 +51,9 @@ class SMTPIntegration(Integration):
         null=True,
         help_text="The SMTP username for authentication.",
     )
-    password = models.CharField(
+    password = EncryptedTextField(
+        context="integrations.smtpintegration.password",
+        was_plain_text=True,
         max_length=255,
         blank=True,
         null=True,
