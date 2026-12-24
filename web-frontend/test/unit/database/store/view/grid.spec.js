@@ -7571,7 +7571,82 @@ describe('Grid view store', () => {
 
     expect(treeNodesWhenFetching).toBeGreaterThan(0)
     expect(groupByStore.state.grid.groupBy.treeNodes[0].row_count).toBe(2)
+    expect(groupByStore.getters['grid/getCount']).toBe(2)
   })
+
+  test.each([
+    { groups: 0, expected: 0 },
+    { groups: 1, expected: 3 },
+    { groups: 100, expected: 123 },
+    { groups: 100, saved: true, expected: 124 },
+    { groups: 100, superseded: true, expected: 5 },
+  ])(
+    'uses $expected rows for $groups collapsed groups without fetching rows',
+    async ({ groups, expected, saved, superseded }) => {
+      const groupBys = [{ field: 2, order: 'ASC', type: 'default' }]
+      const state = Object.assign(gridStore.state(), {
+        lastGridId: 1,
+        activeGroupBys: groupBys,
+        count: 5,
+        activeSearchTerm: 'Berlin',
+        hideRowsNotMatchingSearch: true,
+        rowHeight: 33,
+        windowHeight: 330,
+      })
+      state.groupBy.collapse = { mode: 'collapse', paths: [] }
+      store.replaceState({ ...store.state, grid: state })
+      const first = {
+        path: { field_2: 'A' },
+        depth: 0,
+        row_count: 3,
+        sibling_index: 0,
+        row_offset: 0,
+      }
+      mockServer.mock
+        .onGet('/database/views/grid/1/group-by-data/')
+        .reply(200, {
+          pages: [
+            {
+              parent: {},
+              groups: groups ? [first] : [],
+              offset: 0,
+              limit: 1,
+              group_count: groups,
+            },
+          ],
+        })
+      const countQuery = vi.fn(() => {
+        if (saved) {
+          if (countQuery.mock.calls.length > 1) {
+            return [200, { count: 124 }]
+          }
+          store.commit('grid/GROUPED_ROW_SAVED')
+        }
+        if (superseded) {
+          store.commit('grid/INVALIDATE_GROUP_BY_REQUESTS')
+        }
+        return [200, { count: 123 }]
+      })
+      mockServer.mock.onGet('/database/views/grid/1/').reply(countQuery)
+
+      await store.dispatch('grid/refreshActiveGroupBys', {
+        view: { id: 1, group_bys: groupBys },
+        fields: [{ id: 2, name: 'Team', type: 'text' }],
+        scrollTop: 0,
+        preserveScroll: true,
+      })
+
+      expect(store.getters['grid/getCount']).toBe(expected)
+      if (groups === 100) {
+        expect(countQuery).toHaveBeenCalledTimes(saved ? 2 : 1)
+        const { params } = countQuery.mock.lastCall[0]
+        expect(params.get('count')).toBe('true')
+        expect(params.get('search')).toBe('Berlin')
+      } else {
+        expect(countQuery).not.toHaveBeenCalled()
+      }
+    }
+  )
 
   test('late group-by data responses from an older generation are ignored', async () => {
     const fields = [

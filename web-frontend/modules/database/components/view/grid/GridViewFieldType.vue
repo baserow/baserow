@@ -72,15 +72,18 @@
           :tooltip-duration="0.2"
         />
 
-        <a
+        <button
           v-if="!readOnly && showFieldContext"
           ref="contextLink"
+          type="button"
+          :data-field-menu="field.id"
+          :aria-label="$t('fieldContext.options', { field: field.name })"
           class="grid-view__description-icon-trigger"
           @click="$refs.context.toggle($refs.contextLink, 'bottom', 'right', 0)"
           @mousedown.stop
         >
           <i class="iconoir-nav-arrow-down"></i>
-        </a>
+        </button>
       </span>
 
       <FieldContext

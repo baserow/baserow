@@ -26,6 +26,7 @@ import {
   canRowsBeOptimisticallyUpdatedInView,
   viewHasRulesThatCanMoveOrHideRows,
   reportHiddenRows,
+  reportRowSave,
 } from '@baserow/modules/database/utils/view'
 import { RefreshCancelledError } from '@baserow/modules/core/errors'
 import {
@@ -141,6 +142,7 @@ function getEmptyGroupByState() {
     pages: {},
     absoluteRows: {},
     revision: 0,
+    savedRowRevision: 0,
     generation: 0,
     // True while a lean values-only aggregation refresh is in flight, so the group
     // header cells show a loading spinner without rebuilding the layout.
@@ -1045,6 +1047,9 @@ export const mutations = {
   },
   SET_ACTIVE_GROUP_BYS(state, groupBys) {
     state.activeGroupBys = groupBys
+  },
+  GROUPED_ROW_SAVED(state) {
+    state.groupBy.savedRowRevision = (state.groupBy.savedRowRevision || 0) + 1
   },
   INVALIDATE_GROUP_BY_REQUESTS(state) {
     state.groupBy.generation = getNextGroupByGeneration(state)
@@ -3157,12 +3162,22 @@ export const actions = {
       (groupByCollapse.mode === 'expand' && groupByCollapse.paths.length === 0)
 
     commit('INVALIDATE_GROUP_BY_REQUESTS')
+    const savedRowRevision = state.groupBy.savedRowRevision
     const groupByGeneration = state.groupBy.generation || 0
     const snapshot = {
       ...getEmptyGroupByState(),
       generation: groupByGeneration,
       collapse: groupByCollapse,
       collapseInitialized: true,
+    }
+
+    const query = {
+      gridId,
+      search: getters.getServerSearchTerm,
+      searchMode: getDefaultSearchModeFromEnv($config),
+      publicUrl: rootGetters['page/view/public/getIsPublic'],
+      publicAuthToken: rootGetters['page/view/public/getAuthToken'],
+      filters: getFilters(view, getters.getAdhocFiltering),
     }
 
     // With no collapsed exceptions, rows render in sorted order from offset 0, so the
@@ -3172,17 +3187,12 @@ export const actions = {
       scrollTop === 0 && effectiveExpandAll
         ? GridService($client).fetchRowsInChunks({
             chunkSize: $config.public.baserowRowPageSizeLimit,
-            gridId,
+            ...query,
             offset: 0,
             limit: getters.getBufferRequestSize,
             includeFieldOptions,
-            search: getters.getServerSearchTerm,
-            searchMode: getDefaultSearchModeFromEnv($config),
-            publicUrl: rootGetters['page/view/public/getIsPublic'],
-            publicAuthToken: rootGetters['page/view/public/getAuthToken'],
             groupBy: getGroupBy(rootGetters, gridId, getters.getAdhocGrouping),
             orderBy: getOrderBy(view, getters.getAdhocSorting),
-            filters: getFilters(view, getters.getAdhocFiltering),
             excludeCount: getters.canExcludeCount,
           })
         : null
@@ -3191,12 +3201,7 @@ export const actions = {
     }
 
     const { data: groupByData } = await GridService($client).fetchGroupByData({
-      gridId,
-      search: getters.getServerSearchTerm,
-      searchMode: getDefaultSearchModeFromEnv($config),
-      publicUrl: rootGetters['page/view/public/getIsPublic'],
-      publicAuthToken: rootGetters['page/view/public/getAuthToken'],
-      filters: getFilters(view, getters.getAdhocFiltering),
+      ...query,
       offset: 0,
       limit: getters.getBufferRequestSize,
       includeDescendants:
@@ -3293,17 +3298,12 @@ export const actions = {
         windows.map(({ offset, limit }, index) =>
           GridService($client).fetchRowsInChunks({
             chunkSize: $config.public.baserowRowPageSizeLimit,
-            gridId,
+            ...query,
             offset,
             limit,
             includeFieldOptions: includeFieldOptions && index === 0,
-            search: getters.getServerSearchTerm,
-            searchMode: getDefaultSearchModeFromEnv($config),
-            publicUrl: rootGetters['page/view/public/getIsPublic'],
-            publicAuthToken: rootGetters['page/view/public/getAuthToken'],
             groupBy: getGroupBy(rootGetters, gridId, getters.getAdhocGrouping),
             orderBy: getOrderBy(view, getters.getAdhocSorting),
-            filters: getFilters(view, getters.getAdhocFiltering),
             excludeCount: index > 0 || getters.canExcludeCount,
           })
         )
@@ -3317,10 +3317,44 @@ export const actions = {
       rowData = responses[0]?.data ?? null
     }
 
+    // A refresh can change the total even when rows omit it or all groups
+    // are collapsed. Only a complete root page counts each matching row once.
+    let count = rowData?.count
+    if (count == null) {
+      const root = groupByData.pages?.find(
+        (page) => Object.keys(page.parent).length === 0
+      )
+      if (
+        root &&
+        root.offset === 0 &&
+        root.groups.length === root.group_count &&
+        root.groups.every((group) => Number.isInteger(group.row_count))
+      ) {
+        count = root.groups.reduce((sum, group) => sum + group.row_count, 0)
+      } else if (preserveScroll) {
+        const { data } = await GridService($client).fetchCount(query)
+        if (state.groupBy.generation !== groupByGeneration) {
+          return true
+        }
+        count = data.count
+      }
+    }
+    // A local edit may have been confirmed while the groups, rows or total
+    // were loading. Keep the edited grid visible and rebuild from the server:
+    // the edit can also affect group membership, sorting or the filter count.
+    if (state.groupBy.savedRowRevision !== savedRowRevision) {
+      return dispatch('refreshActiveGroupBys', {
+        view,
+        fields,
+        scrollTop: getters.getScrollTop,
+        includeFieldOptions,
+        preserveScroll,
+      })
+    }
     commit('APPLY_GROUP_BY_STATE', {
       activeGroupBys: nextGroupBys,
       groupBy: snapshot,
-      count: rowData?.count,
+      count,
     })
     if (includeFieldOptions && rowData?.field_options) {
       if (rootGetters['page/view/public/getIsPublic']) {
@@ -5123,7 +5157,7 @@ export const actions = {
       isRowOpenedInModal = undefined,
     }
   ) {
-    const { $registry, $client, $i18n, $config } = this
+    const { $registry, $client, $config } = this
     // Closing the row modal clears its store entry, so a late blur-save gets an empty row.
     if (row?.id === undefined) {
       return
@@ -5320,11 +5354,13 @@ export const actions = {
           field.id,
         ])
 
-        const hiddenRowIds = reportHiddenRows(batchResponse.data, {
+        if (getters.isGroupByMode) {
+          commit('GROUPED_ROW_SAVED')
+        }
+        const hiddenRowIds = reportRowSave(batchResponse.data, {
           dispatch,
-          i18n: $i18n,
+          app: this.app,
           tableId: table.id,
-          created: false,
         })
         // Covers a row edited outside the buffer, e.g. opened from a link.
         if (hiddenRowIds.has(row.id)) {

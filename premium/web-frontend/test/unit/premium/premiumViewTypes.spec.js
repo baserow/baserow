@@ -41,6 +41,19 @@ describe('Premium View Type Component Tests', () => {
 
   afterEach(() => testApp.afterEach())
 
+  test.each([0, 1, 42])(
+    'calendar search and filter results are scoped to the visible period (%i)',
+    (count) => {
+      const type = testApp.nuxtApp.$registry.get('view', 'calendar')
+      expect(type.getSearchResultMessage(count)).toBe(
+        `calendarViewType.searchResults - ${count}`
+      )
+      expect(type.getFilterResultMessage(count)).toBe(
+        `calendarViewType.filterResults - ${count}`
+      )
+    }
+  )
+
   test('User without premium features cannot create Kanban view', async () => {
     const viewsContext =
       await openViewContextAndClickOnCreateKanbanView(testApp)

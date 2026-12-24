@@ -353,6 +353,7 @@
     "durationFormatLabel": "Duration format"
   },
   "fieldContext": {
+    "options": "Options for {field}",
     "editField": "Edit field",
     "deleteField": "Delete field",
     "hideField": "Hide field",
@@ -404,6 +405,7 @@
     "hideFields": "Hide fields"
   },
   "rowEditModal": {
+    "saved": "Changes saved.",
     "addField": "Add field",
     "showHiddenFields": "Show hidden fields",
     "hideHiddenFields": "Hide hidden fields"
@@ -559,6 +561,8 @@
     "clearSearch": "Clear search"
   },
   "viewSearchContext": {
+    "results": "No results. | One result. | {count} results.",
+    "loadedResults": "No matches in loaded rows. | One match in loaded rows. | {count} matches in loaded rows.",
     "searchInRows": "Search in all rows",
     "hideNotMatching": "hide not matching rows"
   },
@@ -717,6 +721,8 @@
     "selected": "Selected"
   },
   "viewFilter": {
+    "updated": "Filters updated.",
+    "results": "Filters updated. No rows. | Filters updated. One row. | Filters updated. {count} rows.",
     "filter": "Filter | 1 Filter | {count} Filters",
     "hasAllValuesEqual": "has all values equal",
     "hasValueHigherThan": "has value higher than",

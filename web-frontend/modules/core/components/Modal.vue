@@ -22,6 +22,7 @@
           'modal__box--no-padding': !boxPadding,
         }"
       >
+        <LiveRegion v-if="open" />
         <template v-if="sidebar">
           <div
             v-if="leftSidebar"
@@ -106,10 +107,12 @@
 </template>
 
 <script>
+import LiveRegion from '@baserow/modules/core/components/LiveRegion'
 import baseModal from '@baserow/modules/core/mixins/baseModal'
 
 export default {
   name: 'Modal',
+  components: { LiveRegion },
   mixins: [baseModal],
   inheritAttrs: false,
   props: {

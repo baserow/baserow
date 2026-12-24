@@ -8,9 +8,11 @@ describe('TrashContents', () => {
   const mountContents = ({
     storeWorkspace = { id: 1, _: { permissionsLoaded: true } },
     hasPermission = () => false,
+    attachTo,
     props = {},
   } = {}) => {
     return shallowMount(TrashContents, {
+      attachTo,
       props: {
         selectedTrashWorkspace: workspace,
         trashContents: [],
@@ -20,9 +22,14 @@ describe('TrashContents', () => {
         ...props,
       },
       global: {
-        stubs: { InfiniteScroll: true, TrashEmptyModal: true },
+        stubs: {
+          InfiniteScroll: { template: '<div><slot /></div>' },
+          TrashEmptyModal: true,
+          TrashEntry: false,
+        },
         mocks: {
           $t: (key) => key,
+          $filters: { nameAbbreviation: () => 'A' },
           $config: { public: { hoursUntilTrashPermanentlyDeleted: 72 } },
           $store: {
             getters: { 'workspace/get': () => storeWorkspace },
@@ -37,6 +44,31 @@ describe('TrashContents', () => {
       },
     })
   }
+
+  it('moves focus only for the restored entry, falling back to the heading', async () => {
+    const entries = [1, 2].map((id) => ({
+      id,
+      trash_item_type: 'field',
+      name: `Field ${id}`,
+    }))
+    const wrapper = mountContents({
+      attachTo: document.body,
+      props: { trashContents: entries, totalServerSideTrashContentsCount: 2 },
+    })
+    try {
+      const [first, second] = wrapper.findAll('button.trash-entry__action')
+      first.element.focus()
+      wrapper.vm.focusAfterRestore(entries[1])
+      expect(document.activeElement).toBe(first.element)
+      wrapper.vm.focusAfterRestore(entries[0])
+      expect(document.activeElement).toBe(second.element)
+      await wrapper.setProps({ trashContents: [entries[1]] })
+      wrapper.vm.focusAfterRestore(entries[1])
+      expect(document.activeElement).toBe(wrapper.get('h2').element)
+    } finally {
+      wrapper.unmount()
+    }
+  })
 
   it('hides the workspace empty button without workspace.empty_trash', () => {
     const hasPermission = vi.fn(() => false)

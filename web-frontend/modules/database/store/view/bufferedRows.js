@@ -12,6 +12,7 @@ import {
   getRowSortFunction,
   matchSearchFilters,
   reportHiddenRows,
+  reportRowSave,
 } from '@baserow/modules/database/utils/view'
 import ViewService from '@baserow/modules/database/services/view'
 import RowService from '@baserow/modules/database/services/row'
@@ -805,7 +806,7 @@ export default ({ service, customPopulateRow, fieldOptions }) => {
       { commit, dispatch, getters },
       { table, view, row, fields, values, oldValues, updateRequestValues }
     ) {
-      const { $client, $registry, $i18n } = this
+      const { $client, $registry } = this
       await dispatch('afterExistingRowUpdated', {
         view,
         fields,
@@ -851,11 +852,10 @@ export default ({ service, customPopulateRow, fieldOptions }) => {
               .concat(data.metadata?.cascade_update?.field_ids || [])
           )
 
-          const hiddenRowIds = reportHiddenRows(data, {
+          const hiddenRowIds = reportRowSave(data, {
             dispatch,
-            i18n: $i18n,
+            app: this.app,
             tableId: table.id,
-            created: false,
           })
           if (hiddenRowIds.has(row.id)) {
             commit('SET_ROW_HIDDEN_BY_BACKEND', row)
@@ -1336,6 +1336,9 @@ export default ({ service, customPopulateRow, fieldOptions }) => {
     },
     getRow: (state) => (id) => {
       return state.rows.find((row) => row?.id === id)
+    },
+    getCount(state) {
+      return state.rows.length
     },
     getRows(state) {
       return state.rows

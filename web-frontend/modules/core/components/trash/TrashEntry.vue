@@ -31,21 +31,25 @@
       </ul>
     </div>
     <div class="trash-entry__actions">
-      <a
+      <button
         v-if="!disabled"
+        type="button"
+        :data-restore-entry="trashEntry.id"
+        :aria-label="$t('trashEntry.restoreNamed', { name: trashItemTitle })"
+        :aria-disabled="trashEntry.loading"
         class="trash-entry__action"
         :class="{ 'trash-entry__action--loading': trashEntry.loading }"
         @click="emitRestoreIfNotLoading"
       >
         {{ trashEntry.loading ? '' : $t('trashEntry.restore') }}
-      </a>
+      </button>
     </div>
   </div>
 </template>
 
 <script>
 /**
- * Displays a specific TrashEntry with a link which will trigger the restoring of the
+ * Displays a specific TrashEntry with a button which will trigger the restoring of the
  * trashed entry. Shows extra information about the entry like it's name, who trashed it
  * , how long ago it was trashed etc.
  */

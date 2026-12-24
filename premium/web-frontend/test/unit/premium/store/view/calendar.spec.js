@@ -207,6 +207,10 @@ describe('Calendar view store', () => {
       store.replaceState({ ...store.state, calendar: state })
     })
 
+    test('the result count includes matching rows outside the loaded cards', () => {
+      expect(store.getters['calendar/getCount']).toBe(102)
+    })
+
     test('getLastCalendarId', () => {
       const result = store.getters['calendar/getLastCalendarId']
       expect(result).toBe(321)

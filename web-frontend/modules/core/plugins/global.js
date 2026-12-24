@@ -1,3 +1,4 @@
+import { createAnnouncer } from '@baserow/modules/core/utils/announcement'
 import Alert from '@baserow/modules/core/components/Alert'
 import Avatar from '@baserow/modules/core/components/Avatar'
 import Badge from '@baserow/modules/core/components/Badge'
@@ -136,6 +137,7 @@ function setupVue(app) {
 }
 
 export default defineNuxtPlugin((nuxtApp) => {
+  nuxtApp.provide('announcer', createAnnouncer())
   setupVue(nuxtApp.vueApp)
 })
 

@@ -41,7 +41,7 @@ test.describe("Button field reconfigure state", () => {
 
     // Deleting "Status" removes a column, which shifts the "Go" button's
     // field index, so it is located by its label instead.
-    const button = page.getByRole("button", { name: "Go" });
+    const button = page.getByRole("button", { name: "Go", exact: true });
     await expect(button).toBeEnabled();
 
     await deleteField(g.user, g.fieldByName["Status"]);

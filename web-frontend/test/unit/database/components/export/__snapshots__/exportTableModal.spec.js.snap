@@ -10,6 +10,18 @@ exports[`Preview exportTableModal > Modal with no view 1`] = `
     <div
       class="modal__box"
     >
+      <div
+        class="live-region"
+      >
+        <div
+          aria-atomic="true"
+          role="status"
+        />
+        <div
+          aria-atomic="true"
+          role="alert"
+        />
+      </div>
       <!--v-if-->
       
       
@@ -2054,6 +2066,18 @@ exports[`Preview exportTableModal > Modal with view 1`] = `
     <div
       class="modal__box"
     >
+      <div
+        class="live-region"
+      >
+        <div
+          aria-atomic="true"
+          role="status"
+        />
+        <div
+          aria-atomic="true"
+          role="alert"
+        />
+      </div>
       <!--v-if-->
       
       

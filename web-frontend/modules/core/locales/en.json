@@ -1000,6 +1000,7 @@
     "buttonIsNotTrashed": "Empty"
   },
   "trashEntry": {
+    "restoreNamed": "Restore {name}",
     "deletedUser": "A deleted user",
     "fromParent": "from {parent}",
     "name": "{user} deleted {type} {title} {parent}",
@@ -1079,7 +1080,9 @@
     "content": "Your password has been changed. Please login again."
   },
   "restoreToast": {
-    "restore": "Restore deleted {type}"
+    "restore": "Restore deleted {type}",
+    "deleted": "Deleted {type}.",
+    "restored": "Restored {type}."
   },
   "copyingToast": {
     "title": "Copying...",
