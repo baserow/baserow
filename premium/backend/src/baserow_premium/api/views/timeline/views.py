@@ -27,6 +27,7 @@ from baserow.contrib.database.api.constants import (
     SEARCH_MODE_API_PARAM,
     SEARCH_VALUE_API_PARAM,
 )
+from baserow.contrib.database.api.decorators import rerun_when_fields_changed
 from baserow.contrib.database.api.fields.errors import (
     ERROR_FIELD_DOES_NOT_EXIST,
     ERROR_FILTER_FIELD_NOT_FOUND,
@@ -195,6 +196,7 @@ class TimelineViewView(APIView):
             IncompatibleField: ERROR_INCOMPATIBLE_FIELD,
         }
     )
+    @rerun_when_fields_changed
     @allowed_includes("field_options", "row_metadata")
     @validate_query_parameters(SearchQueryParamSerializer, return_validated=True)
     def get(self, request, view_id, field_options, row_metadata, query_params):
@@ -375,6 +377,7 @@ class PublicTimelineViewRowsView(APIView):
             IncompatibleField: ERROR_INCOMPATIBLE_FIELD,
         }
     )
+    @rerun_when_fields_changed
     @allowed_includes("field_options")
     @validate_query_parameters(SearchQueryParamSerializer, return_validated=True)
     def get(

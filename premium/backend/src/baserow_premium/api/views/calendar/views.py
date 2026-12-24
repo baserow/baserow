@@ -27,6 +27,7 @@ from baserow.contrib.database.api.constants import (
     LIMIT_LINKED_ITEMS_API_PARAM,
     SEARCH_MODE_API_PARAM,
 )
+from baserow.contrib.database.api.decorators import rerun_when_fields_changed
 from baserow.contrib.database.api.fields.errors import (
     ERROR_FIELD_DOES_NOT_EXIST,
     ERROR_FILTER_FIELD_NOT_FOUND,
@@ -198,6 +199,7 @@ class CalendarViewView(APIView):
             FieldDoesNotExist: ERROR_FIELD_DOES_NOT_EXIST,
         }
     )
+    @rerun_when_fields_changed
     @allowed_includes("field_options", "row_metadata")
     @validate_query_parameters(
         ListCalendarRowsQueryParamsSerializer, return_validated=True
@@ -394,6 +396,7 @@ class PublicCalendarViewView(APIView):
             FieldDoesNotExist: ERROR_FIELD_DOES_NOT_EXIST,
         }
     )
+    @rerun_when_fields_changed
     @allowed_includes("field_options")
     @validate_query_parameters(
         ListCalendarRowsQueryParamsSerializer, return_validated=True

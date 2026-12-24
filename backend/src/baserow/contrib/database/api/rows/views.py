@@ -37,6 +37,7 @@ from baserow.contrib.database.api.constants import (
     INCLUDE_OPERATION_METADATA,
     SEARCH_MODE_API_PARAM,
 )
+from baserow.contrib.database.api.decorators import rerun_when_fields_changed
 from baserow.contrib.database.api.fields.errors import (
     ERROR_FIELD_DATA_CONSTRAINT,
     ERROR_FIELD_DOES_NOT_EXIST,
@@ -426,6 +427,7 @@ class RowsView(APIView):
             InvalidJoinParameterException: ERROR_INVALID_JOIN_PARAMETER,
         }
     )
+    @rerun_when_fields_changed
     @validate_query_parameters(ListRowsQueryParamsSerializer)
     def get(self, request, table_id, query_params):
         """
