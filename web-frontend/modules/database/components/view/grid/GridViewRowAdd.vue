@@ -4,11 +4,15 @@
       class="grid-view__column"
       :style="{ width: width + 'px', height: '33px' }"
     >
-      <a
+      <button
+        type="button"
         class="grid-view__add-row"
         :class="{ hover: addHover }"
+        v-bind="addRowButtonAttrs(includeRowDetails)"
         @mouseover="setHover(true)"
         @mouseleave="setHover(false)"
+        @mousedown="$event.currentTarget.blur()"
+        @focus="dropMouseFocus"
         @click="addRow"
         @click.right.prevent="addRows"
       >
@@ -16,7 +20,7 @@
           v-if="includeRowDetails"
           class="grid-view__add-row-icon iconoir-plus"
         ></i>
-      </a>
+      </button>
     </div>
   </div>
 </template>
@@ -59,6 +63,8 @@ export default {
     },
     addRow(event) {
       event.preventFieldCellUnselect = true
+      // The new row's selected cell reads keys from the page; Enter must not also press this button.
+      event.currentTarget.blur()
       this.$emit('add-row')
     },
     addRows(event) {

@@ -1,4 +1,5 @@
 import KanbanViewStack from '@baserow_premium/components/views/kanban/KanbanViewStack.vue'
+import { PremiumTestApp } from '@baserow_premium_test/helpers/premiumTestApp'
 
 describe('KanbanViewStack drag behaviour', () => {
   test('dragRestrictedBySort returns true when the view has sortings', () => {
@@ -192,4 +193,28 @@ describe('KanbanViewStack drag behaviour', () => {
     expect(dispatched[0].action).toBe('page/view/kanban/forceMoveRowBefore')
     expect(dispatched[0].payload.targetBefore).toBe(true)
   })
+})
+
+test('the floating + is named "Add row"', async () => {
+  const testApp = new PremiumTestApp()
+  testApp.store.commit('page/view/kanban/ADD_STACK', {
+    id: 'null',
+    stack: { count: 0, results: [] },
+  })
+  const wrapper = await testApp.mount(KanbanViewStack, {
+    props: {
+      database: { id: 1, workspace: { id: 1 } },
+      table: { id: 1 },
+      view: { id: 1, sortings: [], decorations: [] },
+      cardFields: [],
+      fields: [],
+      readOnly: false,
+      storePrefix: 'page/',
+    },
+  })
+
+  expect(wrapper.get('.button-floating').attributes('aria-label')).toBe(
+    'gridView.addRow'
+  )
+  await testApp.afterEach()
 })

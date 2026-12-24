@@ -22,8 +22,8 @@ describe('GridView checkbox selection', () => {
     await testApp.afterEach()
   })
 
-  const mountComponent = (component, props, slots = {}) => {
-    return testApp.mount(component, { props: props, slots })
+  const mountComponent = (component, props, slots = {}, global = {}) => {
+    return testApp.mount(component, { props: props, slots, global })
   }
 
   const primary = {
@@ -156,23 +156,35 @@ describe('GridView checkbox selection', () => {
 
     const row = rows[0]
 
-    const wrapper = await mountComponent(GridViewRow, {
-      view,
-      renderedFields: fields,
-      visibleFields: fields,
-      allVisibleFields: fields,
-      allFieldsInTable: fields,
-      readOnly: false,
-      includeRowDetails: true,
-      storePrefix: 'page/',
-      decorationsByPlace: {},
-      workspaceId: application.workspace.id,
-      count: 1,
-      canDrag: true,
-      rowIdentifierType: 'id',
-      row,
-      fieldWidths: { 1: 200, 2: 200 },
-    })
+    const wrapper = await mountComponent(
+      GridViewRow,
+      {
+        view,
+        renderedFields: fields,
+        visibleFields: fields,
+        allVisibleFields: fields,
+        allFieldsInTable: fields,
+        readOnly: false,
+        includeRowDetails: true,
+        storePrefix: 'page/',
+        decorationsByPlace: {},
+        workspaceId: application.workspace.id,
+        count: 3,
+        canDrag: true,
+        rowIdentifierType: 'count',
+        row,
+        fieldWidths: { 1: 200, 2: 200 },
+      },
+      {},
+      {
+        mocks: {
+          $t: (key, params) =>
+            params ? `${key}(${Object.values(params).join(',')})` : key,
+        },
+      }
+    )
+
+    expect(wrapper.get('.grid-view__row-count').text()).toBe('3')
 
     await store.dispatch('page/view/grid/toggleCheckboxRowSelection', { row })
     store.commit('page/view/grid/SET_SELECTION_TYPE', 'checkbox')
@@ -181,6 +193,9 @@ describe('GridView checkbox selection', () => {
     await wrapper.vm.$nextTick()
 
     expect(wrapper.find('.checkbox--checked').exists()).toBe(true)
+    expect(wrapper.get('.checkbox__native').attributes('aria-label')).toBe(
+      'gridView.selectRowNumber(3)'
+    )
   })
 
   test('different context menus for checked vs unchecked rows', async () => {

@@ -91,12 +91,15 @@
         v-else-if="item.type === 'addRow' && shouldRenderAddRows"
         type="button"
         class="grid-view__row grid-view__group-by-rows-add"
+        v-bind="addRowButtonAttrs(includeRowDetails)"
         :style="{
           top: item.y + 'px',
           left: groupColumnsWidth + 'px',
           height: item.height + 'px',
           width: sectionWidth + 'px',
         }"
+        @mousedown="$event.currentTarget.blur()"
+        @focus="dropMouseFocus"
         @click="addRow($event, item.path)"
         @click.right.prevent="addRows($event, item.path)"
         @mouseover="setAddRowHover(item.path)"
@@ -264,6 +267,8 @@ export default {
     },
     addRow(event, path) {
       event.preventFieldCellUnselect = true
+      // The new row's selected cell reads keys from the page; Enter must not also press this button.
+      event.currentTarget.blur()
       this.$emit('add-row', { groupPath: path })
     },
     addRows(event, path) {

@@ -792,6 +792,8 @@
     "addField": "Add field",
     "rowIdentifier": "Choose row identifier",
     "selectRow": "Select row",
+    "selectRowNumber": "Select row {number}",
+    "addRow": "Add row",
     "insertRowAbove": "Insert row above",
     "insertRowBelow": "Insert row below",
     "duplicateRow": "Duplicate row",

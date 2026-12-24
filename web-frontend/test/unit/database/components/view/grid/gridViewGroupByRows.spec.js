@@ -36,7 +36,7 @@ describe('GridViewGroupByRows component', () => {
     await testApp.afterEach()
   })
 
-  test('continues column group boundaries across row cells only in Columns', async () => {
+  const seedTwoGroups = () => {
     const rowsA = [makeRow(1, 'A'), makeRow(2, 'A')]
     const rowsB = [makeRow(3, 'B')]
     store.commit('page/view/grid/APPLY_GROUP_BY_STATE', {
@@ -66,9 +66,10 @@ describe('GridViewGroupByRows component', () => {
       },
     })
     store.commit('page/view/grid/SET_WINDOW_HEIGHT', 1000)
-    await store.dispatch('page/view/grid/setGroupByLayout', 'column')
+  }
 
-    const wrapper = await testApp.mount(GridViewGroupByRows, {
+  const mountRows = (props = {}) =>
+    testApp.mount(GridViewGroupByRows, {
       props: {
         renderedFields: fields,
         visibleFields: fields,
@@ -86,11 +87,18 @@ describe('GridViewGroupByRows component', () => {
         readOnly: false,
         workspaceId: 1,
         storePrefix: 'page/',
+        ...props,
       },
       global: {
         stubs: { GridViewRow: true, GridViewGroupByBanner: true },
       },
     })
+
+  test('continues column group boundaries across row cells only in Columns', async () => {
+    seedTwoGroups()
+    await store.dispatch('page/view/grid/setGroupByLayout', 'column')
+
+    const wrapper = await mountRows()
 
     expect(wrapper.findAll('.grid-view__group-by-rows-row')).toHaveLength(3)
     expect(
@@ -103,5 +111,41 @@ describe('GridViewGroupByRows component', () => {
     expect(
       wrapper.findAll('.grid-view__group-by-rows-row--group-end')
     ).toHaveLength(0)
+  })
+
+  test('names each add-row button of the section with the row details', async () => {
+    seedTwoGroups()
+
+    const left = await mountRows({ canAddRow: true })
+    const named = left.findAll('.grid-view__group-by-rows-add')
+    expect(named).toHaveLength(2)
+    named.forEach((button) => {
+      expect(button.attributes('aria-label')).toBe('gridView.addRow')
+      expect(button.attributes('tabindex')).toBeUndefined()
+    })
+    named[0].element.focus()
+    expect(document.activeElement).toBe(named[0].element)
+    await named[0].trigger('click')
+    expect(left.emitted('add-row')).toHaveLength(1)
+    expect(document.activeElement).not.toBe(named[0].element)
+
+    const right = await mountRows({ canAddRow: true, includeRowDetails: false })
+    const hidden = right.findAll('.grid-view__group-by-rows-add')
+    expect(hidden).toHaveLength(2)
+    hidden.forEach((button) => {
+      expect(button.attributes('aria-hidden')).toBe('true')
+      expect(button.attributes('tabindex')).toBe('-1')
+    })
+    hidden[0].element.focus()
+    await hidden[0].trigger('mousedown', { button: 2 })
+    expect(document.activeElement).not.toBe(hidden[0].element)
+    await hidden[0].trigger('contextmenu', { button: 2 })
+    expect(right.emitted('add-rows')).toHaveLength(1)
+
+    vi.spyOn(hidden[0].element, 'matches').mockImplementation(
+      (selector) => selector !== ':focus-visible'
+    )
+    hidden[0].element.focus()
+    expect(document.activeElement).not.toBe(hidden[0].element)
   })
 })

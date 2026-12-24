@@ -93,6 +93,9 @@ describe('LinkInvitationRoute', () => {
 
     expect(wrapper.find('.invitation-link-empty').exists()).toBe(true)
     expect(rows(wrapper)).toHaveLength(0)
+    expect(wrapper.get('.button-floating').attributes('aria-label')).toBe(
+      'inviteModal.linkAdd'
+    )
   })
 
   test('lists the links with their name, role and URL', async () => {

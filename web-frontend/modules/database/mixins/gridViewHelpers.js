@@ -39,6 +39,21 @@ export default {
     },
   },
   methods: {
+    /**
+     * The add-row control renders once per grid section: only the one with the
+     * row details is a named Tab stop, so keyboard and screen reader users meet
+     * one control per line.
+     */
+    addRowButtonAttrs(includeRowDetails) {
+      return includeRowDetails
+        ? { 'aria-label': this.$t('gridView.addRow') }
+        : { tabindex: -1, 'aria-hidden': 'true' }
+    },
+    dropMouseFocus(event) {
+      if (!event.currentTarget.matches(':focus-visible')) {
+        event.currentTarget.blur()
+      }
+    },
     getFieldWidth(field) {
       const fieldId = field?.id
       const options = fieldId ? this.fieldOptions[fieldId] : undefined

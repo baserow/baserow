@@ -64,6 +64,7 @@
           },
         }"
         class="grid-view__body"
+        @scroll="$emit('body-scroll', $event.target.scrollTop)"
       >
         <div class="grid-view__body-inner">
           <GridViewPlaceholder
@@ -331,6 +332,7 @@ export default {
     'row-hover',
     'row-context',
     'scroll',
+    'body-scroll',
     'field-created',
     'field-dragging',
     'refresh',

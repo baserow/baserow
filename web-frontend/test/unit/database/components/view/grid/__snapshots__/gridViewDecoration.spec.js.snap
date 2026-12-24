@@ -139,13 +139,15 @@ exports[`GridView component with decoration > Default component with first_cell 
               class="grid-view__column"
               style="width: 72px; height: 33px;"
             >
-              <a
+              <button
+                aria-label="gridView.addRow"
                 class="grid-view__add-row"
+                type="button"
               >
                 <i
                   class="grid-view__add-row-icon iconoir-plus"
                 />
-              </a>
+              </button>
             </div>
           </div>
         </div>
@@ -423,11 +425,14 @@ exports[`GridView component with decoration > Default component with first_cell 
               class="grid-view__column"
               style="width: 400px; height: 33px;"
             >
-              <a
+              <button
+                aria-hidden="true"
                 class="grid-view__add-row"
+                tabindex="-1"
+                type="button"
               >
                 <!--v-if-->
-              </a>
+              </button>
             </div>
           </div>
         </div>
@@ -528,6 +533,7 @@ exports[`GridView component with decoration > Default component with first_cell 
     </div>
   </teleport-stub>
   <button
+    aria-label="gridView.addRow"
     class="button-floating button-floating--absolute button-floating--primary button-floating--regular grid-view__add-row-button grid-view__add-row-button"
   >
     <i
@@ -688,13 +694,15 @@ exports[`GridView component with decoration > Default component with row wrapper
               class="grid-view__column"
               style="width: 72px; height: 33px;"
             >
-              <a
+              <button
+                aria-label="gridView.addRow"
                 class="grid-view__add-row"
+                type="button"
               >
                 <i
                   class="grid-view__add-row-icon iconoir-plus"
                 />
-              </a>
+              </button>
             </div>
           </div>
         </div>
@@ -980,11 +988,14 @@ exports[`GridView component with decoration > Default component with row wrapper
               class="grid-view__column"
               style="width: 400px; height: 33px;"
             >
-              <a
+              <button
+                aria-hidden="true"
                 class="grid-view__add-row"
+                tabindex="-1"
+                type="button"
               >
                 <!--v-if-->
-              </a>
+              </button>
             </div>
           </div>
         </div>
@@ -1085,6 +1096,7 @@ exports[`GridView component with decoration > Default component with row wrapper
     </div>
   </teleport-stub>
   <button
+    aria-label="gridView.addRow"
     class="button-floating button-floating--absolute button-floating--primary button-floating--regular grid-view__add-row-button grid-view__add-row-button"
   >
     <i
@@ -1237,13 +1249,15 @@ exports[`GridView component with decoration > Default component with unavailable
               class="grid-view__column"
               style="width: 72px; height: 33px;"
             >
-              <a
+              <button
+                aria-label="gridView.addRow"
                 class="grid-view__add-row"
+                type="button"
               >
                 <i
                   class="grid-view__add-row-icon iconoir-plus"
                 />
-              </a>
+              </button>
             </div>
           </div>
         </div>
@@ -1521,11 +1535,14 @@ exports[`GridView component with decoration > Default component with unavailable
               class="grid-view__column"
               style="width: 400px; height: 33px;"
             >
-              <a
+              <button
+                aria-hidden="true"
                 class="grid-view__add-row"
+                tabindex="-1"
+                type="button"
               >
                 <!--v-if-->
-              </a>
+              </button>
             </div>
           </div>
         </div>
@@ -1626,6 +1643,7 @@ exports[`GridView component with decoration > Default component with unavailable
     </div>
   </teleport-stub>
   <button
+    aria-label="gridView.addRow"
     class="button-floating button-floating--absolute button-floating--primary button-floating--regular grid-view__add-row-button grid-view__add-row-button"
   >
     <i

@@ -18,6 +18,7 @@
       "
       icon="iconoir-plus"
       position="absolute"
+      :aria-label="$t('gridView.addRow')"
       @click="$refs.rowCreateModal.show()"
     >
     </ButtonFloating>
