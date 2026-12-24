@@ -96,6 +96,7 @@ export default {
       // Event handler references for cleanup
       moveEvent: null,
       upEvent: null,
+      downEvent: null,
       keydownEvent: null,
       scrollTimeout: null,
     }
@@ -135,6 +136,9 @@ export default {
      */
     start(field, event) {
       event.preventDefault()
+      if (event.button !== 0) {
+        return
+      }
       // A drag can start again before the mouseup, so drop the old listeners.
       this.cancel()
       this.field = field
@@ -155,6 +159,13 @@ export default {
 
       this.upEvent = (event) => this.up(event)
       window.addEventListener('mouseup', this.upEvent)
+
+      this.downEvent = (event) => {
+        if (event.button === 0) {
+          this.cancel()
+        }
+      }
+      window.addEventListener('mousedown', this.downEvent, true)
 
       this.keydownEvent = (event) => {
         if (event.key === 'Escape') {
@@ -299,6 +310,7 @@ export default {
       this.mouseStartY = 0
       window.removeEventListener('mousemove', this.moveEvent)
       window.removeEventListener('mouseup', this.upEvent)
+      window.removeEventListener('mousedown', this.downEvent, true)
       document.body.removeEventListener('keydown', this.keydownEvent)
       clearTimeout(this.scrollTimeout)
       this.autoScrolling = false
@@ -309,6 +321,9 @@ export default {
      * position, then the order in the field options is updated accordingly.
      */
     async up(event) {
+      if (event.button !== 0) {
+        return
+      }
       event.preventDefault()
       this.cancel()
 

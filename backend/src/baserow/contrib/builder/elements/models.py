@@ -490,6 +490,8 @@ class NavigationElementMixin(models.Model):
     class TARGETS(models.TextChoices):
         SELF = "self"
         BLANK = "blank"
+        # Only for page navigation: opens the page's content in a modal.
+        MODAL = "modal"
 
     navigation_type = models.CharField(
         choices=NAVIGATION_TYPES.choices,

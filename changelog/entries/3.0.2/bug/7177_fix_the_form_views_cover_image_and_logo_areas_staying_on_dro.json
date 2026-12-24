@@ -1,0 +1,9 @@
+{
+    "type": "bug",
+    "message": "Fix the form view's cover image and logo areas staying on \"Drop here\" after dragging a file over them and away, or dropping a file that is not an image",
+    "issue_origin": "github",
+    "issue_number": 7177,
+    "domain": "database",
+    "bullet_points": [],
+    "created_at": "2026-12-11"
+}

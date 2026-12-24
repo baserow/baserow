@@ -39,6 +39,7 @@ export default {
   },
   args: {
     icon: 'iconoir-more-horiz',
+    'aria-label': 'More actions',
     type: 'primary',
     size: 'regular',
     loading: false,
@@ -62,6 +63,7 @@ export const Secondary = {
   args: {
     type: 'secondary',
     icon: 'iconoir-xmark',
+    'aria-label': 'Close',
   },
   render: (args) => ({
     components: { ButtonIcon },
@@ -76,6 +78,7 @@ export const Small = {
   args: {
     size: 'small',
     icon: 'iconoir-search',
+    'aria-label': 'Search',
   },
   render: (args) => ({
     components: { ButtonIcon },
@@ -91,10 +94,10 @@ export const AllStates = {
     components: { ButtonIcon },
     template: `
       <div style="display: flex; gap: 10px;">
-        <ButtonIcon icon="iconoir-settings" />
-        <ButtonIcon icon="iconoir-settings" active />
-        <ButtonIcon icon="iconoir-settings" disabled />
-        <ButtonIcon icon="iconoir-settings" loading />
+        <ButtonIcon aria-label="Settings" icon="iconoir-settings" />
+        <ButtonIcon aria-label="Settings" icon="iconoir-settings" active />
+        <ButtonIcon aria-label="Settings" icon="iconoir-settings" disabled />
+        <ButtonIcon aria-label="Settings" icon="iconoir-settings" loading />
       </div>
     `,
   }),

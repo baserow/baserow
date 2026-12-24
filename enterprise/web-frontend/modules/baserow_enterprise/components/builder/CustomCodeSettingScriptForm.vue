@@ -52,6 +52,7 @@
           </FormGroup>
         </FormRow>
         <ButtonIcon
+          :aria-label="$t('action.delete')"
           type="secondary"
           icon="iconoir-bin"
           @click.prevent="$emit('delete')"

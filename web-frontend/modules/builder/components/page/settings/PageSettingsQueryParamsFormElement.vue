@@ -30,7 +30,7 @@
         </Dropdown>
       </div>
       <ButtonIcon
-        tag="a"
+        :aria-label="$t('action.delete')"
         class="filters__remove page-settings-query-params__remove"
         icon="iconoir-bin"
         @click="deleteQueryParam(index)"

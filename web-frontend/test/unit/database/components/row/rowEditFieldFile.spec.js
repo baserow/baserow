@@ -1,6 +1,7 @@
 import { flushPromises } from '@vue/test-utils'
 import { TestApp } from '@baserow/test/helpers/testApp'
 import RowEditFieldFile from '@baserow/modules/database/components/row/RowEditFieldFile'
+import RowEditSingleFileReadOnly from '@baserow/modules/database/components/row/RowEditSingleFileReadOnly'
 
 describe('RowEditFieldFile', () => {
   let testApp = null
@@ -94,5 +95,31 @@ describe('RowEditFieldFile', () => {
     expect(wrapper.vm.files).toEqual(otherFiles)
     await upload.succeed()
     expect(wrapper.emitted('update')).toBeUndefined()
+  })
+
+  test('shows a single file formula value, and nothing once it is empty', async () => {
+    const file = {
+      name: 'scan.pdf',
+      visible_name: 'scan.pdf',
+      url: 'http://localhost/scan.pdf',
+    }
+    const errorHandler = vi.fn()
+    const wrapper = await testApp.mount(RowEditSingleFileReadOnly, {
+      props: {
+        field: { id: 2, name: 'First scan', type: 'formula' },
+        value: file,
+        workspaceId: 0,
+      },
+      global: { config: { errorHandler } },
+    })
+    const items = () => wrapper.findAll('.field-file__item')
+    expect(items()).toHaveLength(1)
+
+    await wrapper.setProps(closedRow)
+    expect(items()).toHaveLength(0)
+
+    await wrapper.setProps({ value: null })
+    expect(items()).toHaveLength(0)
+    expect(errorHandler).not.toHaveBeenCalled()
   })
 })

@@ -1,8 +1,10 @@
 <template>
   <ul class="header__filter header__filter--full-width">
     <li class="header__filter-item">
-      <a
+      <button
+        type="button"
         class="header__filter-link"
+        :disabled="!canChooseDateField"
         :class="!canChooseDateField ? 'header__filter-link--disabled' : ''"
         @click="showChooseDateFieldModal"
       >
@@ -10,7 +12,7 @@
         <span class="header__filter-name">
           {{ selectDateFieldLinkText }}
         </span>
-      </a>
+      </button>
       <SelectDateFieldModal
         ref="selectDateFieldModal"
         :view="view"
@@ -23,8 +25,9 @@
       </SelectDateFieldModal>
     </li>
     <li v-if="dateFieldId(fields) != null" class="header__filter-item">
-      <a
+      <button
         ref="customizeContextLink"
+        type="button"
         class="header__filter-link"
         @click="
           $refs.customizeContext.toggle(
@@ -39,7 +42,7 @@
         <span class="header__filter-name">{{
           $t('calendarViewHeader.labels')
         }}</span>
-      </a>
+      </button>
       <ViewFieldsContext
         ref="customizeContext"
         :database="database"

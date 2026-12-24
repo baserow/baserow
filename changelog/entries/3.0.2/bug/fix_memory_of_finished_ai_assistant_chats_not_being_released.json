@@ -1,0 +1,9 @@
+{
+    "type": "bug",
+    "message": "Fix memory of finished AI assistant chats not being released",
+    "issue_origin": "github",
+    "issue_number": null,
+    "domain": "core",
+    "bullet_points": [],
+    "created_at": "2026-12-17"
+}

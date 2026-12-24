@@ -440,7 +440,7 @@ def test_check_history_content_for_password_field(data_fixture):
         )
 
     history_entries = list(
-        RowHistory.objects.order_by("row_id").values(
+        RowHistory.objects.order_by("id").values(
             "actor_id",
             "actor_type",
             "actor_name",

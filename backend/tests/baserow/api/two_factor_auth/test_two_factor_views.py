@@ -530,6 +530,28 @@ def test_verify_totp_code_view_invalid(api_client, data_fixture):
 
 
 @pytest.mark.django_db
+def test_verify_totp_view_without_code_or_backup_code(api_client, data_fixture):
+    user = data_fixture.create_user(password="password")
+    data_fixture.configure_totp(user)
+    two_fa_token = api_client.post(
+        reverse("api:user:token_auth"),
+        {"email": user.email, "password": "password"},
+        format="json",
+    ).json()["token"]
+
+    response = api_client.post(
+        reverse("api:two_factor_auth:verify"),
+        {},
+        format="json",
+        HTTP_AUTHORIZATION=f"Bearer {two_fa_token}",
+    )
+
+    response_json = response.json()
+    assert response.status_code == HTTP_400_BAD_REQUEST, response_json
+    assert response_json["error"] == "ERROR_REQUEST_BODY_VALIDATION"
+
+
+@pytest.mark.django_db
 def test_verify_totp_view_expired_token(api_client, data_fixture):
     user = data_fixture.create_user(password="password")
     data_fixture.configure_totp(user)

@@ -29,6 +29,7 @@ export default {
       dragAndDropRowClientY: 0,
       // Event handler references for cleanup
       mouseUpEvent: null,
+      mouseDownEvent: null,
       keydownEvent: null,
       mouseMoveEvent: null,
       // Cloned elements for drag visual feedback
@@ -77,6 +78,14 @@ export default {
 
       this.mouseUpEvent = (event) => this.rowUp(event)
       window.addEventListener('mouseup', this.mouseUpEvent)
+
+      this.mouseDownEvent = (event) => {
+        if (event.button === 0) {
+          this.cancelDraggingRow()
+          this.rowCancel()
+        }
+      }
+      window.addEventListener('mousedown', this.mouseDownEvent, true)
 
       if (!readOnly) {
         const rect = event.target.getBoundingClientRect()
@@ -152,7 +161,10 @@ export default {
      * on the row. It will check if we're in a dragging state and if so, we need to
      * stop the dragging of the row and make the new position persistent.
      */
-    async rowUp() {
+    async rowUp(event) {
+      if (event.button !== 0) {
+        return
+      }
       if (this.dragAndDropDraggingRow !== null) {
         this.rowCancel()
 
@@ -203,7 +215,9 @@ export default {
       document.body.removeEventListener('keydown', this.keydownEvent)
       window.removeEventListener('mousemove', this.mouseMoveEvent)
       window.removeEventListener('mouseup', this.mouseUpEvent)
+      window.removeEventListener('mousedown', this.mouseDownEvent, true)
       this.keydownEvent = null
+      this.mouseDownEvent = null
       this.mouseMoveEvent = null
       this.mouseUpEvent = null
     },

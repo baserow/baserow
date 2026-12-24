@@ -1,17 +1,20 @@
 <template>
   <div>
-    <a
+    <button
       ref="dropdownLink"
+      type="button"
       class="header__filter-link"
       @click="$refs.dropdown.toggle($refs.dropdownLink)"
+      @keydown.tab="$refs.dropdown.hide()"
     >
       <i class="header__filter-icon iconoir-table-rows"></i>
       <span class="header__filter-name">{{
         $t('gridViewRowHeight.name')
       }}</span>
-    </a>
+    </button>
     <Dropdown
       ref="dropdown"
+      :tabindex="-1"
       :show-search="false"
       :show-input="false"
       :value="view.row_height_size"

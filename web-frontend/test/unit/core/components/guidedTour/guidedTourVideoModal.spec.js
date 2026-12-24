@@ -50,7 +50,17 @@ describe('GuidedTourVideoModal component', () => {
   test('the next button plays the next video', async () => {
     const wrapper = await mountAndShow(['abc', 'def'])
 
-    await wrapper.find('.guided-tour-video-modal__nav--next').trigger('click')
+    const next = wrapper.get('button.guided-tour-video-modal__nav--next')
+    expect(next.attributes()).toMatchObject({
+      type: 'button',
+      'aria-label': 'guidedTourVideoModal.next',
+    })
+    await next.trigger('click')
+    expect(player.destroy).not.toHaveBeenCalled()
+    expect(
+      wrapper.get('.guided-tour-video-modal__nav--next').element.disabled
+    ).toBe(true)
+    expect(thumbnails(wrapper)[1].attributes('aria-current')).toBe('true')
 
     expect(player.loadVideoById).toHaveBeenCalledWith('def')
     expect(

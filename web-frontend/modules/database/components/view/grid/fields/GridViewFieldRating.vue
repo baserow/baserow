@@ -14,6 +14,7 @@
 </template>
 
 <script>
+import { isButtonOrLinkEvent } from '@baserow/modules/core/utils/events'
 import gridField from '@baserow/modules/database/mixins/gridField'
 import Rating from '@baserow/modules/database/components/Rating'
 
@@ -32,6 +33,10 @@ export default {
       this.$emit('update', newValue, this.value)
     },
     keyup(event) {
+      if (isButtonOrLinkEvent(event)) {
+        return
+      }
+
       // Allow keyboard modification
       const { key } = event
       let newValue = this.value

@@ -61,14 +61,16 @@
       class="grid-view__column"
       :style="{ width: 100 + 'px' }"
     >
-      <a
+      <button
         ref="createFieldContextLink"
+        type="button"
+        :aria-label="$t('gridView.addField')"
         class="grid-view__add-column"
         data-highlight="add-field"
         @click="$refs.createFieldContext.toggle($refs.createFieldContextLink)"
       >
         <i class="grid-view__add-column-icon iconoir-plus"></i>
-      </a>
+      </button>
       <CreateFieldContext
         ref="createFieldContext"
         :table="table"

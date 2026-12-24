@@ -389,7 +389,7 @@ def test_environment_ai_field_workers_use_preloaded_provider_state(
         try:
             assert connection.connection is None
             with connection.execute_wrapper(reject_query):
-                generator.generate_value_for(row)
+                generator.generate_value_for(row, "Hello")
             return queries, connection.connection is not None
         finally:
             # A regressing worker may open a connection before its query is rejected.
@@ -564,7 +564,7 @@ def test_the_workers_requests_are_prepared_and_marked_as_made_without_the_databa
         ):
             generator = AIValueGenerator(user, field)
             with ThreadPoolExecutor(max_workers=1) as executor:
-                executor.submit(generator.generate_value_for, row).result()
+                executor.submit(generator.generate_value_for, row, "Hello").result()
     finally:
         ai_usage_preparing.disconnect(on_preparing)
         ai_request_starting.disconnect(on_starting)

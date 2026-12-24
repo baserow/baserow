@@ -41,6 +41,7 @@
           </div>
           <div class="core-code-service-form__injection-delete">
             <ButtonIcon
+              :aria-label="$t('action.delete')"
               icon="iconoir-bin"
               @click="deleteInjection(injection)"
             />

@@ -9,11 +9,9 @@
       },
       forceActiveClass,
     ]"
-    :target="`_${target}`"
-    :href="url"
-    :rel="isExternalLink ? 'noopener noreferrer' : null"
-    v-bind="$attrs"
+    v-bind="{ ...linkAttributes, ...$attrs }"
     @click="handleClick"
+    @keydown.enter.space="handleKeydown"
   >
     <slot></slot>
   </component>
@@ -26,7 +24,11 @@
 
 export default {
   name: 'ABLink',
-  inject: ['mode'],
+  inject: {
+    mode: { from: 'mode' },
+    builderPageModal: { from: 'builderPageModal', default: null },
+  },
+  inheritAttrs: false,
   props: {
     /**
      * @type {string} - The variant of the link. Can be `link` (default) or `button`.
@@ -48,14 +50,16 @@ export default {
       default: false,
     },
     /**
-     * @type {string} - The target of the link. Can be `self` (default) or `blank`.
+     * @type {string} - The target of the link. Can be `self` (default), `blank`
+     * or `modal`. `modal` renders a button displaying the internal page the URL
+     * leads to in a modal, or navigating to it where there is no modal.
      */
     target: {
       type: String,
       required: false,
       default: 'self',
       validator(value) {
-        return ['self', 'blank'].includes(value)
+        return ['self', 'blank', 'modal'].includes(value)
       },
     },
     /**
@@ -76,6 +80,27 @@ export default {
     },
   },
   computed: {
+    /**
+     * Opening a page of the application in a modal doesn't navigate: it looks
+     * like the other links but acts as a button. Without an address, a click
+     * before the page is interactive has nothing to follow.
+     */
+    opensModal() {
+      return this.target === 'modal' && Boolean(this.url?.startsWith('/'))
+    },
+    linkAttributes() {
+      if (this.url === null) {
+        return {}
+      }
+      if (this.opensModal) {
+        return { role: 'button', tabindex: 0, 'aria-haspopup': 'dialog' }
+      }
+      return {
+        href: this.url,
+        target: this.target === 'blank' ? '_blank' : '_self',
+        rel: this.isExternalLink ? 'noopener noreferrer' : null,
+      }
+    },
     isExternalLink() {
       if (this.url === null) {
         return false
@@ -87,6 +112,15 @@ export default {
     },
   },
   methods: {
+    /**
+     * A link acting as a button is activated with the keyboard like a button.
+     */
+    handleKeydown(event) {
+      if (this.opensModal) {
+        event.preventDefault()
+        this.handleClick(event)
+      }
+    },
     handleClick(event) {
       if (this.url === null) {
         return
@@ -96,7 +130,16 @@ export default {
         event.preventDefault()
         return
       }
-      if (this.target === 'self' && this.url.startsWith('/')) {
+      if (this.opensModal) {
+        event.preventDefault()
+        if (this.builderPageModal) {
+          this.builderPageModal.open(this.url)
+        } else if (this.$route.path !== this.url) {
+          this.$router.push(this.url)
+        }
+        return
+      }
+      if (this.target !== 'blank' && this.url.startsWith('/')) {
         event.preventDefault()
         if (this.$route.path !== this.url) {
           this.$router.push(this.url)

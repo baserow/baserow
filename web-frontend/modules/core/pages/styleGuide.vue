@@ -721,23 +721,33 @@
           <h3>Button icon</h3>
           <div class="margin-bottom-2">
             Primary
-            <ButtonIcon type="primary" icon="iconoir-basketball"></ButtonIcon>
+            <ButtonIcon
+              :aria-label="$t('action.add')"
+              type="primary"
+              icon="iconoir-plus"
+            ></ButtonIcon>
           </div>
 
           <div>
             Secondary
-            <ButtonIcon type="secondary" icon="iconoir-basketball"></ButtonIcon>
+            <ButtonIcon
+              :aria-label="$t('action.add')"
+              type="secondary"
+              icon="iconoir-plus"
+            ></ButtonIcon>
           </div>
 
           <ButtonIcon
+            :aria-label="$t('action.add')"
             type="primary"
-            icon="iconoir-basketball"
+            icon="iconoir-plus"
             loading
           ></ButtonIcon>
 
           <ButtonIcon
+            :aria-label="$t('action.add')"
             type="primary"
-            icon="iconoir-basketball"
+            icon="iconoir-plus"
             disabled
           ></ButtonIcon>
         </div>
@@ -1379,9 +1389,13 @@
         <div class="margin-bottom-3">
           <div class="modal__box">
             <div class="modal__actions">
-              <a class="modal__close">
+              <button
+                type="button"
+                :aria-label="$t('action.close')"
+                class="modal__close"
+              >
                 <i class="iconoir-xmark"></i>
-              </a>
+              </button>
             </div>
             <h2 class="box__title">An example modal</h2>
             <p>
@@ -1429,9 +1443,13 @@
           </div>
           <div class="modal__box modal__box--with-sidebar">
             <div class="modal__actions">
-              <a class="modal__close">
+              <button
+                type="button"
+                :aria-label="$t('action.close')"
+                class="modal__close"
+              >
                 <i class="iconoir-xmark"></i>
-              </a>
+              </button>
             </div>
             <div
               class="modal__box-sidebar modal__box-sidebar--left modal__box-sidebar--scrollable"
@@ -1817,11 +1835,15 @@
             <template #right-side="{ item }">
               <div>
                 <Button
+                  button-type="button"
+                  :aria-label="$t('action.edit')"
                   size="tiny"
                   icon="edit"
                   @click="alert('should edit item ' + item.name)"
                 />
                 <Button
+                  button-type="button"
+                  :aria-label="$t('action.remove')"
                   size="tiny"
                   icon="iconoir-bin"
                   @click="alert('should delete item ' + item.name)"

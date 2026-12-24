@@ -1,4 +1,5 @@
 import MockAdapter from 'axios-mock-adapter'
+import { createRace, everyOrder } from '@baserow/test/helpers/raceHarness'
 
 describe('dataSourceContent store', () => {
   let client
@@ -36,6 +37,160 @@ describe('dataSourceContent store', () => {
     })
 
     expect(mock.history.post).toHaveLength(1)
+  })
+
+  /**
+   * Makes the next page dispatch requests wait until the returned `answer` is
+   * called with the `[status, data]` reply for the given request index.
+   */
+  const deferPageDispatches = (url, count) => {
+    const answers = []
+    for (let i = 0; i < count; i++) {
+      mock.onPost(url).replyOnce(
+        () =>
+          new Promise((resolve) => {
+            answers[i] = resolve
+          })
+      )
+    }
+    return (index, reply) => answers[index](reply)
+  }
+
+  describe('the latest request of each data source wins', () => {
+    let page
+    let race
+
+    beforeEach(() => {
+      page = { id: 49, _: {}, contents: {} }
+      race = createRace()
+      // The page dispatch replies are held by the `id` they were made for.
+      mock
+        .onPost('builder/page/49/dispatch-data-sources/')
+        .reply(({ data }) => {
+          const { id } = JSON.parse(data).metadata.page_parameter
+          return race.hold(`page fetch ${id}`, [
+            200,
+            {
+              1: { from: `page fetch ${id}` },
+              2: { from: `page fetch ${id}` },
+            },
+          ])
+        })
+      mock
+        .onPost('builder/data-source/1/dispatch/')
+        .reply(() => race.hold('refresh', [200, { from: 'refresh' }]))
+    })
+
+    const fetchPage = (id) =>
+      store.dispatch('dataSourceContent/fetchPageDataSourceContent', {
+        page,
+        data: { page_parameter: { id } },
+      })
+    const refresh = () =>
+      store.dispatch('dataSourceContent/fetchPageDataSourceContentById', {
+        page,
+        dataSourceId: 1,
+        dispatchContext: {},
+        replace: true,
+      })
+
+    test.each(everyOrder(['page fetch 1', 'page fetch 2']))(
+      'an older page fetch does not overwrite a newer one: %s',
+      async (_, order) => {
+        const fetches = Promise.all([fetchPage(1), fetchPage(2)])
+        await race.releaseInOrder(order)
+        await fetches
+
+        expect(page.contents).toEqual({
+          1: { from: 'page fetch 2' },
+          2: { from: 'page fetch 2' },
+        })
+        expect(store.getters['dataSourceContent/getLoading'](page)).toBe(false)
+      }
+    )
+
+    test.each(everyOrder(['page fetch 1', 'refresh']))(
+      'an older page fetch does not overwrite a refreshed data source: %s',
+      async (_, order) => {
+        const fetches = Promise.all([fetchPage(1), refresh()])
+        await vi.waitFor(() => expect(mock.history.post).toHaveLength(2))
+
+        expect(store.getters['dataSourceContent/getLoading'](page)).toBe(true)
+        await race.releaseInOrder(order)
+        await fetches
+
+        expect(page.contents).toEqual({
+          1: { from: 'refresh' },
+          2: { from: 'page fetch 1' },
+        })
+        expect(store.getters['dataSourceContent/getLoading'](page)).toBe(false)
+      }
+    )
+
+    test.each(everyOrder(['refresh', 'page fetch 1']))(
+      'a newer page fetch overwrites a refreshed data source: %s',
+      async (_, order) => {
+        const fetches = Promise.all([refresh(), fetchPage(1)])
+        await race.releaseInOrder(order)
+        await fetches
+
+        expect(page.contents).toEqual({
+          1: { from: 'page fetch 1' },
+          2: { from: 'page fetch 1' },
+        })
+        expect(store.getters['dataSourceContent/getLoading'](page)).toBe(false)
+      }
+    )
+
+    test('a cancelled page fetch writes nothing and fails silently', async () => {
+      await store.dispatch('publicBuilder/setPageMode', 'public')
+      mock
+        .onPost('builder/domains/published/page/49/dispatch-data-sources/')
+        .reply(() => race.hold('page fetch 1', [200, { 1: { id: 1 } }]))
+      const controller = new AbortController()
+      const fetch = store.dispatch(
+        'dataSourceContent/fetchPageDataSourceContent',
+        {
+          page,
+          data: { page_parameter: { id: 1 } },
+          mode: 'public',
+          signal: controller.signal,
+        }
+      )
+      await vi.waitFor(() => expect(mock.history.post).toHaveLength(1))
+      controller.abort()
+      await race.releaseInOrder(['page fetch 1'])
+
+      expect(await fetch).toEqual([])
+      expect(page.contents).toEqual({})
+      expect(store.getters['dataSourceContent/getLoading'](page)).toBe(false)
+      expect(store.getters['builderToast/all']).toEqual([])
+    })
+  })
+
+  test('a late error of an older fetch does not clear the page content', async () => {
+    const page = { id: 48, _: {}, contents: {} }
+    const answer = deferPageDispatches(
+      'builder/page/48/dispatch-data-sources/',
+      2
+    )
+    const fetch = (id) =>
+      store.dispatch('dataSourceContent/fetchPageDataSourceContent', {
+        page,
+        data: { page_parameter: { id } },
+      })
+
+    const first = fetch(1)
+    const second = fetch(2)
+    await vi.waitFor(() => expect(mock.history.post).toHaveLength(2))
+
+    answer(1, [200, { 1: { id: 2 } }])
+    await second
+    answer(0, [500, {}])
+
+    expect(await first).toEqual([])
+    expect(page.contents).toEqual({ 1: { id: 2 } })
+    expect(store.getters['dataSourceContent/getLoading'](page)).toBe(false)
   })
 
   test('a refused refresh clears the page content, ends loading and the next one loads', async () => {

@@ -1,9 +1,13 @@
+import re
 from typing import Union
 
 # This escape function is not parsing untrusted XML and is not vulnerable to attacks
 # as it is a simple set string replacement calls. We are not parsing any xml here
 # but instead generating strings to be stored in an xml file.
 from xml.sax.saxutils import escape  # nosec
+
+# openpyxl's ILLEGAL_CHARACTERS_RE misses U+FFFE and U+FFFF, which lxml rejects.
+XML_ILLEGAL_CHARACTERS_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\ufffe\uffff]")
 
 
 def get_unique_name(
@@ -33,6 +37,10 @@ def get_unique_name(
     return get_unique_name(data, base_name, count + 1 if count else 2, separator)
 
 
+# The two ranges exclude alphanumerics like ², º and ① that XML names cannot contain.
+XML_TAG_SEPARATORS_RE = re.compile(r"[\W_\x80-\xbf\u2190-\u2bff]+")
+
+
 def safe_xml_tag_name(
     name: str, numeric_prefix: str = "tag-", empty_fallback: str = "empty-tag"
 ) -> str:
@@ -47,22 +55,7 @@ def safe_xml_tag_name(
     :return: A safe name that can be used as xml tag.
     """
 
-    safe_name = ""
-
-    for char in name:
-        if char.isalnum():
-            safe_name += char
-        else:
-            safe_name += "-"
-
-    while "--" in safe_name:
-        safe_name = safe_name.replace("--", "-")
-
-    if safe_name.startswith("-"):
-        safe_name = safe_name[1:]
-
-    if safe_name.endswith("-"):
-        safe_name = safe_name[:-1]
+    safe_name = XML_TAG_SEPARATORS_RE.sub("-", name).strip("-")
 
     if len(safe_name) > 0 and safe_name[0].isnumeric():
         safe_name = f"{numeric_prefix}{safe_name}"
@@ -87,7 +80,7 @@ def to_xml(val):
         return "".join([to_xml_elem(key, to_xml(val)) for key, val in val.items()])
     if isinstance(val, list):
         return "".join([to_xml_elem("item", to_xml(item)) for item in val])
-    return escape(str(val))
+    return escape(XML_ILLEGAL_CHARACTERS_RE.sub("", str(val)))
 
 
 def to_xml_elem(key, val):

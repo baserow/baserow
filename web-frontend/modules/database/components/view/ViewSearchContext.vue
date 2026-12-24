@@ -6,16 +6,19 @@
     max-height-if-outside-viewport
     @shown="focus"
   >
-    <form class="context__form" @submit.prevent="searchIfChanged">
+    <form class="context__form" @submit.prevent>
       <div class="header__search-form">
         <FormInput
           ref="activeSearchTermInput"
-          v-model="activeSearchTerm"
+          :model-value="activeSearchTerm"
           size="large"
           icon-left="iconoir-search"
           :placeholder="$t('viewSearchContext.searchInRows')"
           class="margin-bottom-2"
           :can-clear="true"
+          @update:model-value="
+            setActiveSearchTerm($event, { immediate: false })
+          "
         ></FormInput>
       </div>
       <div
@@ -25,7 +28,7 @@
         <SwitchInput
           v-model="hideRowsNotMatchingSearch"
           small
-          @input="searchIfChanged"
+          @input="search()"
         >
           {{ $t('viewSearchContext.hideNotMatching') }}
         </SwitchInput>
@@ -35,8 +38,6 @@
 </template>
 
 <script>
-import debounce from 'lodash/debounce'
-
 import context from '@baserow/modules/core/mixins/context'
 
 export default {
@@ -69,16 +70,12 @@ export default {
   data() {
     return {
       activeSearchTerm: '',
-      lastSearch: '',
       hideRowsNotMatchingSearch: true,
-      lastHide: true,
-      loading: false,
+      pendingSearch: null,
     }
   },
-  watch: {
-    activeSearchTerm() {
-      this.searchIfChanged()
-    },
+  beforeUnmount() {
+    clearTimeout(this.pendingSearch)
   },
   methods: {
     focus() {
@@ -86,92 +83,48 @@ export default {
         this.$refs.activeSearchTermInput.focus()
       })
     },
-    setActiveSearchTerm(value) {
-      this.lastSearch = value
-      this.lastHide = this.hideRowsNotMatchingSearch
+    setActiveSearchTerm(value, { immediate = true } = {}) {
       this.activeSearchTerm = value
-      this.$emit('search-changed', this.activeSearchTerm)
-      this.search(true)
-    },
-    searchIfChanged() {
-      this.$emit('search-changed', this.activeSearchTerm)
-      if (
-        this.lastSearch === this.activeSearchTerm &&
-        this.lastHide === this.hideRowsNotMatchingSearch
-      ) {
-        return
-      }
-
-      this.search()
-
-      this.lastSearch = this.activeSearchTerm
-      this.lastHide = this.hideRowsNotMatchingSearch
+      this.$emit('search-changed', value)
+      this.search(immediate)
     },
     search(immediate = false) {
+      clearTimeout(this.pendingSearch)
       if (this.readOnly) {
         this.$emit('refresh', { activeSearchTerm: this.activeSearchTerm })
         return
       }
 
-      this.loading = true
-
-      // When the user toggles from hiding rows to not hiding rows we still
-      // need to refresh as we need to fetch the un-searched rows from the server first.
-      if (this.hideRowsNotMatchingSearch || this.lastHide) {
-        if (immediate) {
-          this.serverSearchRefresh()
-        } else {
-          // noinspection JSValidateTypes
-          this.debouncedServerSearchRefresh()
-        }
+      // Until the server has restored hidden rows, even a local search needs
+      // fresh data. A cancelled search must not change that decision.
+      const refreshMatchesOnClient =
+        !this.hideRowsNotMatchingSearch &&
+        !this.$store.getters[
+          `${this.storePrefix}view/${this.view.type}/isHidingRowsNotMatchingSearch`
+        ]
+      if (immediate) {
+        this.refreshSearch(refreshMatchesOnClient)
       } else {
-        if (immediate) {
-          this.clientSideSearchRefresh()
-        } else {
-          // noinspection JSValidateTypes
-          this.debouncedClientSideSearchRefresh()
-        }
+        this.pendingSearch = setTimeout(
+          () => this.refreshSearch(refreshMatchesOnClient),
+          refreshMatchesOnClient ? 10 : 400
+        )
       }
     },
-    async serverSearchRefresh() {
+    async refreshSearch(refreshMatchesOnClient) {
+      const { activeSearchTerm, hideRowsNotMatchingSearch } = this
       await this.$store.dispatch(
         `${this.storePrefix}view/${this.view.type}/updateSearch`,
         {
-          activeSearchTerm: this.activeSearchTerm,
-          hideRowsNotMatchingSearch: this.hideRowsNotMatchingSearch,
-          // The refresh event we fire below will cause the table to refresh it state from
-          // the server using the newly set search terms.
-          refreshMatchesOnClient: false,
+          activeSearchTerm,
+          hideRowsNotMatchingSearch,
+          refreshMatchesOnClient,
           fields: this.fields,
         }
       )
-      this.$emit('refresh', {
-        callback: this.finishedLoading,
-        activeSearchTerm: this.activeSearchTerm,
-      })
-    },
-    async clientSideSearchRefresh() {
-      await this.$store.dispatch(
-        `${this.storePrefix}view/${this.view.type}/updateSearch`,
-        {
-          activeSearchTerm: this.activeSearchTerm,
-          hideRowsNotMatchingSearch: this.hideRowsNotMatchingSearch,
-          refreshMatchesOnClient: true,
-          fields: this.fields,
-        }
-      )
-      this.finishedLoading()
-    },
-    debouncedServerSearchRefresh: debounce(function () {
-      return this.serverSearchRefresh()
-    }, 400),
-    // Debounce even the client side only refreshes as otherwise spamming the keyboard
-    // can cause many refreshes to queue up quickly bogging down the UI.
-    debouncedClientSideSearchRefresh: debounce(function () {
-      return this.clientSideSearchRefresh()
-    }, 10),
-    finishedLoading() {
-      this.loading = false
+      if (!refreshMatchesOnClient) {
+        this.$emit('refresh', { activeSearchTerm })
+      }
     },
   },
 }

@@ -1,5 +1,5 @@
 from collections.abc import Callable, Iterator
-from concurrent.futures import Executor, ThreadPoolExecutor
+from concurrent.futures import Executor, Future, ThreadPoolExecutor
 from datetime import datetime, timezone
 from queue import Empty, Queue
 from typing import Any, NamedTuple, Type
@@ -449,12 +449,16 @@ class AIValueGenerator:
         # A counter of processed rows. This doesn't include rows being still processed.
         self.finished = 0
 
-        self.in_process = {}
+        # The futures of the rows being processed, None for a row that never got one.
+        self.in_process: dict[int, Future | None] = {}
 
         # A marker to know if we should schedule more rows. This can be set to `False`
         # in two cases: when rows iterator finishes, and when there's an error and
         # we don't want to continue.
         self.generate_more_rows = True
+
+        # The rows are loaded after this moment, so a result can miss any later change.
+        self.started_at = datetime.now(tz=timezone.utc)
 
         # A queue of results
         self.results_queue = Queue(self.max_concurrency)
@@ -501,19 +505,20 @@ class AIValueGenerator:
         notify_ai_usage_preparing(self.workspace, AI_FIELD_USAGE_FEATURE)
 
     def generate_value_for(
-        self, row: GeneratedTableModel, deadline: float | None = None
+        self, row: GeneratedTableModel, prompt: str, deadline: float | None = None
     ):
         """
         Runs value generation for a single row using AI model.
 
-        The contents of the method should prepare and run a prompt on a model for the
-        row. This method doesn't return any value. Instead, the result, or any error
+        This runs the prompt on a model for the row, without querying the database.
+        This method doesn't return any value. Instead, the result, or any error
         that will happen during the processing, will be put on a results queue.
 
         :param row: A row to generate value for.
+        :param prompt: The prompt that was resolved for the row.
+        :param deadline: The monotonic deadline of the task that generates the value.
         """
 
-        start = datetime.now(tz=timezone.utc)
         try:
             # Runs on a worker thread, see `prepare`.
             with use_task_deadline(deadline), ai_usage_context(database_allowed=False):
@@ -522,21 +527,30 @@ class AIValueGenerator:
                     row,
                     self.ai_provider_state,
                     usage_reference=self.usage_reference,
+                    prompt=prompt,
                 )
-        except AIFieldEmptyPromptError:
-            # Empty prompt — preserve existing value.
-            result = getattr(row, self.ai_field.db_column, None)
         except AIUsageLimitExceeded as exc:
             # A refusal by a plugin isn't a failure, so it's not logged with a
             # stack trace.
             result = exc
         except Exception as exc:
-            logger.exception(f"Value generation for row {row} failed: {exc}")
+            logger.exception(f"Value generation for row {row.id} failed: {exc}")
             result = exc
+
+        self.put_result(row, result)
+
+    def put_result(self, row: GeneratedTableModel, result: Any | Exception):
+        """
+        Puts the result of a row on the results queue. This never has to wait for a
+        free slot, because the queue has one for every row in process.
+
+        :param row: The row the result belongs to.
+        :param result: The generated value, or the error that occurred.
+        """
 
         end = datetime.now(tz=timezone.utc)
         self.results_queue.put(
-            AIValueUpdate(row, result, start, end),
+            AIValueUpdate(row, result, self.started_at, end),
             block=True,
         )
 
@@ -606,7 +620,8 @@ class AIValueGenerator:
             self._process_rows(iter(rows.iterator(chunk_size=200)))
         finally:
             for future in self.in_process.values():
-                future.cancel()
+                if future is not None:
+                    future.cancel()
         self.raise_if_error()
 
     def _process_rows(self, rows_iter):
@@ -693,10 +708,27 @@ class AIValueGenerator:
 
     def schedule_next_row(self, rows_iter: Iterator, executor: Executor):
         """
-        Prepares and adds the next row to the work queue.
+        Resolves the prompt of the next row and adds the row to the work queue. If
+        that fails, or if the prompt is empty, the row gets its result right away.
+
+        :raises SoftTimeLimitExceeded: If the job runs out of time meanwhile.
+        :raises TimeLimitExceeded: If the job reaches its hard limit meanwhile.
         """
 
         row = next(rows_iter)
-        self.in_process[row.id] = executor.submit(
-            self.generate_value_for, row, task_checkpoint()
-        )
+        self.in_process[row.id] = None
+        try:
+            try:
+                prompt = AIFieldHandler.resolve_prompt(self.ai_field, row)
+            except AIFieldEmptyPromptError:
+                # Preserve the existing value.
+                self.put_result(row, getattr(row, self.ai_field.db_column, None))
+            else:
+                self.in_process[row.id] = executor.submit(
+                    self.generate_value_for, row, prompt, task_checkpoint()
+                )
+        except (SoftTimeLimitExceeded, TimeLimitExceeded):
+            raise
+        except Exception as exc:
+            logger.exception(f"Value generation for row {row.id} failed: {exc}")
+            self.put_result(row, exc)

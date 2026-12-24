@@ -96,4 +96,21 @@ describe('CreateTableModal', () => {
       properties: null,
     })
   })
+
+  test('fields that fail to load after closing the window show no toast', async () => {
+    testApp.dontFailOnErrorResponses()
+    let reply
+    testApp.mock
+      .onPost('/database/data-sync/database/1/properties/')
+      .reply(() => new Promise((resolve) => (reply = resolve)))
+    const wrapper = await mountDataSync(testApp, 'ical_calendar')
+
+    const submitted = wrapper.vm.submitted({ name: 'Table' })
+    await flushPromises()
+    wrapper.unmount()
+    reply([500, {}])
+    await submitted
+
+    expect(testApp.store.state.toast.items).toEqual([])
+  })
 })

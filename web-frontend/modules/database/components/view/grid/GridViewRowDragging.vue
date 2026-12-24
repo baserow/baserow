@@ -86,6 +86,7 @@ export default {
       // Event handler references for cleanup
       moveEvent: null,
       upEvent: null,
+      downEvent: null,
       keydownEvent: null,
       scrollTimeout: null,
     }
@@ -182,6 +183,9 @@ export default {
      * the correct position.
      */
     start(row, event) {
+      if (event.button !== 0) {
+        return
+      }
       // A drag can start again before the mouseup, so drop the old listeners.
       this.cancel()
       const element = this.getScrollElement()
@@ -201,6 +205,13 @@ export default {
 
       this.upEvent = (event) => this.up(event)
       window.addEventListener('mouseup', this.upEvent)
+
+      this.downEvent = (event) => {
+        if (event.button === 0) {
+          this.cancel()
+        }
+      }
+      window.addEventListener('mousedown', this.downEvent, true)
 
       this.keydownEvent = (event) => {
         if (event.key === 'Escape') {
@@ -312,6 +323,7 @@ export default {
       this.dragging = false
       window.removeEventListener('mousemove', this.moveEvent)
       window.removeEventListener('mouseup', this.upEvent)
+      window.removeEventListener('mousedown', this.downEvent, true)
       document.body.removeEventListener('keydown', this.keydownEvent)
       clearTimeout(this.scrollTimeout)
     },
@@ -332,6 +344,9 @@ export default {
      * position, then the order in the row options is updated accordingly.
      */
     async up(event) {
+      if (event.button !== 0) {
+        return
+      }
       event.preventDefault()
       this.cancel()
 

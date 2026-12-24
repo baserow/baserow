@@ -29,6 +29,7 @@
 
     <template #actions>
       <ButtonIcon
+        :aria-label="$t('action.moreActionsFor', { name: application.name })"
         class="item-card__more"
         icon="baserow-icon-more-vertical"
         @click.stop="

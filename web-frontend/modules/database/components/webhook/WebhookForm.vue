@@ -245,6 +245,7 @@
             />
             <ButtonIcon
               v-if="!lastHeader(index)"
+              :aria-label="$t('action.delete')"
               icon="iconoir-bin"
               class="webhook__header-delete"
               @click="removeHeader(index)"

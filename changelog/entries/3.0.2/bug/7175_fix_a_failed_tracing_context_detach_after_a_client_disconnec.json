@@ -1,0 +1,9 @@
+{
+    "type": "bug",
+    "message": "Fix a failed tracing context detach after a client disconnect being reported as an error",
+    "issue_origin": "github",
+    "issue_number": 7175,
+    "domain": "core",
+    "bullet_points": [],
+    "created_at": "2026-12-11"
+}

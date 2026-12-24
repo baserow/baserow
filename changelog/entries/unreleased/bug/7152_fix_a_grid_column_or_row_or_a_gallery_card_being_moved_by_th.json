@@ -1,0 +1,9 @@
+{
+    "type": "bug",
+    "message": "Fix a grid column or row, or a gallery card, being moved by the next click without a mouse move after its drag release was lost",
+    "issue_origin": "github",
+    "issue_number": 7152,
+    "domain": "database",
+    "bullet_points": [],
+    "created_at": "2026-12-16"
+}

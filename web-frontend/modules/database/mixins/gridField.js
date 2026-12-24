@@ -1,3 +1,4 @@
+import { isButtonOrLinkEvent } from '@baserow/modules/core/utils/events'
 import {
   getElementFromRef,
   onClickOutside,
@@ -12,6 +13,7 @@ import copyPasteHelper from '@baserow/modules/database/mixins/copyPasteHelper'
  */
 export default {
   mixins: [baseField, copyPasteHelper],
+  inject: { canCreateGridRow: { default: false } },
   emits: [
     'add-row-after',
     'edit-modal',
@@ -118,16 +120,24 @@ export default {
 
       // Event that is called when a key is pressed while the field is selected.
       this.keyDownEventListener = (event) => {
-        // When for example a related modal is open all the key combinations must be
-        // ignored because the focus is not in the cell.
         if (!this.canKeyDown(event)) {
           return
+        }
+        const { key, shiftKey, target } = event
+        if (isButtonOrLinkEvent(event)) {
+          // Links in the cell leave Space and Shift+Enter to the grid.
+          const activatesControl =
+            target instanceof HTMLButtonElement
+              ? key === 'Enter' || key === ' '
+              : key === 'Enter' && !shiftKey
+          if (!cellElement.contains(target) || activatesControl) {
+            return
+          }
         }
 
         // If the tab or arrow keys are pressed we want to select the next field. This
         // is however out of the scope of this component so we emit the selectNext
         // event that the GridView can handle.
-        const { key, shiftKey } = event
         const arrowKeysMapping = {
           ArrowLeft: 'selectPrevious',
           ArrowUp: 'selectAbove',
@@ -141,7 +151,10 @@ export default {
           } else if (key === 'Tab') {
             event.preventDefault()
             this.$emit(shiftKey ? 'selectPrevious' : 'selectNext')
-          } else if (key === 'Enter' && shiftKey && !this.readOnly) {
+          } else if (key === 'Enter' && shiftKey) {
+            if (!this.canCreateGridRow) {
+              return
+            }
             event.preventDefault()
             event.preventFieldCellUnselect = true
             this.$emit('add-row-after')
@@ -174,6 +187,8 @@ export default {
           event.preventDefault()
           this.$emit('edit-modal')
         }
+
+        this.onCellKeyDown(event)
       }
       document.body.addEventListener('keydown', this.keyDownEventListener)
 
@@ -293,6 +308,8 @@ export default {
      * on the field. This is the moment to register event listeners if they are needed.
      */
     select() {},
+    // Field-specific keys share the selected cell's listener and focus checks.
+    onCellKeyDown() {},
     /**
      * Method that is called when the column is unselected. For example when clicked
      * outside the field. This is the moment to remove any event listeners.

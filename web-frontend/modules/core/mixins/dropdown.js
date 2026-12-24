@@ -487,6 +487,9 @@ export default {
         }
         // Close on escape
         if (this.open && event.key === 'Escape') {
+          // Tells the parent components (a modal for instance) that the Escape
+          // key has already been handled.
+          event.preventDefault()
           this.hide()
         }
       }

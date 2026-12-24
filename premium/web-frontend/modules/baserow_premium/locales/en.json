@@ -161,10 +161,22 @@
     "settings": "Date settings"
   },
   "viewDateSelector": {
-    "today": "Today"
+    "today": "Today",
+    "previousDay": "Previous day",
+    "nextDay": "Next day",
+    "previousWeek": "Previous week",
+    "nextWeek": "Next week",
+    "previousMonth": "Previous month",
+    "nextMonth": "Next month",
+    "previousYear": "Previous year",
+    "nextYear": "Next year"
+  },
+  "calendarCard": {
+    "openRow": "Open row {id}"
   },
   "calendarMonthDay": {
-    "hiddenRowsCount": "0 | 1 more... | {hiddenRowsCount} more..."
+    "hiddenRowsCount": "0 | 1 more... | {hiddenRowsCount} more...",
+    "addRow": "Add row on {date}"
   },
   "calendarMonthDayExpanded": {
     "tryAgain": "try again"

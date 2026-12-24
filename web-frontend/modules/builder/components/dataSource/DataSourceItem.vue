@@ -35,9 +35,14 @@
         "
         class="data-source-item__actions"
       >
-        <ButtonIcon icon="iconoir-edit" @click="$emit('edit', dataSource)" />
+        <ButtonIcon
+          :aria-label="$t('action.edit')"
+          icon="iconoir-edit"
+          @click="$emit('edit', dataSource)"
+        />
         <ButtonIcon
           ref="contextOpener"
+          :aria-label="$t('action.moreActionsFor', { name: dataSource.name })"
           type="secondary"
           icon="iconoir-more-vert"
           @click="

@@ -47,6 +47,7 @@
             </div>
             <div class="decorator-context__decorator-header-trash">
               <ButtonIcon
+                :aria-label="$t('action.delete')"
                 icon="iconoir-bin"
                 @click="removeDecoration(dec.decoration)"
               ></ButtonIcon>

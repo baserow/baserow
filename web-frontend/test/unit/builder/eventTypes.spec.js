@@ -97,4 +97,62 @@ describe('Builder event types', () => {
       }
     )
   })
+
+  test.each([
+    ['the main page, whose modal controller has no session', false, 3],
+    ['a page modal that stays open', false, 3],
+    ['a page modal closed while an action runs', true, 1],
+  ])(
+    'runs the actions of %s',
+    async (label, closedByFirstAction, expectedCount) => {
+      let active = true
+      const pageModal = label.startsWith('the main page')
+        ? { open: vi.fn(), close: vi.fn() }
+        : {
+            get active() {
+              return active
+            },
+          }
+      const executed = []
+      const app = {
+        $i18n: { t: (key) => key },
+        $registry: {
+          get: (name, type) =>
+            name === 'element'
+              ? { uniqueElementId: () => 'button-1' }
+              : {
+                  execute: () => {
+                    executed.push(type)
+                    if (closedByFirstAction) {
+                      active = false
+                    }
+                  },
+                },
+        },
+        $store: {
+          dispatch: vi.fn(),
+          getters: { 'page/getSharedPage': () => ({ id: 2 }) },
+        },
+      }
+      const event = new Event({ app, name: 'click', label: 'Click' })
+
+      await event.fire({
+        workflowActions: [
+          { id: 1, type: 'first' },
+          { id: 2, type: 'second' },
+          { id: 3, type: 'third' },
+        ],
+        applicationContext: {
+          builder: {},
+          page: { id: 1 },
+          element: { id: 1, type: 'button' },
+          pageModal,
+        },
+      })
+
+      expect(executed).toEqual(
+        ['first', 'second', 'third'].slice(0, expectedCount)
+      )
+    }
+  )
 })

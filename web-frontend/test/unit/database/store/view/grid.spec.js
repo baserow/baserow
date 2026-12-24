@@ -4890,6 +4890,243 @@ describe('Grid view store', () => {
     expect(store.state.grid.count).toBe(3)
   })
 
+  const seedLinkGroupWithHeldCreate = () => {
+    const fields = [
+      { id: 1, type: 'text', primary: true, _: { type: { type: 'text' } } },
+      {
+        id: 2,
+        type: 'link_row',
+        link_row_table_primary_field: { id: 3, type: 'text' },
+        _: { type: { type: 'link_row' } },
+      },
+    ]
+    const groupBys = [{ field: 2, order: 'ASC', type: 'default' }]
+    const link = [{ id: 7, value: 'Alpha launch' }]
+    const grid = { ...gridStore.state(), activeGroupBys: groupBys, count: 1 }
+    grid.groupBy.treeNodes = [
+      {
+        path: { field_2: [7] },
+        depth: 0,
+        row_count: 1,
+        display: { field_2: link },
+      },
+    ]
+    store.replaceState({ ...store.state, grid })
+    let release
+    mockServer.mock
+      .onPost('/database/rows/table/1/batch/')
+      .reply(() => new Promise((resolve) => (release = resolve)))
+    const finishCreate = (reply) => release(reply)
+    return { fields, groupBys, link, finishCreate }
+  }
+
+  test('createNewRowInGroup saves a row in a link row group filtered by the linked row name and takes the name from the server', async () => {
+    const { fields, groupBys, link, finishCreate } =
+      seedLinkGroupWithHeldCreate()
+
+    const creating = store.dispatch('grid/createNewRowInGroup', {
+      view: {
+        id: 1,
+        filters: [{ field: 2, type: 'link_row_contains', value: 'alpha' }],
+        filter_groups: [],
+        filter_type: 'AND',
+        sortings: [],
+        group_bys: groupBys,
+      },
+      table: { id: 1 },
+      fields,
+      path: { field_2: [7] },
+    })
+    await flushPromises()
+
+    const [row] = store.state.grid.groupBy.sectionRows[groupPathKey(2, [7])]
+    expect(row.field_2).toEqual(link)
+    expect(row._.matchFilters).toBe(true)
+    const [item] = JSON.parse(mockServer.mock.history.post[0].data).items
+    expect(item.field_2).toEqual([7])
+    const renamed = [{ id: 7, value: 'Beta launch' }]
+    finishCreate([200, { items: [{ id: 11, field_2: renamed }], metadata: {} }])
+    await creating
+
+    expect(row.field_2).toEqual(renamed)
+    expect(row._.matchFilters).toBe(false)
+  })
+
+  test.each([
+    ['createNewRowInGroup', {}, [11]],
+    [
+      'createNewRowsInGroup',
+      { rows: [{}, {}], skipFetchByScrollTop: true },
+      [11, 12],
+    ],
+  ])(
+    '%s keeps a link cell edited on the last new row in the link group while it saves',
+    async (action, params, ids) => {
+      const { fields, groupBys, link, finishCreate } =
+        seedLinkGroupWithHeldCreate()
+      const edited = [{ id: 8, value: 'Beta launch' }]
+      const editedId = ids.at(-1)
+      mockServer.mock.onPatch('/database/rows/table/1/batch/').reply(200, {
+        items: [{ id: editedId, field_2: edited }],
+        metadata: {},
+      })
+      const view = {
+        id: 1,
+        filters: [],
+        filter_groups: [],
+        filter_type: 'AND',
+        sortings: [],
+        group_bys: groupBys,
+      }
+      const table = { id: 1 }
+      const path = { field_2: [7] }
+      const creating = store.dispatch(`grid/${action}`, {
+        view,
+        table,
+        fields,
+        path,
+        ...params,
+      })
+      await flushPromises()
+      const rows = store.state.grid.groupBy.sectionRows[groupPathKey(2, [7])]
+      expect(rows).toHaveLength(ids.length)
+      store.dispatch('grid/updateRowValue', {
+        table,
+        view,
+        fields,
+        row: rows.at(-1),
+        field: fields[1],
+        value: edited,
+        oldValue: link,
+      })
+      await flushPromises()
+      let valueWhenSaved
+      store.subscribe((mutation) => {
+        if (mutation.type === 'grid/FINALIZE_ROWS_IN_BUFFER') {
+          valueWhenSaved = store.getters['grid/getRow'](editedId).field_2
+        }
+      })
+
+      finishCreate([
+        200,
+        { items: ids.map((id) => ({ id, field_2: link })), metadata: {} },
+      ])
+      await creating
+      await flushPromises()
+
+      expect(valueWhenSaved).toEqual(edited)
+      expect(store.getters['grid/getRow'](editedId).field_2).toEqual(edited)
+    }
+  )
+
+  test('moveRow into a link sub-group added in the page keeps the row with both link names', async () => {
+    const linkField = (id) => ({
+      id,
+      type: 'link_row',
+      link_row_table_primary_field: { id: id + 1, type: 'text' },
+      _: { type: { type: 'link_row' } },
+    })
+    const fields = [
+      { id: 1, type: 'text', primary: true, _: { type: { type: 'text' } } },
+      linkField(2),
+      linkField(4),
+    ]
+    const groupBys = [
+      { field: 2, order: 'ASC', type: 'default' },
+      { field: 4, order: 'ASC', type: 'default' },
+    ]
+    const alpha = [{ id: 7, value: 'Alpha launch' }]
+    const beta = [{ id: 8, value: 'Beta launch' }]
+    const xray = [{ id: 9, value: 'Xray' }]
+    const yankee = [{ id: 6, value: 'Yankee' }]
+    const view = {
+      id: 1,
+      filters: [{ field: 2, type: 'link_row_contains', value: 'launch' }],
+      filter_groups: [],
+      filter_type: 'AND',
+      sortings: [],
+      group_bys: groupBys,
+    }
+    store = testApp.createStore({
+      modules: {
+        grid: {
+          ...gridStore,
+          actions: {
+            ...gridStore.actions,
+            fetchByScrollTopDelayed: vi.fn(),
+            fetchAllFieldAggregationData: vi.fn(),
+          },
+        },
+        field: { namespaced: true, getters: { getAll: () => fields } },
+      },
+    })
+    const node = (path, display) => ({
+      path,
+      display,
+      depth: Object.keys(path).length - 1,
+      row_count: 1,
+    })
+    const grid = { ...gridStore.state(), activeGroupBys: groupBys, count: 2 }
+    grid.groupBy.treeNodes = [
+      node({ field_2: [7] }, { field_2: alpha }),
+      node({ field_2: [7], field_4: [9] }, { field_4: xray }),
+      node({ field_2: [8] }, { field_2: beta }),
+      node({ field_2: [8], field_4: [9] }, { field_4: xray }),
+    ]
+    store.replaceState({ ...store.state, grid })
+    const rows = [
+      { id: 10, order: '1.00', field_2: alpha, field_4: xray },
+      { id: 11, order: '2.00', field_2: beta, field_4: xray },
+    ]
+    for (const row of rows) {
+      store.commit('grid/SET_GROUP_BY_SECTION_ROWS', {
+        sectionKey: pathKey(
+          { field_2: row.field_2.map(({ id }) => id), field_4: [9] },
+          fields.slice(1)
+        ),
+        rows: [populateRow({ ...row, field_1: '' })],
+      })
+    }
+    mockServer.mock
+      .onPatch('/database/rows/table/1/batch/')
+      .replyOnce(200, { items: [{ ...rows[1], field_4: yankee }] })
+      .onPatch('/database/rows/table/1/batch/')
+      .replyOnce(200, {
+        items: [{ ...rows[0], field_2: beta, field_4: yankee }],
+      })
+      .onPatch('/database/rows/table/1/10/move/')
+      .reply(200, { ...rows[0], order: '1.50', field_2: beta, field_4: yankee })
+
+    await store.dispatch('grid/updateRowValue', {
+      table: { id: 1 },
+      view,
+      row: store.getters['grid/getRow'](11),
+      field: fields[2],
+      fields,
+      value: yankee,
+      oldValue: xray,
+    })
+    await flushPromises()
+    const target = store.getters['grid/getGroupByLayout'].items.find(
+      (item) => item.type === 'addRow' && item.path.field_4?.[0] === 6
+    )
+    await store.dispatch('grid/moveRow', {
+      table: { id: 1 },
+      grid: view,
+      fields,
+      getScrollTop: () => 0,
+      row: store.getters['grid/getRow'](10),
+      sourceGroupPath: { field_2: [7], field_4: [9] },
+      targetGroupPath: target.path,
+      targetGroupDisplay: target.display,
+    })
+
+    expect(store.getters['grid/getRow'](10)).toMatchObject({
+      field_2: beta,
+      field_4: yankee,
+    })
+  })
+
   test('createNewRowInGroup does not show a moved warning for the optimistic row', async () => {
     const fields = [
       {
