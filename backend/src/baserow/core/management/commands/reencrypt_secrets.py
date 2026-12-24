@@ -1,6 +1,7 @@
 from argparse import ArgumentTypeError
 from collections import Counter
 
+from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
 from django.db.models import Model
 
@@ -16,6 +17,7 @@ from baserow.core.stored_secrets import (
     BATCH_SIZE,
     Failure,
     convert_column,
+    decryption,
     encrypted_columns,
     reencryption,
     secrets_in,
@@ -41,22 +43,44 @@ class Command(BaseCommand):
         "still store plain text keep it until BASEROW_ENCRYPT_ALL_SECRETS is on. "
         "Run it after changing the key, then remove the old key from the "
         "fallbacks. Every stored secret is decrypted first, and the command "
-        "fails when any of them can't be."
+        "fails when any of them can't be. With --decrypt it prepares the "
+        "database for a release that can't read encrypted secrets."
     )
 
     def add_arguments(self, parser):
-        parser.add_argument(
+        mode = parser.add_mutually_exclusive_group()
+        mode.add_argument(
             "--check",
             action="store_true",
             help="Only decrypt every secret and count them by the key that "
             "encrypted them. Fails when any of them can't be decrypted.",
         )
+        mode.add_argument(
+            "--decrypt",
+            action="store_true",
+            help="Turn the columns that an earlier release stored as plain text "
+            "back into plain text, before going back to that release. Needs "
+            "BASEROW_ENCRYPT_ALL_SECRETS to be off on every service.",
+        )
         parser.add_argument("--batch-size", type=positive_int, default=BATCH_SIZE)
 
     def handle(self, *args, **options):
+        if options["decrypt"] and settings.BASEROW_ENCRYPT_ALL_SECRETS:
+            raise CommandError(
+                "Turn BASEROW_ENCRYPT_ALL_SECRETS off on every Baserow service and "
+                "restart them first, otherwise the secrets are encrypted again."
+            )
+
         ring = get_key_ring()
+        conversion, done_label = (
+            (decryption, "decrypted")
+            if options["decrypt"]
+            else (reencryption, "re-encrypted")
+        )
         failed = 0
         for model, field in encrypted_columns():
+            if options["decrypt"] and not field.was_plain_text:
+                continue
             label = f"{model._meta.label}.{field.name}"
             counts, unreadable = self._count(model, field, ring)
             summary = ", ".join(f"{key}: {n}" for key, n in sorted(counts.items()))
@@ -64,9 +88,9 @@ class Command(BaseCommand):
             failures = []
             if not options["check"]:
                 done, failures = convert_column(
-                    model, field, reencryption(field), options["batch_size"]
+                    model, field, conversion(field), options["batch_size"]
                 )
-                self.stdout.write(f"{label}: re-encrypted {done}")
+                self.stdout.write(f"{label}: {done_label} {done}")
             problems = Counter(unreadable) | Counter(failures)
             for pk, error in problems.elements():
                 self.stderr.write(f"{model._meta.label} {pk}: {error}")
