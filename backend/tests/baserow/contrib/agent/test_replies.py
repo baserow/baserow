@@ -1,7 +1,7 @@
 import asyncio
 import json
 import time
-from functools import wraps
+from functools import partial, wraps
 from unittest.mock import ANY, call, patch
 from uuid import uuid4
 
@@ -17,7 +17,7 @@ from mcp.server.fastmcp import FastMCP
 from opentelemetry.sdk.trace import TracerProvider
 from opentelemetry.sdk.trace.export import SimpleSpanProcessor
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
-from pydantic_ai import Agent, ConversationTypeAdapter
+from pydantic_ai import Agent, ConversationTypeAdapter, ModelRetry
 from pydantic_ai.exceptions import ModelHTTPError, UnexpectedModelBehavior
 from pydantic_ai.messages import (
     FunctionToolCallEvent,
@@ -242,6 +242,43 @@ def test_output_retry_budget_follows_provider_validator(
     assert len(calls) == attempts
 
 
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    "chunk", ["", {0: DeltaThinkingPart(content="Still thinking.")}]
+)
+def test_a_model_that_never_answers_ends_as_an_empty_reply(reply_run, mocker, chunk):
+    async def stream(messages, info):
+        yield chunk
+
+    mocker.patch(
+        "baserow.contrib.agent.chat_run_type.create_reply_model",
+        return_value=(FunctionModel(stream_function=stream), {}),
+    )
+
+    run_reply(reply_run)
+
+    assert reply_state(reply_run.context["reply_id"]) == ("failed", "empty_reply", "")
+
+
+@pytest.mark.django_db
+def test_an_answer_rejected_every_time_is_not_an_empty_reply(reply_run, mocker):
+    def reject(ctx, output):
+        raise ModelRetry("Please correct the answer.")
+
+    agent = AgentConversation.objects.get(id=reply_run.chat_id).agent
+    mocker.patch.object(
+        generative_ai_model_type_registry.get(agent.provider_type),
+        "get_output_validator",
+        create=True,
+        return_value=reject,
+    )
+    respond(mocker)
+
+    run_reply(reply_run)
+
+    assert reply_state(reply_run.context["reply_id"])[:2] == ("failed", "failed")
+
+
 def tool_call(tool_name: str, call_id: str, **arguments: object) -> DeltaToolCall:
     return DeltaToolCall(
         name=tool_name, json_args=json.dumps(arguments), tool_call_id=call_id
@@ -291,8 +328,6 @@ def test_failed_input_summary_keeps_the_call_without_logging_payloads(
 def test_provider_output_validator_is_used_without_agent_provider_rules(
     data_fixture, configured_agent, mocker
 ):
-    from pydantic_ai import ModelRetry
-
     user = data_fixture.create_user()
     agent = configured_agent(user=user)
     validated = []
@@ -323,8 +358,8 @@ def test_provider_output_validator_is_used_without_agent_provider_rules(
     "output,saved",
     [
         ("Hello\x00 from the agent", ("completed", "", "Hello from the agent")),
-        ("\n\n", ("failed", "failed", "")),
-        ("\x00 \n\x00", ("failed", "failed", "")),
+        ("\n\n", ("failed", "empty_reply", "")),
+        ("\x00 \n\x00", ("failed", "empty_reply", "")),
         ("Hello\ud800 from the agent", ("completed", "", "Hello from the agent")),
     ],
     ids=["null-characters", "blank", "blank-after-cleaning", "lone-surrogate"],
@@ -860,7 +895,7 @@ def test_empty_groq_stream_logs_the_original_error_in_debug_mode(
 
     run_reply(reply_run)
 
-    assert reply_state(reply_run.context["reply_id"]) == ("failed", "failed", "")
+    assert reply_state(reply_run.context["reply_id"]) == ("failed", "empty_reply", "")
     assert len(logs) == 1
     assert (
         "ModelEmptyResponseError: Streamed response ended without content or tool calls"
@@ -3130,22 +3165,32 @@ def test_a_failing_plugin_does_not_break_persisting_the_reply(reply_run):
 
 
 @pytest.mark.django_db
+@pytest.mark.parametrize("captured_by_sdk", [True, False])
 @pytest.mark.parametrize(
-    "error, error_code, sent",
+    "make_error, error_code, sent",
     [
         # The reply tells why it failed, so the provider's fault isn't sent.
-        (make_openai_error(429), "provider_rate_limited", []),
-        # A request Baserow built that the provider rejects is still sent.
-        (make_openai_error(400), "failed", ["BadRequestError"]),
+        (partial(make_openai_error, 429), "provider_rate_limited", []),
+        # A request Baserow built that the provider rejects is sent, once.
+        (
+            partial(make_openai_error, 400),
+            "provider_request_rejected",
+            ["BadRequestError"],
+        ),
+        (partial(RuntimeError, "Bug"), "failed", ["RuntimeError"]),
     ],
 )
 def test_a_failed_reply_reports_only_baserow_errors_to_sentry(
-    reply_run, mocker, sentry_events, error, error_code, sent
+    reply_run, mocker, sentry_events, make_error, error_code, sent, captured_by_sdk
 ):
+    # A sent error is marked as such, so each case needs its own.
+    error = make_error()
+
     async def stream(messages, info):
         # Like the Sentry AI client integrations, which capture the client error
-        # before re-raising it.
-        sentry_sdk.capture_exception(error)
+        # before re-raising it. Not every provider has one.
+        if captured_by_sdk:
+            sentry_sdk.capture_exception(error)
         raise error
         yield
 

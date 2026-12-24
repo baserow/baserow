@@ -107,7 +107,7 @@ OpenAI verifies the domain of a submitted ChatGPT app by fetching `/.well-known/
 | `list_applications` | `database_read` | on | no | List the workspace's databases, a page at a time (shared with Kuma) |
 | `list_tables` | `database_read` | on | no | List tables, optionally filtered by database or table name (shared with Kuma) |
 | `get_table_schema` | `database_read` | on | no | Get field definitions for one or more tables (shared with Kuma) |
-| `list_table_rows` | `database_read` | on | no | List rows with optional search and pagination |
+| `list_table_rows` | `database_read` | on | no | List rows with optional search and sort, continuing with the cursor of the last call |
 | `list_views` | `database_read` | on | no | List the views of a table (shared with Kuma) |
 | `list_row_comments` | `database_read` | on | no | List a row's comments as plain text. Needs premium (shared with Kuma) |
 | `search_row_comments` | `database_read` | on | no | Find the comments of a database, newest first, by table, mentioned user, author and date. Needs premium |
@@ -218,6 +218,28 @@ The audit log tools are in their own group (`audit_log_read`), registered by the
 7. Release baserow-mcp when a skill changed. Clients list a new tool as soon as the server has it and the user allows it, but the ChatGPT plugin keeps its old skills until a new ZIP is uploaded to the OpenAI Platform, submitted for review and published. A skill that says a tool doesn't exist can stop the agent from using it, so don't list what the server can't do unless it's needed.
 
 Set `enabled = False` on the class if the tool should not be exposed to MCP clients yet.
+
+## Rolling out a breaking change to a tool
+
+A client reads the tool list when it connects and keeps it. The server can't tell a connected client that a tool changed: `POST /mcp` is stateless, so there is no connection to notify or to close. After a deploy, clients that were already connected keep calling the tool the old way until they connect again, and when that happens is up to the client.
+
+What a connected client does, as checked with Claude Code 2.1 and the MCP Python SDK 1.30:
+
+- It doesn't list the tools again on its own during a session.
+- It doesn't check the arguments it sends against the list it has, so a new argument works before the client has seen it.
+- When a call fails, the model reads the error message and tries again.
+
+So a breaking change reaches connected clients through the tool's error messages, not through the tool list:
+
+1. **Prefer a change old calls survive**, like a new optional argument.
+2. **Make an old call fail, never return something else.** A tool with `ignore_extra_arguments = True` drops the arguments it doesn't know, so a removed argument is ignored unless the tool refuses it.
+3. **Say in the error what to do instead**, for a model that only has the old description of the tool. Raise `MCPToolInputError` from the MCP tool's `call`, before the arguments are validated.
+4. **Keep the old calls that still mean the same working.**
+5. **Test the old call**, next to the tool's other MCP tests.
+6. **Update what describes the tool**: the tools table above, the table in [section 3 of the test plan](../testing/mcp-test-plan.md#3-available-tools) and the matching skill in [baserow/baserow-mcp](https://github.com/baserow/baserow-mcp). Say it in the PR description too, as a script has no model to read the error.
+7. **Remove the refusal** once clients have had a release to connect again.
+
+For example, `list_table_rows` replaced `page` with `cursor`. Left alone, `page=2` would have been ignored and returned the first rows again. `ListRowsMcpTool` refuses a `page` above 1 with "The argument page was replaced by cursor. To read the next rows, set cursor to the cursor of the last call.", and still accepts `page=1`. A connected client's first call for a second page fails once, and its model goes on with `cursor`.
 
 ## Testing
 

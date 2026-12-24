@@ -42,6 +42,10 @@ AGENT_VISITOR_KEY_NAMESPACE = UUID("926c2501-7a4d-4df4-8c0b-3f8529a03f7a")
 AGENT_NOT_READY = "not_ready"
 # A plugin refused the AI request, for example because of a usage limit.
 AGENT_USAGE_LIMIT_EXCEEDED = "usage_limit_exceeded"
+# The provider refused a request Baserow built, for a reason it doesn't name.
+AGENT_PROVIDER_REQUEST_REJECTED = "provider_request_rejected"
+# The model finished without an answer.
+AGENT_EMPTY_REPLY = "empty_reply"
 AGENT_NOT_ALLOWED = "not_allowed"
 AGENT_RUN_LIMIT_REACHED = "chat_run_limit_reached"
 AGENT_TRIGGER_MESSAGE_FAILED = "trigger_message_failed"
@@ -156,8 +160,8 @@ WEB_FETCH_TOOL_NAME = "web_fetch"
 # the context of small models too: about 12,500 tokens for five.
 WEB_FETCH_MAX_PER_REPLY = 5
 WEB_FETCH_MAX_CHARACTERS = 10_000
-# The most of an action's result the model reads, as it's resent every turn.
-ACTION_MAX_RESULT_CHARACTERS = 20_000
+# The most of a tool's result the model reads, as it's resent every turn.
+TOOL_MAX_RESULT_CHARACTERS = 20_000
 # The text of a page that is converted at most, which bounds the time and memory
 # converting takes.
 WEB_FETCH_MAX_CONVERTED_CHARACTERS = 2_000_000

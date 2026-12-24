@@ -7,7 +7,11 @@ import httpx2
 import pytest
 from botocore.stub import Stubber
 from pydantic_ai import BinaryContent, TextContent, UploadedFile
-from pydantic_ai.exceptions import ModelAPIError, ModelHTTPError
+from pydantic_ai.exceptions import (
+    ModelAPIError,
+    ModelContextWindowExceededError,
+    ModelHTTPError,
+)
 from pydantic_ai.models.anthropic import AnthropicModelName
 from pydantic_ai.models.openai import OpenAIChatModel, OpenAIModelName
 from pydantic_ai.models.zai import ZaiModel
@@ -1474,6 +1478,42 @@ ANTHROPIC_NO_CREDITS = {
             "provider_out_of_credits",
         ),
         ("anthropic", ModelHTTPError(400, "m", {"error": {}}), None),
+        ("openai", ModelHTTPError(413, "m"), "provider_context_too_large"),
+        (
+            "openai",
+            ModelHTTPError(400, "m", {"code": "context_length_exceeded"}),
+            "provider_context_too_large",
+        ),
+        (
+            "anthropic",
+            ModelHTTPError(
+                400,
+                "m",
+                {"error": {"message": "prompt is too long: 215000 tokens > 200000"}},
+            ),
+            "provider_context_too_large",
+        ),
+        (
+            "google",
+            ModelHTTPError(
+                400,
+                "m",
+                {
+                    "error": {
+                        "message": "The input token count (1200000) exceeds the "
+                        "maximum number of tokens allowed (1048576)."
+                    }
+                },
+            ),
+            "provider_context_too_large",
+        ),
+        # Named by pydantic-ai, however the provider words it.
+        (
+            "openai",
+            ModelContextWindowExceededError("m", "Please reduce the length."),
+            "provider_context_too_large",
+        ),
+        ("openai", ModelHTTPError(404, "m"), "provider_model_not_found"),
         # An outage or rate limit inside a stream, which has no status.
         ("openai", ModelAPIError("m", "server_error: Retry."), "provider_unavailable"),
         (

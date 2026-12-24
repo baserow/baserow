@@ -115,14 +115,16 @@ def test_call_tool_list_rows_pagination(data_fixture):
         async def inner():
             async with client_session(mcp._mcp_server) as client:
                 page1 = await client.call_tool(
-                    "list_table_rows", {"table_id": table.id, "page": 1, "size": 1}
-                )
-                page2 = await client.call_tool(
-                    "list_table_rows", {"table_id": table.id, "page": 2, "size": 1}
+                    "list_table_rows", {"table_id": table.id, "size": 1}
                 )
                 d1 = json.loads(page1.content[0].text)
+                page2 = await client.call_tool(
+                    "list_table_rows",
+                    {"table_id": table.id, "cursor": d1["cursor"], "size": 1},
+                )
                 d2 = json.loads(page2.content[0].text)
                 assert d1["count"] == 2
+                assert "cursor" not in d2
                 assert len(d1["results"]) == 1
                 assert len(d2["results"]) == 1
                 assert d1["results"][0]["Name"] != d2["results"][0]["Name"]
@@ -131,6 +133,35 @@ def test_call_tool_list_rows_pagination(data_fixture):
             async_to_sync(inner)()
     finally:
         current_key.reset(key_token)
+
+
+@pytest.mark.django_db
+def test_call_tool_list_rows_names_what_replaced_the_page(data_fixture):
+    endpoint = data_fixture.create_mcp_endpoint()
+    database = data_fixture.create_database_application(workspace=endpoint.workspace)
+    table = data_fixture.create_database_table(database=database)
+    data_fixture.create_text_field(name="Name", table=table, primary=True)
+    table.get_model(attribute_names=True).objects.create(name="Row 1")
+    key_token = current_key.set(endpoint.key)
+
+    async def inner():
+        async with client_session(BaserowMCPServer()._mcp_server) as client:
+            return [
+                await client.call_tool(
+                    "list_table_rows", {"table_id": table.id, "page": page}
+                )
+                for page in (1, 2)
+            ]
+
+    try:
+        with transaction.atomic():
+            first_page, second_page = async_to_sync(inner)()
+    finally:
+        current_key.reset(key_token)
+
+    assert len(json.loads(first_page.content[0].text)["results"]) == 1
+    assert second_page.isError is True
+    assert "page was replaced by cursor" in second_page.content[0].text
 
 
 @pytest.mark.django_db

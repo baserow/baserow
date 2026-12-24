@@ -117,7 +117,7 @@ identity resolved once (`get_configuration_errors_by_action`).
    them (`DispatchContext.resolved_values`), so the
    service doesn't resolve its formulas again: what people read is what is sent,
    random values and dates included.
-6. The model reads the service's result, cut to `ACTION_MAX_RESULT_CHARACTERS`
+6. The model reads the service's result, cut to `TOOL_MAX_RESULT_CHARACTERS`
    (`fit_result`): the first items of a list whole, the others left out.
 
 An approved call is denied instead of sent when:
@@ -163,7 +163,7 @@ Not covered: the instance's own SMTP settings can change between hold and approv
   Builder and automation requests follow every redirect, as before
   (`DispatchContext.redirects_stay_on_host`).
 - The model reads the status, the content type and the body back. A body longer
-  than `ACTION_MAX_RESULT_CHARACTERS` (20,000) comes back as the start of its text
+  than `TOOL_MAX_RESULT_CHARACTERS` (20,000) comes back as the start of its text
   with `body_truncated`. A refused address or a malformed request is an input error;
   an unreachable API, a timeout and a too large answer are failures
   (`ToolFailedError`) that say what happened.
@@ -205,7 +205,7 @@ duplicated agent keeps the actions it had.
       message, is checked by the service type's own `get_configuration_errors`.
     - `get_formulas` when the service type queries its formulas for each service,
       which checking all of an agent's actions would repeat.
-    - `get_tool_result` when cutting the result to `ACTION_MAX_RESULT_CHARACTERS`
+    - `get_tool_result` when cutting the result to `TOOL_MAX_RESULT_CHARACTERS`
       from the end loses what matters most.
 
 2. Make sure the service's resolved values survive JSON, as they wait in the paused

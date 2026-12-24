@@ -3,15 +3,37 @@ import re
 import uuid
 from collections import defaultdict
 from types import MethodType
-from typing import Iterable, Iterator, List, Optional, Set, Type, TypedDict
+from typing import (
+    Any,
+    Iterable,
+    Iterator,
+    List,
+    Optional,
+    Sequence,
+    Set,
+    Type,
+    TypedDict,
+)
 
 from django.apps import apps
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.exceptions import FieldDoesNotExist as DjangoFieldDoesNotExist
 from django.db import models
-from django.db.models import BooleanField, JSONField, Q, QuerySet
+from django.db.models import (
+    BooleanField,
+    F,
+    Func,
+    JSONField,
+    OrderBy,
+    Q,
+    QuerySet,
+    Subquery,
+    TextField,
+    Value,
+)
 from django.db.models import Field as DjangoModelFieldClass
+from django.db.models.functions import Cast
 
 from django_cte.cte import CTEManager, CTEQuerySet
 from opentelemetry import trace
@@ -36,6 +58,7 @@ from baserow.contrib.database.fields.models import (
     LastModifiedField,
 )
 from baserow.contrib.database.fields.registries import FieldType, field_type_registry
+from baserow.contrib.database.rows.exceptions import RowDoesNotExist
 from baserow.contrib.database.search.handler import (
     ALL_SEARCH_MODES,
     SearchHandler,
@@ -80,6 +103,10 @@ tracer = trace.get_tracer(__name__)
 
 
 User = get_user_model()
+
+
+def _is_row_id(order: OrderBy) -> bool:
+    return getattr(order.expression, "name", None) == "id"
 
 
 class FieldObject(TypedDict):
@@ -395,6 +422,120 @@ class TableModelQuerySet(MultiFieldPrefetchQuerysetMixin, BaserowCTEQuerySet):
         order_by.append("id")
 
         return self.annotate(**annotations).order_by(*order_by)
+
+    def _sort_keys(self) -> dict[str, OrderBy]:
+        """
+        :return: What this queryset sorts by, each under the name its rows are
+            compared by.
+        """
+
+        return {
+            f"sort_key_{i}": order
+            if isinstance(order, OrderBy)
+            else OrderBy(F(order.removeprefix("-")), descending=order.startswith("-"))
+            for i, order in enumerate(self.query.order_by)
+        }
+
+    def _after(self, row: dict[str, Any]) -> "TableModelQuerySet":
+        """
+        :param row: What a row sorts by under each name of ``_sort_keys``, None
+            when it's empty.
+        :return: The queryset with only the rows that follow that row.
+        """
+
+        keys = self._sort_keys()
+        following, tied = Q(), Q()
+        for key, order in keys.items():
+            # PostgreSQL puts empty values last, or first when descending.
+            empty_first = order.nulls_first or (
+                order.descending and not order.nulls_last
+            )
+            value = row[key]
+            if value is None:
+                after = Q(**{f"{key}__isnull": False}) if empty_first else None
+                tied_on_key = Q(**{f"{key}__isnull": True})
+            else:
+                after = Q(**{f"{key}__{'lt' if order.descending else 'gt'}": value})
+                if not empty_first and not _is_row_id(order):
+                    after |= Q(**{f"{key}__isnull": True})
+                tied_on_key = Q(**{key: value})
+            if after is not None:
+                following |= tied & after
+            tied &= tied_on_key
+        aliases = {key: order.expression for key, order in keys.items()}
+        return self.alias(**aliases).filter(following)
+
+    def with_sort_values(self) -> "TableModelQuerySet":
+        """
+        Reads with every row, as ``sort_values``, the texts of what it sorts by
+        apart from its ID, so that ``after_sort_values`` continues after the row
+        even once it changed or is gone.
+
+        :return: The queryset with the values each row sorts by.
+        """
+
+        texts = [
+            Cast(order.expression, TextField())
+            for order in self._sort_keys().values()
+            if not _is_row_id(order)
+        ]
+        sort_values = Func(
+            *texts, function="jsonb_build_array", output_field=JSONField()
+        )
+        return self.annotate(sort_values=sort_values)
+
+    def after_sort_values(
+        self, sort_values: Sequence[str | None], row_id: int
+    ) -> "TableModelQuerySet":
+        """
+        Keeps the rows that follow, in the order of this queryset, a row as it was
+        when it was read. The order must end with the row ID. Never filter through
+        a join that repeats rows, as the values the rows sort by would differ.
+
+        :param sort_values: The ``sort_values`` read with the row.
+        :param row_id: The ID of the row to continue after.
+        :raises ValueError: When the values aren't those of this order.
+        :return: The queryset with only the rows after the given one.
+        """
+
+        keys = self._sort_keys()
+        value_keys = [key for key, order in keys.items() if not _is_row_id(order)]
+        if len(sort_values) != len(value_keys):
+            raise ValueError("The values aren't the ones this queryset sorts by.")
+        row = dict.fromkeys(keys, row_id)
+        for key, text in zip(value_keys, sort_values):
+            # A plain text, so that PostgreSQL gives it the key's type and collation.
+            row[key] = None if text is None else Value(text, output_field=TextField())
+        return self._after(row)
+
+    def after_row(self, row_id: int) -> "TableModelQuerySet":
+        """
+        Keeps the rows that follow the given row, as it is now, in the order of
+        this queryset. The order must end with the row ID. Call it before
+        filtering, as a row that no longer matches still marks where to continue,
+        and never filter through a join that repeats rows, as the values the rows
+        sort by would differ from the given row's.
+
+        :param row_id: The ID of the row to continue after.
+        :raises RowDoesNotExist: When the order needs the values of a row that is
+            gone.
+        :return: The queryset with only the rows after the given one.
+        """
+
+        keys = self._sort_keys()
+        row = {key: row_id for key, order in keys.items() if _is_row_id(order)}
+        if len(row) < len(keys):
+            aliases = {key: order.expression for key, order in keys.items()}
+            stored = self.annotate(**aliases).filter(id=row_id).order_by()
+            values = stored.values_list(*keys).first()
+            if values is None:
+                raise RowDoesNotExist(row_id)
+            for key, value in zip(keys, values):
+                # Read in SQL, so that the type and the collation are the key's.
+                row.setdefault(
+                    key, None if value is None else Subquery(stored.values(key))
+                )
+        return self._after(row)
 
     def filter_by_fields_object(
         self,
