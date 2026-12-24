@@ -1,9 +1,0 @@
-{
-    "type": "bug",
-    "message": "Lookups of lookups and of file fields list their values in the linked rows' order, also for values stored before the upgrade.",
-    "issue_origin": "github",
-    "issue_number": 7214,
-    "domain": "database",
-    "bullet_points": [],
-    "created_at": "2026-12-16"
-}
