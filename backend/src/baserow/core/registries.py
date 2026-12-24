@@ -1280,7 +1280,11 @@ class PermissionManagerType(abc.ABC, Instance):
             workspace_user.id: self.get_workspace_user_role_uid(workspace_user)
             for workspace_user in workspace_users
         }
-        return {id: uid for id, uid in role_uids.items() if uid is not None}
+        return {
+            workspace_user_id: role_uid
+            for workspace_user_id, role_uid in role_uids.items()
+            if role_uid is not None
+        }
 
     def get_workspace_role_uid(
         self, role_uid: str, workspace: "Workspace"
