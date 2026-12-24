@@ -15,8 +15,12 @@ from baserow.contrib.database.data_sync.export_serialized import (
     DataSyncExportSerializedStructure,
 )
 from baserow.contrib.database.data_sync.models import DataSync, DataSyncSyncedProperty
-from baserow.contrib.database.data_sync.utils import DATA_SYNC_NOT_CONNECTED_ERROR
+from baserow.contrib.database.data_sync.utils import (
+    DATA_SYNC_NOT_CONNECTED_ERROR,
+    DATA_SYNC_UNREADABLE_SECRET_ERROR,
+)
 from baserow.contrib.database.fields.models import Field
+from baserow.core.fields import is_unreadable_secret
 from baserow.core.registries import ImportExportConfig
 from baserow.core.registry import (
     CustomFieldsInstanceMixin,
@@ -305,14 +309,18 @@ class DataSyncType(
     def raise_if_not_connected(self, instance: "DataSync"):
         """
         Stops a sync before anything is contacted when a connection setting it needs
-        is empty, like in an installed copy of a user template. Secrets and settings
-        that may stay empty aren't checked.
+        is empty, like in an installed copy of a user template, or is a secret that
+        can't be read. Empty secrets and settings that may stay empty aren't checked.
 
         :param instance: The data sync instance.
-        :raises SyncError: When a needed connection setting is empty.
+        :raises SyncError: When a needed connection setting is empty or can't be read.
         """
 
-        for name in self.get_connection_fields():
+        names = self.get_connection_fields()
+        if any(is_unreadable_secret(getattr(instance, name)) for name in names):
+            raise SyncError(DATA_SYNC_UNREADABLE_SECRET_ERROR)
+
+        for name in names:
             if name in self.sensitive_fields:
                 continue
             if self.model_class._meta.get_field(name).blank:

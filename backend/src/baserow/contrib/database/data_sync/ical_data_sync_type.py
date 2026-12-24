@@ -2,6 +2,7 @@ from typing import Any, Dict, Iterator, List, Optional
 
 from icalendar import Calendar
 from requests.exceptions import RequestException
+from rest_framework import serializers
 
 from advocate.exceptions import UnacceptableAddressException
 from baserow.contrib.database.fields.models import DateField, TextField
@@ -75,6 +76,7 @@ class ICalCalendarDataSyncType(DataSyncType):
     allowed_fields = ["ical_url"]
     serializer_field_names = ["ical_url"]
     request_serializer_field_names = ["ical_url"]
+    serializer_field_overrides = {"ical_url": serializers.URLField(max_length=2000)}
 
     def get_properties(self, instance) -> List[DataSyncProperty]:
         return [

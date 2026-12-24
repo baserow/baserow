@@ -15,15 +15,11 @@ SECRET_NAME = re.compile(
     r"|^(key|session)$"
 )
 
-STILL_PLAIN_TEXT = {
+NOT_SWITCHED_YET = {
     "baserow_enterprise.FacebookAuthProviderModel.secret",
     "baserow_enterprise.GitHubAuthProviderModel.secret",
-    "baserow_enterprise.GitHubIssuesDataSync.github_issues_api_token",
     "baserow_enterprise.GitLabAuthProviderModel.secret",
-    "baserow_enterprise.GitLabIssuesDataSync.gitlab_access_token",
     "baserow_enterprise.GoogleAuthProviderModel.secret",
-    "baserow_enterprise.HubSpotContactsDataSync.hubspot_access_token",
-    "baserow_enterprise.JiraIssuesDataSync.jira_api_token",
     "baserow_enterprise.OpenIdConnectAppAuthProviderModel.secret",
     "baserow_enterprise.OpenIdConnectAuthProviderModel.secret",
     "core.AIProviderConfig.api_key",
@@ -34,11 +30,8 @@ STILL_PLAIN_TEXT = {
     "core.Workspace.generative_ai_models_settings",
     "database.AirtableImportJob.session",
     "database.AirtableImportJob.session_signature",
-    "database.ICalCalendarDataSync.ical_url",
-    "database.PostgreSQLDataSync.postgresql_password",
     "database.TableWebhookHeader.value",
     "integrations.AIIntegration.ai_settings",
-    "integrations.SMTPIntegration.password",
 }
 
 HASHED = "hashed"
@@ -87,7 +80,7 @@ def test_a_column_named_like_a_secret_is_encrypted_or_listed():
         if SECRET_NAME.search(column.rsplit(".", 1)[-1])
     }
 
-    unlisted = named_like_a_secret - STILL_PLAIN_TEXT - NEVER_ENCRYPTED.keys()
+    unlisted = named_like_a_secret - NOT_SWITCHED_YET - NEVER_ENCRYPTED.keys()
     assert not unlisted, (
         "Store these with EncryptedTextField, or add them to NEVER_ENCRYPTED with "
         f"the reason. See docs/technical/encrypted-secrets.md: {sorted(unlisted)}"
@@ -95,7 +88,18 @@ def test_a_column_named_like_a_secret_is_encrypted_or_listed():
 
 
 def test_the_listed_columns_exist_and_are_plain_text():
-    listed = STILL_PLAIN_TEXT | NEVER_ENCRYPTED.keys()
+    listed = NOT_SWITCHED_YET | NEVER_ENCRYPTED.keys()
 
     stale = listed - plain_text_columns()
     assert not stale, f"Remove these from the lists: {sorted(stale)}"
+
+
+def test_no_two_columns_share_a_context():
+    contexts = [
+        field.context
+        for model in apps.get_models()
+        for field in model._meta.local_concrete_fields
+        if isinstance(field, EncryptedTextField)
+    ]
+
+    assert len(contexts) == len(set(contexts))
