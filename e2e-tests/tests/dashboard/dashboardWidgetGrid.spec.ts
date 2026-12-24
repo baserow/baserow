@@ -105,6 +105,12 @@ test.describe('Dashboard widget grid', () => {
   for (const filter of [
     { title: 'Order date', type: 'date_filter' },
     { title: 'Customer search', type: 'text_filter', mode: 'input' },
+    {
+      title: 'Minimum seats',
+      type: 'text_filter',
+      mode: 'input',
+      input_format: 'number',
+    },
     { title: 'Order status', type: 'text_filter', mode: 'dropdown' },
   ]) {
     test(`moves the ${filter.title} filter by its title`, async ({
@@ -121,10 +127,21 @@ test.describe('Dashboard widget grid', () => {
       )
 
       await goToDashboard(page, dashboard)
-      await enterEditMode(page)
       const item = page.getByTestId(`dashboard-widget-grid-item-${widget.id}`)
+      if (filter.input_format === 'number') {
+        // Enter the invalid value before edit mode locks the widget controls.
+        await item.getByRole('textbox').fill('invalid')
+      }
+
+      await enterEditMode(page)
+      if (filter.input_format === 'number') {
+        await expect(
+          item.locator('.dashboard-text-filter-widget__input-error')
+        ).toHaveCSS('cursor', 'help')
+      }
       const title = item.getByText(filter.title, { exact: true })
       await title.hover()
+      await expect(title).toHaveCSS('cursor', 'move')
       const box = await item.boundingBox()
       if (!box) throw new Error('Could not measure the filter widget')
 

@@ -1,11 +1,16 @@
 <template>
-  <div class="control__elements">
+  <RowFieldControl
+    v-slot="{ controlAttrs, invalid }"
+    :label="field.name"
+    :error="visibleError"
+  >
     <PaginatedDropdown
+      v-bind="controlAttrs"
       :fetch-page="fetchPage"
       :value="dropdownValue"
       :add-empty-item="!required"
       :initial-display-name="initialDisplayName"
-      :error="touched && !valid"
+      :error="invalid"
       :fetch-on-open="lazyLoad"
       :disabled="readOnly"
       :include-display-name-in-selected-event="true"
@@ -13,20 +18,18 @@
       @input="updateValue($event)"
       @hide="touch()"
     ></PaginatedDropdown>
-    <div v-show="touched && !valid" class="error">
-      {{ error }}
-    </div>
-  </div>
+  </RowFieldControl>
 </template>
 
 <script>
+import RowFieldControl from '@baserow/modules/database/components/row/RowFieldControl'
 import PaginatedDropdown from '@baserow/modules/core/components/PaginatedDropdown'
 import rowEditField from '@baserow/modules/database/mixins/rowEditField'
 import formViewLinkRowField from '@baserow/modules/database/mixins/formViewLinkRowField'
 
 export default {
   name: 'FormViewFieldLinkRow',
-  components: { PaginatedDropdown },
+  components: { RowFieldControl, PaginatedDropdown },
   mixins: [rowEditField, formViewLinkRowField],
   emits: ['update'],
   computed: {

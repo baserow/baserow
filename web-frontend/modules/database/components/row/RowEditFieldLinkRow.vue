@@ -1,5 +1,5 @@
 <template>
-  <div class="control__elements">
+  <RowFieldControl group :label="field.name" :error="visibleError">
     <ul class="field-link-row__items">
       <li
         v-for="item in visibleValues"
@@ -51,9 +51,6 @@
     <div v-show="removingRelationships" class="error">
       {{ $t('rowEditFieldLinkRow.keepOnlyOneValue') }}
     </div>
-    <div v-show="touched && !valid" class="error">
-      {{ error }}
-    </div>
     <SelectRowModal
       v-if="!readOnly && canAccessLinkedTable"
       ref="selectModal"
@@ -76,10 +73,11 @@
       @hidden="modalOpen = false"
       @refresh-row="$emit('refresh-row')"
     ></ForeignRowEditModal>
-  </div>
+  </RowFieldControl>
 </template>
 
 <script>
+import RowFieldControl from '@baserow/modules/database/components/row/RowFieldControl'
 import { getPersistentFieldOptionsKey } from '@baserow/modules/database/utils/field'
 import rowEditField from '@baserow/modules/database/mixins/rowEditField'
 import arrayLoading from '@baserow/modules/database/mixins/arrayLoading'
@@ -89,7 +87,7 @@ import ForeignRowEditModal from '@baserow/modules/database/components/row/Foreig
 import { notifyIf } from '@baserow/modules/core/utils/error'
 
 export default {
-  components: { SelectRowModal, ForeignRowEditModal },
+  components: { RowFieldControl, SelectRowModal, ForeignRowEditModal },
   mixins: [rowEditField, linkRowField, arrayLoading],
   emits: ['refresh-row'],
   data() {

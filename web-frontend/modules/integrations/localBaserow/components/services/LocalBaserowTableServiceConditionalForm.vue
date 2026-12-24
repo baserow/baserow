@@ -46,7 +46,7 @@
     >
       <template
         #filterInputComponent="{
-          slotProps: { filter, field, filterType: propFilterType },
+          slotProps: { filter, field, valueLabel, filterType: propFilterType },
         }"
       >
         <InjectedFormulaInput
@@ -54,6 +54,7 @@
             propFilterType.hasEditableValue && !propFilterType.isDeprecated()
           "
           :model-value="getFormulaObject(filter)"
+          :aria-label="valueLabel"
           class="filters__value--formula-input"
           allow-raw-values
           :read-only="readOnly"
@@ -73,6 +74,7 @@
           <template #raw-input="{ value, input }">
             <component
               :is="propFilterType.getInputComponent(field)"
+              :aria-label="valueLabel"
               :filter="{ ...filter, value }"
               :fields="fields"
               :disabled="readOnly"

@@ -3,10 +3,14 @@
     <div class="form-view__field">
       <div class="form-view__field-inner">
         <div class="form-view__field-name">
-          {{ field.name }}
+          <label :id="labelId" :for="inputId">{{ field.name }}</label>
           <span v-if="field.required" class="form-view__field-required">*</span>
         </div>
-        <div v-if="field.description" class="form-view__field-description">
+        <div
+          v-if="field.description"
+          :id="descriptionId"
+          class="form-view__field-description"
+        >
           <FormViewDescription
             :value="field.description"
             read-only
@@ -33,6 +37,7 @@
 </template>
 
 <script>
+import { provideRowField } from '@baserow/modules/database/composables/useRowField'
 import FieldContext from '@baserow/modules/database/components/field/FieldContext'
 import FormViewDescription from '@baserow/modules/database/components/view/form/FormViewDescription'
 import { DEFAULT_FORM_VIEW_FIELD_COMPONENT_KEY } from '@baserow/modules/database/constants'
@@ -55,6 +60,7 @@ export default {
     },
   },
   emits: ['focussed', 'input'],
+  setup: provideRowField,
   computed: {
     selectedFieldComponent() {
       const components = this.$registry

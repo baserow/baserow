@@ -3,6 +3,7 @@
     <FormInput
       ref="input"
       v-model="v$.xAgo.$model"
+      :aria-label="ariaLabel"
       type="text"
       :error="v$.xAgo.$error"
       :disabled="disabled"
@@ -22,6 +23,9 @@ import filterTypeDateInput from '@baserow/modules/database/mixins/filterTypeDate
 export default {
   name: 'ViewFilterTypeNumberWithTimeZone',
   mixins: [filterTypeDateInput],
+  props: {
+    ariaLabel: { type: String, default: undefined },
+  },
   setup() {
     return { v$: useVuelidate({ $lazy: true }) }
   },

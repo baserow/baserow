@@ -1,5 +1,6 @@
 <template>
   <Checkbox :checked="copy" :disabled="disabled" @input="input($event)">
+    <span v-if="ariaLabel" class="filters__value-label">{{ ariaLabel }}</span>
     {{ $t('viewFilterTypeBoolean.selected') }}
   </Checkbox>
 </template>
@@ -11,6 +12,9 @@ import viewFilter from '@baserow/modules/database/mixins/viewFilter'
 export default {
   name: 'ViewFilterTypeBoolean',
   mixins: [viewFilter],
+  props: {
+    ariaLabel: { type: String, default: undefined },
+  },
   emits: ['input'],
   computed: {
     copy() {

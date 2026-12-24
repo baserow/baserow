@@ -37,12 +37,18 @@ describe('RowEditFieldDate', () => {
     })
     const input = wrapper.find('input')
 
+    expect(input.attributes('aria-describedby')).toBe(
+      wrapper.get('.control__messages--error').attributes('id')
+    )
     await input.trigger('focus')
     await input.setValue('2026-11-05')
+    expect(input.attributes('aria-invalid')).toBeUndefined()
     await input.trigger('blur')
 
-    expect(wrapper.text()).not.toContain('error.requiredField')
     expect(wrapper.emitted('update')).toEqual([['2026-11-05', null]])
+    await wrapper.setProps({ value: '2026-11-05' })
+    expect(wrapper.text()).not.toContain('error.requiredField')
+    expect(input.attributes('aria-describedby')).toBeUndefined()
   })
 
   const pickDateInEmptyCell = async (timezone, pickedDay) => {

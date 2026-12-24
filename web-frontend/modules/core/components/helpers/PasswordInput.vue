@@ -34,6 +34,14 @@ modules/core/validators.js
     :error="validationState.$error"
   >
     <FormInput
+      :id="id"
+      :label="$t('field.password')"
+      :aria-label="ariaLabel"
+      :aria-labelledby="ariaLabelledby"
+      :aria-describedby="ariaDescribedby"
+      :aria-invalid="ariaInvalid"
+      :error-description-id="errorDescriptionId"
+      :disabled="disabled"
       :error="validationState.$error"
       type="password"
       size="large"
@@ -71,9 +79,12 @@ modules/core/validators.js
 </template>
 
 <script>
+import { formControlProps } from '@baserow/modules/core/composables/useFormControl'
 export default {
   name: 'PasswordInput',
   props: {
+    ...formControlProps,
+    disabled: Boolean,
     validationState: {
       type: Object,
       required: true,

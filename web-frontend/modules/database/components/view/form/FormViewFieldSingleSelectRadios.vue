@@ -1,5 +1,5 @@
 <template>
-  <div>
+  <RowFieldControl group :label="field.name" :error="visibleError">
     <div v-if="field.select_options.length === 0" class="control--messages">
       <p>{{ $t('formViewField.noSelectOptions') }}</p>
     </div>
@@ -14,18 +14,17 @@
     <div v-if="!required" class="margin-top-1">
       <a @click=";[touch(), updateValue(null, value)]">clear value</a>
     </div>
-    <div v-show="touched && !valid" class="error">
-      {{ error }}
-    </div>
-  </div>
+  </RowFieldControl>
 </template>
 
 <script>
+import RowFieldControl from '@baserow/modules/database/components/row/RowFieldControl'
 import rowEditField from '@baserow/modules/database/mixins/rowEditField'
 import singleSelectField from '@baserow/modules/database/mixins/singleSelectField'
 
 export default {
   name: 'FormViewSingleSelectRadios',
+  components: { RowFieldControl },
   mixins: [rowEditField, singleSelectField],
 
   computed: {

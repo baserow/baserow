@@ -38,6 +38,20 @@ describe('FieldRichTextModal', () => {
     expect(modal.contains(floatingMenu)).toBe(false)
   })
 
+  test('renders the expanded cell as a single editable textbox', async () => {
+    const wrapper = await testApp.mount(FieldRichTextModal, {
+      props: { field: { id: 1, name: 'Notes' }, modelValue: 'Cell' },
+    })
+    wrapper.vm.toggle()
+    await flushPromises()
+
+    const modal = wrapper.vm.getTeleportedElement()
+    const editors = modal.querySelectorAll('.rich-text-modal [role="textbox"]')
+    expect(editors).toHaveLength(1)
+    expect(editors[0].getAttribute('contenteditable')).toBe('true')
+    expect(editors[0].textContent).toBe('Cell')
+  })
+
   test.each([true, false])(
     'passes enableImages=%s to its editor',
     async (enableImages) => {

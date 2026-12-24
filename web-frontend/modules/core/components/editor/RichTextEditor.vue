@@ -34,6 +34,10 @@
 
 <script>
 import _ from 'lodash'
+import {
+  getEditorAttributes,
+  setEditorAttributes,
+} from '@baserow/modules/core/editor/setEditorAttributes'
 import { mapGetters } from 'vuex'
 import { Editor, EditorContent } from '@tiptap/vue-3'
 import { Placeholder } from '@tiptap/extension-placeholder'
@@ -87,6 +91,10 @@ export default {
     RichTextEditorFloatingMenu,
   },
   props: {
+    editorAttributes: {
+      type: Object,
+      default: () => ({}),
+    },
     modelValue: {
       type: [Object, String, null],
       required: true,
@@ -192,6 +200,9 @@ export default {
     },
   },
   watch: {
+    editorAttributes(attributes) {
+      setEditorAttributes(this.editor, attributes)
+    },
     mentionNames(names) {
       if (!this.editor || !names) {
         return
@@ -475,6 +486,7 @@ export default {
             }
             return false
           },
+          attributes: getEditorAttributes(this.editorAttributes),
         },
         extensions,
         onUpdate: () => {
