@@ -50,8 +50,15 @@ building its own.
 ### 3. A dedicated key
 
 The key is separate from the one Django uses for signing, so either can change or leak
-without affecting the other. Installs that don't set it fall back to a key derived from
-the signing key and get a warning, so they keep working with no new configuration.
+without affecting the other. While only some secrets are encrypted, installs that don't
+set it fall back to a key derived from the signing key and get a warning, so they keep
+working with no new configuration.
+
+The release that encrypts every stored secret requires the key and doesn't start without
+it. The signing key changes too easily to protect all of them: Baserow generates a new one
+for a new data volume, and the Helm chart does when it's rendered without access to the
+cluster. Today that mostly means signing in again. It would then make every secret
+unreadable.
 
 ### 4. The key can change without losing secrets
 
@@ -68,9 +75,14 @@ kept, so it works again once the right key is configured.
 
 ### 6. Existing secrets move over gradually
 
-Plain text stored before is still read as is, and is encrypted the next time it's saved
-or when the command above runs. MCP server credentials are the first to use this; other
-stored secrets follow in later changes.
+New secrets are encrypted from their first release. MCP server credentials are the first
+to use this.
+
+Secrets that a release stored as plain text move over in two releases. The first reads
+both plain text and encrypted values but still stores plain text, unless the install opts
+in. A later one encrypts all of them. The release before the first can't read encrypted
+values and would send them as if they were the secret, so without the step in between an
+upgrade or a rollback could break every connected service.
 
 How to use the field, what the database can do with it, its failure states and the tests
 every adopter must keep are in the [technical guide](../technical/encrypted-secrets.md).
@@ -85,6 +97,7 @@ every adopter must keep are in the [technical guide](../technical/encrypted-secr
 | Only derive the key from Django's key | Changing that key would also mean moving every secret, and one leak would expose sessions and secrets. |
 | External key store (Vault, AWS KMS)   | Every self-hosted instance would need one more service. One can be added behind the key later.         |
 | Encryption per module                 | Each module would get its own key and rotation steps, and some would skip it.                          |
+| Encrypt existing secrets in one step  | The previous release would send encrypted values while it still runs, or after a rollback.             |
 
 ## Consequences
 
@@ -95,8 +108,7 @@ every adopter must keep are in the [technical guide](../technical/encrypted-secr
   until the old key is added back.
 - Renaming a column that holds secrets must keep its binding unchanged, or its values
   can no longer be decrypted.
-- Follow-up work: move the other stored secrets to this mechanism, and decide when
-  installs should be required to set their own key.
+- Follow-up work: move the other stored secrets to this mechanism.
 
 ## Revisit triggers
 

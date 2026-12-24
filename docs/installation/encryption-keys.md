@@ -1,15 +1,15 @@
 # Encryption keys for stored secrets
 
-Baserow encrypts some of the credentials it stores to call other services. Today
-that is four fields of MCP servers used by Agents:
+Baserow encrypts some of the credentials it stores to call other services:
 
-- the API key or header value sent to the server,
-- the OAuth client secret,
-- the OAuth access token,
-- the OAuth refresh token.
+- MCP servers: the API key or header value, the OAuth client secret and the OAuth
+  tokens,
+- Google and Microsoft integrations: the client secret and the OAuth tokens,
+- HTTP authentications: the key.
 
-Other credentials, such as those of webhooks, data syncs or AI providers, are not
-encrypted yet.
+Slack bot tokens are encrypted too once you [turn that
+on](#encrypting-every-stored-secret). Other credentials, such as those of webhooks, data
+syncs or AI providers, are not encrypted yet.
 
 All of them are encrypted with one key: `BASEROW_ENCRYPTION_KEY`. When it isn't set,
 the key is derived from `SECRET_KEY`. Anyone who has the key and a copy of the database
@@ -32,8 +32,8 @@ because containers that don't share a volume would each generate a different one
 ## Backups and restores
 
 The key isn't part of a database backup. A database restored without its key loses
-every encrypted secret: Baserow treats them as unavailable, Agents can't use those MCP
-servers, and an editor has to enter the credentials or sign in again.
+every encrypted secret: Baserow treats them as unavailable, whatever uses them stops
+working, and an editor has to enter the credentials or sign in again.
 
 - When you restore, start Baserow with the `BASEROW_ENCRYPTION_KEY` (or, when it isn't
   set, the `SECRET_KEY`) that was in use when the backup was taken.
@@ -74,10 +74,10 @@ new containers) before moving on.
 2. Set the new key as `BASEROW_ENCRYPTION_KEY` and move the old key to
    `BASEROW_ENCRYPTION_KEY_FALLBACKS`. Restart everything. New secrets now use the new
    key.
-3. Run `reencrypt_secrets`. It encrypts every stored secret with the new key, also the
-   plain text written before encryption. It exits with an error when a secret can't be
-   decrypted.
-4. Run `reencrypt_secrets --check`. It must only show the new key. If the old key shows
+3. Run `reencrypt_secrets`. It moves every encrypted secret to the new key. It exits
+   with an error when a secret can't be decrypted.
+4. Run `reencrypt_secrets --check`. It must only show the new key, and `plain text` for
+   what [isn't encrypted yet](#encrypting-every-stored-secret). If the old key shows
    up again, a process still runs with the old key as `BASEROW_ENCRYPTION_KEY`: restart
    it and go back to step 3.
 5. Remove the old key from `BASEROW_ENCRYPTION_KEY_FALLBACKS` and restart everything.
@@ -117,13 +117,34 @@ To undo a change part way through, set the old key back as `BASEROW_ENCRYPTION_K
 and keep the new key in the fallbacks until `reencrypt_secrets` has moved every secret
 back to the old key.
 
+## Encrypting every stored secret
+
+Credentials that older releases stored as plain text stay plain text until you set
+`BASEROW_ENCRYPT_ALL_SECRETS=true`. It's off by default, so you can still go back to an
+older release. A future release will encrypt all of them, remove this setting and refuse
+to start without `BASEROW_ENCRYPTION_KEY`, so set the key now.
+
+1. [Set a dedicated key](#setting-a-dedicated-key-for-the-first-time) and back it up
+   apart from the database. Baserow doesn't start with the setting on and no key.
+2. Upgrade every Baserow service, and wait until none runs an older release. An older
+   release would send the encrypted value as the credential.
+3. Run `reencrypt_secrets --check` in every service. It must finish without an error.
+4. Back up the database.
+5. Set `BASEROW_ENCRYPT_ALL_SECRETS=true` on every service and restart everything.
+6. Run `reencrypt_secrets`, then `reencrypt_secrets --check`. It must not show any
+   `plain text`.
+
+Turning the setting off again is safe: encrypted secrets are still read, and only those
+saved from then on are stored as plain text.
+
 ## Upgrading and rolling back
 
-Upgrading from a release needs no extra step. A secret stored as plain text by an
-earlier version is still read, and `reencrypt_secrets` encrypts it.
+Upgrading needs no extra step. A secret stored as plain text by an earlier version is
+still read.
 
-No release before this one has MCP servers, so rolling back to a release doesn't need
-these secrets decrypted.
+Rolling back to a release that doesn't know the setting is only safe if it was never
+turned on. Otherwise that release sends the encrypted values as credentials, and they
+have to be entered again.
 
 ### Upgrading from a development build with MCP servers
 

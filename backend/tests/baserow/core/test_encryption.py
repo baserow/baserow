@@ -13,6 +13,7 @@ import pytest
 from baserow.contrib.integrations.mcp.exceptions import MCPServerCredentialUnavailable
 from baserow.contrib.integrations.mcp.handler import MCPServerHandler
 from baserow.contrib.integrations.mcp.models import MCPServerIntegration
+from baserow.contrib.integrations.slack.models import SlackBotIntegration
 from baserow.core import encryption
 from baserow.core.encryption import (
     DecryptionError,
@@ -30,12 +31,13 @@ KEY_A = "a" * 40
 KEY_B = "b" * 40
 TOKEN_CONTEXT = "integrations.mcpserverintegration.oauth_access_token"
 REFRESH_CONTEXT = "integrations.mcpserverintegration.oauth_refresh_token"
+SLACK_CONTEXT = "integrations.slackbotintegration.token"
 
 
 def stored(integration, column="oauth_access_token"):
     with connection.cursor() as cursor:
         cursor.execute(
-            f"SELECT {column} FROM integrations_mcpserverintegration "  # nosec B608
+            f"SELECT {column} FROM {integration._meta.db_table} "  # nosec B608
             "WHERE integration_ptr_id = %s",
             [integration.id],
         )
@@ -45,14 +47,14 @@ def stored(integration, column="oauth_access_token"):
 def write_stored(integration, value, column="oauth_access_token"):
     with connection.cursor() as cursor:
         cursor.execute(
-            f"UPDATE integrations_mcpserverintegration SET {column} = %s "  # nosec B608
+            f"UPDATE {integration._meta.db_table} SET {column} = %s "  # nosec B608
             "WHERE integration_ptr_id = %s",
             [value, integration.id],
         )
 
 
 def reload(integration):
-    return MCPServerIntegration.objects.get(id=integration.id)
+    return type(integration).objects.get(id=integration.id)
 
 
 @pytest.mark.django_db
@@ -499,3 +501,85 @@ def test_verification_reads_the_primary_and_never_a_replica(data_fixture, mocker
             call_command(
                 "reencrypt_secrets", *args, stdout=StringIO(), stderr=StringIO()
             )
+
+
+def reencrypt(*args):
+    out = StringIO()
+    call_command("reencrypt_secrets", *args, stdout=out, stderr=StringIO())
+    return out.getvalue()
+
+
+@pytest.mark.django_db
+def test_a_column_that_was_plain_text_is_only_encrypted_with_the_setting(data_fixture):
+    bot = data_fixture.create_integration(SlackBotIntegration, token="xoxb-1")
+    assert stored(bot, "token") == "xoxb-1"
+
+    with override_settings(BASEROW_ENCRYPT_ALL_SECRETS=True):
+        copy = reload(bot)
+        assert copy.token == "xoxb-1"
+        copy.save()
+    assert decrypt(stored(bot, "token"), SLACK_CONTEXT) == "xoxb-1"
+
+    copy = reload(bot)
+    assert copy.token == "xoxb-1"
+    copy.save()
+    assert stored(bot, "token") == "xoxb-1"
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("encrypt_all", [False, True])
+def test_a_pasted_ciphertext_is_never_decrypted(data_fixture, encrypt_all):
+    ciphertext = encrypt("xoxb-victim", SLACK_CONTEXT)
+
+    with override_settings(BASEROW_ENCRYPT_ALL_SECRETS=encrypt_all):
+        bot = data_fixture.create_integration(SlackBotIntegration, token=ciphertext)
+        assert reload(bot).token == ciphertext
+
+
+def test_migrations_write_a_column_that_was_plain_text_like_the_model():
+    field = SlackBotIntegration._meta.get_field("token")
+
+    assert field.clone().get_prep_value("xoxb-1") == "xoxb-1"
+
+
+@pytest.mark.django_db
+def test_reencrypting_only_encrypts_plain_text_with_the_setting(data_fixture):
+    bot = data_fixture.create_integration(SlackBotIntegration, token="xoxb-1")
+
+    assert "SlackBotIntegration.token: re-encrypted 0" in reencrypt()
+    assert stored(bot, "token") == "xoxb-1"
+
+    with override_settings(BASEROW_ENCRYPT_ALL_SECRETS=True):
+        assert "SlackBotIntegration.token: re-encrypted 1" in reencrypt()
+    assert decrypt(stored(bot, "token"), SLACK_CONTEXT) == "xoxb-1"
+
+
+@pytest.mark.django_db
+def test_changing_the_key_never_turns_a_secret_back_into_plain_text(data_fixture):
+    bot = data_fixture.create_integration(SlackBotIntegration)
+    with override_settings(BASEROW_ENCRYPTION_KEY=KEY_A):
+        write_stored(bot, encrypt("xoxb-1", SLACK_CONTEXT), "token")
+
+    with override_settings(
+        BASEROW_ENCRYPTION_KEY=KEY_B, BASEROW_ENCRYPTION_KEY_FALLBACKS=[KEY_A]
+    ):
+        reencrypt()
+    with override_settings(BASEROW_ENCRYPTION_KEY=KEY_B):
+        assert decrypt(stored(bot, "token"), SLACK_CONTEXT) == "xoxb-1"
+
+
+@pytest.mark.django_db
+@override_settings(BASEROW_ENCRYPT_ALL_SECRETS=True)
+def test_reencrypting_keeps_a_secret_its_new_value_cant_restore(
+    data_fixture, monkeypatch
+):
+    bot = data_fixture.create_integration(SlackBotIntegration, token="")
+    write_stored(bot, "xoxb-1", "token")
+    monkeypatch.setattr(
+        "baserow.core.management.commands.reencrypt_secrets.encrypt",
+        lambda value, context: encrypt("something else", context),
+    )
+
+    with pytest.raises(CommandError, match="1 secrets"):
+        reencrypt()
+    assert stored(bot, "token") == "xoxb-1"

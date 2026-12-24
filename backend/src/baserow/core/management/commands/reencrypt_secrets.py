@@ -4,12 +4,13 @@ from collections import Counter
 from django.apps import apps
 from django.core.management.base import BaseCommand, CommandError
 from django.db import DEFAULT_DB_ALIAS, transaction
-from django.db.models import F, TextField
+from django.db.models import F, TextField, Value
 from django.db.models.functions import Cast
 
 from baserow.core.encryption import (
     DecryptionError,
     decrypt,
+    encrypt,
     encrypted_prefix,
     get_key_id,
     get_key_ring,
@@ -38,10 +39,11 @@ def encrypted_fields():
 class Command(BaseCommand):
     help = (
         "Encrypts every stored secret with the current BASEROW_ENCRYPTION_KEY, "
-        "including plain text written before it was encrypted. Run it after "
-        "changing the key, then remove the old key from the fallbacks. Every "
-        "stored secret is decrypted first, and the command fails when any of "
-        "them can't be."
+        "including plain text written before it was encrypted. Columns that "
+        "still store plain text keep it until BASEROW_ENCRYPT_ALL_SECRETS is on. "
+        "Run it after changing the key, then remove the old key from the "
+        "fallbacks. Every stored secret is decrypted first, and the command "
+        "fails when any of them can't be."
     )
 
     def add_arguments(self, parser):
@@ -115,6 +117,21 @@ class Command(BaseCommand):
                     counts[key_id] += 1
         return counts, unreadable
 
+    def _encrypt_again(self, raw: str, context: str) -> str:
+        """
+        :param raw: The stored value, encrypted or plain text.
+        :param context: The context of its column.
+        :return: The value encrypted with the current key.
+        :raises DecryptionError: When the new value doesn't give the secret back,
+            so it must not replace the stored one.
+        """
+
+        secret = decrypt(raw, context) if get_key_id(raw) else raw
+        encrypted = encrypt(secret, context)
+        if decrypt(encrypted, context) != secret:
+            raise DecryptionError(f"A value in {context} doesn't survive encryption.")
+        return encrypted
+
     def _reencrypt(self, model, field, primary_id, batch_size) -> tuple[int, int]:
         """
         :return: How many values were re-encrypted, and how many couldn't be
@@ -143,12 +160,16 @@ class Command(BaseCommand):
                 last_pk = batch[-1][0]
                 updates = []
                 for pk, raw in batch:
+                    if field.writes_plain_text and get_key_id(raw) is None:
+                        continue
                     try:
-                        value = decrypt(raw, field.context) if get_key_id(raw) else raw
+                        value = self._encrypt_again(raw, field.context)
                     except DecryptionError as exc:
                         self.stderr.write(f"{model._meta.label} {pk}: {exc}")
                         failed += 1
                         continue
-                    updates.append(model(pk=pk, **{field.attname: value}))
+                    # An expression skips the field, which may write plain text.
+                    ciphertext = Value(value, output_field=TextField())
+                    updates.append(model(pk=pk, **{field.attname: ciphertext}))
                 self._manager(model).bulk_update(updates, [field.attname])
                 done += len(updates)

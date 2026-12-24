@@ -9,6 +9,10 @@ Applies to `backend/`, `premium/backend/` and `enterprise/backend/`. Run command
 - `just b test-coverage` runs with coverage.
 - `just b lint` and `just b fix` run Ruff. Its config lives in `backend/pyproject.toml`, so a bare `ruff` from the repo root does not pick it up.
 
+## Secrets
+
+Read `docs/technical/encrypted-secrets.md` before you store, return or log an API key, token, password or any other secret. New ones are encrypted from their first release, and never reach API responses, action params, realtime events or logs.
+
 ## Migrations
 
 `just b migrate` runs them. Migrations must run with zero downtime: the new schema has to work with the previous application version during the deploy.
