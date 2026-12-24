@@ -313,6 +313,27 @@ def test_filters_are_invisible_for_editors_and_down(
     assert len(response_json[0]["filters"]) == 0
     assert len(response_json[0]["filter_groups"]) == 0
 
+    row = RowHandler().create_row(user, table, {text_field.db_column: "Row"})
+    link_field = FieldHandler().create_field(
+        user, table, "link_row", name="Link", link_row_table=table
+    )
+
+    def list_views():
+        with CaptureQueriesContext(connection) as captured:
+            response = api_client.get(
+                reverse("api:database:views:list", kwargs={"table_id": table.id})
+                + "?include=filters",
+                HTTP_AUTHORIZATION=f"JWT {token2}",
+            )
+        assert response.json()[0]["filters"] == []
+        return len(captured)
+
+    queries_without_link_filter = list_views()
+    enterprise_data_fixture.create_view_filter(
+        view=restricted_view, type="link_row_has", field=link_field, value=str(row.id)
+    )
+    assert list_views() == queries_without_link_filter
+
 
 view_type_url_mapping = {
     GridViewType.type: ("api:database:views:grid:list", "create_grid_view", "results"),

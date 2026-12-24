@@ -1,4 +1,3 @@
-from collections import defaultdict
 from typing import Any, Dict
 
 from django.conf import settings
@@ -341,23 +340,16 @@ class ViewsView(APIView):
             prefetch_field_options=False,
         )
 
-        views_by_type = defaultdict(list)
-        for view in views:
-            views_by_type[type(view)].append(view)
-
-        serialized_views = []
-        for _, views in views_by_type.items():
-            serialized_views += view_type_registry.get_serializer(
-                views,
-                ViewSerializer,
-                context={"user": request.user},
-                filters=filters,
-                sortings=sortings,
-                decorations=decorations,
-                group_bys=group_bys,
-                default_row_values=default_row_values,
-                many=True,
-            ).data
+        serialized_views = view_type_registry.serialize_views(
+            views,
+            ViewSerializer,
+            context={"user": request.user},
+            filters=filters,
+            sortings=sortings,
+            decorations=decorations,
+            group_bys=group_bys,
+            default_row_values=default_row_values,
+        )
         return Response(serialized_views)
 
     @extend_schema(

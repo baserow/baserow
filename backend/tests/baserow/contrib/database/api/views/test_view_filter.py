@@ -1,4 +1,6 @@
+from django.db import connection
 from django.shortcuts import reverse
+from django.test.utils import CaptureQueriesContext
 
 import pytest
 from rest_framework.status import (
@@ -295,6 +297,98 @@ def test_get_link_row_filter_type_preload_values(data_fixture, api_client):
     response_json = response.json()
     assert response.status_code == HTTP_200_OK
     assert response_json["preload_values"] == {"display_name": "Related row 1"}
+
+
+@pytest.mark.django_db
+def test_listing_link_row_filters_doesnt_do_n_queries(api_client, data_fixture):
+    user, token = data_fixture.create_user_and_token()
+    database = data_fixture.create_database_application(user=user)
+    table = data_fixture.create_database_table(database=database)
+    text_field = data_fixture.create_text_field(table=table, primary=True)
+    view = data_fixture.create_grid_view(table=table)
+    other_view = data_fixture.create_gallery_view(table=table)
+
+    def create_linked_table(option_names):
+        linked_table = data_fixture.create_database_table(database=database)
+        primary = data_fixture.create_multiple_select_field(
+            table=linked_table, primary=True
+        )
+        rows = [
+            RowHandler().create_row(
+                user,
+                linked_table,
+                {
+                    primary.db_column: [
+                        data_fixture.create_select_option(field=primary, value=name).id
+                    ]
+                },
+            )
+            for name in option_names
+        ]
+        return linked_table, rows
+
+    def create_link(linked_table, name):
+        return FieldHandler().create_field(
+            user, table, "link_row", name=name, link_row_table=linked_table
+        )
+
+    expected = {}
+
+    def add_filter(view, field, type, value, preload_values):
+        view_filter = data_fixture.create_view_filter(
+            view=view, field=field, type=type, value=str(value)
+        )
+        expected[view_filter.id] = (view.id, preload_values)
+
+    def list_filters():
+        """Returns the query counts of the endpoints that serialize many filters."""
+
+        def get(url):
+            with CaptureQueriesContext(connection) as captured:
+                response = api_client.get(url, HTTP_AUTHORIZATION=f"JWT {token}")
+            assert response.status_code == HTTP_200_OK
+            return response.json(), len(captured)
+
+        views_url = reverse("api:database:views:list", kwargs={"table_id": table.id})
+        views, views_queries = get(f"{views_url}?include=filters")
+        filters, filters_queries = get(
+            reverse("api:database:views:list_filters", kwargs={"view_id": view.id})
+        )
+        view_url = reverse("api:database:views:item", kwargs={"view_id": view.id})
+        single_view, view_queries = get(f"{view_url}?include=filters")
+
+        assert {
+            f["id"]: (f["view"], f["preload_values"])
+            for v in views
+            for f in v["filters"]
+        } == expected
+        assert {f["id"]: (f["view"], f["preload_values"]) for f in filters} == {
+            k: v for k, v in expected.items() if v[0] == view.id
+        }
+        assert single_view["filters"] == filters
+        return views_queries, filters_queries, view_queries
+
+    projects, (alpha, beta) = create_linked_table(["Alpha", "Beta"])
+    link, second_link = [create_link(projects, name) for name in ("One", "Two")]
+
+    add_filter(view, link, "link_row_has", alpha.id, {"display_name": "Alpha"})
+    list_filters()
+    queries_with_one_link_filter = list_filters()
+
+    add_filter(view, link, "link_row_has", beta.id, {"display_name": "Beta"})
+    add_filter(view, link, "link_row_has_not", beta.id, {"display_name": "Beta"})
+    add_filter(view, second_link, "link_row_has", alpha.id, {"display_name": "Alpha"})
+    add_filter(view, link, "link_row_has", 987654, {"display_name": None})
+    add_filter(view, link, "link_row_has", "", {"display_name": None})
+    add_filter(view, text_field, "equal", "Alpha", {})
+    add_filter(other_view, link, "link_row_has", beta.id, {"display_name": "Beta"})
+    assert list_filters() == queries_with_one_link_filter
+
+    people, (carol,) = create_linked_table(["Carol"])
+    assert carol.id == alpha.id
+    people_link = create_link(people, "Three")
+    add_filter(view, people_link, "link_row_has", carol.id, {"display_name": "Carol"})
+    list_filters()
 
 
 @pytest.mark.django_db

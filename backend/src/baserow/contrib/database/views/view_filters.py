@@ -8,7 +8,7 @@ from collections import defaultdict
 from datetime import date, datetime, timedelta
 from enum import Enum
 from types import MappingProxyType
-from typing import Any, Dict, NamedTuple, Optional, Tuple, Union
+from typing import TYPE_CHECKING, Any, Dict, NamedTuple, Optional, Tuple, Union
 
 from django.core.exceptions import ValidationError
 from django.db.models import DateField, DateTimeField, IntegerField, Q, Value
@@ -80,6 +80,9 @@ from baserow.core.identities.import_export import imported_identity_emails
 from baserow.core.models import WorkspaceUser
 
 from .registries import ViewFilterType
+
+if TYPE_CHECKING:
+    from baserow.contrib.database.views.models import ViewFilter
 
 DATE_FILTER_EMPTY_VALUE = ""
 DATE_FILTER_TIMEZONE_SEPARATOR = "?"
@@ -1424,32 +1427,73 @@ class LinkRowHasViewFilterType(ManyToManyHasBaseViewFilter):
         also make sure that the display name is visible for read only previews.
         """
 
-        name = None
-        related_row_id = None
+        if hasattr(view_filter, "_linked_row_name"):
+            name = view_filter._linked_row_name
+        else:
+            (name,) = self._get_linked_row_names([view_filter])
 
-        try:
-            related_row_id = int(view_filter.value)
-        except ValueError:
-            pass
+        return {"display_name": name}
 
-        if related_row_id:
-            related_table_id = LinkRowField.objects.filter(
-                id=view_filter.field_id
-            ).values("link_row_table_id")[:1]
+    @staticmethod
+    def prefetch_preload_values(view_filters: list["ViewFilter"]):
+        view_filters = [f for f in view_filters if not hasattr(f, "_linked_row_name")]
+        names = LinkRowHasViewFilterType._get_linked_row_names(view_filters)
+        for view_filter, name in zip(view_filters, names):
+            view_filter._linked_row_name = name
+
+    @staticmethod
+    def _get_linked_row_names(view_filters: list["ViewFilter"]) -> list[str | None]:
+        """
+        Fetches the name of the row each view filter points to, with one row lookup
+        per linked table.
+
+        :param view_filters: The view filters to get the linked row names for.
+        :return: The name per view filter, in the same order. It's `None` if the filter
+            doesn't point to an existing row.
+        """
+
+        row_ids_by_link_field = defaultdict(set)
+        link_field_and_row_ids = []
+        for view_filter in view_filters:
             try:
-                primary_field = Field.objects.select_related("table").get(
-                    primary=True, table_id=related_table_id
-                )
+                row_id = int(view_filter.value)
+            except ValueError:
+                row_id = None
+            if row_id:
+                row_ids_by_link_field[view_filter.field_id].add(row_id)
+            link_field_and_row_ids.append((view_filter.field_id, row_id))
 
+        names = {}
+        if row_ids_by_link_field:
+            primary_field_per_link_field = (
+                Field.objects.filter(
+                    primary=True,
+                    table__linkrowfield__in=LinkRowField.objects.filter(
+                        id__in=row_ids_by_link_field
+                    ),
+                )
+                .annotate(link_field_id=F("table__linkrowfield__id"))
+                .select_related("table")
+            )
+            primary_fields_by_table = defaultdict(list)
+            for primary_field in primary_field_per_link_field:
+                primary_fields_by_table[primary_field.table_id].append(primary_field)
+
+            for primary_fields in primary_fields_by_table.values():
+                primary_field = primary_fields[0]
+                link_field_ids = [field.link_field_id for field in primary_fields]
+                row_ids = set().union(
+                    *(row_ids_by_link_field[field_id] for field_id in link_field_ids)
+                )
                 model = primary_field.table.get_model(
                     field_ids=[], fields=[primary_field], add_dependencies=False
                 )
+                for row in model.objects.filter(id__in=row_ids).enhance_by_fields():
+                    name = str(row)
+                    for field_id in link_field_ids:
+                        names[(field_id, row.id)] = name
 
-                name = str(model.objects.get(pk=related_row_id))
-            except (Field.DoesNotExist, model.DoesNotExist):
-                pass
-
-        return {"display_name": name}
+        return [names.get(key) for key in link_field_and_row_ids]
 
 
 class LinkRowHasNotViewFilterType(LinkRowHasViewFilterType):
