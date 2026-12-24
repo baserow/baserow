@@ -1436,6 +1436,7 @@ class LinkRowHasViewFilterType(ManyToManyHasBaseViewFilter):
 
     @staticmethod
     def prefetch_preload_values(view_filters: list["ViewFilter"]):
+        view_filters = [f for f in view_filters if not hasattr(f, "_linked_row_name")]
         names = LinkRowHasViewFilterType._get_linked_row_names(view_filters)
         for view_filter, name in zip(view_filters, names):
             view_filter._linked_row_name = name

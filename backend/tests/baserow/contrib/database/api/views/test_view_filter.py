@@ -305,7 +305,8 @@ def test_listing_link_row_filters_doesnt_do_n_queries(api_client, data_fixture):
     database = data_fixture.create_database_application(user=user)
     table = data_fixture.create_database_table(database=database)
     text_field = data_fixture.create_text_field(table=table, primary=True)
-    view, other_view = [data_fixture.create_grid_view(table=table) for _ in range(2)]
+    view = data_fixture.create_grid_view(table=table)
+    other_view = data_fixture.create_gallery_view(table=table)
 
     def create_linked_table(option_names):
         linked_table = data_fixture.create_database_table(database=database)
@@ -340,7 +341,7 @@ def test_listing_link_row_filters_doesnt_do_n_queries(api_client, data_fixture):
         expected[view_filter.id] = (view.id, preload_values)
 
     def list_filters():
-        """Lists the filters of all views and of one view, with their query counts."""
+        """Returns the query counts of the endpoints that serialize many filters."""
 
         def get(url):
             with CaptureQueriesContext(connection) as captured:
@@ -353,6 +354,8 @@ def test_listing_link_row_filters_doesnt_do_n_queries(api_client, data_fixture):
         filters, filters_queries = get(
             reverse("api:database:views:list_filters", kwargs={"view_id": view.id})
         )
+        view_url = reverse("api:database:views:item", kwargs={"view_id": view.id})
+        single_view, view_queries = get(f"{view_url}?include=filters")
 
         assert {
             f["id"]: (f["view"], f["preload_values"])
@@ -362,7 +365,8 @@ def test_listing_link_row_filters_doesnt_do_n_queries(api_client, data_fixture):
         assert {f["id"]: (f["view"], f["preload_values"]) for f in filters} == {
             k: v for k, v in expected.items() if v[0] == view.id
         }
-        return views_queries, filters_queries
+        assert single_view["filters"] == filters
+        return views_queries, filters_queries, view_queries
 
     projects, (alpha, beta) = create_linked_table(["Alpha", "Beta"])
     link, second_link = [create_link(projects, name) for name in ("One", "Two")]

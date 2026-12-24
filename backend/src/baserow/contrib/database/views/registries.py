@@ -1,3 +1,4 @@
+from collections import defaultdict
 from typing import (
     TYPE_CHECKING,
     Any,
@@ -1199,6 +1200,46 @@ class ViewTypeRegistry(
             for view_type in self.registry.values()
         }
 
+    def serialize_views(
+        self,
+        views: Iterable["View"],
+        base_class: Type[Serializer],
+        filters: bool = False,
+        **kwargs,
+    ) -> List[Dict[str, Any]]:
+        """
+        Serializes views of different types, grouped by type. What the filters need is
+        fetched once for all the views.
+
+        :param views: The specific views, with their filters prefetched if included.
+        :param base_class: The base serializer class of every view type.
+        :param filters: Indicates whether the filters must be included.
+        :param kwargs: Any additional params for the serializer of every view type.
+        :return: The serialized views.
+        """
+
+        views_by_type = defaultdict(list)
+        for view in views:
+            views_by_type[type(view)].append(view)
+
+        # Creating a serializer hides the filters that the user is not allowed to see.
+        view_serializers = [
+            self.get_serializer(
+                views_of_type, base_class, filters=filters, many=True, **kwargs
+            )
+            for views_of_type in views_by_type.values()
+        ]
+
+        if filters:
+            view_filter_type_registry.prefetch_preload_values(
+                view_filter
+                for views_of_type in views_by_type.values()
+                for view in views_of_type
+                for view_filter in view.viewfilter_set.all()
+            )
+
+        return [view for serializer in view_serializers for view in serializer.data]
+
 
 class ViewFilterType(Instance):
     """
@@ -1412,6 +1453,21 @@ class ViewFilterTypeRegistry(Registry):
             for filter_type in self.registry.values()
             if filter_type.time_sensitive
         ]
+
+    def prefetch_preload_values(self, view_filters: Iterable["ViewFilter"]):
+        """
+        Prefetches the `preload_values` of all the provided view filters together.
+
+        :param view_filters: The view filters that are going to be serialized.
+        """
+
+        filters_by_prefetch = defaultdict(list)
+        for view_filter in view_filters:
+            prefetch = self.get(view_filter.type).prefetch_preload_values
+            filters_by_prefetch[prefetch].append(view_filter)
+
+        for prefetch, filters in filters_by_prefetch.items():
+            prefetch(filters)
 
 
 class ViewAggregationType(Instance):

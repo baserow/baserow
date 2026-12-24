@@ -1,4 +1,3 @@
-from collections import defaultdict
 from typing import Any, Dict
 
 from django.conf import settings
@@ -341,36 +340,16 @@ class ViewsView(APIView):
             prefetch_field_options=False,
         )
 
-        views_by_type = defaultdict(list)
-        for view in views:
-            views_by_type[type(view)].append(view)
-
-        view_serializers = [
-            view_type_registry.get_serializer(
-                views,
-                ViewSerializer,
-                context={"user": request.user},
-                filters=filters,
-                sortings=sortings,
-                decorations=decorations,
-                group_bys=group_bys,
-                default_row_values=default_row_values,
-                many=True,
-            )
-            for views in views_by_type.values()
-        ]
-
-        if filters:
-            ViewHandler().prefetch_filter_preload_values(
-                view_filter
-                for view_serializer in view_serializers
-                for view in view_serializer.instance
-                for view_filter in view.viewfilter_set.all()
-            )
-
-        serialized_views = []
-        for view_serializer in view_serializers:
-            serialized_views += view_serializer.data
+        serialized_views = view_type_registry.serialize_views(
+            views,
+            ViewSerializer,
+            context={"user": request.user},
+            filters=filters,
+            sortings=sortings,
+            decorations=decorations,
+            group_bys=group_bys,
+            default_row_values=default_row_values,
+        )
         return Response(serialized_views)
 
     @extend_schema(
@@ -924,9 +903,7 @@ class ViewFiltersView(APIView):
         has access to that workspace.
         """
 
-        view_handler = ViewHandler()
-        filters = view_handler.list_filters(request.user, view_id)
-        view_handler.prefetch_filter_preload_values(filters)
+        filters = ViewHandler().list_filters(request.user, view_id)
         serializer = ViewFilterSerializer(filters, many=True)
         return Response(serializer.data)
 
