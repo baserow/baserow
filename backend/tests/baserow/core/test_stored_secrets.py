@@ -17,13 +17,10 @@ SECRET_NAME = re.compile(
 
 NOT_SWITCHED_YET = {
     "core.AIProviderConfig.api_key",
-    "core.ImportExportTrustedSource.private_key",
     "core.TOTPAuthProviderModel.provisioning_qr_code",
     "core.TOTPAuthProviderModel.provisioning_url",
     "core.TOTPAuthProviderModel.secret",
     "core.Workspace.generative_ai_models_settings",
-    "database.AirtableImportJob.session",
-    "database.AirtableImportJob.session_signature",
     "database.TableWebhookHeader.value",
     "integrations.AIIntegration.ai_settings",
 }

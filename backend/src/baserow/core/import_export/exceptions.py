@@ -17,3 +17,10 @@ class ImportExportResourceUntrustedSignature(Exception):
 
 class ImportExportApplicationIdsNotFound(Exception):
     message = """One or more of the specified application IDs were not found in the export file."""
+
+
+class ImportExportSigningKeyUnreadable(Exception):
+    message = (
+        "The key that signs exports can't be read. An administrator of this Baserow "
+        "instance has to restore its encryption key."
+    )
