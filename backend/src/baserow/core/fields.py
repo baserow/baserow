@@ -1,6 +1,8 @@
 import decimal
 import math
+from collections.abc import Callable, Iterable
 from functools import cached_property
+from typing import Any
 
 from django import forms
 from django.conf import settings
@@ -372,12 +374,12 @@ def is_unreadable_secret(value) -> bool:
     return isinstance(value, UndecryptableSecret)
 
 
-class EncryptedTextField(models.TextField):
+class EncryptedFieldMixin:
     """
-    Text encrypted at rest, for secrets Baserow sends to other services, never
-    for values it looks up: each write uses a fresh nonce, so equal values are
-    stored differently. Empty values stay empty, and plain text written before
-    the field was encrypted is still read as is.
+    Encrypts the secrets of a column at rest, for secrets Baserow sends to other
+    services, never for values it looks up: each write uses a fresh nonce, so
+    equal values are stored differently. Empty values stay empty, and plain text
+    written before the field was encrypted is still read as is.
 
     Values are decrypted when read from the database and by `to_python`, which
     Django calls to load serialized dumps. Whatever is assigned and saved is
@@ -385,6 +387,15 @@ class EncryptedTextField(models.TextField):
     for whoever wrote it. Only trusted input may go through `to_python`, i.e.
     fixtures and dumps, never values a user sends.
     """
+
+    allowed_lookups: tuple[str, ...] = ("isnull",)
+    """
+    Comparing ciphertexts never matches, so any other lookup fails loudly instead
+    of returning nothing.
+    """
+
+    empty_value: Any = ""
+    """What the column holds when there is no secret."""
 
     def __init__(self, *args, context: str, was_plain_text: bool = False, **kwargs):
         """
@@ -408,6 +419,28 @@ class EncryptedTextField(models.TextField):
             kwargs["was_plain_text"] = True
         return name, path, args, kwargs
 
+    def raw_field(self) -> models.Field:
+        """:return: The field that reads and writes the stored value as is."""
+
+        raise NotImplementedError()
+
+    def map_secrets(self, value: Any, convert: Callable[[str], str]) -> Any:
+        """
+        :param value: A value of this field, stored or decrypted.
+        :param convert: Called with every secret in it that isn't empty.
+        :return: A copy of the value with the converted secrets.
+        """
+
+        raise NotImplementedError()
+
+    def stored_value(self, value: Any) -> models.Value:
+        """
+        :param value: The value as it's stored, with its secrets already encrypted.
+        :return: An expression that writes it without encrypting it again.
+        """
+
+        return models.Value(value, output_field=self.raw_field())
+
     @property
     def writes_plain_text(self) -> bool:
         """Whether new values are still stored as plain text."""
@@ -419,7 +452,7 @@ class EncryptedTextField(models.TextField):
         if self.unique or self.db_index:
             errors.append(
                 checks.Error(
-                    "EncryptedTextField can't be unique or indexed.",
+                    f"{type(self).__name__} can't be unique or indexed.",
                     obj=self,
                     id="baserow.E001",
                 )
@@ -427,51 +460,106 @@ class EncryptedTextField(models.TextField):
         return errors
 
     def get_lookup(self, lookup_name):
-        # Comparing ciphertexts never matches, so only `isnull` is allowed and
-        # anything else fails loudly instead of returning nothing.
-        if lookup_name != "isnull":
+        if lookup_name not in self.allowed_lookups:
             return None
         return super().get_lookup(lookup_name)
 
     def get_transform(self, lookup_name):
         return None
 
-    def get_prep_value(self, value):
+    def _encrypt(self, secret: str) -> str:
         from baserow.core.encryption import encrypt, is_encrypted
 
-        if isinstance(value, UndecryptableSecret):
-            return value.stored
-        # Skips TextField.get_prep_value, which would go through to_python.
-        value = models.Field.get_prep_value(self, value)
-        if value is None or value == "":
-            return value
-        value = str(value)
+        if isinstance(secret, UndecryptableSecret):
+            return secret.stored
         # A pasted ciphertext stored as is would be decrypted by the next read.
-        if self.writes_plain_text and not is_encrypted(value):
-            return value
-        return encrypt(value, self.context)
+        if self.writes_plain_text and not is_encrypted(secret):
+            return secret
+        return encrypt(secret, self.context)
 
-    def _decrypt_stored(self, value):
+    def _decrypt(self, stored: str) -> str:
         from baserow.core.encryption import DecryptionError, decrypt, is_encrypted
 
-        if not isinstance(value, str) or not is_encrypted(value):
-            return value
+        if isinstance(stored, UndecryptableSecret) or not is_encrypted(stored):
+            return stored
         try:
-            return decrypt(value, self.context)
+            return decrypt(stored, self.context)
         except DecryptionError as exc:
             logger.warning("{} It can't be used until the key is configured.", exc)
-            return UndecryptableSecret(value)
+            return UndecryptableSecret(stored)
 
-    def from_db_value(self, value, expression, connection):
-        return self._decrypt_stored(value)
+    def get_prep_value(self, value):
+        # Skips the field's own get_prep_value, which may go through to_python.
+        value = models.Field.get_prep_value(self, value)
+        return self.map_secrets(value, self._encrypt)
 
     def to_python(self, value):
         # Loading a dump goes through here: its values are encrypted as
         # `value_to_string` wrote them, and would be encrypted twice otherwise.
         if isinstance(value, UndecryptableSecret):
             return value
-        return self._decrypt_stored(super().to_python(value))
+        return self.map_secrets(super().to_python(value), self._decrypt)
 
     def value_to_string(self, obj):
         # Serialized dumps hold the secret the way the column does.
         return self.get_prep_value(self.value_from_object(obj))
+
+
+class EncryptedTextField(EncryptedFieldMixin, models.TextField):
+    """A text that is a secret as a whole, encrypted at rest."""
+
+    def raw_field(self) -> models.Field:
+        return models.TextField()
+
+    def map_secrets(self, value: Any, convert: Callable[[str], str]) -> Any:
+        if value is None or isinstance(value, str) and not value:
+            return value
+        return convert(value if isinstance(value, str) else str(value))
+
+    def from_db_value(self, value, expression, connection):
+        return self.map_secrets(value, self._decrypt)
+
+
+class EncryptedJSONField(EncryptedFieldMixin, models.JSONField):
+    """
+    JSON settings that hold secrets. Every string in it is encrypted at rest,
+    except under the keys that are known to hold none, so a setting nobody
+    listed is never stored in clear by mistake.
+    """
+
+    allowed_lookups = ("isnull", "has_key", "has_keys", "has_any_keys")
+    empty_value = {}
+
+    def __init__(self, *args, plain_keys: Iterable[str] = (), **kwargs):
+        """
+        :param plain_keys: The keys, at any depth, whose values aren't secrets.
+            A key can't be added once values are stored: the encrypted ones would
+            be read as they are.
+        """
+
+        self.plain_keys = frozenset(plain_keys)
+        super().__init__(*args, **kwargs)
+
+    def deconstruct(self):
+        name, path, args, kwargs = super().deconstruct()
+        kwargs["plain_keys"] = sorted(self.plain_keys)
+        return name, path, args, kwargs
+
+    def raw_field(self) -> models.Field:
+        return models.JSONField()
+
+    def map_secrets(self, value: Any, convert: Callable[[str], str]) -> Any:
+        if isinstance(value, dict):
+            return {
+                key: item if key in self.plain_keys else self.map_secrets(item, convert)
+                for key, item in value.items()
+            }
+        if isinstance(value, (list, tuple)):
+            return [self.map_secrets(item, convert) for item in value]
+        if isinstance(value, str) and value:
+            return convert(value)
+        return value
+
+    def from_db_value(self, value, expression, connection):
+        value = super().from_db_value(value, expression, connection)
+        return self.map_secrets(value, self._decrypt)

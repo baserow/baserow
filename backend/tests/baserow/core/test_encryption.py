@@ -576,7 +576,7 @@ def test_reencrypting_keeps_a_secret_its_new_value_cant_restore(
     bot = data_fixture.create_integration(SlackBotIntegration, token="")
     write_stored(bot, "xoxb-1", "token")
     monkeypatch.setattr(
-        "baserow.core.management.commands.reencrypt_secrets.encrypt",
+        "baserow.core.stored_secrets.encrypt",
         lambda value, context: encrypt("something else", context),
     )
 
