@@ -29,6 +29,10 @@ class RowSerializer(serializers.ModelSerializer):
         extra_kwargs = {"id": {"read_only": True}, "order": {"read_only": True}}
 
 
+class RowIdSerializer(serializers.Serializer):
+    id = serializers.IntegerField(read_only=True)
+
+
 class CascadeUpdateSerializer(serializers.Serializer):
     rows = serializers.ListField(
         child=RowSerializer(),
