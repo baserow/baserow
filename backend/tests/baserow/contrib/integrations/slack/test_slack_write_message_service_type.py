@@ -3,6 +3,7 @@ import time
 from pathlib import Path
 from unittest.mock import ANY, Mock, patch
 
+from django.db.models import Value
 from django.test import override_settings
 from django.utils import timezone
 
@@ -24,6 +25,7 @@ from baserow.contrib.integrations.slack.models import (
 from baserow.contrib.integrations.slack.service_types import (
     SlackWriteMessageServiceType,
 )
+from baserow.core.encryption import encrypt
 from baserow.core.integrations.registries import integration_type_registry
 from baserow.core.integrations.service import IntegrationService
 from baserow.core.services.exceptions import (
@@ -619,6 +621,35 @@ def test_slack_write_message_without_a_token_is_not_sent(data_fixture):
 
     assert "no token" in str(exc.value)
     sends.assert_not_called()
+
+
+@pytest.mark.django_db
+def test_slack_write_message_with_an_unreadable_token_is_not_sent(data_fixture):
+    integration = data_fixture.create_integration(SlackBotIntegration, token="")
+    with override_settings(BASEROW_ENCRYPTION_KEY="a" * 40):
+        SlackBotIntegration.objects.filter(id=integration.id).update(
+            token=Value(encrypt("xoxb-1", "integrations.slackbotintegration.token"))
+        )
+    service = data_fixture.create_slack_write_message_service(
+        integration=integration, channel="general", text="'hi'"
+    )
+    sends = Mock()
+
+    with patch(
+        "baserow.contrib.integrations.slack.service_types.send_http_request",
+        new=sends,
+    ):
+        service.integration.refresh_from_db()
+        with pytest.raises(ServiceImproperlyConfiguredDispatchException) as exc:
+            service.get_type().dispatch(service, FakeDispatchContext())
+
+    assert "can't be read" in str(exc.value)
+    sends.assert_not_called()
+    integration.refresh_from_db()
+    integration.save()
+    with override_settings(BASEROW_ENCRYPTION_KEY="a" * 40):
+        integration.refresh_from_db()
+        assert integration.token == "xoxb-1"
 
 
 @pytest.mark.django_db

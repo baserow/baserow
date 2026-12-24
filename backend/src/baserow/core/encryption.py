@@ -132,8 +132,8 @@ def get_key_ring() -> KeyRing:
         _warned_about_secret_key = True
         logger.warning(
             "BASEROW_ENCRYPTION_KEY isn't set, so stored secrets are encrypted "
-            "with a key derived from SECRET_KEY. Set BASEROW_ENCRYPTION_KEY to "
-            "keep them independent."
+            "with a key derived from SECRET_KEY. Set BASEROW_ENCRYPTION_KEY: a "
+            "future release won't start without it."
         )
     return ring
 

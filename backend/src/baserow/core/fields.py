@@ -3,6 +3,7 @@ import math
 from functools import cached_property
 
 from django import forms
+from django.conf import settings
 from django.core import checks, exceptions, validators
 from django.db import models
 from django.db.models.fields.related_descriptors import ReverseOneToOneDescriptor
@@ -385,20 +386,33 @@ class EncryptedTextField(models.TextField):
     fixtures and dumps, never values a user sends.
     """
 
-    def __init__(self, *args, context: str, **kwargs):
+    def __init__(self, *args, context: str, was_plain_text: bool = False, **kwargs):
         """
         :param context: Binds the stored values to this field. It must never
             change, also when the model, field or app is renamed, because the
             values stored with the old context can't be decrypted any more.
+        :param was_plain_text: Set on a column that a release stored as plain
+            text. It's only encrypted when `BASEROW_ENCRYPT_ALL_SECRETS` is on,
+            so that release can still run next to this one or be restored. A
+            new column never needs it.
         """
 
         self.context = context
+        self.was_plain_text = was_plain_text
         super().__init__(*args, **kwargs)
 
     def deconstruct(self):
         name, path, args, kwargs = super().deconstruct()
         kwargs["context"] = self.context
+        if self.was_plain_text:
+            kwargs["was_plain_text"] = True
         return name, path, args, kwargs
+
+    @property
+    def writes_plain_text(self) -> bool:
+        """Whether new values are still stored as plain text."""
+
+        return self.was_plain_text and not settings.BASEROW_ENCRYPT_ALL_SECRETS
 
     def check(self, **kwargs):
         errors = super().check(**kwargs)
@@ -423,7 +437,7 @@ class EncryptedTextField(models.TextField):
         return None
 
     def get_prep_value(self, value):
-        from baserow.core.encryption import encrypt
+        from baserow.core.encryption import encrypt, is_encrypted
 
         if isinstance(value, UndecryptableSecret):
             return value.stored
@@ -431,7 +445,11 @@ class EncryptedTextField(models.TextField):
         value = models.Field.get_prep_value(self, value)
         if value is None or value == "":
             return value
-        return encrypt(str(value), self.context)
+        value = str(value)
+        # A pasted ciphertext stored as is would be decrypted by the next read.
+        if self.writes_plain_text and not is_encrypted(value):
+            return value
+        return encrypt(value, self.context)
 
     def _decrypt_stored(self, value):
         from baserow.core.encryption import DecryptionError, decrypt, is_encrypted
@@ -455,5 +473,5 @@ class EncryptedTextField(models.TextField):
         return self._decrypt_stored(super().to_python(value))
 
     def value_to_string(self, obj):
-        # Serialized dumps keep the secret encrypted.
+        # Serialized dumps hold the secret the way the column does.
         return self.get_prep_value(self.value_from_object(obj))
