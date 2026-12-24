@@ -34,6 +34,7 @@ from django.utils.crypto import get_random_string
 from django_cte import CTEManager
 
 from baserow.core.context import PRIVATE_LINK_TOKEN_PATTERN
+from baserow.core.fields import EncryptedTextField
 from baserow.core.jobs.mixins import (
     JobWithUndoRedoIds,
     JobWithUserIpAddress,
@@ -1955,7 +1956,11 @@ class ImportApplicationsJob(
 
 class ImportExportTrustedSource(models.Model):
     name = models.CharField(max_length=255, blank=True)
-    private_key = models.TextField(help_text="The private key used to sign the export.")
+    private_key = EncryptedTextField(
+        context="core.importexporttrustedsource.private_key",
+        was_plain_text=True,
+        help_text="The private key used to sign the export.",
+    )
     public_key = models.TextField(
         help_text="The public key used to verify the signature of the export."
     )

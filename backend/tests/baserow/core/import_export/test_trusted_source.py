@@ -1,8 +1,10 @@
 import pytest
 from loguru import logger
 
+from baserow.core.import_export.exceptions import ImportExportSigningKeyUnreadable
 from baserow.core.import_export.handler import ImportExportHandler
 from baserow.core.models import ImportExportTrustedSource
+from baserow.test_utils.helpers import unreadable_secret
 
 SAMPLE_B64_PUBLIC_KEY = (
     "LS0tLS1CRUdJTiBSU0EgUFVCTElDIEtFWS0tLS0tCk1JSUJpZ0tDQVlFQXZtcTc3UHRmclpPbXB"
@@ -99,3 +101,29 @@ def test_remove_public_key(data_fixture, mocker):
     mock_logger_warning.assert_not_called()
 
     assert not ImportExportTrustedSource.objects.filter(name="test #1").exists()
+
+
+@pytest.mark.import_export_workspace
+@pytest.mark.django_db
+def test_the_signing_key_is_created_once(data_fixture):
+    ImportExportHandler().add_trusted_public_key("test #1", SAMPLE_B64_PUBLIC_KEY)
+
+    _, created = ImportExportHandler().get_or_create_key_pair()
+    _, reused = ImportExportHandler().get_or_create_key_pair()
+
+    assert created == reused
+    assert ImportExportTrustedSource.objects.count() == 2
+
+
+@pytest.mark.import_export_workspace
+@pytest.mark.django_db
+def test_an_unreadable_signing_key_is_not_replaced(data_fixture):
+    source = ImportExportTrustedSource.objects.create(
+        private_key=unreadable_secret(), public_key="public"
+    )
+
+    with pytest.raises(ImportExportSigningKeyUnreadable):
+        ImportExportHandler().get_or_create_key_pair()
+    ImportExportHandler().delete_trusted_public_key(source_id=source.id)
+
+    assert ImportExportTrustedSource.objects.get() == source

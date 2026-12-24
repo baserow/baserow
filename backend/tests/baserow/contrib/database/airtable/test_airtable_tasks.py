@@ -11,12 +11,14 @@ from baserow.contrib.database.airtable.exceptions import (
     AirtableBaseRequiresAuthentication,
     AirtableShareIsNotABase,
 )
+from baserow.contrib.database.airtable.job_types import AirtableImportJobType
 from baserow.contrib.database.airtable.models import AirtableImportJob
 from baserow.core.jobs.cache import job_progress_key
 from baserow.core.jobs.constants import JOB_FAILED, JOB_FINISHED
 from baserow.core.jobs.models import Job
 from baserow.core.jobs.tasks import run_async_job
-from baserow.core.utils import ChildProgressBuilder
+from baserow.core.utils import ChildProgressBuilder, Progress
+from baserow.test_utils.helpers import unreadable_secret
 
 
 @pytest.mark.django_db(transaction=True, databases=["default", "default-copy"])
@@ -131,3 +133,24 @@ def test_run_import_error_codes_consumed_by_the_web_frontend(
         "AirtableBaseNotPublic",
         "AirtableBaseRequiresAuthentication",
     ]
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("cookie", ["session", "session_signature"])
+@patch(
+    "baserow.contrib.database.airtable.handler"
+    ".AirtableHandler.import_from_airtable_to_workspace"
+)
+def test_an_import_with_an_unreadable_cookie_contacts_nothing(
+    mock_import_from_airtable_to_workspace, data_fixture, cookie
+):
+    cookies = {"session": "session", "session_signature": "signature"}
+    job = data_fixture.create_airtable_import_job(
+        **{**cookies, cookie: unreadable_secret()}
+    )
+    job.refresh_from_db()
+
+    with pytest.raises(AirtableBaseRequiresAuthentication):
+        AirtableImportJobType().run(job, Progress(100))
+
+    mock_import_from_airtable_to_workspace.assert_not_called()

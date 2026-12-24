@@ -18,6 +18,7 @@ from baserow.contrib.database.airtable.utils import extract_share_id_from_url
 from baserow.contrib.database.airtable.validators import is_publicly_shared_airtable_url
 from baserow.core.action.registries import action_type_registry
 from baserow.core.exceptions import UserNotInWorkspace, WorkspaceDoesNotExist
+from baserow.core.fields import is_unreadable_secret
 from baserow.core.handler import CoreHandler
 from baserow.core.jobs.registries import JobType
 from baserow.core.signals import application_created
@@ -136,6 +137,13 @@ class AirtableImportJobType(JobType):
         }
 
     def run(self, job, progress):
+        if is_unreadable_secret(job.session) or is_unreadable_secret(
+            job.session_signature
+        ):
+            raise AirtableBaseRequiresAuthentication(
+                "The session cookies of this import can't be read."
+            )
+
         database = action_type_registry.get(
             ImportDatabaseFromAirtableActionType.type
         ).do(
