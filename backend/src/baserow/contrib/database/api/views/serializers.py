@@ -802,6 +802,22 @@ class PublicFieldSerializer(FieldSerializer):
         return PUBLIC_PLACEHOLDER_ENTITY_ID
 
 
+class PublicViewRowEditLinkRequestSerializer(serializers.Serializer):
+    field_id = serializers.IntegerField(
+        min_value=1, help_text="The id of the `form_view_edit_row` field."
+    )
+    row_id = serializers.IntegerField(
+        min_value=1, help_text="The id of the row the visitor wants to edit."
+    )
+
+
+class PublicViewRowEditLinkSerializer(serializers.Serializer):
+    url = serializers.CharField(
+        help_text="The link to the form that edits the row. It stops working "
+        "after a while."
+    )
+
+
 class PublicViewInfoSerializer(serializers.Serializer):
     # get_fields is an actual method on serializers.Serializer so we can't override it.
     fields = serializers.SerializerMethodField(method_name="get_public_fields")

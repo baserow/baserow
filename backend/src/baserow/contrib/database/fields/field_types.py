@@ -337,6 +337,7 @@ from .utils.duration import (
     text_value_sql_to_duration,
 )
 from .utils.row_edit import build_row_edit_url
+from .utils.select_options import map_select_options_by_name
 
 User = get_user_model()
 
@@ -5735,9 +5736,7 @@ class SingleSelectFieldType(CollationSortMixin, SelectOptionBaseFieldType):
         )
 
         # Create a map {id|value -> option}
-        # Here we reverse the select_options list to let the first option
-        # win in the map in case of duplicate for text values.
-        option_map = {opt.value: opt for opt in select_options[::-1]}
+        option_map = map_select_options_by_name(select_options)
         option_map.update({opt.id: opt for opt in select_options})
 
         found_option_values = set(option_map.keys())
@@ -6359,8 +6358,7 @@ class MultipleSelectFieldType(
                         invalid_names
                     )
 
-            # Map {name -> opt} reverse list to let the first value win in the map
-            opt_map = {opt.value: opt for opt in options_from_names[::-1]}
+            opt_map = map_select_options_by_name(options_from_names)
 
             rows_that_needs_name_replacement = {
                 val for value in name_map.values() for val in value
@@ -9383,16 +9381,27 @@ class FormViewEditRowFieldType(ReadOnlyFieldType):
 
     type = "form_view_edit_row"
     model_class = FormViewEditRowField
-    allowed_fields = ["form_view_id"]
-    serializer_field_names = ["form_view_id"]
+    allowed_fields = ["form_view_id", "allow_public_view_edit"]
+    serializer_field_names = ["form_view_id", "allow_public_view_edit"]
     serializer_field_overrides = {
         "form_view_id": serializers.IntegerField(
             required=False,
             allow_null=True,
             help_text="The id of the form view used to edit rows via this field.",
-        )
+        ),
+        "allow_public_view_edit": serializers.BooleanField(
+            required=False,
+            help_text="Whether the visitors of a publicly shared view that shows "
+            "this field can edit its rows through the form. The view then lists "
+            "the field, without its links.",
+        ),
     }
     can_be_in_form_view = False
+    # Each value is a link that lets anyone read and change the row through
+    # the form, for as long as the form keeps its slug. It never reaches the
+    # visitors of a publicly shared view. They ask for a short-lived link per
+    # row instead, which is only given while the field allows it.
+    public_view_exposes_row_values = False
     field_data_is_derived_from_attrs = False
     _can_order_by_types = []
     _can_be_primary_field = False
@@ -9402,6 +9411,32 @@ class FormViewEditRowFieldType(ReadOnlyFieldType):
     api_exceptions_map = {
         ViewNotInTable: ERROR_VIEW_NOT_IN_TABLE,
     }
+
+    def is_field_allowed_in_public_view(self, field: Field) -> bool:
+        if not field.allow_public_view_edit:
+            return False
+        form = field.form_view
+        return form is not None and form.public and not form.trashed
+
+    def is_serialized_field_allowed_in_public_view(
+        self, serialized_field: Dict[str, Any]
+    ) -> bool:
+        if not serialized_field.get("allow_public_view_edit"):
+            return False
+        return FormView.objects.filter(
+            id=serialized_field.get("form_view_id"), public=True
+        ).exists()
+
+    def get_fields_not_allowed_in_public_views_q(self, prefix: str = "") -> Optional[Q]:
+        # A visitor can only edit a row through a public form, so without one
+        # the field would be a button that never works.
+        field = f"{prefix}formvieweditrowfield__"
+        return Q(**{f"{field}isnull": False}) & (
+            Q(**{f"{field}allow_public_view_edit": False})
+            | Q(**{f"{field}form_view__isnull": True})
+            | Q(**{f"{field}form_view__public": False})
+            | Q(**{f"{field}form_view__trashed": True})
+        )
 
     def get_serializer_field(self, instance, **kwargs):
         return serializers.UUIDField(required=False, **kwargs)

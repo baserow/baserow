@@ -57,17 +57,19 @@ from baserow.core.user_files.exceptions import (
 from baserow.core.user_files.handler import UserFileHandler
 
 from .errors import (
+    ERROR_EDIT_ROW_TOKEN_EXPIRED,
     ERROR_FORM_DOES_NOT_EXIST,
     ERROR_INVALID_EDIT_ROW_TOKEN,
     ERROR_NO_PERMISSION_TO_PUBLICLY_SHARED_FORM,
     ERROR_VIEW_HAS_NO_PUBLIC_FILE_FIELD,
 )
 from .exceptions import (
+    ExpiredEditRowTokenError,
     InvalidEditRowTokenError,
     ViewHasNoPublicFileFieldError,
 )
 from .serializers import FormViewSubmittedSerializer, PublicFormViewSerializer
-from .utils import build_field_kwargs_for_options, decode_and_validate_edit_token
+from .utils import build_field_kwargs_for_options, get_row_by_edit_token
 
 
 class SubmitFormViewView(APIView):
@@ -233,6 +235,7 @@ class EditRowFormViewView(APIView):
                     "ERROR_FORM_DOES_NOT_EXIST",
                     "ERROR_ROW_DOES_NOT_EXIST",
                     "ERROR_INVALID_EDIT_ROW_TOKEN",
+                    "ERROR_EDIT_ROW_TOKEN_EXPIRED",
                 ]
             ),
         },
@@ -242,6 +245,7 @@ class EditRowFormViewView(APIView):
             ViewDoesNotExist: ERROR_FORM_DOES_NOT_EXIST,
             NoAuthorizationToPubliclySharedView: ERROR_NO_PERMISSION_TO_PUBLICLY_SHARED_FORM,
             InvalidEditRowTokenError: ERROR_INVALID_EDIT_ROW_TOKEN,
+            ExpiredEditRowTokenError: ERROR_EDIT_ROW_TOKEN_EXPIRED,
             RowDoesNotExist: ERROR_ROW_DOES_NOT_EXIST,
         }
     )
@@ -253,15 +257,9 @@ class EditRowFormViewView(APIView):
             view_model=FormView,
             authorization_token=get_public_view_authorization_token(request),
         )
-        cell_uuid, field_id = decode_and_validate_edit_token(form, row_token)
 
         model = form.table.get_model()
-        field_column = f"field_{field_id}"
-
-        try:
-            row = model.objects.get(**{field_column: cell_uuid})
-        except (model.DoesNotExist, ValidationError):
-            raise RowDoesNotExist(cell_uuid)
+        row = get_row_by_edit_token(request.user, form, row_token, model)
 
         options = form.active_field_options
         field_ids = [option.field_id for option in options]
@@ -317,6 +315,7 @@ class EditRowFormViewView(APIView):
                     "ERROR_FORM_DOES_NOT_EXIST",
                     "ERROR_ROW_DOES_NOT_EXIST",
                     "ERROR_INVALID_EDIT_ROW_TOKEN",
+                    "ERROR_EDIT_ROW_TOKEN_EXPIRED",
                 ]
             ),
         },
@@ -326,6 +325,7 @@ class EditRowFormViewView(APIView):
             ViewDoesNotExist: ERROR_FORM_DOES_NOT_EXIST,
             NoAuthorizationToPubliclySharedView: ERROR_NO_PERMISSION_TO_PUBLICLY_SHARED_FORM,
             InvalidEditRowTokenError: ERROR_INVALID_EDIT_ROW_TOKEN,
+            ExpiredEditRowTokenError: ERROR_EDIT_ROW_TOKEN_EXPIRED,
             RowDoesNotExist: ERROR_ROW_DOES_NOT_EXIST,
             FieldDataConstraintException: ERROR_FIELD_DATA_CONSTRAINT,
         }
@@ -340,19 +340,13 @@ class EditRowFormViewView(APIView):
             authorization_token=get_public_view_authorization_token(request),
         )
 
-        cell_uuid, field_id = decode_and_validate_edit_token(form, row_token)
         data = request.data
 
         model = form.table.get_model()
-        field_column = f"field_{field_id}"
-
-        try:
-            row = model.objects.get(**{field_column: cell_uuid})
-        except (model.DoesNotExist, ValidationError):
-            raise RowDoesNotExist(cell_uuid)
+        row = get_row_by_edit_token(request.user, form, row_token, model)
 
         options = form.active_field_options
-        field_kwargs = build_field_kwargs_for_options(model, options)
+        field_kwargs = build_field_kwargs_for_options(model, options, existing_row=row)
 
         field_ids = [option.field_id for option in options]
         validation_serializer = get_row_serializer_class(

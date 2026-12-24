@@ -132,6 +132,17 @@ export default (client) => {
     rotateSlug(viewId) {
       return client.post(`/database/views/${viewId}/rotate-slug/`)
     },
+    createPublicRowEditLink(slug, fieldId, rowId, publicAuthToken = null) {
+      const config = {}
+      if (publicAuthToken) {
+        addPublicAuthTokenHeader(config, publicAuthToken)
+      }
+      return client.post(
+        `/database/views/${slug}/public/row-edit-link/`,
+        { field_id: fieldId, row_id: rowId },
+        config
+      )
+    },
     linkRowFieldLookup(
       slug,
       fieldId,

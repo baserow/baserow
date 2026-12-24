@@ -51,6 +51,7 @@ const actioNameMapping = {
   submit_form: 'submitted',
   update_rows: 'updated',
   update_row: 'updated',
+  edit_form_row: 'updatedThroughForm',
   delete_row: 'deleted',
   delete_rows: 'deleted',
   restore_from_trash: 'restored',

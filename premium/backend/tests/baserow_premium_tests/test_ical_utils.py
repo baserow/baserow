@@ -7,6 +7,8 @@ from django.utils.timezone import override
 import pytest
 from icalendar import Calendar
 
+from baserow.contrib.database.fields.handler import FieldHandler
+from baserow.contrib.database.rows.handler import RowHandler
 from baserow.contrib.database.views.handler import ViewHandler
 from baserow_premium.ical_utils import (
     description_maker,
@@ -218,6 +220,45 @@ def test_ical_generation_with_date(db, premium_data_fixture, api_client, data_fi
         assert isinstance(elm.dt, date)
         assert not isinstance(elm.dt, datetime)
         assert elm.dt == start + timedelta(days=1 + idx)
+
+
+def test_ical_feed_leaves_out_fields_that_cant_be_in_public_views(
+    db, premium_data_fixture
+):
+    user = premium_data_fixture.create_user()
+    table = premium_data_fixture.create_database_table(user=user)
+    name_field = premium_data_fixture.create_text_field(table=table, name="Name")
+    date_field = premium_data_fixture.create_date_field(table=table, name="When")
+    form_view = premium_data_fixture.create_form_view(table=table, public=True)
+    edit_field = FieldHandler().create_field(
+        user=user,
+        table=table,
+        type_name="form_view_edit_row",
+        name="Edit link",
+        form_view_id=form_view.id,
+    )
+    calendar_view = premium_data_fixture.create_calendar_view(
+        table=table, date_field=date_field, ical_public=True
+    )
+    # The feed is public, so a visible field option isn't enough: the edit link
+    # lets anyone who reads it change the row.
+    for field in (name_field, edit_field):
+        premium_data_fixture.create_calendar_view_field_option(
+            calendar_view, field, hidden=False
+        )
+    RowHandler().create_row(
+        user=user,
+        table=table,
+        values={name_field.db_column: "Launch", date_field.db_column: "2026-01-01"},
+    )
+
+    cal = Calendar.from_ical(
+        b"".join(generate_calendar(table.get_model().objects.all(), calendar_view))
+    )
+
+    (event,) = cal.walk("VEVENT")
+    assert str(event.get("SUMMARY")) == "Launch"
+    assert "edit_token" not in cal.to_ical().decode()
 
 
 @pytest.mark.parametrize(

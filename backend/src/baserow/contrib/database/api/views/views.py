@@ -56,6 +56,8 @@ from baserow.contrib.database.api.tables.errors import ERROR_TABLE_DOES_NOT_EXIS
 from baserow.contrib.database.api.views.serializers import (
     CreateViewGroupBySerializer,
     PublicViewInfoSerializer,
+    PublicViewRowEditLinkRequestSerializer,
+    PublicViewRowEditLinkSerializer,
     UpdateViewGroupBySerializer,
     ViewDefaultValueSerializer,
     ViewGroupBySerializer,
@@ -2683,6 +2685,69 @@ class PublicViewGetRowView(APIView):
             row._meta.model, RowSerializer, is_response=True, field_ids=field_ids
         )
         return Response(serializer_class(row).data)
+
+
+class PublicViewRowEditLinkView(APIView):
+    permission_classes = (AllowAny,)
+
+    @extend_schema(
+        parameters=[
+            OpenApiParameter(
+                name="slug",
+                location=OpenApiParameter.PATH,
+                type=OpenApiTypes.STR,
+                required=True,
+                description="The slug of the publicly shared view that shows the row.",
+            ),
+        ],
+        tags=["Database table views"],
+        operation_id="create_public_view_row_edit_link",
+        description=(
+            "Creates a short-lived link that lets a visitor of the publicly shared "
+            "view edit one of its rows through the form of a `form_view_edit_row` "
+            "field. It's only given if the field allows editing from public views, "
+            "the view shows the field and the row, and the form is public."
+        ),
+        request=PublicViewRowEditLinkRequestSerializer,
+        responses={
+            200: PublicViewRowEditLinkSerializer,
+            400: get_error_schema(
+                [
+                    "ERROR_REQUEST_BODY_VALIDATION",
+                    "ERROR_VIEW_DOES_NOT_SUPPORT_LISTING_ROWS",
+                ]
+            ),
+            401: get_error_schema(["ERROR_NO_AUTHORIZATION_TO_PUBLICLY_SHARED_VIEW"]),
+            404: get_error_schema(
+                [
+                    "ERROR_VIEW_DOES_NOT_EXIST",
+                    "ERROR_FIELD_DOES_NOT_EXIST",
+                    "ERROR_ROW_DOES_NOT_EXIST",
+                ]
+            ),
+        },
+    )
+    @map_exceptions(
+        {
+            ViewDoesNotExist: ERROR_VIEW_DOES_NOT_EXIST,
+            NoAuthorizationToPubliclySharedView: ERROR_NO_AUTHORIZATION_TO_PUBLICLY_SHARED_VIEW,
+            FieldDoesNotExist: ERROR_FIELD_DOES_NOT_EXIST,
+            RowDoesNotExist: ERROR_ROW_DOES_NOT_EXIST,
+            ViewDoesNotSupportListingRows: ERROR_VIEW_DOES_NOT_SUPPORT_LISTING_ROWS,
+        }
+    )
+    @validate_body(PublicViewRowEditLinkRequestSerializer)
+    def post(self, request: Request, data: Dict[str, Any], slug: str) -> Response:
+        handler = ViewHandler()
+        view = handler.get_public_view_by_slug(
+            request.user,
+            slug,
+            authorization_token=get_public_view_authorization_token(request),
+        )
+        url = handler.create_public_view_row_edit_url(
+            view, data["field_id"], data["row_id"]
+        )
+        return Response(PublicViewRowEditLinkSerializer({"url": url}).data)
 
 
 class ViewDefaultValuesView(APIView):

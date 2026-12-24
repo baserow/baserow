@@ -1,0 +1,9 @@
+{
+    "type": "bug",
+    "message": "Fixed editing a row through a form accepting an emptied required field, and submitting or editing through a form accepting select options the form does not allow.",
+    "issue_origin": "github",
+    "issue_number": null,
+    "domain": "database",
+    "bullet_points": [],
+    "created_at": "2026-12-19"
+}

@@ -28,6 +28,7 @@ from django.db.models import (
 )
 from django.db.models.expressions import OrderBy
 from django.db.models.query import QuerySet
+from django.utils.crypto import constant_time_compare
 
 from celery.exceptions import SoftTimeLimitExceeded
 from loguru import logger
@@ -49,13 +50,23 @@ from baserow.contrib.database.fields.field_sortings import (
     OptionallyAnnotatedOrderBy,
     serialize_sorts_to_string,
 )
-from baserow.contrib.database.fields.models import Field, LinkRowField
+from baserow.contrib.database.fields.models import (
+    Field,
+    FormViewEditRowField,
+    LinkRowField,
+)
 from baserow.contrib.database.fields.operations import ReadFieldOperationType
 from baserow.contrib.database.fields.registries import (
     exclude_field_options_not_allowed_in_public_views,
     field_type_registry,
 )
+from baserow.contrib.database.fields.utils.row_edit import (
+    build_public_view_row_edit_url,
+    get_public_view_password_fingerprint,
+)
+from baserow.contrib.database.rows.exceptions import RowDoesNotExist
 from baserow.contrib.database.rows.handler import RowHandler
+from baserow.contrib.database.rows.types import UpdatedRowsData
 from baserow.contrib.database.search.handler import SearchMode
 from baserow.contrib.database.table.cache import invalidate_table_in_model_cache
 from baserow.contrib.database.table.models import GeneratedTableModel, Table
@@ -4062,10 +4073,12 @@ class ViewHandler:
         values: Dict[str, Any],
         model: Optional[Type[GeneratedTableModel]] = None,
         enabled_field_options: Optional[QuerySet[FormViewFieldOptions]] = None,
-    ) -> GeneratedTableModel:
+    ) -> UpdatedRowsData:
         """
         Handles when a row is edited via a form view. Only fields that are enabled
-        in the form view can be updated.
+        in the form view can be updated. A required field can't be emptied, but
+        one that the row already holds empty can be left that way, so that an
+        older row can still be edited.
 
         :param user: The user on whose behalf the row is updated.
         :param form: The form view used to edit the row.
@@ -4074,7 +4087,9 @@ class ViewHandler:
         :param model: If the model is already generated, it can be provided here.
         :param enabled_field_options: If the enabled field options have already been
             fetched, they can be provided here.
-        :return: The updated row instance.
+        :raises ValidationError: When a required field is emptied.
+        :return: The update result, holding the updated row and its values
+            before and after.
         """
 
         table = form.table
@@ -4090,13 +4105,41 @@ class ViewHandler:
         )
         allowed_values = extract_allowed(values, allowed_field_names)
 
-        updated_rows_data = RowHandler().force_update_rows(
+        field_errors = {}
+        for option in enabled_field_options:
+            field_object = model._field_objects[option.field_id]
+            field_name = field_object["name"]
+            if (
+                not option.is_required()
+                or field_name not in allowed_values
+                or not value_is_empty_for_required_form_field(
+                    allowed_values[field_name]
+                )
+            ):
+                continue
+            already_empty = field_object["type"].empty_query(
+                field_name, model._meta.get_field(field_name), field_object["field"]
+            )
+            # Some field types need an annotation next to the condition.
+            if (
+                not FilterBuilder()
+                .filter(already_empty)
+                .apply_to_queryset(model.objects.filter(id=row_id))
+                .exists()
+            ):
+                field_errors[field_name] = [
+                    ValidationError("This field is required.", code="required")
+                ]
+
+        if len(field_errors) > 0:
+            raise ValidationError(field_errors)
+
+        return RowHandler().force_update_rows(
             user,
             table,
             [{"id": row_id, **allowed_values}],
             model=model,
         )
-        return updated_rows_data.updated_rows[0]
 
     def restrict_row_for_view(
         self, view: View, serialized_row: Dict[str, Any]
@@ -4281,8 +4324,124 @@ class ViewHandler:
             if field_ids
             else visible_field_ids
         )
+        # Some fields are listed in a public view without their row values.
+        field_ids = [
+            field_id
+            for field_id in field_ids
+            if table_model._field_objects[field_id][
+                "type"
+            ].can_expose_row_values_in_public_view
+        ]
 
         return queryset, field_ids, visible_field_options
+
+    def create_public_view_row_edit_url(
+        self, view: View, field_id: int, row_id: int
+    ) -> str:
+        """
+        Creates a short-lived link that lets a visitor of the publicly shared view
+        edit one of its rows through the form of an edit row field. It's only
+        given if, right now, the field allows it, the view shows the field and
+        the row, and the form is public.
+
+        :param view: The publicly shared view the visitor has access to.
+        :param field_id: The id of the edit row field.
+        :param row_id: The id of the row to edit.
+        :raises ViewDoesNotExist: When the view isn't shared.
+        :raises ViewDoesNotSupportListingRows: When the view type doesn't list rows.
+        :raises FieldDoesNotExist: When the field can't be used to edit rows from
+            this view.
+        :raises RowDoesNotExist: When the view doesn't show the row.
+        :return: The absolute URL of the form, including the short-lived token.
+        """
+
+        field, queryset = self._get_public_view_edit_row_field(view, field_id)
+
+        cell_uuid = (
+            queryset.filter(id=row_id).values_list(field.db_column, flat=True).first()
+        )
+        if cell_uuid is None:
+            raise RowDoesNotExist(row_id)
+
+        return build_public_view_row_edit_url(
+            str(cell_uuid), field.form_view, field.id, view
+        )
+
+    def is_public_view_row_edit_allowed(
+        self,
+        user: Union[AbstractUser, AnonymousUser],
+        view_slug: str,
+        password_fingerprint: str,
+        field_id: int,
+        row_id: int,
+    ) -> bool:
+        """
+        Checks whether a publicly shared view still gives access to a row that a
+        visitor got an edit link for earlier.
+
+        :param user: The user who uses the link.
+        :param view_slug: The slug the view had when the link was given.
+        :param password_fingerprint: The fingerprint of the password the view had
+            when the link was given.
+        :param field_id: The id of the edit row field.
+        :param row_id: The id of the row the link is for.
+        :return: True if the view would give the link right now.
+        """
+
+        try:
+            # The visitor only sends the token of the form. The fingerprint shows
+            # that the password they passed is still the current one.
+            view = self.get_public_view_by_slug(
+                user, view_slug, raise_authorization_error=False
+            )
+            if not constant_time_compare(
+                get_public_view_password_fingerprint(view), password_fingerprint
+            ):
+                return False
+            _, queryset = self._get_public_view_edit_row_field(view, field_id)
+        except (ViewDoesNotExist, FieldDoesNotExist):
+            return False
+        return queryset.filter(id=row_id).exists()
+
+    def _get_public_view_edit_row_field(
+        self, view: View, field_id: int
+    ) -> Tuple[FormViewEditRowField, QuerySet]:
+        """
+        Returns the edit row field and the rows a publicly shared view shows.
+
+        :param view: The publicly shared view.
+        :param field_id: The id of the edit row field.
+        :raises ViewDoesNotExist: When the view isn't shared, also for a member of
+            the workspace, who can still open it.
+        :raises ViewDoesNotSupportListingRows: When the view type doesn't list rows.
+        :raises FieldDoesNotExist: When the field can't be used to edit rows from
+            this view.
+        :return: The field and the queryset with the visible rows.
+        """
+
+        if not view.public:
+            raise ViewDoesNotExist("The view does not exist.")
+
+        view = view.specific
+        view_type = view_type_registry.get_by_model(view)
+        queryset, _, visible_field_options = (
+            self.get_public_rows_queryset_and_field_ids(view, view_type=view_type)
+        )
+
+        field = None
+        # The visible options already leave out an edit row field that isn't
+        # allowed in public views, or whose form can't be used.
+        if any(option.field_id == field_id for option in visible_field_options):
+            field = (
+                FormViewEditRowField.objects.filter(id=field_id)
+                .select_related("form_view")
+                .first()
+            )
+        if field is None:
+            raise FieldDoesNotExist(
+                f"The field {field_id} can't be edited from the view."
+            )
+        return field, queryset
 
     def get_group_by_metadata_in_rows(
         self,

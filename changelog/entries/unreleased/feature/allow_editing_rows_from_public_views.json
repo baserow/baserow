@@ -1,0 +1,9 @@
+{
+    "type": "feature",
+    "message": "Added an \"Allow editing from shared views\" setting to the edit row field. When it is on, publicly shared views show an edit button per row that opens the form with a short-lived link.",
+    "issue_origin": "github",
+    "issue_number": null,
+    "domain": "database",
+    "bullet_points": [],
+    "created_at": "2026-12-19"
+}

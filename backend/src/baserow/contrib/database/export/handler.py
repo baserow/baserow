@@ -423,6 +423,7 @@ def _open_file_and_run_export(job: ExportJob) -> ExportJob:
                 visible_fields_in_order,
                 include_row_id=include_row_id,
                 include_primary_field=include_primary_field,
+                public=job.user is None,
             )
             only_by_field_ids = [f["field"].id for f in visible_fields_in_view]
 

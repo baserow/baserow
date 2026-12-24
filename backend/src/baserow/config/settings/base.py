@@ -1627,6 +1627,12 @@ except ValueError as exc:
         f"separated list of rate limits, for example '5/m,30/h'. {exc}"
     ) from exc
 
+# How long the link that a visitor of a publicly shared view gets to edit a row
+# through a form keeps working.
+BASEROW_PUBLIC_VIEW_ROW_EDIT_LINK_MAX_AGE_SECONDS = int(
+    os.getenv("BASEROW_PUBLIC_VIEW_ROW_EDIT_LINK_MAX_AGE_SECONDS") or 30 * 60
+)
+
 login_action_limit_from_env = os.getenv("BASEROW_LOGIN_ACTION_LOG_LIMIT")
 BASEROW_LOGIN_ACTION_LOG_LIMIT = (
     RateLimit.from_string(login_action_limit_from_env)

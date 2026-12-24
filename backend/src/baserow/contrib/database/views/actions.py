@@ -2753,6 +2753,11 @@ class EditFormRowActionType(ActionType):
         row_id: int
         values: Dict[str, Any]
         fields_metadata: dict[str, Any]
+        # What the row history is written from. Entries stored before these
+        # were added don't have them.
+        updated_values: Optional[Dict[str, Any]] = None
+        original_values: Optional[Dict[str, Any]] = None
+        updated_fields_metadata: Optional[Dict[str, Any]] = None
 
     @classmethod
     def do(
@@ -2781,9 +2786,10 @@ class EditFormRowActionType(ActionType):
         if model is None:
             model = form.table.get_model()
 
-        row = ViewHandler().edit_form_view_row(
+        result = ViewHandler().edit_form_view_row(
             user, form, row_id, values, model, field_options
         )
+        row = result.updated_rows[0]
         table = model.baserow_table
         serialized_values, fields_metadata = serialize_row_for_action(row, model)
 
@@ -2798,6 +2804,9 @@ class EditFormRowActionType(ActionType):
             row.id,
             serialized_values,
             fields_metadata=fields_metadata,
+            updated_values=result.updated_rows_values[0],
+            original_values=result.original_rows_values_by_id[row.id],
+            updated_fields_metadata=result.updated_fields_metadata_by_row_id[row.id],
         )
         cls.register_action(user, params, scope=cls.scope(form.id), workspace=workspace)
 

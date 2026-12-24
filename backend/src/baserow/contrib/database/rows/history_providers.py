@@ -28,6 +28,7 @@ from baserow.contrib.database.rows.types import (
     RowChangeDiff,
 )
 from baserow.contrib.database.table.handler import TableHandler
+from baserow.contrib.database.views.actions import EditFormRowActionType
 from baserow.core.action.registries import ActionType, action_type_registry
 from baserow.core.action.signals import ActionCommandType
 from baserow.core.trash.actions import RestoreFromTrashActionType  # noqa
@@ -543,3 +544,37 @@ class UpdateRowsHistoryProvider(BaseActionTypeRowHistoryProvider):
             )
 
         return row_history_entries
+
+
+class EditFormRowHistoryProvider(UpdateRowsHistoryProvider):
+    """
+    Records the edit a visitor made through the form of an edit row field, so
+    that it shows up in the history of the row like any other update.
+    """
+
+    type = EditFormRowActionType.type
+
+    def get_changed_rows(
+        self, command_type: ActionCommandType, params: EditFormRowActionType.Params
+    ) -> Iterable[RowChangeData]:
+        if params.original_values is None:
+            return
+
+        yield RowChangeData(
+            row_id=params.row_id,
+            before=params.original_values,
+            after=params.updated_values,
+            metadata=params.updated_fields_metadata,
+        )
+
+    def get_related_rows_history(
+        self,
+        related_rows_diff: RelatedRowsDiff,
+        user: AnyUser,
+        params: ActionData,
+    ) -> Iterable[RowHistory]:
+        # A row of a linked table was only updated as a side effect, not through
+        # the form.
+        related_action = copy(params)
+        related_action.type = UpdateRowsActionType.type
+        return super().get_related_rows_history(related_rows_diff, user, related_action)

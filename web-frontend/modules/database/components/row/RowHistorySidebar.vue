@@ -113,7 +113,8 @@ export default {
           .map((fieldIdentifier) => entry.fields_metadata[fieldIdentifier]?.id)
           .filter((entryFieldId) => fieldIds.includes(entryFieldId))
         return (
-          validEntryFieldIds.length > 0 || entry.action_type !== 'update_rows'
+          validEntryFieldIds.length > 0 ||
+          !['update_rows', 'edit_form_row'].includes(entry.action_type)
         )
       })
 

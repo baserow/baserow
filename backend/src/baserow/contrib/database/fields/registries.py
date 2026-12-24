@@ -154,6 +154,53 @@ class FieldType(
     view's field options say it's visible.
     """
 
+    public_view_exposes_row_values = True
+    """
+    Indicates whether the row values of the field can be sent to the visitors of a
+    publicly shared view. When `False` the field can still be listed in the public
+    view, but its values are left out of every public payload.
+    """
+
+    @property
+    def can_expose_row_values_in_public_view(self) -> bool:
+        return self.can_be_in_public_view and self.public_view_exposes_row_values
+
+    def is_field_allowed_in_public_view(self, field: Field) -> bool:
+        """
+        Whether this specific field can be listed in a publicly shared view. Can be
+        overridden when it depends on how the field is configured.
+
+        :param field: The specific field instance.
+        :return: True if the visitors of a public view may see the field.
+        """
+
+        return self.can_be_in_public_view
+
+    def is_serialized_field_allowed_in_public_view(
+        self, serialized_field: Dict[str, Any]
+    ) -> bool:
+        """
+        Same as `is_field_allowed_in_public_view`, for a field that has already
+        been serialized.
+
+        :param serialized_field: The serialized field.
+        :return: True if the visitors of a public view may see the field.
+        """
+
+        return self.can_be_in_public_view
+
+    def get_fields_not_allowed_in_public_views_q(self, prefix: str = "") -> Optional[Q]:
+        """
+        Returns a filter matching the fields of this type that are configured so
+        that they can't be listed in a publicly shared view, or `None` if that
+        doesn't depend on the configuration.
+
+        :param prefix: The lookup path from the filtered model to `Field`.
+        :return: The filter, relative to the `Field` model.
+        """
+
+        return None
+
     public_serializer_field_names = []
     """
     The type specific serializer field names exposed to anonymous visitors, when the
@@ -3296,7 +3343,14 @@ def exclude_field_options_not_allowed_in_public_views(
     """
 
     content_type_ids = get_content_type_ids_not_allowed_in_public_views()
-    if not content_type_ids:
-        return field_options
+    if content_type_ids:
+        field_options = field_options.exclude(
+            field__content_type_id__in=content_type_ids
+        )
 
-    return field_options.exclude(field__content_type_id__in=content_type_ids)
+    for field_type in field_type_registry.get_all():
+        not_allowed = field_type.get_fields_not_allowed_in_public_views_q("field__")
+        if not_allowed is not None:
+            field_options = field_options.exclude(not_allowed)
+
+    return field_options
