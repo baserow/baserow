@@ -197,7 +197,7 @@ describe('Grouped aggregate data source form', () => {
           respond = resolve
         })
     )
-    const saving = app.$store.dispatch('dataSource/debouncedUpdate', {
+    const saving = app.$store.dispatch('dataSource/update', {
       page,
       dataSourceId: source.id,
       values: payload,
