@@ -254,6 +254,8 @@ const MarkdownClipboard = Extension.create({
 export const createRichTextContentExtensions = ({
   openLinksOnClick = false,
   enableImages = false,
+  // Turns typed URLs into links. Off by default, as the other editors expect.
+  autolink = false,
 } = {}) => {
   const extensions = [
     Document,
@@ -278,7 +280,7 @@ export const createRichTextContentExtensions = ({
     Superscript,
     Link.configure({
       protocols: LINK_PROTOCOLS,
-      autolink: false,
+      autolink,
       openOnClick: openLinksOnClick,
     }),
     LiteralMarkdownHtml,

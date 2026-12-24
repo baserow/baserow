@@ -46,7 +46,7 @@
               class="application-selector__group-title"
               @click="handleGroupToggle(group, !isGroupSelected(group))"
             >
-              {{ $t(`applicationType.${group.type}s`) }}
+              {{ $registry.get('application', group.type).getNamePlural() }}
             </span>
           </div>
           <Icon

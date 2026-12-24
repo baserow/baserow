@@ -1002,6 +1002,12 @@ export class RealTimeHandler {
       })
     })
 
+    this.registerEvent('notifications_deleted', ({ store }, data) => {
+      store.dispatch('notification/forceDelete', {
+        notifications: data.notifications,
+      })
+    })
+
     this.registerEvent('notification_marked_as_read', ({ store }, data) => {
       store.dispatch('notification/forceMarkAsRead', {
         notification: data.notification,
