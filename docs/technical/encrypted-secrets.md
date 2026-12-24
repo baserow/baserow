@@ -5,9 +5,9 @@ or anything else that gives access to something. The decision behind it is in
 [ADR 015](../decisions/015-encrypt-stored-secrets.md). How admins set and change the key
 is in the [installation docs](../installation/encryption-keys.md).
 
-No new secret is stored as plain text. Some older columns still are. They're listed in
-`backend/tests/baserow/core/test_stored_secrets.py`, which fails when a new plain text
-column is named like a secret.
+No new secret is stored as plain text.
+`backend/tests/baserow/core/test_stored_secrets.py` fails when a new plain text column is
+named like a secret.
 
 ## How to store it
 
@@ -78,6 +78,24 @@ can't be decrypted. Follow `app_label.model.field`, keep it unique per column, a
 **never change it**, also when the app, model or field is renamed. Values stored under
 the old context can't be decrypted any more.
 
+### JSON settings
+
+`EncryptedJSONField` encrypts every string in a JSON value, at any depth. Settings that
+aren't secret, such as a base URL, stay readable when their key is in `plain_keys`:
+
+```python
+ai_settings = EncryptedJSONField(
+    context="integrations.aiintegration.ai_settings",
+    plain_keys=AI_PROVIDER_PLAIN_SETTINGS,
+    default=dict,
+)
+```
+
+A setting nobody listed is encrypted, so a new secret is never stored as plain text by
+mistake. A key can't be added to `plain_keys` once values are stored, because the
+encrypted ones would be read as they are. A secret in it that can't be decrypted doesn't
+affect the others.
+
 ## Moving a plain text column to the field
 
 A release that stored the column as plain text would send the ciphertext as if it were
@@ -101,9 +119,12 @@ token = EncryptedTextField(
 1. Change the field class and set `was_plain_text=True`. Never set it on a new column.
 2. Keep `max_length`, so the API keeps its limit. The column itself becomes `text`,
    because ciphertext is longer than the secret. PostgreSQL doesn't rewrite the rows.
-3. Remove lookups on the column and `full_clean()` calls on its model, see below.
+3. Remove lookups on the column, see below.
 4. Check for a secret that can't be decrypted wherever it's used.
-5. Remove the column from `STILL_PLAIN_TEXT` in `test_stored_secrets.py`.
+
+While the setting is on, the hourly task `encrypt_plain_text_secrets` encrypts the plain
+text that's left. `reencrypt_secrets --decrypt` does the opposite for the columns with
+`was_plain_text=True`, before a rollback to a release that can't read them.
 
 A value that already looks encrypted is always encrypted again, also when the setting is
 off. Stored as is, a ciphertext someone copied from a dump and pasted as their own
@@ -116,15 +137,15 @@ secret would be decrypted for them.
 | Read, assign, save, `bulk_update()`, `update()` with a plain value | Yes          | Values are encrypted on the way in and decrypted on the way out.                                                                                                     |
 | `update()` with an expression, such as `Value()` or `F()`          | Needs review | Django skips the field's preparation for expressions, so `Value("x")` stores plain text and `F()` copies another column's ciphertext, which can't be decrypted here. |
 | Raw SQL, or a `db_default` that isn't empty                        | Needs review | Neither goes through the field, so the value is stored as plain text.                                                                                                |
-| `filter(token__isnull=True)`                                       | Yes          | The only lookup. It only matches `NULL`: empty secrets are stored as `""`, and no lookup finds those.                                                                |
+| `filter(token__isnull=True)`                                       | Yes          | The only lookup, next to `has_key` on JSON. It only matches `NULL`: empty secrets are stored as `""`, and no lookup finds those.                                     |
 | `filter(token="abc")`, `startswith`, any other lookup              | No           | Raises an error instead of quietly matching nothing.                                                                                                                 |
 | `unique=True`, `db_index=True`                                     | No           | System check `baserow.E001` stops Baserow at startup.                                                                                                                |
 | Ordering or grouping by the column                                 | Pointless    | Not blocked, but ciphertext order and groups mean nothing.                                                                                                           |
 | `dumpdata` and `loaddata`                                          | Yes          | Dumps hold values the way the column does, and load them back once.                                                                                                  |
 
-Assigning a ciphertext and saving it encrypts it again; it is never decrypted. Only
-`to_python`, which Django uses to load dumps, decrypts its input, so never pass values a
-user sent through it, for example with `full_clean()`.
+Assigning a ciphertext and saving it encrypts it again; it is never decrypted, also not
+by `full_clean()`. Only `to_python`, which Django uses to load dumps, decrypts its input,
+so never pass values a user sent through it.
 
 ## Where the keys come from
 

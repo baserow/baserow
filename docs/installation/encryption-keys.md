@@ -1,15 +1,25 @@
 # Encryption keys for stored secrets
 
-Baserow encrypts some of the credentials it stores to call other services:
+Baserow encrypts the credentials it stores to call other services. These are always
+encrypted:
 
 - MCP servers: the API key or header value, the OAuth client secret and the OAuth
   tokens,
 - Google and Microsoft integrations: the client secret and the OAuth tokens,
 - HTTP authentications: the key.
 
-Slack bot tokens are encrypted too once you [turn that
-on](#encrypting-every-stored-secret). Other credentials, such as those of webhooks, data
-syncs or AI providers, are not encrypted yet.
+These are encrypted once you [turn that on](#encrypting-every-stored-secret):
+
+- AI providers: the API keys and other settings, also those of a workspace or an
+  integration,
+- Data syncs: the PostgreSQL password, the iCal URL, and the Jira, GitHub, GitLab and
+  HubSpot tokens,
+- Single sign-on: the client secrets of the OAuth 2 and OpenID Connect providers,
+- Webhooks: the values of the headers,
+- SMTP and Slack integrations: the password and the bot token,
+- Airtable imports: the session and its signature,
+- Two-factor authentication: the secret of the authenticator app,
+- Workspace exports: the private key that signs them.
 
 All of them are encrypted with one key: `BASEROW_ENCRYPTION_KEY`. When it isn't set,
 the key is derived from `SECRET_KEY`. Anyone who has the key and a copy of the database
@@ -134,6 +144,9 @@ to start without `BASEROW_ENCRYPTION_KEY`, so set the key now.
 6. Run `reencrypt_secrets`, then `reencrypt_secrets --check`. It must not show any
    `plain text`.
 
+While the setting is on, Baserow also encrypts any plain text it still finds every hour,
+for example what was saved before the last service restarted.
+
 Turning the setting off again is safe: encrypted secrets are still read, and only those
 saved from then on are stored as plain text.
 
@@ -142,9 +155,16 @@ saved from then on are stored as plain text.
 Upgrading needs no extra step. A secret stored as plain text by an earlier version is
 still read.
 
-Rolling back to a release that doesn't know the setting is only safe if it was never
-turned on. Otherwise that release sends the encrypted values as credentials, and they
-have to be entered again.
+A release that doesn't know the setting can't read encrypted secrets: it would send the
+encrypted value as the credential. If the setting was never turned on, you can go back
+to such a release without an extra step. If it was, decrypt the secrets first:
+
+1. Remove `BASEROW_ENCRYPT_ALL_SECRETS` from every service, keep
+   `BASEROW_ENCRYPTION_KEY`, and restart everything.
+2. Run `reencrypt_secrets --decrypt`. It turns the secrets that the older release stored
+   as plain text back into plain text. It exits with an error and lists the rows when a
+   secret can't be decrypted: enter those again after the rollback.
+3. Start the older release.
 
 ### Upgrading from a development build with MCP servers
 
@@ -162,3 +182,21 @@ it, clears the account's tokens, so an editor has to sign in again.
 3. Once the new version runs, don't roll back to a build from before this change: it
    would send the encrypted credentials and clear OAuth tokens. If you have to, editors
    must enter the credentials of their MCP servers and sign in again.
+
+## When the key is lost
+
+Without its key, an encrypted secret can't be recovered. Baserow keeps the stored value,
+so everything works again if you find the key and add it to
+`BASEROW_ENCRYPTION_KEY_FALLBACKS`. If you don't:
+
+- **Credentials**: enter them again where they're used. `reencrypt_secrets --check`
+  lists the rows.
+- **Two-factor authentication**: users can sign in with a recovery code, or an admin can
+  turn it off for them, and then set it up again.
+- **Workspace exports**: exporting fails until the signing key can be read. To let
+  Baserow create a new one, run the SQL below. Earlier exports of this instance can still
+  be imported.
+
+```sql
+UPDATE core_importexporttrustedsource SET private_key = '' WHERE private_key LIKE 'enc:%';
+```
