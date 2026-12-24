@@ -15,12 +15,6 @@ SECRET_NAME = re.compile(
     r"|^(key|session)$"
 )
 
-NOT_SWITCHED_YET = {
-    "core.TOTPAuthProviderModel.provisioning_qr_code",
-    "core.TOTPAuthProviderModel.provisioning_url",
-    "core.TOTPAuthProviderModel.secret",
-}
-
 HASHED = "hashed"
 LOOKED_UP = "looked up by value"
 NOT_A_SECRET = "not a secret"  # nosec B105
@@ -67,7 +61,7 @@ def test_a_column_named_like_a_secret_is_encrypted_or_listed():
         if SECRET_NAME.search(column.rsplit(".", 1)[-1])
     }
 
-    unlisted = named_like_a_secret - NOT_SWITCHED_YET - NEVER_ENCRYPTED.keys()
+    unlisted = named_like_a_secret - NEVER_ENCRYPTED.keys()
     assert not unlisted, (
         "Store these with an encrypted field, or add them to NEVER_ENCRYPTED with "
         f"the reason. See docs/technical/encrypted-secrets.md: {sorted(unlisted)}"
@@ -75,10 +69,8 @@ def test_a_column_named_like_a_secret_is_encrypted_or_listed():
 
 
 def test_the_listed_columns_exist_and_are_plain_text():
-    listed = NOT_SWITCHED_YET | NEVER_ENCRYPTED.keys()
-
-    stale = listed - plain_text_columns()
-    assert not stale, f"Remove these from the lists: {sorted(stale)}"
+    stale = NEVER_ENCRYPTED.keys() - plain_text_columns()
+    assert not stale, f"Remove these from the list: {sorted(stale)}"
 
 
 def test_no_two_columns_share_a_context():
