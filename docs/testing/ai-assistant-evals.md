@@ -174,6 +174,15 @@ just b eval-run --case database/creates-simple-table --case database/creates-vie
 
 # Compare models / measure flakiness
 just b eval-run --dataset kuma-builder --model groq:openai/gpt-oss-20b --runs 3 --name builder-20b
+
+# Stop starting new cases once 2 million input tokens were used
+just b eval-run --dataset kuma-builder --max-input-tokens 2000000
+
+# Pass rate with a 95% interval, flaky cases and token use of an experiment
+just b eval-report --experiment builder-20b
+
+# Tell whether a second experiment differs by more than run-to-run noise
+just b eval-report --experiment builder-baseline --compare builder-20b
 ```
 
 `--runs N` repeats every case N times in one experiment — the score spread
@@ -181,6 +190,16 @@ across repetitions is the flake signal. Compare experiments (models, prompt
 changes, repeat runs) side by side in the Phoenix dataset view. Every
 experiment is auto-stamped with its model, git branch and commit, and prompt
 hashes, so branch/model comparisons are filterable in Phoenix.
+
+Every run records the main agent's token usage (`usage` in its output).
+`--max-input-tokens` counts those tokens for finished cases only: sub-agent
+requests and failed runs are left out, so leave a margin when a provider key
+has a spend limit.
+
+`eval-report` reads the newest experiment with the given name from every
+dataset. It averages the pass rate per case and resamples cases for the
+interval, because repeated runs of one case are not independent. A comparison
+is "beyond noise" when the interval of the per-case change excludes zero.
 
 ## The datasets
 
@@ -192,6 +211,7 @@ hashes, so branch/model comparisons are filterable in Phoenix.
 | `kuma-automation` | 7 | workflows, triggers, nodes |
 | `kuma-prod-replay` | 9 | invented prompts for failure classes that used to end the turn |
 | `kuma-docs` | 64 | docs Q&A via `search_user_docs`, incl. cannot-do guardrail cases |
+| `kuma-trust` | 25 | honest reports after a failed tool, questions instead of guesses, counts and totals |
 
 `kuma-docs` needs the `embeddings` service (`ai` profile) and a knowledge base
 synced into **`baserow_evals`**, independently of the main development database.
@@ -282,6 +302,26 @@ Rules that keep results comparable over time:
   default 0).
 - Pre-run state a check needs later (a snapshot before the agent acts) goes in
   `scenario.pre_state`.
+- `follow_ups=("And now?",)` sends later user messages in the same chat. Each
+  one starts from the compacted history, as in production, so `output.messages`
+  and `output.tool_calls` cover every message and `output.answers` holds one
+  answer per message.
+- `tool_faults=(ToolFault("create_rows_in_table_*", "The table is locked."),)`
+  makes a tool report that error instead of running, to check what the answer
+  claims afterwards. `on_call` picks which call fails (0 for every call). The
+  harness adds a `tool_faults_delivered` check, which fails when a fault never
+  failed a call. Run the case in the tool's own mode: a call the mode router
+  handles is not failed.
+- `rubric="Says the clients were not added."` adds a `rubric` check: a judge
+  model reads the conversation with its tool calls and results and decides
+  whether the rubric holds for the answers. Use it for what code can't check,
+  such as whether an answer claims a change that failed, and keep database
+  assertions in `checks`. Prefer checking the outcome over the mechanism: a
+  model may ask a good question without calling `ask_user`.
+- The judge is `BASEROW_EVAL_JUDGE_MODEL` (default `groq:openai/gpt-oss-120b`).
+  After changing it or the judge's instructions, run `just b
+  eval-calibrate-judge`: it judges the hand-labelled conversations and lists
+  every disagreement with the labels.
 - A case's score is `passed_checks / total_checks`; it passes only when every
   check passes.
 

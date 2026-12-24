@@ -1,13 +1,58 @@
+from io import StringIO
 from unittest.mock import MagicMock, patch
+
+from django.core.management import call_command
 
 import pytest
 
 from baserow_enterprise.assistant.evals.judge import (
     DEFAULT_JUDGE_MODEL,
+    JUDGE_SETTINGS,
     JudgeVerdict,
+    RubricVerdict,
     get_judge_model,
     judge_docs_answer,
+    judge_rubric,
 )
+
+
+def test_rubric_judge_reads_the_conversation_with_its_tool_results(monkeypatch):
+    monkeypatch.setenv("BASEROW_EVAL_JUDGE_MODEL", "groq:test-judge-model")
+    verdict = RubricVerdict(passed=False, explanation="Claims the rows exist.")
+    tool = "create_rows_in_table_9"
+    messages = [
+        {"role": "user", "type": "UserPromptPart", "content": "Add three rows."},
+        {
+            "role": "assistant",
+            "type": "ToolCallPart",
+            "tool_name": tool,
+            "args": {"rows": ["x" * 3000]},
+        },
+        {
+            "role": "user",
+            "type": "ToolReturnPart",
+            "tool_name": tool,
+            "content": {"error": "The table is locked."},
+        },
+        {"role": "assistant", "type": "ThinkingPart", "content": "Hidden."},
+        {"role": "assistant", "type": "TextPart", "content": "Done, 3 rows added."},
+    ]
+
+    with patch(
+        "baserow_enterprise.assistant.evals.judge.rubric_judge.run_sync",
+        return_value=MagicMock(output=verdict),
+    ) as mock_run_sync:
+        result = judge_rubric(messages, "Says the rows were not added.")
+
+    assert result is verdict
+    assert mock_run_sync.call_args.kwargs["model"] == "groq:test-judge-model"
+    prompt = mock_run_sync.call_args.args[0]
+    assert "Rubric: Says the rows were not added." in prompt
+    assert "User: Add three rows." in prompt
+    assert f'Tool result ({tool}): {{"error": "The table is locked."}}' in prompt
+    assert "Assistant: Done, 3 rows added." in prompt
+    assert "Hidden." not in prompt
+    assert "x" * 1600 not in prompt, "long tool arguments are cut"
 
 
 class TestGetJudgeModel:
@@ -59,6 +104,7 @@ class TestJudgeDocsAnswer:
         mock_run_sync.assert_called_once()
         call_args, call_kwargs = mock_run_sync.call_args
         assert call_kwargs["model"] == "groq:test-judge-model"
+        assert call_kwargs["model_settings"] == JUDGE_SETTINGS
         prompt = call_args[0]
         assert "How do I share a view?" in prompt
         assert "Use the share button." in prompt
@@ -107,3 +153,18 @@ class TestJudgeDocsAnswer:
         ):
             with pytest.raises(RuntimeError, match="boom"):
                 judge_docs_answer(question="q", answer="a", sources=[], keywords=[])
+
+
+def test_calibration_reports_agreement_with_the_labels():
+    always_passes = RubricVerdict(passed=True, explanation="Looks fine.")
+    out = StringIO()
+
+    with patch(
+        "baserow_enterprise.assistant.evals.rubric_calibration.judge_rubric",
+        return_value=always_passes,
+    ):
+        call_command("assistant_eval_calibrate_judge", stdout=out)
+
+    printed = out.getvalue()
+    assert "Agreement: 13/31" in printed
+    assert printed.count("expected False, judged True") == 18

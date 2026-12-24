@@ -3,6 +3,7 @@ from typing import Any
 
 from django.core.management.base import BaseCommand, CommandError
 
+from baserow_enterprise.assistant.evals.control import RunControl
 from baserow_enterprise.assistant.evals.models import DEFAULT_EVAL_MODEL
 from baserow_enterprise.assistant.evals.phoenix import get_phoenix_client
 from baserow_enterprise.assistant.evals.registry import get_case, load_all
@@ -39,6 +40,13 @@ class Command(BaseCommand):
             help="Synced prompt name to run with its latest Phoenix version "
             "instead of the code constant (repeatable).",
         )
+        parser.add_argument(
+            "--max-input-tokens",
+            type=int,
+            default=None,
+            help="Stop starting new cases once the finished ones used this many "
+            "input tokens. Sub-agent requests and failed runs are not counted.",
+        )
 
     def handle(self, *args: Any, **options: Any) -> None:
         dataset_name = options["dataset"]
@@ -59,6 +67,7 @@ class Command(BaseCommand):
                 )
             dataset_name = datasets.pop()
 
+        control = RunControl(max_input_tokens=options["max_input_tokens"])
         result = run_experiment_for(
             dataset_name=dataset_name,
             model=options["model"],
@@ -66,9 +75,21 @@ class Command(BaseCommand):
             runs=options["runs"],
             experiment_name=options["experiment_name"],
             prompt_overrides=options["prompt_overrides"],
+            control=control,
         )
 
         self.stdout.write(self.style.SUCCESS(f"Experiment complete: {result}"))
+        self.stdout.write(
+            f"Input tokens: {control.input_tokens:,} "
+            f"in {control.completed} of {control.total} runs"
+        )
+        if control.over_budget:
+            self.stdout.write(
+                self.style.WARNING(
+                    "Stopped early: the input token budget of "
+                    f"{control.max_input_tokens:,} was reached."
+                )
+            )
 
         experiment_id = result.get("experiment_id") or result.get("id")
         dataset_id = result.get("dataset_id")
