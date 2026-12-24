@@ -9,6 +9,7 @@ from baserow_enterprise_tests.role.test_role_permission_manager import (
 )
 
 from baserow.core.models import WorkspaceUser
+from baserow_enterprise.features import RBAC
 from baserow_enterprise.license_types import EnterpriseLicenseType
 from baserow_enterprise.role.handler import RoleAssignmentHandler
 from baserow_enterprise.role.member_data_types import EnterpriseRolesDataType
@@ -107,7 +108,9 @@ def test_listing_workspaces_queries_do_not_grow_with_workspaces(
 
 
 class OneByOneLicensePlugin(LicensePlugin):
-    license_types = {}
+    def __init__(self, license_types):
+        super().__init__()
+        self.license_types = license_types
 
     def get_active_instance_wide_license_types(self, user):
         return iter(())
@@ -117,8 +120,8 @@ class OneByOneLicensePlugin(LicensePlugin):
 
 
 class BulkLicensePlugin(OneByOneLicensePlugin):
-    def __init__(self):
-        super().__init__()
+    def __init__(self, license_types):
+        super().__init__(license_types)
         self.bulk_lookups = 0
 
     def get_active_workspace_licenses(self, workspace):
@@ -127,7 +130,11 @@ class BulkLicensePlugin(OneByOneLicensePlugin):
     def get_active_licenses_for_workspaces(self, workspaces):
         self.bulk_lookups += 1
         assert self.bulk_lookups == 1
-        return self.license_types
+        return {
+            workspace.id: self.license_types[workspace.id]
+            for workspace in workspaces
+            if workspace.id in self.license_types
+        }
 
 
 @pytest.mark.django_db
@@ -142,12 +149,13 @@ def test_listing_workspaces_resolves_roles_by_the_license_of_each_workspace(
         )
         for _ in range(4)
     ]
-    plugin = plugin_class()
-    plugin.license_types = {
-        licensed.workspace_id: [EnterpriseLicenseType()],
-        without_roles.workspace_id: [PremiumLicenseType()],
-        other_licensed.workspace_id: [EnterpriseLicenseType()],
-    }
+    plugin = plugin_class(
+        {
+            licensed.workspace_id: [EnterpriseLicenseType()],
+            without_roles.workspace_id: [PremiumLicenseType()],
+            other_licensed.workspace_id: [EnterpriseLicenseType()],
+        }
+    )
     monkeypatch.setattr(PremiumPlugin, "get_license_plugin", lambda *a, **kw: plugin)
 
     response = api_client.get(
@@ -159,6 +167,21 @@ def test_listing_workspaces_resolves_roles_by_the_license_of_each_workspace(
     assert roles[unlicensed.id] == "MEMBER"
     assert roles[without_roles.id] == "MEMBER"
     assert roles[other_licensed.id] == "BUILDER"
+
+
+@pytest.mark.django_db
+def test_default_bulk_license_lookup_stops_at_the_first_license_with_the_feature(
+    data_fixture,
+):
+    class StopsAtFirstMatchPlugin(OneByOneLicensePlugin):
+        def get_active_workspace_licenses(self, workspace):
+            yield from super().get_active_workspace_licenses(workspace)
+            raise AssertionError("No license should be looked up after a match.")
+
+    workspace = data_fixture.create_workspace()
+    plugin = StopsAtFirstMatchPlugin({workspace.id: [EnterpriseLicenseType()]})
+
+    assert plugin.get_workspace_ids_with_feature(RBAC, [workspace]) == {workspace.id}
 
 
 @pytest.mark.django_db

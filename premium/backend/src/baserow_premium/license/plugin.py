@@ -277,7 +277,7 @@ class LicensePlugin:
 
     def get_active_licenses_for_workspaces(
         self, workspaces: Iterable[Workspace]
-    ) -> Dict[int, List[LicenseType]]:
+    ) -> Dict[int, Iterable[LicenseType]]:
         """
         Bulk variant of `get_active_workspace_licenses`.
 
@@ -286,12 +286,12 @@ class LicensePlugin:
         instead, because its per workspace queries add up over the workspaces.
 
         :param workspaces: The workspaces to get the active licenses for.
-        :return: The active license types per workspace id. A workspace without any
-            may be left out.
+        :return: The active license types per workspace id, which can be iterated only
+            once. A workspace without any may be left out.
         """
 
         return {
-            workspace.id: list(self.get_active_workspace_licenses(workspace))
+            workspace.id: self.get_active_workspace_licenses(workspace)
             for workspace in workspaces
         }
 
