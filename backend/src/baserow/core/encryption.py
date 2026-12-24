@@ -132,8 +132,8 @@ def get_key_ring() -> KeyRing:
         _warned_about_secret_key = True
         logger.warning(
             "BASEROW_ENCRYPTION_KEY isn't set, so stored secrets are encrypted "
-            "with a key derived from SECRET_KEY. Set BASEROW_ENCRYPTION_KEY to "
-            "keep them independent."
+            "with a key derived from SECRET_KEY. Set BASEROW_ENCRYPTION_KEY: a "
+            "future release won't start without it."
         )
     return ring
 
@@ -152,12 +152,6 @@ _ENCRYPTED = re.compile(
 _TOKEN = re.compile(r"^[A-Za-z0-9_-]+$")
 # A nonce and a GCM tag, for an empty secret.
 _MIN_SEALED_SIZE = NONCE_SIZE + 16
-
-
-def encrypted_prefix(key_id: str) -> str:
-    """:return: How every value encrypted with this key starts."""
-
-    return f"{PREFIX}{VERSION}:{key_id}:"
 
 
 def is_encrypted(value: str) -> bool:
@@ -198,7 +192,7 @@ def encrypt(plaintext: str, context: str) -> str:
         nonce, plaintext.encode(), _associated_data(key_id, context)
     )
     token = base64.urlsafe_b64encode(nonce + sealed).decode().rstrip("=")
-    return f"{encrypted_prefix(key_id)}{token}"
+    return f"{PREFIX}{VERSION}:{key_id}:{token}"
 
 
 def decrypt(value: str, context: str) -> str:

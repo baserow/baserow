@@ -4,6 +4,7 @@ from time import monotonic
 from django.conf import settings
 
 from celery_singleton import Singleton
+from loguru import logger
 
 from baserow.config.celery import app
 
@@ -24,6 +25,7 @@ from .mcp.oauth.tasks import (
     setup_periodic_mcp_oauth_tasks,
 )
 from .snapshots.tasks import delete_expired_snapshots
+from .stored_secrets import convert_column, encrypted_columns, plain_text_encryption
 from .telemetry.tasks import initialize_otel
 from .trash.tasks import (
     mark_old_trash_for_permanent_deletion,
@@ -112,6 +114,41 @@ def setup_periodic_shared_application_tasks(sender, **kwargs):
     )
 
 
+ENCRYPT_PLAIN_TEXT_SECRETS_TIME_LIMIT = 30 * 60
+
+
+@app.task(
+    base=Singleton,
+    raise_on_duplicate=False,
+    queue="export",
+    soft_time_limit=ENCRYPT_PLAIN_TEXT_SECRETS_TIME_LIMIT,
+    time_limit=ENCRYPT_PLAIN_TEXT_SECRETS_TIME_LIMIT + 60,
+    lock_expiry=ENCRYPT_PLAIN_TEXT_SECRETS_TIME_LIMIT + 60,
+)
+def encrypt_plain_text_secrets():
+    """
+    Encrypts the secrets still stored as plain text once
+    `BASEROW_ENCRYPT_ALL_SECRETS` is on. Periodic, because a process that still runs
+    with the setting off, or an older release, can store plain text after the first run.
+    """
+
+    if not settings.BASEROW_ENCRYPT_ALL_SECRETS:
+        return
+
+    for model, field in encrypted_columns():
+        encrypted, failures = convert_column(model, field, plain_text_encryption(field))
+        if encrypted:
+            logger.info("Encrypted {} secrets of {}.", encrypted, field.context)
+        for pk, error in failures:
+            logger.error("{} {}: {}", model._meta.label, pk, error)
+
+
+# noinspection PyUnusedLocal
+@app.on_after_finalize.connect
+def setup_periodic_secret_encryption_tasks(sender, **kwargs):
+    sender.add_periodic_task(timedelta(hours=1), encrypt_plain_text_secrets.s())
+
+
 __all__ = [
     "delete_unused_mcp_oauth_clients",
     "setup_periodic_mcp_oauth_tasks",
@@ -127,6 +164,8 @@ __all__ = [
     "sync_templates_task",
     "create_missing_shared_applications_task",
     "setup_periodic_shared_application_tasks",
+    "encrypt_plain_text_secrets",
+    "setup_periodic_secret_encryption_tasks",
     "run_calculate_storage",
     "check_pending_account_deletion",
     "delete_expired_snapshots",

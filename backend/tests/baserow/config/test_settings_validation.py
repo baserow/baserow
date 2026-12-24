@@ -116,6 +116,34 @@ def test_key_fallbacks_must_be_a_json_array_of_keys(name: str, value: str):
     assert f"{name} must be a JSON array of keys" in result.stderr
 
 
+@pytest.mark.parametrize("key,starts", [("", False), ("k" * 32, True)])
+def test_encrypting_all_secrets_needs_a_dedicated_key(key: str, starts: bool):
+    env = {
+        **os.environ,
+        "PYTHONPATH": os.pathsep.join(sys.path),
+        "BASEROW_ENCRYPT_ALL_SECRETS": "true",
+        "BASEROW_ENCRYPTION_KEY": key,
+    }
+    result = subprocess.run(  # noqa: S603 - only the current interpreter runs fixed code.
+        [
+            sys.executable,
+            "-c",
+            "from baserow.config.settings import base; "
+            "print(base.BASEROW_ENCRYPT_ALL_SECRETS)",
+        ],
+        check=False,
+        capture_output=True,
+        env=env,
+        text=True,
+    )
+
+    assert (result.returncode == 0) is starts, result.stderr
+    if starts:
+        assert result.stdout.strip().splitlines()[-1] == "True"
+    else:
+        assert "needs BASEROW_ENCRYPTION_KEY" in result.stderr
+
+
 @pytest.mark.parametrize(
     "configured_length,expected_length",
     [("", "12"), ("3", "7"), ("20", "20"), ("50", "50"), ("60", "50")],

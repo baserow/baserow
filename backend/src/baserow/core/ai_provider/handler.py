@@ -5,6 +5,7 @@ from django.db import IntegrityError
 from django.db.models import Prefetch, Q, prefetch_related_objects
 from django.utils import timezone
 
+from baserow.core.fields import is_unreadable_secret
 from baserow.core.generative_ai.capabilities import (
     ModelTextResponseNotSupportedError,
     ModelToolCallingNotSupportedError,
@@ -1151,8 +1152,10 @@ class AIProviderHandler:
 
     @staticmethod
     def secret_values(api_key: str, extra_settings: dict[str, Any]) -> list[str]:
-        return [api_key] + [
-            value for value in extra_settings.values() if isinstance(value, str)
+        return [
+            value
+            for value in (api_key, *extra_settings.values())
+            if isinstance(value, str) and not is_unreadable_secret(value)
         ]
 
     @staticmethod

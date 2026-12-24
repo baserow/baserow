@@ -15,6 +15,7 @@ from baserow.contrib.database.webhooks.handler import WebhookHandler
 from baserow.contrib.database.webhooks.models import TableWebhook, TableWebhookCall
 from baserow.contrib.database.webhooks.registries import webhook_event_type_registry
 from baserow.core.exceptions import UserNotInWorkspace
+from baserow.test_utils.helpers import unreadable_secret
 
 
 @pytest.mark.django_db
@@ -320,6 +321,26 @@ def test_update_webhook(data_fixture):
     assert headers[0].value == "Updated 1"
     assert headers[1].name == "Baserow-test-3"
     assert headers[1].value == "Updated 3"
+
+
+@pytest.mark.django_db
+def test_saving_a_webhook_keeps_a_header_that_cant_be_read(data_fixture):
+    user = data_fixture.create_user()
+    table = data_fixture.create_database_table(user=user)
+    secret = unreadable_secret()
+    webhook = data_fixture.create_table_webhook(
+        table=table, headers={"Authorization": secret, "X-Other": "1"}
+    )
+
+    def update(**headers):
+        WebhookHandler().update_table_webhook(user, webhook, headers=headers)
+        return TableWebhook.objects.get(id=webhook.id).header_dict
+
+    kept = update(**{"Authorization": "", "X-Other": ""})
+    assert kept["Authorization"].stored == secret.stored
+    assert kept["X-Other"] == ""
+
+    assert update(Authorization="Bearer 2") == {"Authorization": "Bearer 2"}
 
 
 @pytest.mark.django_db()

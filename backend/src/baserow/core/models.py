@@ -34,6 +34,7 @@ from django.utils.crypto import get_random_string
 from django_cte import CTEManager
 
 from baserow.core.context import PRIVATE_LINK_TOKEN_PATTERN
+from baserow.core.fields import EncryptedJSONField, EncryptedTextField
 from baserow.core.jobs.mixins import (
     JobWithUndoRedoIds,
     JobWithUserIpAddress,
@@ -46,6 +47,7 @@ from baserow.core.user_files.models import UserFile
 
 from .abuse_reports.models import AbuseReport
 from .action.models import Action
+from .ai_provider.constants import AI_PROVIDER_PLAIN_SETTINGS
 from .ai_provider.models import (
     AIProviderConfig,
     AIProviderFeatureSetting,
@@ -397,7 +399,13 @@ class Workspace(HierarchicalModelMixin, TrashableModelMixin, CreatedAndUpdatedOn
     seats_taken = models.IntegerField(null=True)
     seats_taken_updated_at = models.DateTimeField(null=True)
     now = models.DateTimeField(null=True)
-    generative_ai_models_settings = models.JSONField(default=dict, null=True)
+    generative_ai_models_settings = EncryptedJSONField(
+        context="core.workspace.generative_ai_models_settings",
+        was_plain_text=True,
+        plain_keys=AI_PROVIDER_PLAIN_SETTINGS,
+        default=dict,
+        null=True,
+    )
     default_max_snapshots = models.PositiveIntegerField(
         default=0,
         db_default=0,
@@ -1955,7 +1963,11 @@ class ImportApplicationsJob(
 
 class ImportExportTrustedSource(models.Model):
     name = models.CharField(max_length=255, blank=True)
-    private_key = models.TextField(help_text="The private key used to sign the export.")
+    private_key = EncryptedTextField(
+        context="core.importexporttrustedsource.private_key",
+        was_plain_text=True,
+        help_text="The private key used to sign the export.",
+    )
     public_key = models.TextField(
         help_text="The public key used to verify the signature of the export."
     )

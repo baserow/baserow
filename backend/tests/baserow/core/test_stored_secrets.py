@@ -1,0 +1,84 @@
+"""
+Every column that may hold a secret is either encrypted or listed here. See
+docs/technical/encrypted-secrets.md to choose how to store a new one.
+"""
+
+import re
+
+from django.apps import apps
+from django.db.models import BinaryField, CharField, JSONField, TextField
+
+from baserow.core.fields import EncryptedFieldMixin
+
+SECRET_NAME = re.compile(
+    r"secret|token|password|passphrase|credential|private_key|api_key|signature"
+    r"|^(key|session)$"
+)
+
+HASHED = "hashed"
+LOOKED_UP = "looked up by value"
+NOT_A_SECRET = "not a secret"  # nosec B105
+NEVER_ENCRYPTED = {
+    "baserow_enterprise.OpenIdConnectAppAuthProviderModel.access_token_url": NOT_A_SECRET,
+    "baserow_enterprise.OpenIdConnectAuthProviderModel.access_token_url": NOT_A_SECRET,
+    "baserow_enterprise.PublicChatAgentChannel.password": HASHED,
+    "core.Action.session": NOT_A_SECRET,
+    "core.BlacklistedToken.hashed_token": HASHED,
+    "core.MCPEndpoint.key": LOOKED_UP,
+    "core.Template.private_link_token": LOOKED_UP,
+    "core.WorkspaceInvitationLink.password": HASHED,
+    "dashboard.Dashboard.public_password": HASHED,
+    "database.DataSyncSyncedProperty.key": NOT_A_SECRET,
+    "database.ExportJob.public_view_token_hash": HASHED,
+    "database.Token.key": LOOKED_UP,
+    "database.View.public_view_password": HASHED,
+    "integrations.CoreInboundEmailTriggerService.token": LOOKED_UP,
+    "integrations.CoreResponseHeader.key": NOT_A_SECRET,
+    "integrations.HTTPAuthIntegration.basic_password": NOT_A_SECRET,
+    "integrations.HTTPFormData.key": NOT_A_SECRET,
+    "integrations.HTTPHeader.key": NOT_A_SECRET,
+    "integrations.HTTPQueryParam.key": NOT_A_SECRET,
+}
+
+
+def plain_text_columns() -> set[str]:
+    return {
+        f"{model._meta.label}.{field.name}"
+        for model in apps.get_models()
+        if model.__module__.startswith(
+            ("baserow.", "baserow_premium.", "baserow_enterprise.")
+        )
+        for field in model._meta.local_concrete_fields
+        if isinstance(field, (CharField, TextField, JSONField, BinaryField))
+        and not isinstance(field, EncryptedFieldMixin)
+    }
+
+
+def test_a_column_named_like_a_secret_is_encrypted_or_listed():
+    named_like_a_secret = {
+        column
+        for column in plain_text_columns()
+        if SECRET_NAME.search(column.rsplit(".", 1)[-1])
+    }
+
+    unlisted = named_like_a_secret - NEVER_ENCRYPTED.keys()
+    assert not unlisted, (
+        "Store these with an encrypted field, or add them to NEVER_ENCRYPTED with "
+        f"the reason. See docs/technical/encrypted-secrets.md: {sorted(unlisted)}"
+    )
+
+
+def test_the_listed_columns_exist_and_are_plain_text():
+    stale = NEVER_ENCRYPTED.keys() - plain_text_columns()
+    assert not stale, f"Remove these from the list: {sorted(stale)}"
+
+
+def test_no_two_columns_share_a_context():
+    contexts = [
+        field.context
+        for model in apps.get_models()
+        for field in model._meta.local_concrete_fields
+        if isinstance(field, EncryptedFieldMixin)
+    ]
+
+    assert len(contexts) == len(set(contexts))

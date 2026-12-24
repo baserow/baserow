@@ -29,6 +29,11 @@ DATA_SYNC_SERVER_URL_ERROR = (
 
 DATA_SYNC_NOT_CONNECTED_ERROR = "Fill in the connection settings to sync this table."
 
+DATA_SYNC_UNREADABLE_SECRET_ERROR = (
+    "A stored secret of this data sync can't be read. Enter it again in the connection "
+    "settings."
+)
+
 
 def get_data_sync_blocked_url_error(
     private_address_error: str = DATA_SYNC_BLOCKED_URL_ERROR,

@@ -21,6 +21,7 @@ from baserow.contrib.database.webhooks.tasks import (
 from baserow.core.models import WorkspaceUser
 from baserow.core.notifications.models import Notification
 from baserow.core.redis import WebhookRedisQueue
+from baserow.test_utils.helpers import unreadable_secret
 
 
 @pytest.mark.django_db(transaction=True)
@@ -85,6 +86,69 @@ def test_call_webhook_webhook_url_cannot_be_reached(data_fixture):
     webhook.refresh_from_db()
     assert webhook.active is True
     assert webhook.failed_triggers == 1
+
+
+@pytest.mark.django_db(transaction=True)
+@responses.activate
+@override_settings(BASEROW_WEBHOOKS_MAX_RETRIES_PER_CALL=1)
+@patch("baserow.contrib.database.webhooks.tasks.RedisQueue", WebhookRedisQueue)
+@patch("baserow.contrib.database.webhooks.tasks.cache", MagicMock())
+def test_call_webhook_with_a_header_that_cant_be_read(data_fixture):
+    responses.add(responses.POST, "http://localhost/", json={}, status=200)
+    webhook = data_fixture.create_table_webhook(
+        headers={"Authorization": unreadable_secret()}
+    )
+    call = {
+        "webhook_id": webhook.id,
+        "event_id": "00000000-0000-0000-0000-000000000000",
+        "event_type": "rows.created",
+        "method": "POST",
+        "url": "http://localhost/",
+        "headers": {"Authorization": "", "X-Baserow-Event": "rows.created"},
+        "payload": {"type": "rows.created"},
+    }
+
+    with pytest.raises(Retry):
+        call_webhook.run(**call)
+
+    assert len(responses.calls) == 0
+    failed_call = TableWebhookCall.objects.get()
+    assert failed_call.request is None
+    assert "header Authorization can't be decrypted" in failed_call.error
+
+    # The retry sends the header once it can be read again.
+    webhook.headers.update(value="Bearer secret")
+    call_webhook.run(**call)
+
+    assert responses.calls[0].request.headers["Authorization"] == "Bearer secret"
+    logged_call = TableWebhookCall.objects.get()
+    assert logged_call.response_status == 200
+    assert "Authorization: [hidden]" in logged_call.request
+    assert "X-Baserow-Event: rows.created" in logged_call.request
+    assert "Bearer secret" not in logged_call.request
+
+
+@pytest.mark.django_db(transaction=True)
+@responses.activate
+@patch("baserow.contrib.database.webhooks.tasks.RedisQueue", WebhookRedisQueue)
+@patch("baserow.contrib.database.webhooks.tasks.cache", MagicMock())
+def test_call_webhook_doesnt_log_an_invalid_header_value(data_fixture):
+    webhook = data_fixture.create_table_webhook(headers={"Authorization": " secret"})
+
+    with pytest.raises(Retry):
+        call_webhook.run(
+            webhook_id=webhook.id,
+            event_id="00000000-0000-0000-0000-000000000000",
+            event_type="rows.created",
+            method="POST",
+            url="http://localhost/",
+            headers={"Authorization": " secret"},
+            payload={"type": "rows.created"},
+        )
+
+    failed_call = TableWebhookCall.objects.get()
+    assert "value of a header is invalid" in failed_call.error
+    assert "secret" not in failed_call.error
 
 
 @pytest.mark.django_db(transaction=True)

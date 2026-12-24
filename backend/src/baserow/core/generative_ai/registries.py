@@ -22,12 +22,14 @@ from baserow.core.ai_provider.resolution import (
     ScopedAIProviderState,
     get_ai_provider_state,
 )
+from baserow.core.fields import is_unreadable_secret
 from baserow.core.models import Workspace
 from baserow.core.registry import Instance, Registry
 
 from .constants import REASONING_EFFORTS, ProviderFailure, ReasoningEffort
 from .exceptions import (
     GenerativeAITypeDoesNotExist,
+    UnreadableAIProviderSecret,
     find_provider_error,
     get_provider_status_code,
     get_user_friendly_error_message,
@@ -544,11 +546,15 @@ class GenerativeAIModelType(Instance):
             provider rows are read from the database a single time.
         :returns: Whether the resolved value is authoritative and the value itself.
             An authoritative empty value suppresses the environment fallback.
+        :raises UnreadableAIProviderSecret: When the value is a stored secret that
+            can't be decrypted.
         """
 
         configured, value, _ = self._resolve_configured_setting(
             workspace, key, settings_override, feature_type, state
         )
+        if is_unreadable_secret(value):
+            raise UnreadableAIProviderSecret()
         return configured, value
 
     def is_instance_setting(
@@ -919,13 +925,19 @@ class GenerativeAIModelType(Instance):
         :return: True if the provider is enabled.
         """
 
-        api_key = call_with_supported_kwargs(
-            self.get_api_key,
-            workspace=workspace,
-            settings_override=settings_override,
-            state=state,
-        )
-        return bool(api_key) and bool(
+        try:
+            has_api_key = bool(
+                call_with_supported_kwargs(
+                    self.get_api_key,
+                    workspace=workspace,
+                    settings_override=settings_override,
+                    state=state,
+                )
+            )
+        except UnreadableAIProviderSecret:
+            # Still listed, so using it can say why it fails.
+            has_api_key = True
+        return has_api_key and bool(
             self.call_get_enabled_models(
                 workspace=workspace, settings_override=settings_override, state=state
             )

@@ -1,20 +1,28 @@
 from argparse import ArgumentTypeError
 from collections import Counter
 
-from django.apps import apps
+from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
-from django.db import DEFAULT_DB_ALIAS, transaction
-from django.db.models import F, TextField
-from django.db.models.functions import Cast
+from django.db.models import Model
 
 from baserow.core.encryption import (
     DecryptionError,
+    KeyRing,
     decrypt,
-    encrypted_prefix,
     get_key_id,
     get_key_ring,
 )
-from baserow.core.fields import EncryptedTextField
+from baserow.core.fields import EncryptedFieldMixin
+from baserow.core.stored_secrets import (
+    BATCH_SIZE,
+    Failure,
+    convert_column,
+    decryption,
+    encrypted_columns,
+    reencryption,
+    secrets_in,
+    stored_rows,
+)
 
 PLAIN_TEXT = "plain text"
 MISSING_KEY = "missing key"
@@ -28,48 +36,65 @@ def positive_int(value: str) -> int:
     return number
 
 
-def encrypted_fields():
-    for model in apps.get_models():
-        for field in model._meta.concrete_fields:
-            if isinstance(field, EncryptedTextField) and field.model is model:
-                yield model, field
-
-
 class Command(BaseCommand):
     help = (
         "Encrypts every stored secret with the current BASEROW_ENCRYPTION_KEY, "
-        "including plain text written before it was encrypted. Run it after "
-        "changing the key, then remove the old key from the fallbacks. Every "
-        "stored secret is decrypted first, and the command fails when any of "
-        "them can't be."
+        "including plain text written before it was encrypted. Columns that "
+        "still store plain text keep it until BASEROW_ENCRYPT_ALL_SECRETS is on. "
+        "Run it after changing the key, then remove the old key from the "
+        "fallbacks. Every stored secret is decrypted first, and the command "
+        "fails when any of them can't be. With --decrypt it prepares the "
+        "database for a release that can't read encrypted secrets."
     )
 
     def add_arguments(self, parser):
-        parser.add_argument(
+        mode = parser.add_mutually_exclusive_group()
+        mode.add_argument(
             "--check",
             action="store_true",
             help="Only decrypt every secret and count them by the key that "
             "encrypted them. Fails when any of them can't be decrypted.",
         )
-        parser.add_argument("--batch-size", type=positive_int, default=500)
+        mode.add_argument(
+            "--decrypt",
+            action="store_true",
+            help="Turn the columns that an earlier release stored as plain text "
+            "back into plain text, before going back to that release. Needs "
+            "BASEROW_ENCRYPT_ALL_SECRETS to be off on every service.",
+        )
+        parser.add_argument("--batch-size", type=positive_int, default=BATCH_SIZE)
 
     def handle(self, *args, **options):
+        if options["decrypt"] and settings.BASEROW_ENCRYPT_ALL_SECRETS:
+            raise CommandError(
+                "Turn BASEROW_ENCRYPT_ALL_SECRETS off on every Baserow service and "
+                "restart them first, otherwise the secrets are encrypted again."
+            )
+
         ring = get_key_ring()
-        unreadable = 0
-        reencrypt_failed = 0
-        for model, field in encrypted_fields():
-            counts, field_unreadable = self._count(model, field, ring)
+        conversion, done_label = (
+            (decryption, "decrypted")
+            if options["decrypt"]
+            else (reencryption, "re-encrypted")
+        )
+        failed = 0
+        for model, field in encrypted_columns():
+            if options["decrypt"] and not field.was_plain_text:
+                continue
             label = f"{model._meta.label}.{field.name}"
+            counts, unreadable = self._count(model, field, ring)
             summary = ", ".join(f"{key}: {n}" for key, n in sorted(counts.items()))
             self.stdout.write(f"{label}: {summary or 'empty'}")
-            unreadable += field_unreadable
+            failures = []
             if not options["check"]:
-                done, skipped = self._reencrypt(
-                    model, field, ring.primary_id, options["batch_size"]
+                done, failures = convert_column(
+                    model, field, conversion(field), options["batch_size"]
                 )
-                reencrypt_failed += skipped
-                self.stdout.write(f"{label}: re-encrypted {done}")
-        failed = max(unreadable, reencrypt_failed)
+                self.stdout.write(f"{label}: {done_label} {done}")
+            problems = Counter(unreadable) | Counter(failures)
+            for pk, error in problems.elements():
+                self.stderr.write(f"{model._meta.label} {pk}: {error}")
+            failed += problems.total()
         if failed:
             raise CommandError(
                 f"{failed} secrets can't be decrypted. Keep the key that "
@@ -77,78 +102,31 @@ class Command(BaseCommand):
                 "them again."
             )
 
-    def _manager(self, model):
-        # Always the primary: a read replica may lag behind what was written.
-        return model._base_manager.db_manager(DEFAULT_DB_ALIAS)
-
-    def _raw(self, model, field):
-        # Cast to plain text, so the stored value is read as is.
-        return self._manager(model).annotate(_raw=Cast(F(field.attname), TextField()))
-
-    def _count(self, model, field, ring) -> tuple[Counter, int]:
+    def _count(
+        self, model: type[Model], field: EncryptedFieldMixin, ring: KeyRing
+    ) -> tuple[Counter, list[Failure]]:
         """
-        Decrypts every stored value, so a value is only counted for its key
-        when that key really reads it.
+        Decrypts every stored secret, so one is only counted for its key when that
+        key really reads it.
 
-        :return: The number of values by key, and how many can't be decrypted.
+        :return: The number of secrets by key, and those that can't be decrypted.
         """
 
         counts = Counter()
-        unreadable = 0
-        rows = self._raw(model, field).exclude(_raw="").exclude(_raw__isnull=True)
-        for pk, raw in rows.values_list("pk", "_raw").iterator():
-            key_id = get_key_id(raw)
-            if key_id is None:
-                counts[PLAIN_TEXT] += 1
-            elif key_id not in ring.keys:
-                counts[f"{key_id} ({MISSING_KEY})"] += 1
-                unreadable += 1
-                self.stderr.write(f"{model._meta.label} {pk}: key {key_id} missing")
-            else:
+        unreadable = []
+        rows = stored_rows(model, field).values_list("pk", "stored")
+        for pk, stored in rows.iterator():
+            for secret in secrets_in(field, stored):
+                key_id = get_key_id(secret)
+                if key_id is None:
+                    counts[PLAIN_TEXT] += 1
+                    continue
                 try:
-                    decrypt(raw, field.context)
+                    decrypt(secret, field.context)
                 except DecryptionError as exc:
-                    counts[f"{key_id} ({UNREADABLE})"] += 1
-                    unreadable += 1
-                    self.stderr.write(f"{model._meta.label} {pk}: {exc}")
+                    reason = UNREADABLE if key_id in ring.keys else MISSING_KEY
+                    counts[f"{key_id} ({reason})"] += 1
+                    unreadable.append((pk, str(exc)))
                 else:
                     counts[key_id] += 1
         return counts, unreadable
-
-    def _reencrypt(self, model, field, primary_id, batch_size) -> tuple[int, int]:
-        """
-        :return: How many values were re-encrypted, and how many couldn't be
-            decrypted.
-        """
-
-        done = failed = 0
-        last_pk = None
-        while True:
-            with transaction.atomic(using=DEFAULT_DB_ALIAS):
-                # Waits for rows that are being written instead of skipping
-                # them, because the cursor below never comes back to a row.
-                rows = (
-                    self._raw(model, field)
-                    .exclude(_raw="")
-                    .exclude(_raw__isnull=True)
-                    .exclude(_raw__startswith=encrypted_prefix(primary_id))
-                    .order_by("pk")
-                    .select_for_update(of=("self",))
-                )
-                if last_pk is not None:
-                    rows = rows.filter(pk__gt=last_pk)
-                batch = list(rows.values_list("pk", "_raw")[:batch_size])
-                if not batch:
-                    return done, failed
-                last_pk = batch[-1][0]
-                updates = []
-                for pk, raw in batch:
-                    try:
-                        value = decrypt(raw, field.context) if get_key_id(raw) else raw
-                    except DecryptionError as exc:
-                        self.stderr.write(f"{model._meta.label} {pk}: {exc}")
-                        failed += 1
-                        continue
-                    updates.append(model(pk=pk, **{field.attname: value}))
-                self._manager(model).bulk_update(updates, [field.attname])
-                done += len(updates)

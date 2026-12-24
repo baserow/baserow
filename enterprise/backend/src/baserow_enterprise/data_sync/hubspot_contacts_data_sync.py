@@ -222,6 +222,8 @@ class HubspotContactsDataSyncType(DataSyncType):
                 DATA_SYNC, instance.table.database.workspace
             )
 
+        self.raise_if_not_connected(instance)
+
         # This endpoint responds with all the available contact properties and their
         # types. They can all be included in the response when fetching the contacts.
         response = self._request(

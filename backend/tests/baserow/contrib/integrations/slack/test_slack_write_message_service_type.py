@@ -36,7 +36,7 @@ from baserow.core.services.exceptions import (
     UnexpectedDispatchException,
 )
 from baserow.core.services.handler import ServiceHandler
-from baserow.test_utils.helpers import AnyInt
+from baserow.test_utils.helpers import AnyInt, unreadable_secret
 from baserow.test_utils.pytest_conftest import FakeDispatchContext
 
 
@@ -618,6 +618,27 @@ def test_slack_write_message_without_a_token_is_not_sent(data_fixture):
             service.get_type().dispatch(service, FakeDispatchContext())
 
     assert "no token" in str(exc.value)
+    sends.assert_not_called()
+
+
+@pytest.mark.django_db
+def test_slack_write_message_with_an_unreadable_token_is_not_sent(data_fixture):
+    integration = data_fixture.create_slack_bot_integration(token=unreadable_secret())
+    service = data_fixture.create_slack_write_message_service(
+        integration=integration, channel="general", text="'hi'"
+    )
+    sends = Mock()
+
+    with (
+        patch(
+            "baserow.contrib.integrations.slack.service_types.send_http_request",
+            new=sends,
+        ),
+        pytest.raises(ServiceImproperlyConfiguredDispatchException) as exc,
+    ):
+        service.get_type().dispatch(service, FakeDispatchContext())
+
+    assert "can't be read" in str(exc.value)
     sends.assert_not_called()
 
 

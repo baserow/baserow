@@ -1,15 +1,25 @@
 # Encryption keys for stored secrets
 
-Baserow encrypts some of the credentials it stores to call other services. Today
-that is four fields of MCP servers used by Agents:
+Baserow encrypts the credentials it stores to call other services. These are always
+encrypted:
 
-- the API key or header value sent to the server,
-- the OAuth client secret,
-- the OAuth access token,
-- the OAuth refresh token.
+- MCP servers: the API key or header value, the OAuth client secret and the OAuth
+  tokens,
+- Google and Microsoft integrations: the client secret and the OAuth tokens,
+- HTTP authentications: the key.
 
-Other credentials, such as those of webhooks, data syncs or AI providers, are not
-encrypted yet.
+These are encrypted once you [turn that on](#encrypting-every-stored-secret):
+
+- AI providers: the API keys and other settings, also those of a workspace or an
+  integration,
+- Data syncs: the PostgreSQL password, the iCal URL, and the Jira, GitHub, GitLab and
+  HubSpot tokens,
+- Single sign-on: the client secrets of the OAuth 2 and OpenID Connect providers,
+- Webhooks: the values of the headers,
+- SMTP and Slack integrations: the password and the bot token,
+- Airtable imports: the session and its signature,
+- Two-factor authentication: the secret of the authenticator app,
+- Workspace exports: the private key that signs them.
 
 All of them are encrypted with one key: `BASEROW_ENCRYPTION_KEY`. When it isn't set,
 the key is derived from `SECRET_KEY`. Anyone who has the key and a copy of the database
@@ -32,8 +42,8 @@ because containers that don't share a volume would each generate a different one
 ## Backups and restores
 
 The key isn't part of a database backup. A database restored without its key loses
-every encrypted secret: Baserow treats them as unavailable, Agents can't use those MCP
-servers, and an editor has to enter the credentials or sign in again.
+every encrypted secret: Baserow treats them as unavailable, whatever uses them stops
+working, and an editor has to enter the credentials or sign in again.
 
 - When you restore, start Baserow with the `BASEROW_ENCRYPTION_KEY` (or, when it isn't
   set, the `SECRET_KEY`) that was in use when the backup was taken.
@@ -74,10 +84,10 @@ new containers) before moving on.
 2. Set the new key as `BASEROW_ENCRYPTION_KEY` and move the old key to
    `BASEROW_ENCRYPTION_KEY_FALLBACKS`. Restart everything. New secrets now use the new
    key.
-3. Run `reencrypt_secrets`. It encrypts every stored secret with the new key, also the
-   plain text written before encryption. It exits with an error when a secret can't be
-   decrypted.
-4. Run `reencrypt_secrets --check`. It must only show the new key. If the old key shows
+3. Run `reencrypt_secrets`. It moves every encrypted secret to the new key. It exits
+   with an error when a secret can't be decrypted.
+4. Run `reencrypt_secrets --check`. It must only show the new key, and `plain text` for
+   what [isn't encrypted yet](#encrypting-every-stored-secret). If the old key shows
    up again, a process still runs with the old key as `BASEROW_ENCRYPTION_KEY`: restart
    it and go back to step 3.
 5. Remove the old key from `BASEROW_ENCRYPTION_KEY_FALLBACKS` and restart everything.
@@ -117,13 +127,44 @@ To undo a change part way through, set the old key back as `BASEROW_ENCRYPTION_K
 and keep the new key in the fallbacks until `reencrypt_secrets` has moved every secret
 back to the old key.
 
+## Encrypting every stored secret
+
+Credentials that older releases stored as plain text stay plain text until you set
+`BASEROW_ENCRYPT_ALL_SECRETS=true`. It's off by default, so you can still go back to an
+older release. A future release will encrypt all of them, remove this setting and refuse
+to start without `BASEROW_ENCRYPTION_KEY`, so set the key now.
+
+1. [Set a dedicated key](#setting-a-dedicated-key-for-the-first-time) and back it up
+   apart from the database. Baserow doesn't start with the setting on and no key.
+2. Upgrade every Baserow service, and wait until none runs an older release. An older
+   release would send the encrypted value as the credential.
+3. Run `reencrypt_secrets --check` in every service. It must finish without an error.
+4. Back up the database.
+5. Set `BASEROW_ENCRYPT_ALL_SECRETS=true` on every service and restart everything.
+6. Run `reencrypt_secrets`, then `reencrypt_secrets --check`. It must not show any
+   `plain text`.
+
+While the setting is on, Baserow also encrypts any plain text it still finds every hour,
+for example what was saved before the last service restarted.
+
+Turning the setting off again is safe: encrypted secrets are still read, and only those
+saved from then on are stored as plain text.
+
 ## Upgrading and rolling back
 
-Upgrading from a release needs no extra step. A secret stored as plain text by an
-earlier version is still read, and `reencrypt_secrets` encrypts it.
+Upgrading needs no extra step. A secret stored as plain text by an earlier version is
+still read.
 
-No release before this one has MCP servers, so rolling back to a release doesn't need
-these secrets decrypted.
+A release that doesn't know the setting can't read encrypted secrets: it would send the
+encrypted value as the credential. If the setting was never turned on, you can go back
+to such a release without an extra step. If it was, decrypt the secrets first:
+
+1. Remove `BASEROW_ENCRYPT_ALL_SECRETS` from every service, keep
+   `BASEROW_ENCRYPTION_KEY`, and restart everything.
+2. Run `reencrypt_secrets --decrypt`. It turns the secrets that the older release stored
+   as plain text back into plain text. It exits with an error and lists the rows when a
+   secret can't be decrypted: enter those again after the rollback.
+3. Start the older release.
 
 ### Upgrading from a development build with MCP servers
 
@@ -141,3 +182,21 @@ it, clears the account's tokens, so an editor has to sign in again.
 3. Once the new version runs, don't roll back to a build from before this change: it
    would send the encrypted credentials and clear OAuth tokens. If you have to, editors
    must enter the credentials of their MCP servers and sign in again.
+
+## When the key is lost
+
+Without its key, an encrypted secret can't be recovered. Baserow keeps the stored value,
+so everything works again if you find the key and add it to
+`BASEROW_ENCRYPTION_KEY_FALLBACKS`. If you don't:
+
+- **Credentials**: enter them again where they're used. `reencrypt_secrets --check`
+  lists the rows.
+- **Two-factor authentication**: users can sign in with a recovery code, or an admin can
+  turn it off for them, and then set it up again.
+- **Workspace exports**: exporting fails until the signing key can be read. To let
+  Baserow create a new one, run the SQL below. Earlier exports of this instance can still
+  be imported.
+
+```sql
+UPDATE core_importexporttrustedsource SET private_key = '' WHERE private_key LIKE 'enc:%';
+```
