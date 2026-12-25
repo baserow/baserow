@@ -313,6 +313,7 @@ export default {
     }
   },
   beforeUnmount() {
+    this.opening = false
     // Clean up any remaining event listeners
     this.hideCleanupFunctions.forEach((cleanup) => cleanup())
     this.hideCleanupFunctions = []
@@ -378,8 +379,13 @@ export default {
 
       if (this.beforeShow) {
         this.opening = true
-        await this.beforeShow()
-        this.opening = false
+        try {
+          await this.beforeShow()
+          // Unmounting cancels a pending open before it can register listeners.
+          if (!this.opening) return
+        } finally {
+          this.opening = false
+        }
       }
 
       const isElementOrigin = isDomElement(target)

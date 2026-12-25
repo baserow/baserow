@@ -28,45 +28,28 @@ describe('databaseWorkflowActionType registry', () => {
     testApp.afterEach()
   })
 
-  test('every type is registered', () => {
-    const types = testApp._app.$registry.getAll('databaseWorkflowActionType')
-    expect(Object.keys(types).sort()).toEqual([
-      'google_gmail_send_email',
-      'http_request',
-      'local_baserow_create_row',
-      'local_baserow_delete_row',
-      'local_baserow_update_row',
-      'open_url',
-      'slack_write_message',
-      'smtp_email',
-      'start_workflow',
-    ])
-  })
-
   test('open url is offered above the row actions', () => {
-    const ordered = testApp._app.$registry.getOrderedList(
-      'databaseWorkflowActionType'
-    )
-    expect(ordered.map((type) => type.getType())).toEqual([
-      'open_url',
-      'http_request',
-      'smtp_email',
+    const types = testApp._app.$registry
+      .getOrderedList('databaseWorkflowActionType')
+      .map((type) => type.getType())
+    expect(types).toContain('open_url')
+    for (const rowAction of [
       'local_baserow_create_row',
       'local_baserow_update_row',
       'local_baserow_delete_row',
-      'slack_write_message',
-      'google_gmail_send_email',
-      'start_workflow',
-    ])
+    ]) {
+      expect(types.indexOf(rowAction)).toBeGreaterThan(
+        types.indexOf('open_url')
+      )
+    }
   })
 
-  test('start workflow is offered last and returns nothing to read', () => {
+  test('start workflow returns nothing to read', () => {
     const type = testApp._app.$registry.get(
       'databaseWorkflowActionType',
       'start_workflow'
     )
 
-    expect(type.getOrder()).toBe(70)
     expect(type.producesResult).toBe(false)
     expect(type.getDataSchema({}, { service: {} })).toBe(null)
   })

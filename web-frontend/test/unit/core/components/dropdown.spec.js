@@ -28,6 +28,21 @@ describe('Dropdown component', () => {
     expect(wrapper3.element).toMatchSnapshot()
   })
 
+  test('unmounting cancels an open waiting for beforeShow', async () => {
+    const { promise, resolve } = Promise.withResolvers()
+    const beforeShow = vi.fn(() => promise)
+    const wrapper = await mountComponent({
+      props: { beforeShow, showSearch: true },
+    })
+    await wrapper.get('.dropdown__selected').trigger('click')
+    expect(beforeShow).toHaveBeenCalledOnce()
+
+    wrapper.unmount()
+    resolve()
+    await flushPromises()
+    expect(wrapper.emitted('show')).toBeUndefined()
+  })
+
   test('With items', async () => {
     const wrapper = await mountComponent({
       slots: {
