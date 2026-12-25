@@ -106,11 +106,13 @@ class ServiceFixtures:
     def create_local_baserow_table_service_filter(
         self, **kwargs
     ) -> LocalBaserowTableServiceFilter:
+        """Translate legacy fixture flags to formula mode before creating filters."""
+        value_is_formula = kwargs.pop("value_is_formula", None)
         if "type" not in kwargs:
             kwargs["type"] = "equal"
         if "order" not in kwargs:
             kwargs["order"] = 0
-        if kwargs.get("value_is_formula") is False and "value" in kwargs:
+        if value_is_formula is False and "value" in kwargs:
             value = kwargs["value"]
             if isinstance(value, dict):
                 value["mode"] = "raw"

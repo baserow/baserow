@@ -390,6 +390,8 @@ class CollectionFieldSerializer(serializers.ModelSerializer):
         ).to_internal_value(field_config_data)
 
         data["config"] = ret
+        if data.get("styles", {}) is None:
+            data["styles"] = {}
 
         return super().to_internal_value(data)
 

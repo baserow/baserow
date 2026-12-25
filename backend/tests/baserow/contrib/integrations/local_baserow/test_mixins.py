@@ -638,3 +638,31 @@ def test_local_baserow_table_service_refinements_without_field_mapping():
     sorts = [{"field_id": 2, "order_by": "ASC"}]
 
     assert LocalBaserowTableServiceSortableMixin().deserialize_sorts(sorts, {}) == sorts
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("mode,legacy_flag", [("raw", True), ("simple", False)])
+def test_prepared_filter_values_omit_legacy_flag_and_restore_old_records(
+    data_fixture, mode, legacy_flag
+):
+    """New undo values omit the flag; old records restore authoritative formulas."""
+    table = data_fixture.create_database_table()
+    field = data_fixture.create_text_field(table=table)
+    service = data_fixture.create_local_baserow_list_rows_service(table=table)
+    data_fixture.create_local_baserow_table_service_filter(
+        service=service,
+        field=field,
+        value=BaserowFormulaObject.create("'example'", mode=mode),
+    )
+    service_type = service.get_type()
+    values = service_type.export_prepared_values(service)
+    assert "value_is_formula" not in values["service_filters"][0]
+    assert values["service_filters"][0]["value"]["mode"] == mode
+
+    # Simulate a saved 3.0 undo record, whose flag can disagree with formula mode.
+    values["service_filters"][0]["value_is_formula"] = legacy_flag
+    service_type.after_update(service, values, {})
+    restored = service.service_filters.get()
+    assert restored.value == BaserowFormulaObject.create("'example'", mode=mode)
+    assert restored.field_id == field.pk
+    assert values["service_filters"][0]["value_is_formula"] is legacy_flag

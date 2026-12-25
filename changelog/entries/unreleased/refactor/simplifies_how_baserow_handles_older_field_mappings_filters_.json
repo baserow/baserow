@@ -1,0 +1,9 @@
+{
+    "type": "refactor",
+    "message": "Simplifies how Baserow handles older field mappings, filters and dashboard layouts",
+    "issue_origin": "github",
+    "issue_number": null,
+    "domain": "integration",
+    "bullet_points": [],
+    "created_at": "2026-12-16"
+}

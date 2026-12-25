@@ -230,7 +230,6 @@ class LocalBaserowTableServiceFilterableMixin:
                 "field_id": f.field_id,
                 "type": f.type,
                 "value": f.value,
-                "value_is_formula": f.value_is_formula,
                 "group_id": f.group_id,
             }
             for f in instance.service_filters_with_untrashed_fields
