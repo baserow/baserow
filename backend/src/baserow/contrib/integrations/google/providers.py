@@ -108,5 +108,5 @@ class GoogleOAuthProvider(OAuthProvider):
             account_id=identity["sub"],
             email=identity["email"],
             name=identity.get("name", ""),
-            extra={"connected_client": client.fingerprint},
+            extra={"connected_client": client.connection_fingerprint},
         )

@@ -119,3 +119,14 @@ def test_a_token_lifetime_is_bounded_whatever_the_provider_says():
             {"access_token": "a", "expires_in": -500}
         ).expires_at
     )
+
+
+def test_connection_fingerprint_binds_to_client_id_only():
+    assert (
+        CLIENT.connection_fingerprint
+        == OAuthClient("client-id", "rotated-secret").connection_fingerprint
+    )
+    assert (
+        CLIENT.connection_fingerprint
+        != OAuthClient("another-client-id", "client-secret").connection_fingerprint
+    )
