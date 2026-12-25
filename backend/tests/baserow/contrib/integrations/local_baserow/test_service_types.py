@@ -26,6 +26,7 @@ from baserow.contrib.integrations.local_baserow.service_types import (
     LocalBaserowUpsertRowServiceType,
     LocalBaserowViewServiceType,
 )
+from baserow.core.cache import local_cache
 from baserow.core.services.exceptions import (
     ServiceImproperlyConfiguredDispatchException,
 )
@@ -1129,7 +1130,10 @@ def test_local_baserow_table_service_generate_schema_with_interesting_test_table
     list_rows_service = data_fixture.create_local_baserow_list_rows_service(
         integration=integration, table=table
     )
-    list_rows_schema = list_rows_service_type.generate_schema(list_rows_service)
+    # Another request starts with an empty local cache, so this schema isn't the
+    # object whose metadata was reset above.
+    with local_cache.context():
+        list_rows_schema = list_rows_service_type.generate_schema(list_rows_service)
     reset_metadata(list_rows_schema["items"], "properties")
 
     assert list_rows_schema["type"] == "array"

@@ -2,7 +2,7 @@ from unittest.mock import patch
 
 import pytest
 
-from baserow.core.cache import global_cache
+from baserow.core.cache import global_cache, local_cache
 from baserow_premium.application_user_usage.utils import (
     INSTANCE_WIDE_APPLICATION_USER_COUNT_CACHE_KEY,
     get_instance_wide_application_user_count,
@@ -30,7 +30,9 @@ def test_get_instance_wide_application_user_count_is_cached(
     # celery task that resolved it, and is only recounted once the cache entry is
     # gone.
     mock_aggregate_user_source_counts.return_value = 9
-    assert get_instance_wide_application_user_count() == 7
+    # Another request or task starts with an empty local cache.
+    with local_cache.context():
+        assert get_instance_wide_application_user_count() == 7
 
     global_cache.invalidate(INSTANCE_WIDE_APPLICATION_USER_COUNT_CACHE_KEY)
     assert get_instance_wide_application_user_count() == 9
