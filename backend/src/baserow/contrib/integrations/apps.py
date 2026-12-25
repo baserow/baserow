@@ -10,6 +10,14 @@ class IntegrationsConfig(AppConfig):
             HTTPAuthIntegrationType,
             SMTPIntegrationType,
         )
+        from baserow.contrib.integrations.google.calendar_service_types import (
+            GoogleCalendarCreateEventServiceType,
+            GoogleCalendarDeleteEventServiceType,
+            GoogleCalendarGetEventServiceType,
+            GoogleCalendarListCalendarsServiceType,
+            GoogleCalendarListEventsServiceType,
+            GoogleCalendarUpdateEventServiceType,
+        )
         from baserow.contrib.integrations.google.integration_types import (
             GoogleIntegrationType,
         )
@@ -33,6 +41,13 @@ class IntegrationsConfig(AppConfig):
 
         integration_type_registry.register(GoogleIntegrationType())
         service_type_registry.register(GoogleGmailSendEmailServiceType())
+        service_type_registry.register(GoogleCalendarCreateEventServiceType())
+        service_type_registry.register(GoogleCalendarGetEventServiceType())
+        service_type_registry.register(GoogleCalendarUpdateEventServiceType())
+        service_type_registry.register(GoogleCalendarDeleteEventServiceType())
+        service_type_registry.register(GoogleCalendarListEventsServiceType())
+        service_type_registry.register(GoogleCalendarListCalendarsServiceType())
+
         integration_type_registry.register(LocalBaserowIntegrationType())
         integration_type_registry.register(SMTPIntegrationType())
         integration_type_registry.register(HTTPAuthIntegrationType())

@@ -272,6 +272,12 @@ class DatabaseConfig(AppConfig):
             CoreHTTPRequestWorkflowActionType,
             CoreSMTPEmailWorkflowActionType,
             CoreStartWorkflowWorkflowActionType,
+            GoogleCalendarCreateEventWorkflowActionType,
+            GoogleCalendarDeleteEventWorkflowActionType,
+            GoogleCalendarGetEventWorkflowActionType,
+            GoogleCalendarListCalendarsWorkflowActionType,
+            GoogleCalendarListEventsWorkflowActionType,
+            GoogleCalendarUpdateEventWorkflowActionType,
             GoogleGmailSendEmailWorkflowActionType,
             LocalBaserowCreateRowWorkflowActionType,
             LocalBaserowDeleteRowWorkflowActionType,
@@ -298,6 +304,24 @@ class DatabaseConfig(AppConfig):
         )
         database_workflow_action_type_registry.register(
             SlackWriteMessageWorkflowActionType()
+        )
+        database_workflow_action_type_registry.register(
+            GoogleCalendarCreateEventWorkflowActionType()
+        )
+        database_workflow_action_type_registry.register(
+            GoogleCalendarGetEventWorkflowActionType()
+        )
+        database_workflow_action_type_registry.register(
+            GoogleCalendarUpdateEventWorkflowActionType()
+        )
+        database_workflow_action_type_registry.register(
+            GoogleCalendarDeleteEventWorkflowActionType()
+        )
+        database_workflow_action_type_registry.register(
+            GoogleCalendarListEventsWorkflowActionType()
+        )
+        database_workflow_action_type_registry.register(
+            GoogleCalendarListCalendarsWorkflowActionType()
         )
         database_workflow_action_type_registry.register(
             GoogleGmailSendEmailWorkflowActionType()
