@@ -1689,3 +1689,99 @@ export class GoogleGmailSendEmailActionNodeType extends ActionNodeTypeMixin(
     return this.name
   }
 }
+
+class DriveActionNodeType extends ActionNodeTypeMixin(NodeType) {
+  get serviceType() {
+    return this.app.$registry.get('service', this.getType())
+  }
+  isEnabled() {
+    return this.serviceType.integrationType.isEnabled()
+  }
+  get name() {
+    return this.serviceType.name
+  }
+  get icon() {
+    return this.serviceType.icon
+  }
+  getOrder() {
+    return 96
+  }
+  getDefaultLabel() {
+    return this.name
+  }
+}
+
+class DriveTriggerNodeType extends TriggerNodeTypeMixin(NodeType) {
+  get serviceType() {
+    return this.app.$registry.get('service', this.getType())
+  }
+  isEnabled() {
+    return this.serviceType.integrationType.isEnabled()
+  }
+  get name() {
+    return this.serviceType.name
+  }
+  get icon() {
+    return this.serviceType.icon
+  }
+  getOrder() {
+    return 96
+  }
+  getDefaultLabel() {
+    return this.name
+  }
+}
+
+export class GoogleDriveListFilesActionNodeType extends DriveActionNodeType {
+  static getType() {
+    return 'google_drive_list_files'
+  }
+}
+
+export class GoogleDriveGetFileActionNodeType extends DriveActionNodeType {
+  static getType() {
+    return 'google_drive_get_file'
+  }
+}
+
+export class GoogleDriveDownloadFileActionNodeType extends DriveActionNodeType {
+  static getType() {
+    return 'google_drive_download_file'
+  }
+}
+
+export class GoogleDriveExportFileActionNodeType extends DriveActionNodeType {
+  static getType() {
+    return 'google_drive_export_file'
+  }
+}
+
+export class GoogleDriveUploadFileActionNodeType extends DriveActionNodeType {
+  static getType() {
+    return 'google_drive_upload_file'
+  }
+}
+
+export class GoogleDriveCopyFileActionNodeType extends DriveActionNodeType {
+  static getType() {
+    return 'google_drive_copy_file'
+  }
+}
+
+export class GoogleDriveCreateFolderActionNodeType extends DriveActionNodeType {
+  static getType() {
+    return 'google_drive_create_folder'
+  }
+}
+
+export class GoogleDriveNewFileTriggerNodeType extends DriveTriggerNodeType {
+  static getType() {
+    return 'google_drive_new_file'
+  }
+}
+
+export class GoogleDriveUpdatedFileTriggerNodeType extends DriveTriggerNodeType {
+  static getType() {
+    return 'google_drive_updated_file'
+  }
+}

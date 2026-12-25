@@ -68,3 +68,81 @@ class GoogleGmailSendEmailService(Service):
         choices=[("plain", "Plain text"), ("html", "HTML")],
         default="plain",
     )
+
+
+class GoogleDriveListFilesService(Service):
+    folder_id = FormulaField(blank=True)
+    drive_id = FormulaField(blank=True)
+    mime_type = FormulaField(blank=True)
+    search = FormulaField(blank=True)
+    page_token = FormulaField(blank=True)
+
+
+class GoogleDriveGetFileService(Service):
+    file_id = FormulaField(blank=True)
+
+
+class GoogleDriveDownloadFileService(Service):
+    file_id = FormulaField(blank=True)
+
+
+class GoogleDriveExportFileService(Service):
+    file_id = FormulaField(blank=True)
+
+
+class GoogleDriveUploadFileService(Service):
+    file = FormulaField(blank=True)
+    name = FormulaField(blank=True)
+    folder_id = FormulaField(blank=True)
+
+
+class GoogleDriveCopyFileService(Service):
+    file_id = FormulaField(blank=True)
+    name = FormulaField(blank=True)
+    folder_id = FormulaField(blank=True)
+
+
+class GoogleDriveCreateFolderService(Service):
+    name = FormulaField(blank=True)
+    folder_id = FormulaField(blank=True)
+
+
+class GoogleDriveTriggerService(Service):
+    folder_id = models.CharField(max_length=255, blank=True, default="")
+    file_id = models.CharField(max_length=255, blank=True, default="")
+    drive_id = models.CharField(max_length=255, blank=True, default="")
+    mime_type = models.CharField(max_length=255, blank=True, default="")
+
+    class Meta:
+        abstract = True
+
+
+class GoogleDriveNewFileService(GoogleDriveTriggerService): ...
+
+
+class GoogleDriveUpdatedFileService(GoogleDriveTriggerService): ...
+
+
+class GoogleDriveSubscription(models.Model):
+    """Private polling state, never serialized or cloned with a service."""
+
+    service = models.OneToOneField(Service, on_delete=models.CASCADE)
+    generation = models.PositiveIntegerField()
+    baseline = models.DateTimeField(null=True)
+    cursor = models.TextField(blank=True)
+    due = models.DateTimeField(db_index=True)
+    failures = models.PositiveIntegerField(default=0)
+    last_error = models.TextField(blank=True)
+
+
+class GoogleDriveObservation(models.Model):
+    subscription = models.ForeignKey(GoogleDriveSubscription, on_delete=models.CASCADE)
+    file_id = models.CharField(max_length=255)
+    version = models.PositiveBigIntegerField()
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["subscription", "file_id"], name="drive_subscription_file"
+            )
+        ]

@@ -697,3 +697,63 @@ export class GoogleGmailSendEmailWorkflowActionType extends WorkflowActionServic
     )
   }
 }
+
+class DriveWorkflowActionType extends WorkflowActionServiceType {
+  get serviceType() {
+    return this.app.$registry.get('service', this.getType())
+  }
+  isEnabled() {
+    return this.serviceType.integrationType.isEnabled()
+  }
+  get name() {
+    return this.serviceType.name
+  }
+  get icon() {
+    return this.serviceType.icon
+  }
+  getOrder() {
+    return 96
+  }
+}
+
+export class GoogleDriveListFilesWorkflowActionType extends DriveWorkflowActionType {
+  static getType() {
+    return 'google_drive_list_files'
+  }
+}
+
+export class GoogleDriveGetFileWorkflowActionType extends DriveWorkflowActionType {
+  static getType() {
+    return 'google_drive_get_file'
+  }
+}
+
+export class GoogleDriveDownloadFileWorkflowActionType extends DriveWorkflowActionType {
+  static getType() {
+    return 'google_drive_download_file'
+  }
+}
+
+export class GoogleDriveExportFileWorkflowActionType extends DriveWorkflowActionType {
+  static getType() {
+    return 'google_drive_export_file'
+  }
+}
+
+export class GoogleDriveUploadFileWorkflowActionType extends DriveWorkflowActionType {
+  static getType() {
+    return 'google_drive_upload_file'
+  }
+}
+
+export class GoogleDriveCopyFileWorkflowActionType extends DriveWorkflowActionType {
+  static getType() {
+    return 'google_drive_copy_file'
+  }
+}
+
+export class GoogleDriveCreateFolderWorkflowActionType extends DriveWorkflowActionType {
+  static getType() {
+    return 'google_drive_create_folder'
+  }
+}

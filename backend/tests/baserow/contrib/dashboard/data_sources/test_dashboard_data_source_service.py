@@ -4,6 +4,7 @@ from django.http import HttpRequest
 
 import pytest
 
+from baserow.api.exceptions import RequestBodyValidationException
 from baserow.contrib.dashboard.data_sources.dispatch_context import (
     DashboardDispatchContext,
 )
@@ -15,6 +16,9 @@ from baserow.contrib.dashboard.data_sources.service import DashboardDataSourceSe
 from baserow.contrib.dashboard.exceptions import DashboardDoesNotExist
 from baserow.contrib.database.rows.handler import RowHandler
 from baserow.core.exceptions import PermissionException
+from baserow.core.services.exceptions import (
+    ServiceImproperlyConfiguredDispatchException,
+)
 from baserow.core.services.models import Service
 from baserow.core.services.registries import service_type_registry
 
@@ -402,4 +406,36 @@ def test_dispatch_data_source_dashboard_trashed(data_fixture):
     with pytest.raises(DashboardDataSourceDoesNotExist):
         DashboardDataSourceService().dispatch_data_source(
             user, data_source.id, dispatch_context
+        )
+
+
+@pytest.mark.django_db
+def test_dashboard_rejects_another_app_integration(data_fixture):
+    """Check both new configurations and existing references before dispatch."""
+    user = data_fixture.create_user()
+    dashboard = data_fixture.create_dashboard_application(user=user)
+    other = data_fixture.create_dashboard_application(workspace=dashboard.workspace)
+    integration = data_fixture.create_local_baserow_integration(
+        authorized_user=user, application=other
+    )
+    sources = DashboardDataSourceService()
+    kind = service_type_registry.get("local_baserow_list_rows")
+    with pytest.raises(RequestBodyValidationException):
+        sources.create_data_source(
+            user, dashboard.id, kind, integration_id=integration.id
+        )
+
+    service = data_fixture.create_local_baserow_list_rows_service(
+        integration=integration
+    )
+    source = data_fixture.create_dashboard_data_source(
+        dashboard=dashboard, service=service
+    )
+    with pytest.raises(
+        ServiceImproperlyConfiguredDispatchException, match="another application"
+    ):
+        sources.dispatch_data_source(
+            user,
+            source.id,
+            DashboardDispatchContext(HttpRequest(), dashboard.workspace),
         )

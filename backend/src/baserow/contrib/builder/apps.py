@@ -381,6 +381,13 @@ class BuilderConfig(AppConfig):
             CoreStartWorkflowActionType,
             CreateRowWorkflowActionType,
             DeleteRowWorkflowActionType,
+            GoogleDriveCopyFileWorkflowActionType,
+            GoogleDriveCreateFolderWorkflowActionType,
+            GoogleDriveDownloadFileWorkflowActionType,
+            GoogleDriveExportFileWorkflowActionType,
+            GoogleDriveGetFileWorkflowActionType,
+            GoogleDriveListFilesWorkflowActionType,
+            GoogleDriveUploadFileWorkflowActionType,
             GoogleGmailSendEmailWorkflowActionType,
             LocalBaserowCreateRowsWorkflowActionType,
             LocalBaserowUpdateRowsWorkflowActionType,
@@ -418,6 +425,27 @@ class BuilderConfig(AppConfig):
         )
         builder_workflow_action_type_registry.register(
             GoogleGmailSendEmailWorkflowActionType()
+        )
+        builder_workflow_action_type_registry.register(
+            GoogleDriveListFilesWorkflowActionType()
+        )
+        builder_workflow_action_type_registry.register(
+            GoogleDriveGetFileWorkflowActionType()
+        )
+        builder_workflow_action_type_registry.register(
+            GoogleDriveDownloadFileWorkflowActionType()
+        )
+        builder_workflow_action_type_registry.register(
+            GoogleDriveExportFileWorkflowActionType()
+        )
+        builder_workflow_action_type_registry.register(
+            GoogleDriveUploadFileWorkflowActionType()
+        )
+        builder_workflow_action_type_registry.register(
+            GoogleDriveCopyFileWorkflowActionType()
+        )
+        builder_workflow_action_type_registry.register(
+            GoogleDriveCreateFolderWorkflowActionType()
         )
 
         from .elements.collection_field_types import (

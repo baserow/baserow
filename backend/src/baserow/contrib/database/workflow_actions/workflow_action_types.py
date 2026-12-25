@@ -38,6 +38,15 @@ from baserow.contrib.integrations.core.service_types import (
     CoreSMTPEmailServiceType,
     CoreStartWorkflowServiceType,
 )
+from baserow.contrib.integrations.google.drive_service_types import (
+    GoogleDriveCopyFileServiceType,
+    GoogleDriveCreateFolderServiceType,
+    GoogleDriveDownloadFileServiceType,
+    GoogleDriveExportFileServiceType,
+    GoogleDriveGetFileServiceType,
+    GoogleDriveListFilesServiceType,
+    GoogleDriveUploadFileServiceType,
+)
 from baserow.contrib.integrations.google.integration_types import (
     GoogleIntegrationType,
 )
@@ -74,7 +83,16 @@ from baserow.core.services.types import DispatchResult
 from baserow.core.utils import is_hostname_safe
 from baserow.core.workflow_actions.models import WorkflowAction
 
-from .models import GoogleGmailSendEmailWorkflowAction
+from .models import (
+    GoogleDriveCopyFileWorkflowAction,
+    GoogleDriveCreateFolderWorkflowAction,
+    GoogleDriveDownloadFileWorkflowAction,
+    GoogleDriveExportFileWorkflowAction,
+    GoogleDriveGetFileWorkflowAction,
+    GoogleDriveListFilesWorkflowAction,
+    GoogleDriveUploadFileWorkflowAction,
+    GoogleGmailSendEmailWorkflowAction,
+)
 
 if TYPE_CHECKING:
     from baserow.contrib.automation.workflows.models import AutomationWorkflow
@@ -909,5 +927,103 @@ class GoogleGmailSendEmailWorkflowActionType(DatabaseWorkflowServiceActionType):
         return {
             "service": pytest_data_fixture.create_service(
                 GoogleGmailSendEmailServiceType.model_class, integration=None
+            )
+        }
+
+
+class GoogleDriveListFilesWorkflowActionType(DatabaseWorkflowServiceActionType):
+    type = GoogleDriveListFilesServiceType.type
+    model_class = GoogleDriveListFilesWorkflowAction
+    service_type = GoogleDriveListFilesServiceType.type
+    allowed_integration_types = [GoogleIntegrationType.type]
+
+    def get_pytest_params(self, pytest_data_fixture):
+        return {
+            "service": pytest_data_fixture.create_service(
+                GoogleDriveListFilesServiceType.model_class, integration=None
+            )
+        }
+
+
+class GoogleDriveGetFileWorkflowActionType(DatabaseWorkflowServiceActionType):
+    type = GoogleDriveGetFileServiceType.type
+    model_class = GoogleDriveGetFileWorkflowAction
+    service_type = GoogleDriveGetFileServiceType.type
+    allowed_integration_types = [GoogleIntegrationType.type]
+
+    def get_pytest_params(self, pytest_data_fixture):
+        return {
+            "service": pytest_data_fixture.create_service(
+                GoogleDriveGetFileServiceType.model_class, integration=None
+            )
+        }
+
+
+class GoogleDriveDownloadFileWorkflowActionType(DatabaseWorkflowServiceActionType):
+    type = GoogleDriveDownloadFileServiceType.type
+    model_class = GoogleDriveDownloadFileWorkflowAction
+    service_type = GoogleDriveDownloadFileServiceType.type
+    allowed_integration_types = [GoogleIntegrationType.type]
+
+    def get_pytest_params(self, pytest_data_fixture):
+        return {
+            "service": pytest_data_fixture.create_service(
+                GoogleDriveDownloadFileServiceType.model_class, integration=None
+            )
+        }
+
+
+class GoogleDriveExportFileWorkflowActionType(DatabaseWorkflowServiceActionType):
+    type = GoogleDriveExportFileServiceType.type
+    model_class = GoogleDriveExportFileWorkflowAction
+    service_type = GoogleDriveExportFileServiceType.type
+    allowed_integration_types = [GoogleIntegrationType.type]
+
+    def get_pytest_params(self, pytest_data_fixture):
+        return {
+            "service": pytest_data_fixture.create_service(
+                GoogleDriveExportFileServiceType.model_class, integration=None
+            )
+        }
+
+
+class GoogleDriveUploadFileWorkflowActionType(DatabaseWorkflowServiceActionType):
+    type = GoogleDriveUploadFileServiceType.type
+    model_class = GoogleDriveUploadFileWorkflowAction
+    service_type = GoogleDriveUploadFileServiceType.type
+    allowed_integration_types = [GoogleIntegrationType.type]
+
+    def get_pytest_params(self, pytest_data_fixture):
+        return {
+            "service": pytest_data_fixture.create_service(
+                GoogleDriveUploadFileServiceType.model_class, integration=None
+            )
+        }
+
+
+class GoogleDriveCopyFileWorkflowActionType(DatabaseWorkflowServiceActionType):
+    type = GoogleDriveCopyFileServiceType.type
+    model_class = GoogleDriveCopyFileWorkflowAction
+    service_type = GoogleDriveCopyFileServiceType.type
+    allowed_integration_types = [GoogleIntegrationType.type]
+
+    def get_pytest_params(self, pytest_data_fixture):
+        return {
+            "service": pytest_data_fixture.create_service(
+                GoogleDriveCopyFileServiceType.model_class, integration=None
+            )
+        }
+
+
+class GoogleDriveCreateFolderWorkflowActionType(DatabaseWorkflowServiceActionType):
+    type = GoogleDriveCreateFolderServiceType.type
+    model_class = GoogleDriveCreateFolderWorkflowAction
+    service_type = GoogleDriveCreateFolderServiceType.type
+    allowed_integration_types = [GoogleIntegrationType.type]
+
+    def get_pytest_params(self, pytest_data_fixture):
+        return {
+            "service": pytest_data_fixture.create_service(
+                GoogleDriveCreateFolderServiceType.model_class, integration=None
             )
         }

@@ -331,7 +331,7 @@ class DashboardDataSourceHandler:
             provider.validate_data(dispatch_context)
         specific_service = ServiceHandler().get_service(data_source.service.id)
         service_dispatch = self.service_handler.dispatch_service(
-            specific_service, dispatch_context
+            specific_service, dispatch_context, application_id=data_source.dashboard_id
         )
 
         if specific_service.get_type().is_filtered(specific_service, dispatch_context):
