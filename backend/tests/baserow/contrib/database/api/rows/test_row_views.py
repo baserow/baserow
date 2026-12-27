@@ -2301,6 +2301,86 @@ def test_get_row(api_client, data_fixture):
 
 
 @pytest.mark.django_db
+def test_get_row_select_option_query_count_is_independent_of_field_and_link_count(
+    api_client, data_fixture
+):
+    user, jwt_token = data_fixture.create_user_and_token()
+    database = data_fixture.create_database_application(user=user)
+
+    # The primary field of the linked table is a single select, so the name of every
+    # linked row is a select option as well.
+    linked_table = data_fixture.create_database_table(database=database)
+    linked_primary = data_fixture.create_single_select_field(
+        table=linked_table, primary=True
+    )
+    linked_options = [
+        data_fixture.create_select_option(field=linked_primary, value=f"Linked {i}")
+        for i in range(4)
+    ]
+    linked_rows = (
+        RowHandler()
+        .force_create_rows(
+            user,
+            linked_table,
+            [{linked_primary.db_column: option.id} for option in linked_options],
+        )
+        .created_rows
+    )
+
+    table = data_fixture.create_database_table(database=database)
+    single_selects = [
+        data_fixture.create_single_select_field(table=table) for _ in range(4)
+    ]
+    options = [
+        data_fixture.create_select_option(field=field, value=f"Option {i}")
+        for i, field in enumerate(single_selects)
+    ]
+    link_row = FieldHandler().create_field(
+        user, table, "link_row", name="Link", link_row_table=linked_table
+    )
+
+    def create_row(count):
+        return RowHandler().create_row(
+            user,
+            table,
+            values={
+                link_row.db_column: [row.id for row in linked_rows[:count]],
+                **{
+                    field.db_column: option.id
+                    for field, option in list(zip(single_selects, options))[:count]
+                },
+            },
+        )
+
+    def get_row(row, count):
+        response = api_client.get(
+            reverse(
+                "api:database:rows:item",
+                kwargs={"table_id": table.id, "row_id": row.id},
+            ),
+            HTTP_AUTHORIZATION=f"JWT {jwt_token}",
+        )
+        assert response.status_code == HTTP_200_OK
+        response_json = response.json()
+        assert [
+            response_json[field.db_column] and response_json[field.db_column]["value"]
+            for field in single_selects
+        ] == [f"Option {i}" if i < count else None for i in range(4)]
+        assert [link["value"] for link in response_json[link_row.db_column]] == [
+            f"Linked {i}" for i in range(count)
+        ]
+
+    row_with_one, row_with_many = create_row(1), create_row(4)
+
+    get_row(row_with_one, 1)  # Warm shared caches before comparing the two requests.
+    with CaptureQueriesContext(connection) as one:
+        get_row(row_with_one, 1)
+    with CaptureQueriesContext(connection) as many:
+        get_row(row_with_many, 4)
+    assert len(many) == len(one)
+
+
+@pytest.mark.django_db
 def test_update_row(api_client, data_fixture):
     user, jwt_token = data_fixture.create_user_and_token()
     table = data_fixture.create_database_table(user=user)

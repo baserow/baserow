@@ -1,0 +1,9 @@
+{
+    "type": "bug",
+    "message": "Getting a single row no longer runs an extra database query for every single select field and every linked row.",
+    "issue_origin": "github",
+    "issue_number": null,
+    "domain": "database",
+    "bullet_points": [],
+    "created_at": "2026-12-28"
+}
