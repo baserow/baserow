@@ -1,0 +1,9 @@
+{
+    "type": "bug",
+    "message": "Requesting the invalid rows of a table that never had a field rule no longer fails and returns an empty list.",
+    "issue_origin": "github",
+    "issue_number": null,
+    "domain": "database",
+    "bullet_points": [],
+    "created_at": "2026-12-23"
+}
