@@ -1,6 +1,7 @@
 import json
 from datetime import timedelta
 from io import StringIO
+from unittest.mock import patch
 
 from django.core import serializers
 from django.core.exceptions import (
@@ -10,6 +11,7 @@ from django.core.exceptions import (
 )
 from django.core.management import CommandError, call_command
 from django.db import connection
+from django.db.migrations.recorder import MigrationRecorder
 from django.test import override_settings
 from django.utils import timezone
 
@@ -692,6 +694,34 @@ def test_decrypting_keeps_and_reports_what_cant_be_plain_text(data_fixture):
 
     after = [stored(looks_encrypted, "token"), stored(unreadable, "token")]
     assert after == before
+
+
+@pytest.mark.django_db
+def test_checking_prints_the_main_key():
+    with override_settings(BASEROW_ENCRYPTION_KEY=KEY_A):
+        out = StringIO()
+        call_command("reencrypt_secrets", "--check", stdout=out)
+        primary_id = get_key_ring().primary_id
+
+    assert (
+        f"Main key: {primary_id} (BASEROW_ENCRYPTION_KEY). "
+        "BASEROW_ENCRYPT_ALL_SECRETS: off." in out.getvalue()
+    )
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("args", [["--check"], []])
+def test_reencrypting_stops_when_a_module_with_data_isnt_loaded(args):
+    recorder = MigrationRecorder(connection)
+    recorder.ensure_schema()
+    recorder.record_applied("baserow_enterprise", "0001_initial")
+
+    with patch(
+        "baserow.core.management.commands.reencrypt_secrets.apps.is_installed",
+        lambda module: module != "baserow_enterprise",
+    ):
+        with pytest.raises(CommandError, match="data of baserow_enterprise"):
+            call_command("reencrypt_secrets", *args, stdout=StringIO())
 
 
 def test_checking_and_decrypting_cant_be_combined():

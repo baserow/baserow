@@ -66,10 +66,16 @@ docker compose run --rm backend manage reencrypt_secrets --check
 docker exec baserow ./baserow.sh backend-cmd manage reencrypt_secrets --check
 ```
 
-`--check` decrypts every stored secret and prints how many each key reads. It exits
-with an error and lists the rows when a secret needs a key that isn't configured or
-can't be decrypted. It changes nothing. Plain text written before a field was encrypted
-is counted as `plain text`, and isn't an error.
+`--check` first prints the ID of the main key and whether `BASEROW_ENCRYPT_ALL_SECRETS`
+is on. Every service must show the same, so compare them. It then decrypts every stored
+secret and prints how many each key reads. It exits with an error and lists the rows
+when a secret needs a key that isn't configured or can't be decrypted. It changes
+nothing. Plain text written before a field was encrypted is counted as `plain text`, and
+isn't an error.
+
+`reencrypt_secrets` stops before changing anything when the database has Premium or
+Enterprise data but runs without those modules, for example with `BASEROW_OSS_ONLY`,
+because it would skip their secrets.
 
 ## Changing the key
 
@@ -138,7 +144,8 @@ the key now.
    apart from the database. Baserow doesn't start with the setting on and no key.
 2. Upgrade every Baserow service, and wait until none runs an older release. An older
    release would send the encrypted value as the credential.
-3. Run `reencrypt_secrets --check` in every service. It must finish without an error.
+3. Run `reencrypt_secrets --check` in every service. It must finish without an error,
+   and show the same main key everywhere.
 4. Back up the database.
 5. Set `BASEROW_ENCRYPT_ALL_SECRETS=true` on every service and restart everything.
 6. Run `reencrypt_secrets`, then `reencrypt_secrets --check`. It must not show any

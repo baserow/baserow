@@ -1,8 +1,10 @@
 from argparse import ArgumentTypeError
 from collections import Counter
 
+from django.apps import apps
 from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
+from django.db.migrations.recorder import MigrationRecorder
 from django.db.models import Model
 
 from baserow.core.encryption import (
@@ -27,6 +29,7 @@ from baserow.core.stored_secrets import (
 PLAIN_TEXT = "plain text"
 MISSING_KEY = "missing key"
 UNREADABLE = "can't be decrypted"
+OPTIONAL_MODULES = ["baserow_premium", "baserow_enterprise"]
 
 
 def positive_int(value: str) -> int:
@@ -71,7 +74,18 @@ class Command(BaseCommand):
                 "restart them first, otherwise the secrets are encrypted again."
             )
 
+        self._raise_if_modules_are_missing()
         ring = get_key_ring()
+        source = (
+            "derived from SECRET_KEY"
+            if ring.derived_from_secret_key
+            else "BASEROW_ENCRYPTION_KEY"
+        )
+        switch = "on" if settings.BASEROW_ENCRYPT_ALL_SECRETS else "off"
+        self.stdout.write(
+            f"Main key: {ring.primary_id} ({source}). "
+            f"BASEROW_ENCRYPT_ALL_SECRETS: {switch}."
+        )
         conversion, done_label = (
             (decryption, "decrypted")
             if options["decrypt"]
@@ -100,6 +114,26 @@ class Command(BaseCommand):
                 f"{failed} secrets can't be decrypted. Keep the key that "
                 "encrypted them in BASEROW_ENCRYPTION_KEY_FALLBACKS, or enter "
                 "them again."
+            )
+
+    def _raise_if_modules_are_missing(self):
+        """
+        Stops when the database holds data of a module that isn't loaded, like with
+        BASEROW_OSS_ONLY, because the secrets of that module would be skipped.
+
+        :raises CommandError: When such a module isn't loaded.
+        """
+
+        missing = [
+            module
+            for module in OPTIONAL_MODULES
+            if not apps.is_installed(module)
+            and MigrationRecorder.Migration.objects.filter(app=module).exists()
+        ]
+        if missing:
+            raise CommandError(
+                f"The database has data of {', '.join(missing)}, which isn't loaded, "
+                "so its secrets would be skipped. Run this without BASEROW_OSS_ONLY."
             )
 
     def _count(
