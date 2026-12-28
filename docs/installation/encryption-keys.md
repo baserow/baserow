@@ -130,9 +130,9 @@ back to the old key.
 ## Encrypting every stored secret
 
 Credentials that older releases stored as plain text stay plain text until you set
-`BASEROW_ENCRYPT_ALL_SECRETS=true`. It's off by default, so you can still go back to
-3.0.2 or older. 3.0.4 will encrypt all of them, remove this setting and refuse to start
-without `BASEROW_ENCRYPTION_KEY`, so set the key now.
+`BASEROW_ENCRYPT_ALL_SECRETS=true`. It's off by default. 3.0.4 will encrypt all of them,
+remove this setting and refuse to start without `BASEROW_ENCRYPTION_KEY`, so set the key
+now.
 
 1. [Set a dedicated key](#setting-a-dedicated-key-for-the-first-time) and back it up
    apart from the database. Baserow doesn't start with the setting on and no key.
@@ -150,21 +150,10 @@ for example what was saved before the last service restarted.
 Turning the setting off again is safe: encrypted secrets are still read, and only those
 saved from then on are stored as plain text.
 
-## Upgrading and rolling back
+## Upgrading
 
 Upgrading needs no extra step. A secret stored as plain text by an earlier version is
 still read.
-
-3.0.2 and older can't read encrypted secrets: they would send the encrypted value as
-the credential. If the setting was never turned on, you can go back to them without an
-extra step. If it was, decrypt the secrets first:
-
-1. Remove `BASEROW_ENCRYPT_ALL_SECRETS` from every service, keep
-   `BASEROW_ENCRYPTION_KEY`, and restart everything.
-2. Run `reencrypt_secrets --decrypt`. It turns the secrets that the older release stored
-   as plain text back into plain text. It exits with an error and lists the rows when a
-   secret can't be decrypted: enter those again after the rollback.
-3. Start the older release.
 
 ### Upgrading from a development build with MCP servers
 
