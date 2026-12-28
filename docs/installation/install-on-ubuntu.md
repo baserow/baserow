@@ -126,6 +126,9 @@ sudo less /var/log/postgresql/postgresql-YOUR_PSQL_VERSION-main.log
 # Please change this variable to the password used by the baserow user in your 
 # postgresql database.
 YOUR_BASEROW_DATABASE_PASSWORD=yourpassword
+# Generate a key with `openssl rand -base64 32` and back it up apart from the database:
+# https://baserow.io/docs/installation%2Fencryption-keys
+YOUR_BASEROW_ENCRYPTION_KEY=yourgeneratedkey
 # Change BASEROW_PUBLIC_URL to your domain name or http://YOUR_SERVERS_IP if you want
 # to access Baserow remotely.
 # This command will run Baserow so it uses your existing postgresql database and your
@@ -141,6 +144,7 @@ docker run \
   -e DATABASE_HOST=host.docker.internal \
   -e DATABASE_USER=baserow \
   -e DATABASE_PASSWORD=$YOUR_BASEROW_DATABASE_PASSWORD \
+  -e BASEROW_ENCRYPTION_KEY=$YOUR_BASEROW_ENCRYPTION_KEY \
   --restart unless-stopped \
   -v $PWD/.existing_secret_key:/baserow/.existing_secret_key \
   -v baserow_data:/baserow/data \

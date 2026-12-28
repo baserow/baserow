@@ -51,7 +51,7 @@ and running:
 curl -o docker-compose.yml https://raw.githubusercontent.com/baserow/baserow/refs/heads/master/docker-compose.yml
 curl -o .env https://raw.githubusercontent.com/baserow/baserow/refs/heads/master/.env.example 
 curl -o Caddyfile https://raw.githubusercontent.com/baserow/baserow/refs/heads/master/Caddyfile
-# Edit .env and set your own secure passwords for the 3 required variables at the top. 
+# Edit .env and set your own secure passwords for the 4 required variables at the top. 
 gedit .env
 docker-compose up -d
 ```
@@ -63,7 +63,7 @@ cd ~/baserow
 git clone --depth=1 --branch master https://github.com/baserow/baserow.git
 cd baserow
 cp .env.example .env
-# Edit .env and set your own secure passwords for the 3 required variables at the top. 
+# Edit .env and set your own secure passwords for the 4 required variables at the top. 
 gedit .env
 docker-compose up -d
 # To update to the latest run:
@@ -82,8 +82,10 @@ docker-compose up -d
 
 ## Usage
 
-To use this docker-compose.yml to run Baserow you must set the three  
-environment variables `SECRET_KEY`, `DATABASE_PASSWORD` and `REDIS_PASSWORD`. See the
+To use this docker-compose.yml to run Baserow you must set the four environment
+variables `SECRET_KEY`, `BASEROW_ENCRYPTION_KEY`, `DATABASE_PASSWORD` and
+`REDIS_PASSWORD`. Back up `BASEROW_ENCRYPTION_KEY` apart from the database, see
+[encryption keys](https://baserow.io/docs/installation%2Fencryption-keys). See the
 section below for more details. If you receive the following error it is because you
 need to set the required environment variables first:
 
@@ -116,7 +118,7 @@ Alternatively you can set these variables by either running docker-compose with 
 environment variables set on the command line (fill in secure values first):
 
 ```
-SECRET_KEY= DATABASE_PASSWORD= REDIS_PASSWORD= docker-compose up
+SECRET_KEY= BASEROW_ENCRYPTION_KEY= DATABASE_PASSWORD= REDIS_PASSWORD= docker-compose up
 ```
 
 ## Upgrading from Baserow version 1.9.0 or later
@@ -127,9 +129,11 @@ SECRET_KEY= DATABASE_PASSWORD= REDIS_PASSWORD= docker-compose up
    `docker-compose down`
 3. Get the latest Baserow version by running:
    `git pull`
-4. Startup the new version of Baserow by running: `docker-compose up -d`
-5. Monitor the logs using: `docker-compose logs -f`
-6. Once you see the following log line your Baserow upgraded and is now available again:
+4. If `.env` has no `BASEROW_ENCRYPTION_KEY` yet, add one, see
+   [encryption keys](https://baserow.io/docs/installation%2Fencryption-keys#choosing-a-key).
+5. Startup the new version of Baserow by running: `docker-compose up -d`
+6. Monitor the logs using: `docker-compose logs -f`
+7. Once you see the following log line your Baserow upgraded and is now available again:
 
 ```
 [BASEROW-WATCHER][2022-05-10 08:44:46] Baserow is now available at ...

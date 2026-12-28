@@ -14,6 +14,13 @@ After that you can click on the button `Start a New Project`, search for `Basero
 click on it, and you will immediately see the preconfigured settings. Click on the
 `Deploy` button, and wait until all the services spin up.
 
+## Encryption key
+
+Baserow doesn't start without `BASEROW_ENCRYPTION_KEY`. If the Baserow service has no
+such variable, add one with the output of `openssl rand -base64 32`, and back it up apart
+from the database, see
+[encryption keys](https://baserow.io/docs/installation%2Fencryption-keys).
+
 ## Launch
 
 When the containers started, you can click on the Baserow one, and then click on the

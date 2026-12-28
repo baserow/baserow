@@ -51,9 +51,8 @@ backendSecrets:
 The chart doesn't generate the encryption key, because a render without access to the
 cluster, like Argo CD's, would generate a different one each time and make every stored
 credential unreadable. Back it up apart from the database, see
-[encryption keys](encryption-keys.md). You can also pass it from your own secret
-through `global.baserow.envFrom`. Without it, the migration job fails and the upgrade
-stops before the new version starts.
+[encryption keys](encryption-keys.md). Without it, the migration job fails and the
+upgrade stops before the new version starts.
 
 #### Step 3: Install the chart
 

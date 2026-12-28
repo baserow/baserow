@@ -226,6 +226,7 @@ with 2vCPUs and 4 GB of RAM each to start with. In short, you will want to:
 | `BASEROW_EXTRA_ALLOWED_HOSTS` | An optional comma-separated list of hostnames which will be added to Baserow’s Django backend ALLOWED_HOSTS setting. Add your ALB IP address here so the health checks it sends are allowed through, or alternatively configure the less secure value `*` to get things running and restrict hosts later once everything is working.                                                                                                      |
 | `BASEROW_JWT_SIGNING_KEY`     | **Must be set so all the containers share the same signing key.** The signing key is used to sign the content of generated tokens. For HMAC signing, this should be a random string with at least as many bits of data as is required by the signing protocol. See [here](https://django-rest-framework-simplejwt.readthedocs.io/en/latest/settings.html#signing-key) for more details. `BASEROW_JWT_SIGNING_KEY_FILE` is also supported. |
 | `SECRET_KEY`                  | **Must be set so all the containers share the same secret key.** The Secret key used by Django for cryptographic signing such as generating secure password reset links and managing sessions. See [here](https://docs.djangoproject.com/en/3.2/ref/settings/#std:setting-SECRET_KEY) for more details. `SECRET_KEY_FILE` is also supported.                                                                                              |
+| `BASEROW_ENCRYPTION_KEY`      | **Must be set so all the containers share the same key.** Encrypts the credentials Baserow stores, like API keys and passwords. Back it up apart from the database, see [encryption keys](./encryption-keys.md). |
 | `EMAIL_SMTP_*`                | There are a number of SMTP related environment variables documented in our environment variable guide [here](./configuration.md) which will also need to be set so Baserow can send invitation and password reset emails.                                                                                                                                                                                                                 |
 
 5. Select the desired launch type (we used Fargate).
@@ -315,6 +316,10 @@ container_definitions    = <<DEFINITION
       {
         "name": "SECRET_KEY",
         "value": "<YOUR_SECRET_KEY>"
+      },
+      {
+        "name": "BASEROW_ENCRYPTION_KEY",
+        "value": "<YOUR_ENCRYPTION_KEY>"
       }
       ],
       "essential": true,
@@ -479,6 +484,7 @@ This service is our HTTP REST API service. When creating the task definition you
 | `BASEROW_EXTRA_ALLOWED_HOSTS` | An optional comma-separated list of hostnames which will be added to Baserow’s Django backend ALLOWED_HOSTS setting. Add your ALB IP address here so the health checks it sends are allowed through, or alternatively configure the less secure value `*` to get things running and restrict hosts later once everything is working.                                                                                                      |
 | `BASEROW_JWT_SIGNING_KEY`     | **Must be set so all the containers share the same signing key.** The signing key is used to sign the content of generated tokens. For HMAC signing, this should be a random string with at least as many bits of data as is required by the signing protocol. See [here](https://django-rest-framework-simplejwt.readthedocs.io/en/latest/settings.html#signing-key) for more details. `BASEROW_JWT_SIGNING_KEY_FILE` is also supported. |
 | `SECRET_KEY`                  | **Must be set so all the containers share the same secret key.** The Secret key used by Django for cryptographic signing such as generating secure password reset links and managing sessions. See [here](https://docs.djangoproject.com/en/3.2/ref/settings/#std:setting-SECRET_KEY) for more details. `SECRET_KEY_FILE` is also supported.                                                                                              |
+| `BASEROW_ENCRYPTION_KEY`      | **Must be set so all the containers share the same key.** Encrypts the credentials Baserow stores, like API keys and passwords. Back it up apart from the database, see [encryption keys](./encryption-keys.md). |
 | `EMAIL_SMTP_*`                | There are a number of SMTP related environment variables documented in our environment variable guide [here](./configuration.md) which will also need to be set so Baserow can send invitation and password reset emails.                                                                                                                                                                                                                 |
 
 #### 7) The backend ASGI service

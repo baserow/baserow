@@ -118,8 +118,8 @@ frontendConfigMap:
 ## @section backend Secrets Configuration
 ## Configuration for the backend Secrets
 ## @param backendSecrets Additional configuration for the backend Secrets, key value map.
-## BASEROW_ENCRYPTION_KEY is required: set it here or pass it through global.baserow.envFrom.
-## The chart doesn't generate it, see https://baserow.io/docs/installation%2Fencryption-keys
+## BASEROW_ENCRYPTION_KEY is required, and the chart doesn't generate it.
+## See https://baserow.io/docs/installation%2Fencryption-keys
 # backendSecrets:
 #   BASEROW_ENCRYPTION_KEY: "output of: openssl rand -base64 32"
 backendSecrets: {}

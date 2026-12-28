@@ -262,6 +262,9 @@ docker run \
 
 ### With an external PostgresSQL server
 
+With an external database, set `BASEROW_ENCRYPTION_KEY` yourself and back it up apart
+from the database, see [encryption keys](https://baserow.io/docs/installation%2Fencryption-keys).
+
 ```bash
 docker run \
   -d \
@@ -272,6 +275,7 @@ docker run \
   -e DATABASE_USER=TODO \
   -e DATABASE_PASSWORD=TODO \
   -e DATABASE_PORT=TODO \
+  -e BASEROW_ENCRYPTION_KEY=TODO \
   -v baserow_data:/baserow/data \
   -p 80:80 \
   -p 443:443 \
@@ -396,7 +400,8 @@ docker run \
 
 ### Supply secrets using files
 
-The `DATABASE_PASSWORD`, `SECRET_KEY` and `REDIS_PASSWORD` environment variables can
+The `DATABASE_PASSWORD`, `SECRET_KEY`, `BASEROW_ENCRYPTION_KEY` and `REDIS_PASSWORD`
+environment variables can
 instead be loaded using a file by using the `*_FILE` variants:
 
 ```bash
@@ -508,7 +513,9 @@ horizontally.
    file storage service.
     1. **Important** The URLs of files uploaded to these buckets needs to be accessible
        directly from browser of your Baserow users.
-5. Ensure the containers always have CPU time allocated as they have periodic
+5. `SECRET_KEY`, `BASEROW_JWT_SIGNING_KEY` and `BASEROW_ENCRYPTION_KEY` need the same
+   value on every container, see [encryption keys](https://baserow.io/docs/installation%2Fencryption-keys).
+6. Ensure the containers always have CPU time allocated as they have periodic
    background tasks triggered by an internal CRON service.
 
 ### Scaling Options
