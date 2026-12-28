@@ -2318,6 +2318,55 @@ def test_get_users_to_notify_for_comment_no_n_plus_one_queries(
 
 @pytest.mark.django_db
 @override_settings(DEBUG=True)
+@pytest.mark.parametrize("hidden", [True, False])
+def test_get_row_only_loads_linked_rows_of_visible_fields(
+    api_client, enterprise_data_fixture, hidden
+):
+    enterprise_data_fixture.enable_enterprise()
+
+    user = enterprise_data_fixture.create_user()
+    editor, editor_token = enterprise_data_fixture.create_user_and_token()
+    workspace = enterprise_data_fixture.create_workspace(user=user, members=[editor])
+    database = enterprise_data_fixture.create_database_application(workspace=workspace)
+    table, linked_table, link_field = enterprise_data_fixture.create_two_linked_tables(
+        user=user, database=database
+    )
+    linked_row = RowHandler().force_create_row(user, linked_table, {})
+    row = RowHandler().force_create_row(
+        user, table, {link_field.db_column: [linked_row.id]}
+    )
+    view = enterprise_data_fixture.create_grid_view(
+        table=table, ownership_type=RestrictedViewOwnershipType.type
+    )
+    GridViewFieldOptions.objects.update_or_create(
+        grid_view=view, field=link_field, defaults={"hidden": hidden}
+    )
+    for role, scope in [("NO_ACCESS", workspace), ("EDITOR", View(id=view.id))]:
+        RoleAssignmentHandler().assign_role(
+            editor, workspace, role=Role.objects.get(uid=role), scope=scope
+        )
+
+    with CaptureQueriesContext(connection) as queries:
+        response = api_client.get(
+            reverse(
+                "api:database:rows:item",
+                kwargs={"table_id": table.id, "row_id": row.id},
+            )
+            + f"?view={view.id}",
+            HTTP_AUTHORIZATION=f"JWT {editor_token}",
+        )
+
+    assert response.status_code == HTTP_200_OK
+    assert (link_field.db_column in response.json()) is not hidden
+    linked_table_name = linked_table.get_database_table_name()
+    loads_linked_rows = any(
+        f'FROM "{linked_table_name}"' in query["sql"] for query in queries
+    )
+    assert loads_linked_rows is not hidden
+
+
+@pytest.mark.django_db
+@override_settings(DEBUG=True)
 def test_editor_row_endpoints_exclude_hidden_fields_in_response(
     api_client, enterprise_data_fixture
 ):
