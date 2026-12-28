@@ -31,6 +31,9 @@ env:
 
 jobs:
   check-build-and-publish:
+    if: &run-ci >-
+      github.event_name != 'push' || github.ref != 'refs/heads/develop' ||
+      github.repository == 'baserow/baserow' || vars.MIRROR_DEVELOP != 'true'
     name: Check build and publish
     runs-on: ubuntu-latest
     outputs:
@@ -62,6 +65,7 @@ jobs:
   # ==========================================================================
 
   build-backend:
+    if: *run-ci
     name: Build Backend CI Image
     uses: ./.github/workflows/build-backend-ci-image.yml
     with:
@@ -71,6 +75,7 @@ jobs:
       packages: write
 
   build-frontend:
+    if: *run-ci
     name: Build Web-Frontend CI Image
     runs-on: ubuntu-latest
     permissions:
@@ -146,6 +151,7 @@ jobs:
 
   # Detect which files have changed to skip unnecessary jobs
   detect-changes:
+    if: *run-ci
     name: Detect Changed Files
     runs-on: ubuntu-latest
     outputs:
@@ -1296,7 +1302,9 @@ jobs:
   ci-status:
     name: CI Status
     runs-on: ubuntu-latest
-    if: always()
+    if: >-
+      always() && (github.event_name != 'push' || github.ref != 'refs/heads/develop' ||
+      github.repository == 'baserow/baserow' || vars.MIRROR_DEVELOP != 'true')
     needs:
       # Lint jobs (can be skipped based on path changes)
       - backend-lint

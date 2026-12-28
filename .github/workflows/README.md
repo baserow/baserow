@@ -113,3 +113,29 @@ The workflow triggers when an issue is opened or labeled, and:
 ### Manual trigger
 
 You can manually trigger the workflow for a specific issue using the "Run workflow" button in the Actions tab, providing the issue number.
+
+## Mirror develop
+
+Use **Mirror develop** to keep a second repository on the same `develop`
+commit as `baserow/baserow`. Both repositories must opt in for the full setup.
+
+Every push to the source's `develop` triggers a sync. Manual runs and retries
+also read the latest tip. Syncing replaces any divergent history on the
+target's `develop`. A force-with-lease push fails if the target changes between
+the read and the push. Other branches and tags are left alone.
+
+### Configuration
+
+1. On the target, set the Actions variable `MIRROR_DEVELOP` to `true` to skip
+   push CI on `develop`. Pull request CI and manual runs remain enabled.
+2. Restrict updates and force pushes to the target's `develop` branch. Allow
+   deploy keys to bypass those rules. This applies to every writable deploy
+   key, so keep only the dedicated mirror key writable. Block deletion in a
+   separate ruleset with no bypass.
+3. On the source, restrict the `develop-mirror` environment to the `develop`
+   branch. Set the environment secrets `MIRROR_REPOSITORY` (target `owner/repo`)
+   and `MIRROR_DEPLOY_KEY` (the deploy key's private half). Workflows with
+   access to this environment can read and write the target repository.
+4. Set `MIRROR_DEVELOP` to `true` on the source to enable syncing. Run
+   **Mirror develop** on `develop` and compare the branch tips. To recover
+   from a failed sync, check the target branch and rerun the workflow.
