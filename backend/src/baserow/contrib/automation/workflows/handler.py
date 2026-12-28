@@ -61,6 +61,7 @@ from baserow.contrib.automation.workflows.exceptions import (
 from baserow.contrib.automation.workflows.models import AutomationWorkflow
 from baserow.contrib.automation.workflows.signals import (
     automation_workflow_before_run,
+    automation_workflow_disabled,
     automation_workflow_dispatch_done,
     automation_workflow_dispatch_started,
     automation_workflow_updated,
@@ -886,6 +887,7 @@ class AutomationWorkflowHandler:
         :param progress: An object to track the publishing progress.
         :return: The published workflow. Its `draft_node_ids` maps the id of each
             of its nodes to the id of the draft node it was copied from.
+            Its `is_first_publish` flag excludes test clones.
         """
 
         # Make sure we are the only process to update the automation workflow
@@ -894,6 +896,12 @@ class AutomationWorkflowHandler:
         if workflow.untrusted_content:
             raise UntrustedContentCannotBePublished()
 
+        # A concurrent publisher may have finished while we waited for the lock.
+        is_first_publish = (
+            not self._get_published_workflows_queryset()
+            .filter(automation__published_from=workflow)
+            .exists()
+        )
         self.clean_up_previously_published_automations(workflow)
 
         cloned_automation, id_mapping = self._clone_workflow(
@@ -904,6 +912,7 @@ class AutomationWorkflowHandler:
         transaction.on_commit(lambda: self._invalidate_publication_caches(workflow))
 
         published_workflow = cloned_automation.workflows.first()
+        published_workflow.is_first_publish = is_first_publish
         if trigger := published_workflow.get_trigger():
             trigger_service = trigger.service.specific
             trigger_service.get_type().arm(trigger_service)
@@ -944,6 +953,15 @@ class AutomationWorkflowHandler:
             )
 
         automation_workflow_updated.send(self, user=None, workflow=original_workflow)
+        transaction.on_commit(
+            lambda: automation_workflow_disabled.send_robust(
+                # Too many failed runs are the only reason Baserow disables a
+                # workflow today.
+                self,
+                workflow=workflow,
+                reason="too_many_errors",
+            )
+        )
 
     def set_workflow_temporary_states(
         self,
@@ -1282,6 +1300,16 @@ class AutomationWorkflowHandler:
             completed_on=now,
         )
 
+        # Only the runs this call ended: one that ended on its own in the
+        # meantime was counted then.
+        history_handler = AutomationHistoryHandler()
+        for history in AutomationWorkflowHistory.objects.filter(
+            id__in=workflow_history_ids,
+            completed_on=now,
+            message__in=(error, cancelled_error),
+        ).select_related("workflow", "original_workflow__automation"):
+            history_handler.notify_run_finished(history)
+
     def _get_stall_candidates(
         self, now: datetime, threshold: datetime
     ) -> QuerySet[AutomationWorkflowHistory]:
@@ -1404,7 +1432,7 @@ class AutomationWorkflowHandler:
                 id__in=workflow_history_ids,
                 completed_on=now,
                 message__in=(STALLED_RUN_ERROR, STALLED_RUN_CANCELLED_ERROR),
-            ).select_related("original_workflow__automation")
+            ).select_related("workflow", "original_workflow__automation")
         )
         if not resolved_histories:
             return 0
@@ -1424,11 +1452,13 @@ class AutomationWorkflowHandler:
         # No default response is created: every response waiter (an HTTP
         # trigger waiting for a response, a parent waiting on a child run) gives
         # up within seconds, long before a run counts as stalled.
+        history_handler = AutomationHistoryHandler()
         for history in resolved_histories:
             automation_workflow_dispatch_done.send(
                 sender=None,
                 workflow_history=history,
             )
+            history_handler.notify_run_finished(history)
 
         return len(resolved_histories)
 
@@ -1733,6 +1763,7 @@ class AutomationWorkflowHandler:
                     triggered_by=triggered_by,
                 )
                 AutomationHistoryHandler().ensure_default_response(history)
+                AutomationHistoryHandler().notify_run_finished(history)
                 return history
             return
 

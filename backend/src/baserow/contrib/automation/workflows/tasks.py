@@ -70,7 +70,13 @@ def handle_workflow_dispatch_done(
         # Only update the history if it's still started.
         # If the workflow history was marked as failed by a specific node, we
         # don't want to overwrite it.
-        history = AutomationWorkflowHistory.objects.filter(id=history_id).first()
+        # The draft workflow and its automation are what the run-finished event
+        # is captured under, so they're read here rather than once per receiver.
+        history = (
+            AutomationWorkflowHistory.objects.filter(id=history_id)
+            .select_related("workflow", "original_workflow__automation")
+            .first()
+        )
         if history is None:
             # The run history is gone, for example because the workflow was
             # deleted while the run was still in flight (a waiting node can keep
@@ -81,8 +87,9 @@ def handle_workflow_dispatch_done(
             )
             return
 
-        AutomationHistoryHandler().ensure_default_response(history)
-        AutomationWorkflowHistory.objects.filter(
+        history_handler = AutomationHistoryHandler()
+        history_handler.ensure_default_response(history)
+        succeeded = AutomationWorkflowHistory.objects.filter(
             id=history_id,
             status=HistoryStatusChoices.STARTED,
         ).update(
@@ -90,7 +97,12 @@ def handle_workflow_dispatch_done(
             completed_on=timezone.now(),
         )
 
-        history.refresh_from_db()
+        # Only what can have changed since it was read, so the workflows read
+        # with it stay loaded.
+        history.refresh_from_db(fields=["status", "message", "completed_on"])
+        if succeeded:
+            # A run that ended any other way was counted where it ended.
+            history_handler.notify_run_finished(history)
         automation_workflow_dispatch_done.send(
             sender=None,
             workflow_history=history,
