@@ -450,6 +450,7 @@ class ImportExportHandler:
         self,
         manifest_data: Dict,
         zip_file: ExportZipFile,
+        keys: Tuple[rsa.RSAPrivateKey, bytes],
     ):
         """
         Signs the manifest file for the exported applications.
@@ -461,6 +462,7 @@ class ImportExportHandler:
         :param manifest_data: The manifest data to be signed.
         :param zip_file: The ExportZipFile instance where manifest signature
             will be added.
+        :param keys: The key pair from `get_or_create_key_pair`.
         """
 
         manifest_bytes = json.dumps(manifest_data, sort_keys=True).encode()
@@ -468,7 +470,7 @@ class ImportExportHandler:
         digest.update(manifest_bytes)
         manifest_hash = digest.finalize()
 
-        private_key, public_key_pem = self.get_or_create_key_pair()
+        private_key, public_key_pem = keys
         signature = private_key.sign(
             manifest_hash,
             padding.PSS(
@@ -551,8 +553,11 @@ class ImportExportHandler:
         :param file_path: The path of the zip file in the storage.
         :param storage: The storage where the zip file is written.
         :param progress_builder: A progress builder that allows for publishing progress.
+        :raises ImportExportSigningKeyUnreadable: Before anything is exported, when the
+            key that signs the manifest can't be decrypted.
         """
 
+        signing_keys = self.get_or_create_key_pair()
         zip_file = ExportZipFile(
             compress_level=BASEROW_DEFAULT_ZIP_COMPRESS_LEVEL,
             compress_type=zipstream.ZIP_DEFLATED,
@@ -576,7 +581,7 @@ class ImportExportHandler:
             exported_applications, zip_file, import_export_config, storage
         )
 
-        self.create_manifest_signature(manifest_data, zip_file)
+        self.create_manifest_signature(manifest_data, zip_file, signing_keys)
 
         progress.set_progress(100, state=EXPORT_WORKSPACE_CREATE_ARCHIVE)
         with _create_storage_dir_if_missing_and_open(

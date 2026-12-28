@@ -4,6 +4,7 @@ from loguru import logger
 from baserow.core.import_export.exceptions import ImportExportSigningKeyUnreadable
 from baserow.core.import_export.handler import ImportExportHandler
 from baserow.core.models import ImportExportTrustedSource
+from baserow.core.registries import ImportExportConfig
 from baserow.test_utils.helpers import unreadable_secret
 
 SAMPLE_B64_PUBLIC_KEY = (
@@ -127,3 +128,22 @@ def test_an_unreadable_signing_key_is_not_replaced(data_fixture):
     ImportExportHandler().delete_trusted_public_key(source_id=source.id)
 
     assert ImportExportTrustedSource.objects.get() == source
+
+
+@pytest.mark.import_export_workspace
+@pytest.mark.django_db
+def test_an_unreadable_signing_key_fails_the_export_before_it_starts(mocker):
+    ImportExportTrustedSource.objects.create(
+        private_key=unreadable_secret(), public_key="public"
+    )
+    export = mocker.patch.object(ImportExportHandler, "export_multiple_applications")
+
+    with pytest.raises(ImportExportSigningKeyUnreadable):
+        ImportExportHandler().write_applications_archive(
+            [],
+            ImportExportConfig(include_permission_data=False),
+            "export.zip",
+            mocker.MagicMock(),
+        )
+
+    export.assert_not_called()

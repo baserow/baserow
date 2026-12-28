@@ -8,6 +8,7 @@ from baserow.api.errors import ERROR_GROUP_DOES_NOT_EXIST, ERROR_USER_NOT_IN_GRO
 from baserow.contrib.database.airtable.exceptions import (
     AirtableBaseNotPublic,
     AirtableBaseRequiresAuthentication,
+    AirtableSessionUnreadable,
     AirtableShareIsNotABase,
 )
 from baserow.contrib.database.airtable.models import AirtableImportJob
@@ -48,6 +49,8 @@ class AirtableImportJobType(JobType):
         AirtableBaseRequiresAuthentication: "The Airtable base can only be imported "
         "with additional authentication. Enable the session authentication option, "
         "and provide the session cookies to import it.",
+        AirtableSessionUnreadable: "The session cookies of this import can't be read. "
+        "Start the import again and provide them.",
     }
 
     request_serializer_field_names = [
@@ -140,9 +143,7 @@ class AirtableImportJobType(JobType):
         if is_unreadable_secret(job.session) or is_unreadable_secret(
             job.session_signature
         ):
-            raise AirtableBaseRequiresAuthentication(
-                "The session cookies of this import can't be read."
-            )
+            raise AirtableSessionUnreadable()
 
         database = action_type_registry.get(
             ImportDatabaseFromAirtableActionType.type

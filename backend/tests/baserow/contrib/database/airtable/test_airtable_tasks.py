@@ -9,6 +9,7 @@ import responses
 from baserow.contrib.database.airtable.exceptions import (
     AirtableBaseNotPublic,
     AirtableBaseRequiresAuthentication,
+    AirtableSessionUnreadable,
     AirtableShareIsNotABase,
 )
 from baserow.contrib.database.airtable.job_types import AirtableImportJobType
@@ -150,7 +151,9 @@ def test_an_import_with_an_unreadable_cookie_contacts_nothing(
     )
     job.refresh_from_db()
 
-    with pytest.raises(AirtableBaseRequiresAuthentication):
+    with pytest.raises(AirtableSessionUnreadable):
         AirtableImportJobType().run(job, Progress(100))
 
     mock_import_from_airtable_to_workspace.assert_not_called()
+    message = AirtableImportJobType.job_exceptions_map[AirtableSessionUnreadable]
+    assert "can't be read" in message
