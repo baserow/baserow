@@ -1,8 +1,10 @@
 from datetime import timedelta
 from time import monotonic
+from typing import Any
 
 from django.conf import settings
 
+from celery import Celery
 from celery_singleton import Singleton
 from loguru import logger
 
@@ -125,7 +127,7 @@ ENCRYPT_PLAIN_TEXT_SECRETS_TIME_LIMIT = 30 * 60
     time_limit=ENCRYPT_PLAIN_TEXT_SECRETS_TIME_LIMIT + 60,
     lock_expiry=ENCRYPT_PLAIN_TEXT_SECRETS_TIME_LIMIT + 60,
 )
-def encrypt_plain_text_secrets():
+def encrypt_plain_text_secrets() -> None:
     """
     Encrypts the secrets still stored as plain text once
     `BASEROW_ENCRYPT_ALL_SECRETS` is on. Periodic, because a process that still runs
@@ -145,7 +147,7 @@ def encrypt_plain_text_secrets():
 
 # noinspection PyUnusedLocal
 @app.on_after_finalize.connect
-def setup_periodic_secret_encryption_tasks(sender, **kwargs):
+def setup_periodic_secret_encryption_tasks(sender: Celery, **kwargs: Any) -> None:
     sender.add_periodic_task(timedelta(hours=1), encrypt_plain_text_secrets.s())
 
 
