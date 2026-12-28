@@ -42,6 +42,7 @@ from baserow.contrib.database.search.handler import (
     SearchMode,
 )
 from baserow.contrib.database.table.cache import (
+    built_table_version_local_key,
     get_cached_model_field_attrs,
     refreshed_table_version_local_key,
     set_cached_model_field_attrs,
@@ -1208,8 +1209,10 @@ class Table(
             )
             field_attrs = get_cached_model_field_attrs(self, version)
         else:
-            version = None
+            version = self.version
             field_attrs = None
+
+        local_cache.get(built_table_version_local_key(self.id), version)
 
         if field_attrs is None:
             field_attrs = self._fetch_and_generate_field_attrs(

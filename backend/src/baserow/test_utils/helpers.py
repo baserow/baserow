@@ -1,6 +1,7 @@
 import json
 import os
 import uuid
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import ExitStack, contextmanager
 from datetime import timedelta, timezone
 from decimal import Decimal
@@ -9,7 +10,7 @@ from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import AbstractUser
-from django.db import connection
+from django.db import connection, connections
 from django.test import override_settings
 from django.utils.dateparse import parse_date, parse_datetime
 
@@ -25,6 +26,7 @@ from baserow.contrib.database.fields.models import SelectOption
 from baserow.contrib.database.fields.utils.row_edit import build_row_edit_url
 from baserow.contrib.database.models import Database
 from baserow.contrib.database.rows.handler import RowHandler
+from baserow.contrib.database.table.models import Table
 from baserow.core.action.models import Action
 from baserow.core.action.registries import ActionType
 from baserow.core.application_types import SharedApplicationType
@@ -632,6 +634,22 @@ def independent_test_db_connection():
     conn.autocommit = False
     yield conn
     conn.close()
+
+
+def change_field_type_after_next_model(mocker, user, field, new_type):
+    """Changes the field on another connection once the next table model is built."""
+
+    def change_type():
+        FieldHandler().update_field(user, field, new_type_name=new_type)
+        connections.close_all()
+
+    def get_model_then_change_type(table, **kwargs):
+        mocker.stop(patched)
+        model = table.get_model(**kwargs)
+        ThreadPoolExecutor().submit(change_type).result(timeout=30)
+        return model
+
+    patched = mocker.patch.object(Table, "get_model", get_model_then_change_type)
 
 
 def get_form_view_edit_row_url(context: Dict[str, Any], row) -> str:

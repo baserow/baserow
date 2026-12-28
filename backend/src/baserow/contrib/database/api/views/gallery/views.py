@@ -25,6 +25,7 @@ from baserow.contrib.database.api.constants import (
     ONLY_COUNT_API_PARAM,
     SEARCH_MODE_API_PARAM,
 )
+from baserow.contrib.database.api.decorators import rerun_when_fields_changed
 from baserow.contrib.database.api.fields.errors import (
     ERROR_FIELD_DOES_NOT_EXIST,
     ERROR_FILTER_FIELD_NOT_FOUND,
@@ -187,6 +188,7 @@ class GalleryViewView(APIView):
             OrderByFieldNotPossible: ERROR_ORDER_BY_FIELD_NOT_POSSIBLE,
         }
     )
+    @rerun_when_fields_changed
     @allowed_includes("field_options", "row_metadata")
     @validate_query_parameters(SearchQueryParamSerializer, return_validated=True)
     def get(
@@ -440,6 +442,7 @@ class PublicGalleryViewRowsView(APIView):
             NoAuthorizationToPubliclySharedView: ERROR_NO_AUTHORIZATION_TO_PUBLICLY_SHARED_VIEW,
         }
     )
+    @rerun_when_fields_changed
     @transaction.atomic
     @allowed_includes("field_options")
     @validate_query_parameters(SearchQueryParamSerializer, return_validated=True)

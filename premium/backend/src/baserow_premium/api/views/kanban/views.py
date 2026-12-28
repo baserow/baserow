@@ -13,6 +13,7 @@ from baserow.contrib.database.api.constants import (
     ADHOC_SORTING_API_PARAM,
     LIMIT_LINKED_ITEMS_API_PARAM,
 )
+from baserow.contrib.database.api.decorators import rerun_when_fields_changed
 from baserow.contrib.database.api.fields.errors import (
     ERROR_FIELD_DOES_NOT_EXIST,
     ERROR_FILTER_FIELD_NOT_FOUND,
@@ -167,6 +168,7 @@ class KanbanViewView(APIView):
             ViewFilterTypeNotAllowedForField: ERROR_VIEW_FILTER_TYPE_UNSUPPORTED_FIELD,
         }
     )
+    @rerun_when_fields_changed
     @allowed_includes("field_options", "row_metadata")
     def get(self, request, view_id, field_options, row_metadata):
         """Responds with the rows grouped by the view's select option field value."""
@@ -358,6 +360,7 @@ class PublicKanbanViewView(APIView):
             FieldDoesNotExist: ERROR_FIELD_DOES_NOT_EXIST,
         }
     )
+    @rerun_when_fields_changed
     @allowed_includes("field_options")
     def get(self, request, slug: str, field_options: bool):
         """

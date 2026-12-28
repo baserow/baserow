@@ -32,6 +32,7 @@ from baserow.contrib.database.api.constants import (
     SEARCH_MODE_API_PARAM,
     SEARCH_VALUE_API_PARAM,
 )
+from baserow.contrib.database.api.decorators import rerun_when_fields_changed
 from baserow.contrib.database.api.fields.errors import (
     ERROR_FIELD_DOES_NOT_EXIST,
     ERROR_FIELD_NOT_IN_TABLE,
@@ -305,6 +306,7 @@ class GridViewView(APIView):
             ViewGroupByFieldNotSupported: ERROR_VIEW_GROUP_BY_FIELD_NOT_SUPPORTED,
         }
     )
+    @rerun_when_fields_changed
     @allowed_includes("field_options", "row_metadata", "group_by_metadata")
     @validate_query_parameters(SearchQueryParamSerializer, return_validated=True)
     def get(
@@ -561,6 +563,7 @@ class GridViewGroupByDataView(APIView):
             ViewGroupByFieldNotSupported: ERROR_VIEW_GROUP_BY_FIELD_NOT_SUPPORTED,
         }
     )
+    @rerun_when_fields_changed
     @validate_query_parameters(SearchQueryParamSerializer, return_validated=True)
     def get(self, request, view_id, query_params):
         adhoc_filters = AdHocFilters.from_request(request)
@@ -1042,6 +1045,7 @@ class PublicGridViewGroupByDataView(APIView):
             ViewGroupByFieldNotSupported: ERROR_VIEW_GROUP_BY_FIELD_NOT_SUPPORTED,
         }
     )
+    @rerun_when_fields_changed
     @validate_query_parameters(SearchQueryParamSerializer, return_validated=True)
     def get(self, request, slug, query_params):
         view_handler = ViewHandler()
@@ -1221,6 +1225,7 @@ class PublicGridViewRowsView(APIView):
             ViewGroupByFieldNotSupported: ERROR_VIEW_GROUP_BY_FIELD_NOT_SUPPORTED,
         }
     )
+    @rerun_when_fields_changed
     @allowed_includes("field_options", "group_by_metadata")
     @validate_query_parameters(SearchQueryParamSerializer, return_validated=True)
     def get(
