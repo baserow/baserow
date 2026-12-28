@@ -136,13 +136,39 @@ function isGroupByRequestStale(getters, state, generation, signal = null) {
   )
 }
 
+// A grouped refresh builds a replacement tree off-screen. Track both local
+// writes and realtime changes against the live tree until the swap, without
+// putting promises in Vuex or sharing them across grids.
+const groupByChanges = new WeakMap()
+
+function getGroupByChanges(groupBy) {
+  if (!groupByChanges.has(groupBy)) {
+    groupByChanges.set(groupBy, { revision: 0, pending: new Set() })
+  }
+  return groupByChanges.get(groupBy)
+}
+
+function trackGroupByChange(action) {
+  return function (context, payload) {
+    if (!context.getters.isGroupByMode) {
+      return action.call(this, context, payload)
+    }
+    const changes = getGroupByChanges(context.state.groupBy)
+    const operation = action.call(this, context, payload)
+    changes.pending.add(operation)
+    return operation.finally(() => {
+      changes.pending.delete(operation)
+      changes.revision++
+    })
+  }
+}
+
 function getEmptyGroupByState() {
   return {
     treeNodes: [],
     pages: {},
     absoluteRows: {},
     revision: 0,
-    savedRowRevision: 0,
     generation: 0,
     // True while a lean values-only aggregation refresh is in flight, so the group
     // header cells show a loading spinner without rebuilding the layout.
@@ -1047,9 +1073,6 @@ export const mutations = {
   },
   SET_ACTIVE_GROUP_BYS(state, groupBys) {
     state.activeGroupBys = groupBys
-  },
-  GROUPED_ROW_SAVED(state) {
-    state.groupBy.savedRowRevision = (state.groupBy.savedRowRevision || 0) + 1
   },
   INVALIDATE_GROUP_BY_REQUESTS(state) {
     state.groupBy.generation = getNextGroupByGeneration(state)
@@ -3079,7 +3102,11 @@ export const actions = {
       })
     return lastRefreshRequest
   },
-  abortRefresh() {
+  abortRefresh({ commit, getters }) {
+    if (getters.isGroupByMode) {
+      commit('INVALIDATE_GROUP_BY_REQUESTS')
+      return
+    }
     if (lastRefreshRequestController !== null) {
       lastRefreshRequestController.abort()
     }
@@ -3092,6 +3119,7 @@ export const actions = {
       scrollTop,
       includeFieldOptions = false,
       preserveScroll = false,
+      canRetry = true,
     }
   ) {
     // preserveScroll reuses this atomic fetch-then-swap for a plain refresh
@@ -3162,8 +3190,17 @@ export const actions = {
       (groupByCollapse.mode === 'expand' && groupByCollapse.paths.length === 0)
 
     commit('INVALIDATE_GROUP_BY_REQUESTS')
-    const savedRowRevision = state.groupBy.savedRowRevision
+    const changes = getGroupByChanges(state.groupBy)
+    const revision = changes.revision
     const groupByGeneration = state.groupBy.generation || 0
+    const cancelled = () => {
+      // The table carries search/filter callbacks over to a replacement
+      // refresh. Direct grouping changes retain their handled/skip contract.
+      if (preserveScroll) {
+        throw new RefreshCancelledError()
+      }
+      return true
+    }
     const snapshot = {
       ...getEmptyGroupByState(),
       generation: groupByGeneration,
@@ -3211,18 +3248,9 @@ export const actions = {
       groupBy: getGroupBy(rootGetters, gridId, getters.getAdhocGrouping),
       includeTotals: true,
     })
-    if ((state.groupBy.generation || 0) !== groupByGeneration) {
-      return true
+    if (state.groupBy.generation !== groupByGeneration) {
+      return cancelled()
     }
-    for (const [fieldKey, value] of Object.entries(
-      groupByData.aggregations || {}
-    )) {
-      const fieldId = parseInt(fieldKey.replace('field_', ''), 10)
-      if (!isNaN(fieldId)) {
-        commit('SET_FIELD_AGGREGATION_DATA', { fieldId, value })
-      }
-    }
-
     for (const page of groupByData.pages || []) {
       mergeGroupByDataPageInto(snapshot, {
         data: page,
@@ -3282,8 +3310,8 @@ export const actions = {
           throw error
         }
       }
-      if ((state.groupBy.generation || 0) !== groupByGeneration) {
-        return true
+      if (state.groupBy.generation !== groupByGeneration) {
+        return cancelled()
       }
       if (response) {
         rowData = response.data
@@ -3308,8 +3336,8 @@ export const actions = {
           })
         )
       )
-      if ((state.groupBy.generation || 0) !== groupByGeneration) {
-        return true
+      if (state.groupBy.generation !== groupByGeneration) {
+        return cancelled()
       }
       responses.forEach(({ data }, index) => {
         placeSnapshotRows(data, windows[index].offset)
@@ -3334,21 +3362,29 @@ export const actions = {
       } else if (preserveScroll) {
         const { data } = await GridService($client).fetchCount(query)
         if (state.groupBy.generation !== groupByGeneration) {
-          return true
+          return cancelled()
         }
         count = data.count
       }
     }
-    // A local edit may have been confirmed while the groups, rows or total
-    // were loading. Keep the edited grid visible and rebuild from the server:
-    // the edit can also affect group membership, sorting or the filter count.
-    if (state.groupBy.savedRowRevision !== savedRowRevision) {
+    // An edit may change group membership, order and the filtered total.
+    // Let optimistic writes finish (including rollbacks), then fetch once
+    // more. Never publish stale rows or signal success under continuous edits.
+    if (changes.pending.size || changes.revision !== revision) {
+      if (!canRetry) {
+        return cancelled()
+      }
+      await Promise.allSettled(changes.pending)
+      if (state.groupBy.generation !== groupByGeneration) {
+        return cancelled()
+      }
       return dispatch('refreshActiveGroupBys', {
         view,
         fields,
         scrollTop: getters.getScrollTop,
         includeFieldOptions,
         preserveScroll,
+        canRetry: false,
       })
     }
     commit('APPLY_GROUP_BY_STATE', {
@@ -3356,6 +3392,15 @@ export const actions = {
       groupBy: snapshot,
       count,
     })
+    for (const [fieldKey, value] of Object.entries(
+      groupByData.aggregations || {}
+    )) {
+      const fieldId = parseInt(fieldKey.replace('field_', ''), 10)
+      if (!isNaN(fieldId)) {
+        commit('SET_FIELD_AGGREGATION_DATA', { fieldId, value })
+      }
+    }
+
     if (includeFieldOptions && rowData?.field_options) {
       if (rootGetters['page/view/public/getIsPublic']) {
         commit('REPLACE_PUBLIC_FIELD_OPTIONS', rowData.field_options)
@@ -3375,6 +3420,9 @@ export const actions = {
         scrollTop: clampedScrollTop,
         includeFieldOptions: includeFieldOptions && rowData === null,
       })
+      if (state.groupBy.generation !== groupByGeneration) {
+        return cancelled()
+      }
     }
     return true
   },
@@ -4370,7 +4418,7 @@ export const actions = {
       skipFetchByScrollTop,
     })
   },
-  async createNewRows(
+  createNewRows: trackGroupByChange(async function (
     { commit, getters, dispatch, state },
     {
       view,
@@ -4788,7 +4836,7 @@ export const actions = {
         fields,
       })
     }
-  },
+  }),
   /** Unlike `createNewRow`, inserts the row only once the backend confirms it. */
   async createNewRowConfirmed(
     { dispatch, getters },
@@ -4829,7 +4877,7 @@ export const actions = {
    * another channel. It will only add the row if it belongs inside the views and it
    * also makes sure that row will be inserted at the correct position.
    */
-  async createdNewRow(
+  createdNewRow: trackGroupByChange(async function (
     { commit, getters, dispatch, state },
     { view, fields, values, metadata, populate = true }
   ) {
@@ -4904,13 +4952,13 @@ export const actions = {
       },
       row,
     })
-  },
+  }),
   /**
    * Moves an existing row to the position before the provided before row. It will
    * update the order and makes sure that the row is inserted in the correct place.
    * A call to the backend will also be made to update the order persistent.
    */
-  async moveRow(
+  moveRow: trackGroupByChange(async function (
     { commit, dispatch, getters },
     {
       table,
@@ -5138,13 +5186,13 @@ export const actions = {
       view: grid,
       clearGroupByAggregationLoadingPaths: crossesGroup,
     })
-  },
+  }),
   /**
    * Updates a grid view field value. It will immediately be updated in the store
    * and only if the change request fails it will revert to give a faster
    * experience for the user.
    */
-  async updateRowValue(
+  updateRowValue: trackGroupByChange(async function (
     { commit, dispatch, getters, state },
     {
       table,
@@ -5354,9 +5402,6 @@ export const actions = {
           field.id,
         ])
 
-        if (getters.isGroupByMode) {
-          commit('GROUPED_ROW_SAVED')
-        }
         const hiddenRowIds = reportRowSave(batchResponse.data, {
           dispatch,
           app: this.app,
@@ -5462,7 +5507,7 @@ export const actions = {
       }
     }, row._.persistentId)
     await taskQueue.waitFor(taskId)
-  },
+  }),
   /**
    * Set the multiple select indexes using the row and field head and tail indexes.
    */
@@ -5538,7 +5583,7 @@ export const actions = {
    * multiple values. It figures out which cells need to be changed, makes a request
    * to the backend and updates the affected rows in the store.
    */
-  async updateDataIntoCells(
+  updateDataIntoCells: trackGroupByChange(async function (
     { getters, commit, dispatch },
     {
       table,
@@ -5785,13 +5830,13 @@ export const actions = {
       view,
       fieldId: writeFields.map((f) => f.id),
     })
-  },
+  }),
   /**
    * Called after an existing row has been updated, which could be by the user or
    * via another channel. It will make sure that the row has the correct position or
    * that is will be deleted or created depending if was already in the view.
    */
-  async updatedExistingRow(
+  updatedExistingRow: trackGroupByChange(async function (
     { commit, getters, dispatch, state },
     {
       view,
@@ -6189,11 +6234,11 @@ export const actions = {
     })
 
     clearPendingFieldOperations()
-  },
+  }),
   /**
    * Called when the user wants to delete an existing row in the table.
    */
-  async deleteExistingRow(
+  deleteExistingRow: trackGroupByChange(async function (
     { commit, dispatch, getters },
     { table, view, row, fields, getScrollTop }
   ) {
@@ -6235,11 +6280,11 @@ export const actions = {
       )
       throw error
     }
-  },
+  }),
   /**
    * Attempt to delete all multi-selected rows.
    */
-  async deleteSelectedRows(
+  deleteSelectedRows: trackGroupByChange(async function (
     { commit, dispatch, getters },
     { table, view, fields, getScrollTop }
   ) {
@@ -6303,12 +6348,12 @@ export const actions = {
         : null,
       clearGroupByAggregationLoadingPaths: true,
     })
-  },
+  }),
   /**
    * Called after an existing row has been deleted, which could be by the user or
    * via another channel.
    */
-  async deletedExistingRow(
+  deletedExistingRow: trackGroupByChange(async function (
     { commit, getters, dispatch, state },
     {
       view,
@@ -6416,7 +6461,7 @@ export const actions = {
       },
       row,
     })
-  },
+  }),
   /**
    * Triggered when a row has been changed, or has a pending change in the provided
    * overrides.

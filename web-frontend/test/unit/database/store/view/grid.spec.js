@@ -7,6 +7,7 @@ import {
   ContainsViewFilterType,
 } from '@baserow/modules/database/viewFilters'
 import { clone } from '@baserow/modules/core/utils/object'
+import { RefreshCancelledError } from '@baserow/modules/core/errors'
 import { pathKey } from '@baserow/modules/database/utils/gridGroupByRender'
 import { getDefinedRowsFromSectionRows } from '@baserow/modules/database/utils/gridGroupBy'
 import flushPromises from 'flush-promises'
@@ -7615,12 +7616,16 @@ describe('Grid view store', () => {
             },
           ],
         })
-      const countQuery = vi.fn(() => {
+      const countQuery = vi.fn(async () => {
         if (saved) {
           if (countQuery.mock.calls.length > 1) {
             return [200, { count: 124 }]
           }
-          store.commit('grid/GROUPED_ROW_SAVED')
+          await store.dispatch('grid/createdNewRow', {
+            view: { id: 1, group_bys: groupBys, filters: [], sortings: [] },
+            fields: [{ id: 2, name: 'Team', type: 'text' }],
+            values: { id: 1, order: '1', field_2: 'Berlin' },
+          })
         }
         if (superseded) {
           store.commit('grid/INVALIDATE_GROUP_BY_REQUESTS')
@@ -7629,13 +7634,18 @@ describe('Grid view store', () => {
       })
       mockServer.mock.onGet('/database/views/grid/1/').reply(countQuery)
 
-      await store.dispatch('grid/refreshActiveGroupBys', {
+      const refresh = store.dispatch('grid/refreshActiveGroupBys', {
         view: { id: 1, group_bys: groupBys },
         fields: [{ id: 2, name: 'Team', type: 'text' }],
         scrollTop: 0,
         preserveScroll: true,
       })
 
+      if (superseded) {
+        await expect(refresh).rejects.toBeInstanceOf(RefreshCancelledError)
+      } else {
+        await refresh
+      }
       expect(store.getters['grid/getCount']).toBe(expected)
       if (groups === 100) {
         expect(countQuery).toHaveBeenCalledTimes(saved ? 2 : 1)
