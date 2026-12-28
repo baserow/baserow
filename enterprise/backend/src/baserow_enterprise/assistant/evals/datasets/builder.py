@@ -860,8 +860,10 @@ def _check_back_button_on_page_not_header(
 
     return [
         CheckResult(
-            "called create_display_elements",
-            tool_called(output, "create_display_elements") >= 1,
+            "called a tool that adds elements to a page",
+            tool_called(output, "create_display_elements")
+            + tool_called(output, "setup_page")
+            >= 1,
         ),
         CheckResult(
             "elements exist on Detail page",
@@ -953,8 +955,10 @@ def _check_page_specific_nav_on_page(
 
     return [
         CheckResult(
-            "called create_display_elements",
-            tool_called(output, "create_display_elements") >= 1,
+            "called a tool that adds elements to a page",
+            tool_called(output, "create_display_elements")
+            + tool_called(output, "setup_page")
+            >= 1,
         ),
         CheckResult(
             "elements exist on Detail page",
@@ -1688,6 +1692,29 @@ def _filtered_data_source_via_view_scenario(fx: Fixtures) -> EvalScenario:
     )
 
 
+_SELECT_IS_FILTERS = {"single_select_equal", "single_select_is_any_of"}
+
+
+def _filters_keep_only_pending(service, status_field, options: dict[int, str]) -> bool:
+    """
+    Tell whether a data source's own filters keep only the Pending tasks.
+
+    :param service: The list rows service of the data source.
+    :param status_field: The Status field of the Tasks table.
+    :param options: The Status option values by ID.
+    :return: Whether every filter is on Status and names only the Pending option.
+    """
+
+    pending = {str(pk) for pk, label in options.items() if label == "Pending"}
+    filters = list(service.service_filters.all())
+    return bool(filters) and all(
+        item.field_id == status_field.id
+        and item.type in _SELECT_IS_FILTERS
+        and (_render_saved_formula(item.value) or "").strip() in pending
+        for item in filters
+    )
+
+
 def _check_filtered_data_source_via_view(
     case: EvalCase, scenario: EvalScenario, output: EvalRunOutput
 ) -> list[CheckResult]:
@@ -1704,8 +1731,7 @@ def _check_filtered_data_source_via_view(
         # without inserting rows. Data sources apply it even if the view UI has
         # filters_disabled, unlike ViewHandler.apply_filters.
         if not filters or any(
-            item.field_id != status_field.id
-            or item.type not in {"single_select_equal", "single_select_is_any_of"}
+            item.field_id != status_field.id or item.type not in _SELECT_IS_FILTERS
             for item in filters
         ):
             continue
@@ -1731,22 +1757,23 @@ def _check_filtered_data_source_via_view(
         if (
             isinstance(service, LocalBaserowListRows)
             and service.table_id == table.id
-            and service.view_id in matching_view_ids
+            and (
+                service.view_id in matching_view_ids
+                or _filters_keep_only_pending(service, status_field, options)
+            )
         ):
             matching_sources.append(source.id)
     return [
         CheckResult(
-            "view restricts Tasks to Pending Status",
-            bool(matching_view_ids),
-            hint=f"matching view IDs: {sorted(matching_view_ids)}",
-        ),
-        CheckResult(
             "page created", Page.objects.filter(builder=builder, shared=False).exists()
         ),
         CheckResult(
-            "saved data source uses the filtered Tasks view",
+            "saved data source keeps only Pending tasks, by its filters or its view",
             bool(matching_sources),
-            hint=f"matching source IDs: {matching_sources}",
+            hint=(
+                f"matching source IDs: {matching_sources}, "
+                f"matching view IDs: {sorted(matching_view_ids)}"
+            ),
         ),
     ]
 

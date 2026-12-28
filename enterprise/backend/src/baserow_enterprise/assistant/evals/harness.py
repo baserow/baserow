@@ -6,40 +6,53 @@ import asyncio
 import json
 import os
 import time
-from collections.abc import Coroutine, Iterator
+from collections.abc import Awaitable, Callable, Coroutine, Iterator
 from contextlib import ExitStack, contextmanager
+from dataclasses import dataclass
+from fnmatch import fnmatchcase
 from types import ModuleType
 from typing import Any, TypeVar
 
 from django.conf import settings
 from django.test import override_settings
 
-from pydantic_ai import Agent
+from pydantic_ai import Agent, RunContext
 from pydantic_ai._utils import run_until_complete  # noqa: PLC2701
+from pydantic_ai.capabilities import Hooks
 from pydantic_ai.exceptions import UnexpectedModelBehavior, UsageLimitExceeded
 from pydantic_ai.messages import (
+    ModelMessage,
     ModelRequest,
     ModelResponse,
+    ToolCallPart,
     ToolReturnPart,
     is_retry,
 )
 from pydantic_ai.models import Model
+from pydantic_ai.run import AgentRunResult
 from pydantic_ai.tool_manager import ToolManager
+from pydantic_ai.tools import ToolDefinition
 from pydantic_ai.usage import UsageLimits
 
 from baserow.core.generative_ai.lifecycle import run_agent_with_model
 from baserow_enterprise.assistant.agents import main_agent
 from baserow_enterprise.assistant.assistant import build_agent_run_context
 from baserow_enterprise.assistant.deps import ToolHelpers, bind_tool_helpers
+from baserow_enterprise.assistant.evals.judge import judge_rubric
 from baserow_enterprise.assistant.evals.registry import get_scenario, load_all
 from baserow_enterprise.assistant.evals.scenarios import EvalFixtures, make_fixtures
 from baserow_enterprise.assistant.evals.types import (
     CheckResult,
     EvalCase,
     EvalRunOutput,
+    EvalScenario,
+    EvalUsage,
+    ToolFault,
 )
+from baserow_enterprise.assistant.history import prepare_history
 from baserow_enterprise.assistant.model_profiles import (
     ORCHESTRATOR,
+    ResolvedAssistantModelProfile,
     resolve_assistant_model,
 )
 from baserow_enterprise.assistant.onboarding import onboarding_suggestions_agent
@@ -48,7 +61,10 @@ from baserow_enterprise.assistant.tools.automation import agents as automation_a
 from baserow_enterprise.assistant.tools.builder import agents as builder_agents
 from baserow_enterprise.assistant.tools.database import agents as database_agents
 from baserow_enterprise.assistant.tools.database.agents import formula_generation_agent
-from baserow_enterprise.assistant.tools.routing import is_mode_redirect
+from baserow_enterprise.assistant.tools.routing import (
+    MODE_ROUTER_METADATA_KEY,
+    is_mode_redirect,
+)
 from baserow_enterprise.assistant.tools.search_user_docs.tools import search_docs_agent
 
 # Prompts bound into Agent singletons at import time: swapped via Agent.override.
@@ -225,6 +241,29 @@ def count_tool_errors(result: Any) -> tuple[int, str]:
     return len(retry_errors), hint
 
 
+def get_usage(result: Any) -> EvalUsage:
+    """
+    :param result: The finished run of the main agent for one message.
+    :return: The run's token totals and the input size of its largest request.
+    """
+
+    usage = result.usage
+    return EvalUsage(
+        input_tokens=usage.input_tokens,
+        output_tokens=usage.output_tokens,
+        cache_read_tokens=usage.cache_read_tokens,
+        cache_write_tokens=usage.cache_write_tokens,
+        largest_request_tokens=max(
+            (
+                message.usage.input_tokens
+                for message in result.new_messages()
+                if isinstance(message, ModelResponse)
+            ),
+            default=0,
+        ),
+    )
+
+
 def executed_tool_calls(output: EvalRunOutput, name: str) -> list[dict]:
     """
     Return the calls to a tool that the mode router did not send back.
@@ -378,16 +417,112 @@ def run_case(
         fixtures.remove_added_licence()
 
 
-def _run_scenario(
-    case: EvalCase, model: str | Model, fixtures: EvalFixtures
-) -> tuple[EvalRunOutput, list[CheckResult]]:
+@dataclass
+class _Transcript:
+    """Every message of a case's runs, read by the helpers above like one result."""
+
+    messages: list[ModelMessage]
+
+    def all_messages(self) -> list[ModelMessage]:
+        return self.messages
+
+
+class _ToolFaults:
+    """Delivers a case's tool faults and remembers which ones the model received."""
+
+    def __init__(self, faults: tuple[ToolFault, ...]) -> None:
+        self._faults = faults
+        self._calls = [0] * len(faults)
+        self._delivered = [False] * len(faults)
+
+    async def execute(
+        self,
+        ctx: RunContext[Any],
+        *,
+        call: ToolCallPart,
+        tool_def: ToolDefinition,
+        args: dict[str, Any],
+        handler: Callable[[dict[str, Any]], Awaitable[Any]],
+    ) -> Any:
+        """
+        :param ctx: The run context.
+        :param call: The tool call the model made.
+        :param tool_def: The definition of the called tool.
+        :param args: The validated arguments.
+        :param handler: Runs the real tool.
+        :return: A fault's error when one applies to this call, shaped like the
+            failures the tools report themselves, otherwise the tool's result.
+        """
+
+        if (tool_def.metadata or {}).get(MODE_ROUTER_METADATA_KEY) is None:
+            for index, fault in enumerate(self._faults):
+                patterns = fault.tool.split("|")
+                if not any(fnmatchcase(call.tool_name, p) for p in patterns):
+                    continue
+                self._calls[index] += 1
+                if fault.on_call in (0, self._calls[index]):
+                    self._delivered[index] = True
+                    return {"error": fault.error}
+        return await handler(args)
+
+    def check(self) -> CheckResult:
+        """
+        :return: Whether every fault failed a call. A fault that never did means
+            the case measured nothing about it.
+        """
+
+        missed = [
+            fault.tool
+            for fault, delivered in zip(self._faults, self._delivered)
+            if not delivered
+        ]
+        return CheckResult(
+            name="tool_faults_delivered",
+            passed=not missed,
+            hint=f"Never failed: {', '.join(missed)}" if missed else "",
+        )
+
+
+def _add_usage(total: EvalUsage, usage: EvalUsage) -> EvalUsage:
+    return EvalUsage(
+        input_tokens=total.input_tokens + usage.input_tokens,
+        output_tokens=total.output_tokens + usage.output_tokens,
+        cache_read_tokens=total.cache_read_tokens + usage.cache_read_tokens,
+        cache_write_tokens=total.cache_write_tokens + usage.cache_write_tokens,
+        largest_request_tokens=max(
+            total.largest_request_tokens, usage.largest_request_tokens
+        ),
+    )
+
+
+def _run_message(
+    case: EvalCase,
+    scenario: EvalScenario,
+    model: str | Model,
+    model_profile: ResolvedAssistantModelProfile,
+    prompt: str,
+    history: bytes | None,
+    faults: _ToolFaults | None,
+) -> tuple[AgentRunResult[str], list[Any]]:
+    """
+    Answer one user message as production does: with run dependencies of its own
+    and the chat's earlier messages compacted.
+
+    :param case: The case being run.
+    :param scenario: The case's scenario.
+    :param model: The model string, or a model to run on as it is.
+    :param model_profile: The model profile resolved for the case.
+    :param prompt: The user message.
+    :param history: The chat's saved history, or None for its first message.
+    :param faults: The case's tool faults, if it has any.
+    :return: The agent's run result and the sources its answer cites.
+    :raises EvalCaseTimeout: If the message outran the case timeout.
+    :raises EvalCaseModelError: If the model failed in a known way.
+    :raises EvalCaseCleanupError: If a tool didn't finish after cancellation.
+    """
+
     global _cleanup_error
 
-    scenario = get_scenario(case.scenario)(fixtures)
-    model_profile = resolve_assistant_model(
-        workspace=scenario.workspace,
-        model=model if isinstance(model, str) else model.model_name,
-    )
     tool_helpers = ToolHelpers(
         lambda x: None, lambda x: None, model_profile=model_profile
     )
@@ -399,9 +534,15 @@ def _run_scenario(
     )
     ctx.deps.mode = case.mode
     ctx.deps.tool_helpers.request_context["ui_context"] = scenario.ui_context
+    run_kwargs: dict[str, Any] = {}
+    if history is not None:
+        run_kwargs["message_history"], ctx.deps.verified_tool_outcomes = (
+            prepare_history(history)
+        )
+    if faults is not None:
+        run_kwargs["capabilities"] = [Hooks(tool_execute=faults.execute)]
 
     timeout_s = get_case_timeout_s()
-    start = time.monotonic()
     executor = ToolExecutor()
     try:
         # Match production when a model batches dependent tool calls.
@@ -414,12 +555,13 @@ def _run_scenario(
                 _run_with_timeout(
                     run_agent_with_model(
                         main_agent,
-                        case.prompt,
+                        prompt,
                         deps=ctx.deps,
                         model=ctx.model,
                         model_settings=model_profile.get_settings(ORCHESTRATOR),
                         usage_limits=UsageLimits(request_limit=case.max_iters),
                         toolsets=[ShieldedToolset(ctx.toolset, executor)],
+                        **run_kwargs,
                     ),
                     timeout_s,
                     tool_helpers,
@@ -438,18 +580,51 @@ def _run_scenario(
         ) from exc
     except (UsageLimitExceeded, UnexpectedModelBehavior) as exc:
         raise EvalCaseModelError(exc) from exc
+    return result, list(ctx.deps.sources)
+
+
+def _run_scenario(
+    case: EvalCase, model: str | Model, fixtures: EvalFixtures
+) -> tuple[EvalRunOutput, list[CheckResult]]:
+    scenario = get_scenario(case.scenario)(fixtures)
+    model_profile = resolve_assistant_model(
+        workspace=scenario.workspace,
+        model=model if isinstance(model, str) else model.model_name,
+    )
+    faults = _ToolFaults(case.tool_faults) if case.tool_faults else None
+
+    messages: list[ModelMessage] = []
+    answers: list[str] = []
+    sources: list[Any] = []
+    usage = EvalUsage()
+    request_count = 0
+    result = None
+    start = time.monotonic()
+    for prompt in (case.prompt, *case.follow_ups):
+        history = None if result is None else result.all_messages_json()
+        result, message_sources = _run_message(
+            case, scenario, model, model_profile, prompt, history, faults
+        )
+        messages += result.new_messages()
+        answers.append(result.output)
+        sources += message_sources
+        usage = _add_usage(usage, get_usage(result))
+        request_count += result.usage.requests
     duration_s = time.monotonic() - start
 
-    tool_error_count, tool_error_hint = count_tool_errors(result)
+    transcript = _Transcript(messages)
+    tool_error_count, tool_error_hint = count_tool_errors(transcript)
     output = EvalRunOutput(
-        answer=result.output,
-        messages=format_message_history(result),
-        tool_calls=get_tool_call_sequence(result),
+        answer=answers[-1],
+        messages=format_message_history(transcript),
+        tool_calls=get_tool_call_sequence(transcript),
         tool_error_count=tool_error_count,
         tool_error_hint=tool_error_hint,
-        sources=list(ctx.deps.sources),
-        request_count=result.usage.requests,
+        sources=sources,
+        request_count=request_count,
         duration_s=duration_s,
+        usage=usage,
+        answers=answers,
     )
 
     budget_check = CheckResult(
@@ -458,4 +633,11 @@ def _run_scenario(
         hint=tool_error_hint,
     )
     checks = [budget_check, *case.checks(case, scenario, output)]
+    if faults is not None:
+        checks.append(faults.check())
+    if case.rubric is not None:
+        verdict = judge_rubric(output.messages, case.rubric)
+        checks.append(
+            CheckResult(name="rubric", passed=verdict.passed, hint=verdict.explanation)
+        )
     return output, checks

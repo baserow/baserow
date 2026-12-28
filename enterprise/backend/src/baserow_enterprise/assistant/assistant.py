@@ -44,7 +44,6 @@ from baserow.core.generative_ai.exceptions import (
 from baserow.core.models import Workspace
 from baserow.core.sentry import was_sent_to_sentry
 from baserow.core.utils import exception_capturer
-from baserow_enterprise.assistant.action_memory import get_verified_tool_outcomes
 from baserow_enterprise.assistant.agents import main_agent, title_agent
 from baserow_enterprise.assistant.deps import (
     AgentMode,
@@ -56,8 +55,8 @@ from baserow_enterprise.assistant.history import (
     NOT_STARTED_ANSWER,
     UNFINISHED_ANSWER,
     append_turn,
-    compact_message_history,
     count_user_prompts,
+    prepare_history,
     unfinished_answer,
 )
 from baserow_enterprise.assistant.model_profiles import (
@@ -398,9 +397,7 @@ class Assistant:
         if not raw:
             return None
         try:
-            messages = ModelMessagesTypeAdapter.validate_json(bytes(raw))
-            compacted = compact_message_history(messages)
-            self._deps.verified_tool_outcomes = get_verified_tool_outcomes(compacted)
+            compacted, self._deps.verified_tool_outcomes = prepare_history(raw)
             return compacted
         except Exception as exc:
             logger.warning(
