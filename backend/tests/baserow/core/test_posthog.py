@@ -1,3 +1,4 @@
+from threading import Thread
 from unittest.mock import MagicMock, patch
 
 from django.contrib.auth.models import AnonymousUser
@@ -406,3 +407,62 @@ def test_capture_application_event_keeps_an_unpublished_copy_without_workspace(
         capture_application_event(orphan, None, "test", {})
 
     assert events.one("test").properties["application_id"] == orphan.id
+
+
+def _send_and_flush(properties):
+    """Send one event through the real client, with only the HTTP request mocked."""
+
+    with patch("posthog.consumer.batch_post") as mock_post:
+        client = get_posthog_client()
+        client.capture(distinct_id="1", event="test", properties=properties)
+        # In a thread, because a dropped event makes `flush` wait forever.
+        flush = Thread(target=client.flush, daemon=True)
+        flush.start()
+        flush.join(timeout=10)
+        assert not flush.is_alive(), "flush() is stuck on a dropped event"
+
+    (event,) = mock_post.call_args.kwargs["batch"]
+    return event["properties"]
+
+
+@override_settings(POSTHOG_ENABLED=True, POSTHOG_PROJECT_API_KEY="test")
+def test_event_within_the_size_limit_is_sent_unchanged():
+    text = "a" * 500_000
+
+    sent = _send_and_flush({"text": text})
+
+    assert sent["text"] == text
+    assert "event_truncated" not in sent
+
+
+@override_settings(POSTHOG_ENABLED=True, POSTHOG_PROJECT_API_KEY="test")
+@pytest.mark.parametrize(
+    # The limit is on the JSON, where one "é" takes six bytes.
+    "text",
+    ["a" * 1_000_000, "é" * 200_000],
+    ids=["ascii", "non-ascii"],
+)
+def test_oversized_event_is_sent_with_its_long_texts_cut(text):
+    messages = [
+        {"role": "user", "content": [{"type": "text", "text": "Hi"}]},
+        {"role": "user", "content": [{"type": "tool_result", "content": text}]},
+    ]
+
+    sent = _send_and_flush({"$ai_input_tokens": 333188, "$ai_input": messages})
+
+    assert sent["event_truncated"] is True
+    assert sent["$ai_input_tokens"] == 333188
+    assert sent["$ai_input"][0] == messages[0]
+    cut = sent["$ai_input"][1]["content"][0]["content"]
+    assert cut == f"{text[:32_768]}... [{len(text) - 32_768} characters cut]"
+    # The caller's own data is left alone.
+    assert messages[1]["content"][0]["content"] == text
+
+
+@override_settings(POSTHOG_ENABLED=True, POSTHOG_PROJECT_API_KEY="test")
+def test_oversized_event_without_long_texts_loses_its_largest_property():
+    sent = _send_and_flush({"ids": list(range(200_000)), "small": [1, 2]})
+
+    assert "ids" not in sent
+    assert sent["small"] == [1, 2]
+    assert sent["event_truncated"] is True
