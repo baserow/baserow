@@ -282,6 +282,46 @@ def test_a_model_reads_the_caches_of_all_its_linked_tables_at_once(
 
 
 @pytest.mark.django_db
+def test_every_model_in_a_request_reads_its_linked_tables_at_once(data_fixture, mocker):
+    user = data_fixture.create_user()
+    tables = [data_fixture.create_database_table(user=user)]
+    for _ in range(3):
+        table = data_fixture.create_database_table(
+            user=user, database=tables[0].database
+        )
+        for linked_table in tables:
+            FieldHandler().create_field(
+                user,
+                table,
+                "link_row",
+                link_row_table=linked_table,
+                name=f"Link {linked_table.id}",
+                has_related_field=True,
+            )
+        tables.append(table)
+    with local_cache.context():
+        for table in tables:
+            table.get_model()
+    read_one = generated_models_cache.get
+    read_many = mocker.patch.object(
+        generated_models_cache,
+        "get_many",
+        side_effect=lambda keys: {key: read_one(key) for key in keys},
+    )
+    cache_get = mocker.spy(generated_models_cache, "get")
+    cache_set = mocker.spy(generated_models_cache, "set")
+
+    with local_cache.context():
+        for table in tables:
+            table.get_model()
+
+    # One read for each model itself and one for all the tables it links to.
+    assert cache_get.call_count == len(tables)
+    assert read_many.call_count == len(tables)
+    cache_set.assert_not_called()
+
+
+@pytest.mark.django_db
 def test_models_of_the_same_linked_table_do_not_share_fields(data_fixture):
     user = data_fixture.create_user()
     table_a = data_fixture.create_database_table(user=user)

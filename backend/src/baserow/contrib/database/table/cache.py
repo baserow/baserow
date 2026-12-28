@@ -58,8 +58,8 @@ def _prefetched_cache_entry_local_key(table_id: int) -> str:
 
 def prefetch_model_caches(table_ids: list[int]) -> None:
     """
-    Reads the versions and cached field attrs of the tables in one query and one
-    cache call, for the request-local cache to serve while their models are built
+    Reads the versions and cached field attrs of the tables in at most one query and
+    one cache call, for the request-local cache to serve while their models are built
     one by one, for example as the related models of link row fields.
 
     :param table_ids: The tables whose models are about to be built.
@@ -70,23 +70,36 @@ def prefetch_model_caches(table_ids: list[int]) -> None:
     if not settings.BASEROW_USE_LOCAL_CACHE or settings.BASEROW_DISABLE_MODEL_CACHE:
         return
 
+    # A known version doesn't mean that there is an entry to use: every entry is taken
+    # by the first model built from it, and the next model needs its own copy.
     table_ids = [
         table_id
         for table_id in set(table_ids)
-        if local_cache.get_if_cached(refreshed_table_version_local_key(table_id))
-        is None
+        if local_cache.get_if_cached(
+            _prefetched_cache_entry_local_key(table_id), _NOT_PREFETCHED
+        )
+        is _NOT_PREFETCHED
     ]
     if not table_ids:
         return
 
-    versions = dict(
-        Table.objects_and_trash.filter(id__in=table_ids).values_list("id", "version")
-    )
+    unknown_version_ids = [
+        table_id
+        for table_id in table_ids
+        if local_cache.get_if_cached(refreshed_table_version_local_key(table_id))
+        is None
+    ]
+    if unknown_version_ids:
+        versions = Table.objects_and_trash.filter(
+            id__in=unknown_version_ids
+        ).values_list("id", "version")
+        for table_id, version in versions:
+            local_cache.get(refreshed_table_version_local_key(table_id), version)
+
     entries = generated_models_cache.get_many(
-        [table_model_cache_entry_key(table_id) for table_id in versions]
+        [table_model_cache_entry_key(table_id) for table_id in table_ids]
     )
-    for table_id, version in versions.items():
-        local_cache.get(refreshed_table_version_local_key(table_id), version)
+    for table_id in table_ids:
         local_cache.get(
             _prefetched_cache_entry_local_key(table_id),
             entries.get(table_model_cache_entry_key(table_id)),
