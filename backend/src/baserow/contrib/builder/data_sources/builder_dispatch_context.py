@@ -18,7 +18,6 @@ from baserow.contrib.builder.elements.handler import ElementHandler
 from baserow.contrib.builder.handler import BuilderHandler
 from baserow.contrib.builder.pages.models import Page
 from baserow.core.services.dispatch_context import DispatchContext
-from baserow.core.services.models import Service
 from baserow.core.services.utils import ServiceAdhocRefinements
 
 if TYPE_CHECKING:
@@ -379,16 +378,6 @@ class BuilderDispatchContext(DispatchContext):
                 raise DataSourceRefinementForbidden(
                     f"{field_property} is not a {model_field} field."
                 )
-
-    def get_allowed_record_name_fields(self, service: Service) -> list[str] | None:
-        # Form validation only checks the selected IDs. It never returns the names.
-        if self.workflow_action is not None or not self.page.builder.is_published:
-            return None
-
-        # Both the editor and public routes can target a published builder.
-        # Only expose the fields that dispatch returns to this visitor.
-        properties = self.public_allowed_properties or {}
-        return properties.get("external", {}).get(service.id, [])
 
     @property
     def public_allowed_properties(self) -> Optional[Dict[str, Dict[int, List[str]]]]:
