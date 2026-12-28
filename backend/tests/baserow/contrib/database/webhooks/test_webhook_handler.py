@@ -335,7 +335,7 @@ def test_update_webhook(data_fixture):
 
 
 @pytest.mark.django_db
-def test_saving_a_webhook_keeps_a_header_that_cant_be_read(data_fixture):
+def test_an_empty_value_keeps_the_stored_header(data_fixture):
     user = data_fixture.create_user()
     table = data_fixture.create_database_table(user=user)
     secret = unreadable_secret()
@@ -349,7 +349,7 @@ def test_saving_a_webhook_keeps_a_header_that_cant_be_read(data_fixture):
 
     kept = update(**{"Authorization": "", "X-Other": ""})
     assert kept["Authorization"].stored == secret.stored
-    assert kept["X-Other"] == ""
+    assert kept["X-Other"] == "1"
 
     assert update(Authorization="Bearer 2") == {"Authorization": "Bearer 2"}
 

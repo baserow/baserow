@@ -378,8 +378,9 @@ class WebhookHandler:
                         for existing_header in existing_headers
                         if existing_header.name == name
                     )
-                    # The API returns an unreadable value as an empty one.
-                    if value == "" and is_unreadable_secret(header.value):
+                    # The API returns an unreadable value as an empty one, and the
+                    # key may be back by the time it's sent again.
+                    if value == "":
                         continue
                     header.value = value
                     header.save()

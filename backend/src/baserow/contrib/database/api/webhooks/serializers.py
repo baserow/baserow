@@ -90,7 +90,7 @@ class TableWebhookUpdateRequestSerializer(serializers.ModelSerializer):
         required=False,
         validators=[http_header_validation],
         help_text="The additional headers as an object where the key is the name and "
-        "the value the value.",
+        "the value the value. An empty value keeps the value of an existing header.",
     )
     url = serializers.CharField(
         required=False,
