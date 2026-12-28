@@ -5328,6 +5328,53 @@ class SelectOptionBaseFieldType(FieldType):
     def get_default_value(self, field: Field) -> Any:
         return getattr(field, self.get_default_options_field_name(), None)
 
+    def resolve_values_of_fields(
+        self, values_by_field: List[Tuple[Field, Dict[Any, Any]]]
+    ) -> None:
+        """
+        Replaces the option ids and names with their select option, using one query for
+        all the fields instead of one per field.
+        """
+
+        def unwrap(value):
+            return value.get("id", value) if isinstance(value, dict) else value
+
+        ids, names = set(), set()
+        for _, values_by_row in values_by_field:
+            for value in values_by_row.values():
+                for item in value if isinstance(value, list) else [value]:
+                    item = unwrap(item)
+                    if isinstance(item, int):
+                        ids.add(item)
+                    elif isinstance(item, str):
+                        names.add(item)
+
+        if not ids and not names:
+            return
+
+        options = {}
+        for option in SelectOption.objects.filter(
+            Q(id__in=ids) | Q(value__in=names),
+            field_id__in=[field.id for field, _ in values_by_field],
+        ):
+            options[(option.field_id, option.id)] = option
+            # The first option wins if a field has several with the same name.
+            options.setdefault((option.field_id, option.value), option)
+
+        def resolve(field, value):
+            item = unwrap(value)
+            if isinstance(item, (int, str)):
+                return options.get((field.id, item), value)
+            return value
+
+        for field, values_by_row in values_by_field:
+            for row_index, value in values_by_row.items():
+                values_by_row[row_index] = (
+                    [resolve(field, item) for item in value]
+                    if isinstance(value, list)
+                    else resolve(field, value)
+                )
+
     def create_select_options(self, field, select_options):
         """
         Creates the select options for the field.
@@ -6283,16 +6330,22 @@ class MultipleSelectFieldType(
         name_map = defaultdict(list)
         invalid_values = []
         options_from_ids, options_from_names = [], []
+        resolved_options = {}
         for row_index, values in values_by_row.items():
             if isinstance(values, list):
                 values = [
                     value.get("id", value) if isinstance(value, dict) else value
                     for value in values
                 ]
+                resolved_options.update(
+                    {opt.id: opt for opt in values if isinstance(opt, SelectOption)}
+                )
                 values_by_row[row_index] = values
 
             for value in values:
-                if isinstance(value, int):
+                if isinstance(value, SelectOption):
+                    continue
+                elif isinstance(value, int):
                     id_map[value].append(row_index)
                 elif isinstance(value, str):
                     name_map[value].append(row_index)
@@ -6376,6 +6429,7 @@ class MultipleSelectFieldType(
                     ]
 
         options = {
+            **resolved_options,
             **{opt.id: opt for opt in options_from_ids},
             **{opt.id: opt for opt in options_from_names},
         }
@@ -6390,7 +6444,11 @@ class MultipleSelectFieldType(
                 final_values_by_row[row_id] = value
                 continue
 
-            value_without_duplicates = list(dict.fromkeys(value))
+            value_without_duplicates = list(
+                dict.fromkeys(
+                    val.id if isinstance(val, SelectOption) else val for val in value
+                )
+            )
             final_values_by_row[row_id] = [
                 options[v_id] for v_id in value_without_duplicates
             ]
