@@ -929,7 +929,14 @@ class RowView(APIView):
 
         user_field_names = extract_user_field_names_from_params(request.GET)
         model = table.get_model()
-        row = RowHandler().get_row(request.user, table, row_id, model, view=view)
+        row = RowHandler().get_row(
+            request.user,
+            table,
+            row_id,
+            model,
+            base_queryset=model.objects.all().enhance_by_fields(),
+            view=view,
+        )
 
         hidden_field_ids = (
             get_hidden_field_ids_for_view_user(request.user, view) if view else None

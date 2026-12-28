@@ -2301,6 +2301,52 @@ def test_get_row(api_client, data_fixture):
 
 
 @pytest.mark.django_db
+def test_get_row_query_count_is_independent_of_single_select_count(
+    api_client, data_fixture
+):
+    user, token = data_fixture.create_user_and_token()
+
+    def create_row_with_single_selects(count):
+        table = data_fixture.create_database_table(user=user)
+        options = {}
+        for i in range(count):
+            field = data_fixture.create_single_select_field(table=table)
+            options[field.db_column] = data_fixture.create_select_option(
+                field=field, value=f"Option {i}", color="blue"
+            )
+        row = table.get_model().objects.create(
+            **{f"{name}_id": option.id for name, option in options.items()}
+        )
+        url = reverse(
+            "api:database:rows:item", kwargs={"table_id": table.id, "row_id": row.id}
+        )
+        return url, options
+
+    def get_row(url, options):
+        response = api_client.get(url, HTTP_AUTHORIZATION=f"JWT {token}")
+        assert response.status_code == HTTP_200_OK
+        response_json = response.json()
+        for name, option in options.items():
+            assert response_json[name] == {
+                "id": option.id,
+                "value": option.value,
+                "color": "blue",
+            }
+
+    few_args = create_row_with_single_selects(2)
+    many_args = create_row_with_single_selects(6)
+
+    # Warm shared caches before comparing the two requests.
+    get_row(*few_args)
+    get_row(*many_args)
+    with CaptureQueriesContext(connection) as few:
+        get_row(*few_args)
+    with CaptureQueriesContext(connection) as many:
+        get_row(*many_args)
+    assert len(many) == len(few)
+
+
+@pytest.mark.django_db
 def test_update_row(api_client, data_fixture):
     user, jwt_token = data_fixture.create_user_and_token()
     table = data_fixture.create_database_table(user=user)
