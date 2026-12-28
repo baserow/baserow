@@ -40,6 +40,10 @@ const FAILED_REPLY_NOTICES = {
     'agent.replyProviderOutOfCredits',
   [AGENT_REPLY_ERROR_CODE.PROVIDER_UNAVAILABLE]:
     'agent.replyProviderUnavailable',
+  [AGENT_REPLY_ERROR_CODE.PROVIDER_CONTEXT_TOO_LARGE]:
+    'agent.replyProviderContextTooLarge',
+  [AGENT_REPLY_ERROR_CODE.PROVIDER_MODEL_NOT_FOUND]:
+    'agent.replyProviderModelNotFound',
   [AGENT_REPLY_ERROR_CODE.USAGE_LIMIT_EXCEEDED]:
     'agent.replyUsageLimitExceeded',
 }

@@ -19,23 +19,34 @@ def json_length(value: Any) -> int:
 
 def fit_values(values: dict[str, Any], max_length: int) -> dict[str, Any] | None:
     """
-    Cut the values of an object so that it fits in about ``max_length``
-    characters as JSON. In key order, a value stays whole when it fits in the
-    space left, otherwise it's cut: a text to that space, ending with "…", any
-    other value, like a list of files, to "…". Escaped characters of a cut text
-    count once, so the result can be slightly longer.
+    Cut the values of an object so that it fits in ``max_length`` characters as
+    JSON. In key order, a value stays whole when it fits in the space left,
+    otherwise it's cut: a text to that space, ending with "…", any other value,
+    like a list of files, to "…". When the keys alone don't fit, only the first
+    ones that do are kept, so that what identifies the object, like its ID,
+    stays.
 
     :param values: The object, never modified.
     :param max_length: The characters the object may take as JSON.
-    :return: The object with its values cut, or None when even its keys don't fit.
+    :return: The object with its values cut, or None when not even its first key
+        fits.
     """
 
     empty_length = json_length("")
-    left = max_length - json_length(dict.fromkeys(values, ""))
-    if left < 0:
+    left = max_length
+    kept = []
+    for key in values:
+        # An object with one key takes what the key adds to an object with more.
+        key_length = json_length({key: ""})
+        if key_length > left:
+            break
+        kept.append(key)
+        left -= key_length
+    if not kept:
         return None
     fitted = {}
-    for key, value in values.items():
+    for key in kept:
+        value = values[key]
         size = json_length(value) - empty_length
         if size > left:
             value = _cut(value, left)
@@ -55,9 +66,16 @@ def _cut(value: Any, max_length: int) -> str:
 
     if max_length <= 0:
         return ""
-    if isinstance(value, str):
-        return shorten_text(value, max_length)
-    return CUT_MARK
+    if not isinstance(value, str):
+        return CUT_MARK
+    empty_length = json_length("")
+    text = shorten_text(value, max_length)
+    # JSON escapes some characters, like a line break, into more than one.
+    while (length := json_length(text) - empty_length) > max_length:
+        if len(text) == 1:
+            return CUT_MARK
+        text = shorten_text(value, max(len(text) * max_length // length, 1))
+    return text
 
 
 def fit_result(result: Any, max_length: int) -> Any:

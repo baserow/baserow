@@ -44,6 +44,9 @@ class ToolContext:
     tools use the execution timezone for either a user or an identity."""
     is_cancelled: Callable[[], bool] = field(default=_never_cancelled)
     """Whether a batch should stop before its next item, preserving finished work."""
+    max_result_characters: int | None = None
+    """The most characters of a result its reader takes, any number when None. A
+    tool that lists items leaves out the ones that don't fit."""
 
 
 ToolParams = ParamSpec("ToolParams")

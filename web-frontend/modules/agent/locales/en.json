@@ -224,6 +224,8 @@
     "replyProviderRateLimited": "The AI provider is limiting requests or its quota ran out. Try again later.",
     "replyProviderOutOfCredits": "The AI provider account has no credits left. Ask an admin to add credits with the provider, then send your message again.",
     "replyProviderUnavailable": "The AI provider couldn’t be reached or is having problems. Try again shortly.",
+    "replyProviderContextTooLarge": "This conversation is too long for the model. Start a new conversation, or ask for less data at once.",
+    "replyProviderModelNotFound": "The AI provider couldn’t find this model. Ask an admin to check the model in AI providers.",
     "replyInProgress": "The agent is still replying in this conversation.",
     "agentsBusy": "Too many Agent replies are in progress. Try again shortly.",
     "toolListDatabasesRunning": "Listing databases",

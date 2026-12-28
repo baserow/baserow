@@ -130,8 +130,9 @@ def _call_tool(
     :param show_input: Adds the readable request to the call's step.
     :param approved: Whether the call was held and approved, so its step keeps
         showing every value.
-    :return: The result with ``facts`` as metadata, the ``error`` the tool
-        returned, or an ``error`` for an exception with ``error_code``.
+    :return: The result with ``facts`` as metadata,
+        the ``error`` the tool returned, or an ``error`` for an exception with
+        ``error_code``.
     """
 
     function = type(tool_type).function
@@ -141,6 +142,7 @@ def _call_tool(
             ctx = act_as_identity(ctx)
             if preview := tool_type.get_step_preview_input(ctx, arguments, approved):
                 show_input(preview)
+            ctx = replace(ctx, max_result_characters=tool_type.max_result_characters)
             result = function(ctx, **arguments)
             if isinstance(result, dict) and "error" in result:
                 return ToolReturn(return_value=result)
@@ -271,6 +273,10 @@ class AgentToolType(Instance):
     requires: tuple[str, ...] = ()
     """The tools that give the model an input this tool needs and can't get
     otherwise, like a table's ID. An Agent is allowed the tool only with them."""
+
+    max_result_characters: int | None = None
+    """The most of the result the model reads, given to the tool in its context.
+    For a tool that lists items whose size its arguments don't bound."""
 
     unavailable_reason: str = ""
     """Why a workspace can't use the tool, worded to follow "because". The model of

@@ -12,6 +12,8 @@ describe('replyOutcome', () => {
     ['provider_rate_limited', 'agent.replyProviderRateLimited'],
     ['provider_out_of_credits', 'agent.replyProviderOutOfCredits'],
     ['provider_unavailable', 'agent.replyProviderUnavailable'],
+    ['provider_context_too_large', 'agent.replyProviderContextTooLarge'],
+    ['provider_model_not_found', 'agent.replyProviderModelNotFound'],
     ['usage_limit_exceeded', 'agent.replyUsageLimitExceeded'],
     ['unknown', 'agent.replyFailed'],
   ])('a reply failed with %s shows %s', (errorCode, notice) => {

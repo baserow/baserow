@@ -5,7 +5,7 @@ from baserow.contrib.agent.action_tools.action_types import (
     LocalBaserowAgentActionType,
 )
 from baserow.contrib.agent.action_tools.registries import AgentActionDefaults
-from baserow.contrib.agent.constants import ACTION_MAX_RESULT_CHARACTERS
+from baserow.contrib.agent.constants import TOOL_MAX_RESULT_CHARACTERS
 from baserow.contrib.agent.models import AgentAction
 from baserow.core.formula.types import BaserowFormulaObject
 from baserow.core.services.exceptions import (
@@ -65,14 +65,14 @@ class LocalBaserowSemanticSearchAgentActionType(LocalBaserowAgentActionType):
     def get_tool_result(self, action: AgentAction, result: DispatchResult) -> Any:
         """
         :return: The rows found, best match first, as long as they fit in
-            ``ACTION_MAX_RESULT_CHARACTERS``, as the model reads
+            ``TOOL_MAX_RESULT_CHARACTERS``, as the model reads
             them in every later turn. The first row that doesn't fit is cut to
             the space left, and the rows after it are left out, so the best
             matches stay whole.
         """
 
         results = []
-        space = ACTION_MAX_RESULT_CHARACTERS
+        space = TOOL_MAX_RESULT_CHARACTERS
         for item in result.data["results"]:
             size = json_length(item)
             if size > space:

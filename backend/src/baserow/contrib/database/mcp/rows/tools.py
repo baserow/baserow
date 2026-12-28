@@ -1,9 +1,10 @@
-from typing import Any
+from typing import TYPE_CHECKING, Any, Sequence
 
 from pydantic import BaseModel
 
 from baserow.contrib.database.mcp import services
 from baserow.contrib.database.tools import rows
+from baserow.core.mcp.exceptions import MCPToolInputError
 from baserow.core.mcp.groups import (
     GROUP_DATABASE_DELETE,
     GROUP_DATABASE_EDIT,
@@ -11,6 +12,9 @@ from baserow.core.mcp.groups import (
 )
 from baserow.core.mcp.models import MCPEndpoint
 from baserow.core.mcp.registries import FunctionMCPTool
+
+if TYPE_CHECKING:
+    from mcp.types import EmbeddedResource, ImageContent, TextContent
 
 
 class RowChangeMcpTool(FunctionMCPTool):
@@ -28,6 +32,17 @@ class ListRowsMcpTool(FunctionMCPTool):
     read_only = True
     function = rows.list_table_rows
     ignore_extra_arguments = True
+
+    async def call(
+        self, endpoint: MCPEndpoint, call_arguments: dict[str, Any]
+    ) -> Sequence[TextContent | ImageContent | EmbeddedResource]:
+        # A client that listed the tools before `page` was removed still sends it.
+        if call_arguments.get("page") not in (None, 1):
+            raise MCPToolInputError(
+                "The argument page was replaced by cursor. To read the next "
+                "rows, set cursor to the cursor of the last call."
+            )
+        return await super().call(endpoint, call_arguments)
 
 
 class CreateRowsMcpTool(RowChangeMcpTool):

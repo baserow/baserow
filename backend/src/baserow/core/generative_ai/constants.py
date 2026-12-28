@@ -21,6 +21,8 @@ class ProviderFailure(StrEnum):
     RATE_LIMITED = "provider_rate_limited"
     OUT_OF_CREDITS = "provider_out_of_credits"
     UNAVAILABLE = "provider_unavailable"
+    CONTEXT_TOO_LARGE = "provider_context_too_large"
+    MODEL_NOT_FOUND = "provider_model_not_found"
 
 
 # Web searches one reply may run, at about $10 per 1,000 searches plus tokens.

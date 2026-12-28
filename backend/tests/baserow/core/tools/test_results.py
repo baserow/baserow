@@ -35,10 +35,23 @@ def test_fit_values_leaves_fitting_values_alone():
     assert fit_values(values, json_length(values)) == values
 
 
-def test_fit_values_gives_up_when_even_the_keys_dont_fit():
-    values = {"title": "Refunds", "body": "Text"}
+def test_fit_values_counts_a_cut_text_as_json_escapes_it():
+    values = {"body": "a\n" * 100}
+    max_length = skeleton_length(values) + 50
 
-    assert fit_values(values, skeleton_length(values) - 1) is None
+    fitted = fit_values(values, max_length)
+
+    assert fitted["body"].endswith("…")
+    assert 30 < len(fitted["body"]) and json_length(fitted) <= max_length
+
+
+def test_fit_values_keeps_the_first_keys_when_not_all_of_them_fit():
+    values = {"id": 7, "title": "Refunds", "body": "Text"}
+
+    fitted = fit_values(values, skeleton_length(values) - 1)
+
+    assert fitted == {"id": 7, "title": "Refunds"}
+    assert fit_values(values, 3) is None
 
 
 def test_fit_result_leaves_a_result_that_fits_as_it_is():
