@@ -2,6 +2,7 @@ import time
 from types import SimpleNamespace
 from unittest.mock import ANY, patch
 
+from django.db import DataError, connection
 from django.test.utils import override_settings
 from django.utils import timezone
 
@@ -352,6 +353,37 @@ def test_dispatch_node_task_limit_does_not_log_resolved_values(limit, data_fixtu
     node_history = AutomationNodeHistory.objects.get(node=http_node)
     assert node_history.status == HistoryStatusChoices.ERROR
     assert "ran out of time" in node_history.message
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("aborted", [True, False])
+def test_dispatch_node_failure_only_undoes_writes_if_the_transaction_is_aborted(
+    data_fixture, aborted
+):
+    node = data_fixture.create_automation_node(type="http_request")
+    workflow_history = data_fixture.create_automation_workflow_history(
+        workflow=node.workflow.get_original()
+    )
+
+    def dispatch(node, dispatch_context):
+        service = node.service.specific
+        service.sample_data = {"_error": "Written."}
+        service.save()
+        if aborted:
+            with pytest.raises(DataError), connection.cursor() as cursor:
+                cursor.execute("SELECT 1 / 0")
+            raise TimeLimitExceeded(1)
+        raise ServiceImproperlyConfiguredDispatchException("Connect again.")
+
+    with patch(f"{HTTP_NODE_TYPE_PATH}.dispatch", side_effect=dispatch):
+        AutomationNodeHandler().dispatch_node(node.id, history_id=workflow_history.id)
+
+    node_history = AutomationNodeHistory.objects.get(node=node)
+    assert node_history.status == HistoryStatusChoices.ERROR
+    assert ("ran out of time" if aborted else "Connect again.") in node_history.message
+    service = node.service.specific
+    service.refresh_from_db()
+    assert service.sample_data == (None if aborted else {"_error": "Written."})
 
 
 @pytest.mark.django_db
