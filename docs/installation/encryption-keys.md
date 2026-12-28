@@ -43,7 +43,7 @@ With the `baserow/baserow` image you can also set `BASEROW_ENCRYPTION_KEY_FILE`.
   the database. A key generated on a new volume couldn't read the secrets of an existing
   database, and containers that share one would each generate a different key.
 - Heroku and Render generate it when you create Baserow from its template. On an install
-  created before this release, set it yourself.
+  created before 3.0.4, set it yourself.
 - The Helm chart doesn't generate it, see
   [install with Helm](https://baserow.io/docs/installation%2Finstall-with-helm#step-2-create-configuration-file).
 
@@ -126,17 +126,16 @@ back to the old key.
 
 ## Upgrading from an older release
 
-Older releases stored most of these credentials as plain text, and derived the key from
-`SECRET_KEY` when `BASEROW_ENCRYPTION_KEY` wasn't set. This release encrypts all of
-them and doesn't start without the key.
+Releases before 3.0.4 stored most of these credentials as plain text, and derived the key
+from `SECRET_KEY` when `BASEROW_ENCRYPTION_KEY` wasn't set. 3.0.4 encrypts all of them
+and doesn't start without the key.
 
 1. [Set the key](#setting-the-key-before-upgrading) while you still run the older
    release, unless it's set already or [generated](#choosing-a-key) for you.
 2. If old and new Baserow processes run side by side while you upgrade, as in a rolling
-   update on Kubernetes, upgrade from the last release with the
-   `BASEROW_ENCRYPT_ALL_SECRETS` setting. An older release sends an encrypted value as
-   the credential. If every old process stops before the first new one starts, as with
-   Docker Compose or the `baserow/baserow` image, any older release works.
+   update on Kubernetes, upgrade to 3.0.3 first: 3.0.2 and older send an encrypted value
+   as the credential. If every old process stops before the first new one starts, as
+   with Docker Compose or the `baserow/baserow` image, you can upgrade from any release.
 3. Baserow encrypts what's left as plain text within an hour. To do it at once, run
    `reencrypt_secrets`, then `reencrypt_secrets --check`: it must not show any
    `plain text`.
@@ -176,9 +175,15 @@ it, clears the account's tokens, so an editor has to sign in again.
 
 ## Rolling back
 
-Going back to the last release with the `BASEROW_ENCRYPT_ALL_SECRETS` setting needs no
-extra step: it reads encrypted secrets. To go back further, go back to that release
-first and follow its rollback steps, which turn the secrets back into plain text.
+Going back to 3.0.3 needs no extra step: it reads encrypted secrets. 3.0.2 and older
+can't, so to go back further:
+
+1. Go back to 3.0.3, with `BASEROW_ENCRYPTION_KEY` set and `BASEROW_ENCRYPT_ALL_SECRETS`
+   unset.
+2. Run `reencrypt_secrets --decrypt`. It turns the secrets that 3.0.2 stored as plain
+   text back into plain text. It exits with an error and lists the rows when a secret
+   can't be decrypted: enter those again after the rollback.
+3. Start the older release.
 
 ## When the key is lost
 
