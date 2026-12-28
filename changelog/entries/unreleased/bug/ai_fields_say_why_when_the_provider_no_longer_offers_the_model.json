@@ -1,0 +1,9 @@
+{
+    "type": "bug",
+    "message": "Generating AI field values now shows the provider's message instead of a generic error when the selected model or provider URL doesn't exist anymore.",
+    "issue_origin": "github",
+    "issue_number": null,
+    "domain": "database",
+    "bullet_points": [],
+    "created_at": "2026-12-28"
+}

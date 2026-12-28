@@ -80,6 +80,9 @@ def test_get_user_friendly_error_message_preserves_exceptions_without_a_body():
         lambda: make_openai_error(401),
         lambda: make_openai_error(402),
         lambda: make_openai_error(403),
+        # The configured model or URL doesn't exist (anymore).
+        lambda: make_openai_error(404),
+        lambda: google_errors.ClientError(404, {"error": {}}),
         lambda: make_openai_error(408),
         lambda: make_openai_error(409),
         lambda: make_openai_error(429),
@@ -167,7 +170,6 @@ def test_is_provider_fault_accepts_errors_caused_by_the_provider(make_error):
     [
         # The provider rejected the request Baserow built.
         lambda: make_openai_error(400),
-        lambda: make_openai_error(404),
         lambda: make_openai_error(422),
         lambda: google_errors.ClientError(400, {"error": {}}),
         lambda: raised_from(
