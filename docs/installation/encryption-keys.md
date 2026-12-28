@@ -173,18 +173,6 @@ it, clears the account's tokens, so an editor has to sign in again.
    would send the encrypted credentials and clear OAuth tokens. If you have to, editors
    must enter the credentials of their MCP servers and sign in again.
 
-## Rolling back
-
-Going back to 3.0.3 needs no extra step: it reads encrypted secrets. 3.0.2 and older
-can't, so to go back further:
-
-1. Go back to 3.0.3, with `BASEROW_ENCRYPTION_KEY` set and `BASEROW_ENCRYPT_ALL_SECRETS`
-   unset.
-2. Run `reencrypt_secrets --decrypt`. It turns the secrets that 3.0.2 stored as plain
-   text back into plain text. It exits with an error and lists the rows when a secret
-   can't be decrypted: enter those again after the rollback.
-3. Start the older release.
-
 ## When the key is lost
 
 Without its key, an encrypted secret can't be recovered. Baserow keeps the stored value,
