@@ -911,6 +911,56 @@ def test_a_password_field_cannot_be_read_into_another_row(data_fixture):
 
 
 @pytest.mark.django_db
+@pytest.mark.parametrize("cell", ["9980657", "9980657.name", "", None])
+def test_a_computed_path_naming_no_data_provider_fails_with_a_readable_error(
+    data_fixture, cell
+):
+    """A computed path, here a cell's value, can't be checked when the formula is
+    saved, so the click is what finds out it leads nowhere."""
+
+    user = data_fixture.create_user()
+    table, name_field = _table_with_name(data_fixture, user)
+    button_field = data_fixture.create_button_field(table=table, label="Go")
+    model = table.get_model()
+    row = model.objects.create(**{f"field_{name_field.id}": cell})
+
+    copy = _create_row_action(data_fixture, button_field, table, name_field, "unused")
+    mapping = copy.service.specific.field_mappings.get()
+    mapping.value = f"get(get('row.field_{name_field.id}'))"
+    mapping.save()
+
+    with pytest.raises(WorkflowActionDispatchError) as exc:
+        DatabaseWorkflowActionService().dispatch_workflow_actions(
+            user, button_field, row
+        )
+
+    assert exc.value.workflow_action_id == copy.id
+    assert 'Error in formula for field "Name"' in str(exc.value)
+    # The clicker may not be allowed to see the field the path was read from.
+    assert "9980657" not in str(exc.value)
+    assert model.objects.count() == 1
+
+
+@pytest.mark.django_db
+def test_a_computed_path_naming_a_data_provider_is_read(data_fixture):
+    user = data_fixture.create_user()
+    table, name_field = _table_with_name(data_fixture, user)
+    button_field = data_fixture.create_button_field(table=table, label="Go")
+    model = table.get_model()
+    row = model.objects.create(**{f"field_{name_field.id}": "row.id"})
+
+    copy = _create_row_action(data_fixture, button_field, table, name_field, "unused")
+    mapping = copy.service.specific.field_mappings.get()
+    mapping.value = f"get(get('row.field_{name_field.id}'))"
+    mapping.save()
+
+    DatabaseWorkflowActionService().dispatch_workflow_actions(user, button_field, row)
+
+    created = model.objects.exclude(id=row.id).get()
+    assert getattr(created, f"field_{name_field.id}") == str(row.id)
+
+
+@pytest.mark.django_db
 def test_a_mapping_left_on_a_trashed_field_fails_rather_than_writing_without_it(
     data_fixture,
 ):
