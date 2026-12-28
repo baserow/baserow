@@ -12,6 +12,7 @@ from baserow.contrib.automation.workflows.actions import (
 from baserow.contrib.automation.workflows.constants import WorkflowState
 from baserow.contrib.automation.workflows.handler import AutomationWorkflowHandler
 from baserow.core.action.handler import ActionHandler
+from baserow.core.action.models import Action
 from baserow.test_utils.helpers import assert_undo_redo_actions_are_valid
 
 
@@ -162,6 +163,63 @@ def test_undo_redo_pause_restores_the_published_state(data_fixture):
     published.refresh_from_db()
     assert workflow.name == "after"
     assert published.state == WorkflowState.PAUSED
+
+
+@pytest.mark.django_db
+@pytest.mark.undo_redo
+def test_undo_redo_keeps_a_disabled_workflow_disabled(data_fixture):
+    user, workflow, published, scopes = _published_workflow(data_fixture)
+
+    UpdateAutomationWorkflowActionType.do(
+        user, workflow.id, {"state": WorkflowState.PAUSED, "name": "after"}
+    )
+    UpdateAutomationWorkflowActionType.do(
+        user, workflow.id, {"state": WorkflowState.LIVE}
+    )
+    published.refresh_from_db()
+    AutomationWorkflowHandler().disable_workflow(published)
+
+    # Undoes the resume and then the pause, which would make the workflow live.
+    for expected_name in ["after", "before"]:
+        undone = ActionHandler.undo(user, scopes, SESSION_ID)
+        assert_undo_redo_actions_are_valid(undone, [UpdateAutomationWorkflowActionType])
+        workflow.refresh_from_db()
+        published.refresh_from_db()
+        assert workflow.name == expected_name
+        assert published.state == WorkflowState.DISABLED
+
+    for _ in range(2):
+        redone = ActionHandler.redo(user, scopes, SESSION_ID)
+        assert_undo_redo_actions_are_valid(redone, [UpdateAutomationWorkflowActionType])
+        workflow.refresh_from_db()
+        published.refresh_from_db()
+        assert workflow.name == "after"
+        assert published.state == WorkflowState.DISABLED
+
+
+@pytest.mark.django_db
+@pytest.mark.undo_redo
+def test_undo_redo_skips_a_stored_draft_state(data_fixture):
+    user, workflow, published, scopes = _published_workflow(data_fixture)
+
+    UpdateAutomationWorkflowActionType.do(user, workflow.id, {"name": "after"})
+    # Actions saved by older versions hold the state of the draft.
+    action = Action.objects.get(type=UpdateAutomationWorkflowActionType.type)
+    action.params["workflow_original_params"]["state"] = "draft"
+    action.params["workflow_new_params"]["state"] = "draft"
+    action.save()
+
+    ActionHandler.undo(user, scopes, SESSION_ID)
+    workflow.refresh_from_db()
+    published.refresh_from_db()
+    assert workflow.name == "before"
+    assert published.state == WorkflowState.LIVE
+
+    ActionHandler.redo(user, scopes, SESSION_ID)
+    workflow.refresh_from_db()
+    published.refresh_from_db()
+    assert workflow.name == "after"
+    assert published.state == WorkflowState.LIVE
 
 
 @pytest.mark.django_db
