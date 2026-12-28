@@ -1,5 +1,10 @@
+from collections.abc import Iterator
+from contextlib import contextmanager
+
 from django.conf import settings
 from django.db import transaction
+
+from celery.exceptions import SoftTimeLimitExceeded
 
 from baserow.contrib.database.data_sync.exceptions import (
     SyncError,
@@ -24,6 +29,23 @@ from .notification_types import (
     TwoWaySyncDeactivatedNotificationType,
     TwoWaySyncUpdateFailedNotificationType,
 )
+
+
+@contextmanager
+def _time_limit_as_unconfirmed_write() -> Iterator[None]:
+    """
+    Gives a push that runs out of time the same retries and notifications as any
+    other failed push.
+
+    :raises UnconfirmedWriteError: When the task reaches its soft time limit.
+    """
+
+    try:
+        yield
+    except SoftTimeLimitExceeded as exc:
+        raise UnconfirmedWriteError(
+            "The data source did not confirm the change in time."
+        ) from exc
 
 
 class RealtimePushTwoWaySyncStrategy(TwoWaySyncStrategy):
@@ -137,7 +159,8 @@ class RealtimePushTwoWaySyncStrategy(TwoWaySyncStrategy):
             # data sync type. Note that the returned list can contain a list of changes
             # that must be applied in the Baserow table. This can be the case when the
             # unique ID is managed by the data source.
-            rows_to_update = data_sync_type.create_rows(serialized_rows, data_sync)
+            with _time_limit_as_unconfirmed_write():
+                rows_to_update = data_sync_type.create_rows(serialized_rows, data_sync)
         except UnconfirmedWriteError as sync_error:
             # The source may have added the rows already, so a retry could add them
             # twice.
@@ -180,7 +203,10 @@ class RealtimePushTwoWaySyncStrategy(TwoWaySyncStrategy):
         data_sync_type = data_sync_type_registry.get_by_model(data_sync.specific_class)
 
         try:
-            data_sync_type.update_rows(serialized_rows, data_sync, updated_field_ids)
+            with _time_limit_as_unconfirmed_write():
+                data_sync_type.update_rows(
+                    serialized_rows, data_sync, updated_field_ids
+                )
         except SyncError as sync_error:
             return self.retry_of_fail_with_notification(
                 sync_error, task_context, data_sync
@@ -195,7 +221,8 @@ class RealtimePushTwoWaySyncStrategy(TwoWaySyncStrategy):
         data_sync_type = data_sync_type_registry.get_by_model(data_sync.specific_class)
 
         try:
-            data_sync_type.delete_rows(serialized_rows, data_sync)
+            with _time_limit_as_unconfirmed_write():
+                data_sync_type.delete_rows(serialized_rows, data_sync)
         except SyncError as sync_error:
             return self.retry_of_fail_with_notification(
                 sync_error, task_context, data_sync

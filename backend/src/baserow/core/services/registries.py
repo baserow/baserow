@@ -18,6 +18,7 @@ from django.contrib.auth.models import AbstractUser
 from django.core.exceptions import ValidationError
 from django.db import transaction
 
+from celery.exceptions import SoftTimeLimitExceeded, TimeLimitExceeded
 from loguru import logger
 from rest_framework.exceptions import PermissionDenied
 from rest_framework.exceptions import ValidationError as DRFValidationError
@@ -559,7 +560,7 @@ class ServiceType(
             except BaserowFormulaException as e:
                 message = f"Error in formula for {label}: {str(e)}"
                 raise ServiceImproperlyConfiguredDispatchException(message) from e
-            except DispatchException:
+            except (DispatchException, SoftTimeLimitExceeded, TimeLimitExceeded):
                 raise
             except Exception as e:
                 logger.exception(f"Unexpected error for {label}")

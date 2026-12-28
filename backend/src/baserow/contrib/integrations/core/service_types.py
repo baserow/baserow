@@ -2033,6 +2033,8 @@ class CoreSMTPEmailServiceType(CoreServiceType):
             ) from e
         except (SMTPServerDisconnected, TimeoutError) as e:
             raise RuntimeDispatchException("The SMTP server did not answer") from e
+        except (SoftTimeLimitExceeded, TimeLimitExceeded):
+            raise
         except Exception as e:
             raise UnexpectedDispatchException(f"Failed to send email: {str(e)}") from e
 

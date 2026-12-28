@@ -4,6 +4,8 @@ from typing import Any
 
 from asgiref.sync import async_to_sync
 
+from baserow.core.task_limits import task_checkpoint
+
 
 async def run_agent_with_model(
     agent: Any,
@@ -49,11 +51,16 @@ def run_agent_sync_with_model(
     model: Any,
     **run_kwargs: Any,
 ) -> Any:
-    """Synchronous bridge for :func:`run_agent_with_model` using one event loop."""
+    """
+    Synchronous bridge for :func:`run_agent_with_model` using one event loop. The
+    run ends at the deadline of the task bound to the calling thread, if any.
+    """
 
     return async_to_sync(run_agent_with_model)(
         agent,
         prompt,
         model=model,
+        # The event loop runs in another thread, where the task isn't bound.
+        task_deadline=task_checkpoint(),
         **run_kwargs,
     )

@@ -240,3 +240,29 @@ def test_job_stops_polling_and_cancels_queued_rows_on_timeout(premium_data_fixtu
             release.set()
         assert executor.submit(task_checkpoint).result(timeout=3) is None
     progress.assert_not_called()
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("seconds_left,level", [(60, "exception"), (-1, "info")])
+def test_only_failures_before_the_deadline_are_logged_as_errors(
+    premium_data_fixture, seconds_left, level
+):
+    user = premium_data_fixture.create_user()
+    field = premium_data_fixture.create_ai_field(
+        table=premium_data_fixture.create_database_table(user=user)
+    )
+    generator = AIValueGenerator(user, field)
+
+    with (
+        mock.patch("baserow_premium.fields.job_types.logger") as logger,
+        mock.patch(
+            "baserow_premium.fields.handler.AIFieldHandler.generate_value_with_ai",
+            side_effect=TimeoutError("The provider did not answer."),
+        ),
+    ):
+        generator.generate_value_for(
+            SimpleNamespace(id=1), "prompt", time.monotonic() + seconds_left
+        )
+
+    assert [call[0] for call in logger.method_calls] == [level]
+    assert isinstance(generator.results_queue.get_nowait().result, TimeoutError)

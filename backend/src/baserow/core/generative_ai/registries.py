@@ -304,6 +304,7 @@ class FileHandler:
         embedded_extensions: Counter[str] = Counter()
 
         for ai_file in files:
+            task_checkpoint()
             _, ext = os.path.splitext(ai_file.name)
             ext = ext.lower()
 
@@ -329,6 +330,8 @@ class FileHandler:
 
                 if self._can_upload_file(ext, ai_file.size):
                     self._upload(ai_file, workspace, settings_override)
+            except (SoftTimeLimitExceeded, TimeLimitExceeded):
+                raise
             except Exception as exc:
                 logger.warning(f"Skipping file {ai_file.name}: {exc}")
 
@@ -1320,7 +1323,7 @@ class GenerativeAIModelType(Instance):
             model_settings = self.sanitize_model_settings(model, model_settings)
             user_prompt = self._build_user_prompt(prompt, output_type, content)
             agent = self._build_agent(output_type)
-            deadline = task_checkpoint()
+            task_checkpoint()
             # Construct the model last because provider-owned HTTP clients are
             # allocated immediately and must be scoped as soon as they exist.
             ai_model = UsageReportingModel(
@@ -1340,7 +1343,6 @@ class GenerativeAIModelType(Instance):
                     model=ai_model,
                     model_settings=model_settings,
                     timeout_seconds=timeout_seconds,
-                    task_deadline=deadline,
                 )
 
             if self._is_choices(output_type):

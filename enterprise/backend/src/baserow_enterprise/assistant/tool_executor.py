@@ -10,20 +10,26 @@ from django.db import connections
 from pydantic_ai import RunContext
 from pydantic_ai.toolsets import ToolsetTool, WrapperToolset
 
+from baserow.core.task_limits import task_checkpoint, use_task_deadline
+
 _R = TypeVar("_R")
 
 
-def _call_and_close_connections(fn: Callable[..., _R], *args: Any, **kwargs: Any) -> _R:
+def _call_and_close_connections(
+    deadline: float | None, fn: Callable[..., _R], /, *args: Any, **kwargs: Any
+) -> _R:
     """
     Calls a function in a pool thread, then closes the thread's database
     connections, which would otherwise stay open while the thread idles.
 
+    :param deadline: The monotonic deadline of the task the pool belongs to.
     :param fn: The function to call.
     :return: What the function returned.
     """
 
     try:
-        return fn(*args, **kwargs)
+        with use_task_deadline(deadline):
+            return fn(*args, **kwargs)
     finally:
         connections.close_all()
 
@@ -32,7 +38,8 @@ class ToolExecutor(ThreadPoolExecutor):
     """
     The thread pool of an agent answering one message. It keeps every call it
     runs and every shielded tool call, so an agent that stops can wait for the
-    tools it started instead of abandoning one that may still write.
+    tools it started instead of abandoning one that may still write. Its threads
+    share the deadline of the task that creates it.
     """
 
     def __init__(self) -> None:
@@ -41,6 +48,7 @@ class ToolExecutor(ThreadPoolExecutor):
         """
 
         super().__init__(thread_name_prefix="chat-run-tool")
+        self._task_deadline = task_checkpoint()
         self._lock = threading.Lock()
         self._futures: list[Future[Any]] = []
         self._tool_calls: list[asyncio.Task[Any]] = []
@@ -60,7 +68,9 @@ class ToolExecutor(ThreadPoolExecutor):
         with self._lock:
             if self._draining:
                 raise asyncio.CancelledError()
-            future = super().submit(_call_and_close_connections, fn, *args, **kwargs)
+            future = super().submit(
+                _call_and_close_connections, self._task_deadline, fn, *args, **kwargs
+            )
             self._futures.append(future)
             return future
 

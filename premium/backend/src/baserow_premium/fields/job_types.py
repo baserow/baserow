@@ -1,3 +1,4 @@
+import time
 from collections.abc import Callable, Iterator
 from concurrent.futures import Executor, Future, ThreadPoolExecutor
 from datetime import datetime, timezone
@@ -534,7 +535,10 @@ class AIValueGenerator:
             # stack trace.
             result = exc
         except Exception as exc:
-            logger.exception(f"Value generation for row {row.id} failed: {exc}")
+            if deadline is not None and time.monotonic() >= deadline:
+                logger.info(f"Value generation for row {row.id} ran out of time.")
+            else:
+                logger.exception(f"Value generation for row {row.id} failed: {exc}")
             result = exc
 
         self.put_result(row, result)

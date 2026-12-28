@@ -1,5 +1,6 @@
 import asyncio
 import threading
+import time
 
 from django.db import DEFAULT_DB_ALIAS, connections
 
@@ -9,6 +10,7 @@ from pydantic_ai.models.function import DeltaToolCall, FunctionModel
 from pydantic_ai.tool_manager import ToolManager
 from pydantic_ai.toolsets import FunctionToolset
 
+from baserow.core.task_limits import task_checkpoint, use_task_deadline
 from baserow_enterprise.assistant.tool_executor import ShieldedToolset, ToolExecutor
 
 
@@ -67,6 +69,14 @@ async def test_a_cancelled_agent_returns_at_once_while_its_tool_is_drained():
     release.set()
     await executor.drain()
     assert seen == {"finished": True}
+
+
+def test_threads_share_the_deadline_of_the_task_that_creates_the_executor():
+    deadline = time.monotonic() + 60
+    with use_task_deadline(deadline):
+        executor = ToolExecutor()
+
+    assert executor.submit(task_checkpoint).result(timeout=5) == deadline
 
 
 @pytest.mark.django_db
