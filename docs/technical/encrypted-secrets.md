@@ -31,7 +31,7 @@ named like a secret.
    decrypted](#a-secret-that-cant-be-decrypted).
 
 Webhook header values are an exception for now. The API returns them, because the
-webhook form edits them in place. Until the next release they're also passed in Celery
+webhook form edits them in place. Until 3.0.4 they're also passed in Celery
 arguments, because workers of older releases only send the headers they're given.
 
 For an integration, list the field in its type's `secret_fields` to keep it out of the
