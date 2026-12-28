@@ -41,7 +41,8 @@ With the `baserow/baserow` image you can also set `BASEROW_ENCRYPTION_KEY_FILE`.
 - The `baserow/baserow` image generates the key in `/baserow/data/.encryption_key` only
   when it runs its own database, or on Cloudron, which restores `/app/data` together with
   the database. A key generated on a new volume couldn't read the secrets of an existing
-  database, and containers that share one would each generate a different key.
+  database, and containers that share one would each generate a different key. A key
+  already in that file is still read when the image moves to another database.
 - Heroku and Render generate it when you create Baserow from its template. On an install
   created before 3.0.4, set it yourself.
 - The Helm chart doesn't generate it, see
@@ -130,8 +131,9 @@ Releases before 3.0.4 stored most of these credentials as plain text, and derive
 from `SECRET_KEY` when `BASEROW_ENCRYPTION_KEY` wasn't set. 3.0.4 encrypts all of them
 and doesn't start without the key.
 
-1. [Set the key](#setting-the-key-before-upgrading) while you still run the older
-   release, unless it's set already or [generated](#choosing-a-key) for you.
+1. Set the key, unless it's set already or [generated](#choosing-a-key) for you. If
+   every old process stops before the first new one starts, set it with the upgrade.
+   Otherwise, [set it on the older release](#setting-the-key-before-upgrading) first.
 2. If old and new Baserow processes run side by side while you upgrade, as in a rolling
    update on Kubernetes, upgrade to 3.0.3 first: 3.0.2 and older send an encrypted value
    as the credential. If every old process stops before the first new one starts, as

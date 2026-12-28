@@ -205,7 +205,7 @@ create_secret_env_if_missing .jwt_signing_key BASEROW_JWT_SIGNING_KEY
 
 file_env BASEROW_ENCRYPTION_KEY
 # A key generated on a new volume couldn't read the secrets of an existing database.
-if [[ "${BASEROW_EMBEDDED_PSQL:-}" == "true" || "${BASEROW_GENERATE_ENCRYPTION_KEY:-}" == "true" ]]; then
+if [[ "${BASEROW_EMBEDDED_PSQL:-}" == "true" || "${BASEROW_GENERATE_ENCRYPTION_KEY:-}" == "true" || -f "$DATA_DIR/.encryption_key" ]]; then
   create_secret_env_if_missing .encryption_key BASEROW_ENCRYPTION_KEY
 fi
 
