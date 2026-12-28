@@ -35,7 +35,8 @@ helm repo update
 #### Step 2: Create configuration file
 
 Create a `config.yaml` file with the minimum configuration that defines the domains
-you would like it to run on:
+you would like it to run on, and the key that encrypts the credentials Baserow stores
+(generate it with `openssl rand -base64 32`):
 
 ```yaml
 global:
@@ -43,7 +44,16 @@ global:
     domain: "your-baserow-domain.com"
     backendDomain: "api.your-baserow-domain.com"
     objectsDomain: "objects.your-baserow-domain.com"
+backendSecrets:
+  BASEROW_ENCRYPTION_KEY: "your-generated-key"
 ```
+
+The chart doesn't generate the encryption key, because a render without access to the
+cluster, like Argo CD's, would generate a different one each time and make every stored
+credential unreadable. Back it up apart from the database, see
+[encryption keys](encryption-keys.md). You can also pass it from your own secret
+through `global.baserow.envFrom`. Without it, the migration job fails and the upgrade
+stops before the new version starts.
 
 #### Step 3: Install the chart
 

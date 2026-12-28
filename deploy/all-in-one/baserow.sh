@@ -204,12 +204,14 @@ file_env BASEROW_JWT_SIGNING_KEY
 create_secret_env_if_missing .jwt_signing_key BASEROW_JWT_SIGNING_KEY
 
 file_env BASEROW_ENCRYPTION_KEY
+# A key generated on a new volume couldn't read the secrets of an existing database.
+if [[ "${BASEROW_EMBEDDED_PSQL:-}" == "true" || "${BASEROW_GENERATE_ENCRYPTION_KEY:-}" == "true" ]]; then
+  create_secret_env_if_missing .encryption_key BASEROW_ENCRYPTION_KEY
+fi
 
 if [[ -z "${DATABASE_URL:-}" && -z "${DISABLE_EMBEDDED_SQL:-}" ]]; then
   file_env DATABASE_PASSWORD
   create_secret_env_if_missing .pgpass DATABASE_PASSWORD
-  # Only with its own database: containers sharing an external one would differ.
-  create_secret_env_if_missing .encryption_key BASEROW_ENCRYPTION_KEY
 else
   echo "Not loading DATABASE_PASSWORD as DATABASE_URL or DISABLED_EMBEDDED_SQL is set."
 fi

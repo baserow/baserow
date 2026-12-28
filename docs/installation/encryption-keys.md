@@ -37,9 +37,15 @@ all-in-one image removes keys from the frontend environment but shares a filesys
 and operating system user.
 
 With the `baserow/baserow` image you can also set `BASEROW_ENCRYPTION_KEY_FILE`.
-The image generates the key in
-`/baserow/data/.encryption_key` only when it runs its own database: containers that
-share an external database but not a volume would each generate a different one.
+
+- The `baserow/baserow` image generates the key in `/baserow/data/.encryption_key` only
+  when it runs its own database, or on Cloudron, which restores `/app/data` together with
+  the database. A key generated on a new volume couldn't read the secrets of an existing
+  database, and containers that share one would each generate a different key.
+- Heroku and Render generate it when you create Baserow from its template. On an install
+  created before this release, set it yourself.
+- The Helm chart doesn't generate it, see
+  [install with Helm](https://baserow.io/docs/installation%2Finstall-with-helm#step-2-create-configuration-file).
 
 With docker compose, take the compose file of the release you run. Older ones don't pass
 the settings on this page to the containers, so a value set in `.env` is ignored.
@@ -125,12 +131,12 @@ Older releases stored most of these credentials as plain text, and derived the k
 them and doesn't start without the key.
 
 1. [Set the key](#setting-the-key-before-upgrading) while you still run the older
-   release, unless it's set already. The `baserow/baserow` image with its own database
-   generates it on the first start of this release instead.
-2. Upgrade from the last release with the `BASEROW_ENCRYPT_ALL_SECRETS` setting, or stop
-   every older Baserow process before the first new one starts. An older release sends
-   an encrypted value as the credential, and a form opened on it can save the encrypted
-   value as the secret.
+   release, unless it's set already or [generated](#choosing-a-key) for you.
+2. If old and new Baserow processes run side by side while you upgrade, as in a rolling
+   update on Kubernetes, upgrade from the last release with the
+   `BASEROW_ENCRYPT_ALL_SECRETS` setting. An older release sends an encrypted value as
+   the credential. If every old process stops before the first new one starts, as with
+   Docker Compose or the `baserow/baserow` image, any older release works.
 3. Baserow encrypts what's left as plain text within an hour. To do it at once, run
    `reencrypt_secrets`, then `reencrypt_secrets --check`: it must not show any
    `plain text`.

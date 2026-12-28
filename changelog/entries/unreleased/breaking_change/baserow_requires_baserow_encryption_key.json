@@ -6,8 +6,8 @@
     "domain": "core",
     "bullet_points": [
         "Every stored credential is encrypted",
-        "All-in-one generates it with its own database",
-        "Upgrade through the previous release"
+        "Generated with a built-in database or Cloudron",
+        "Rolling updates: upgrade from the last release"
     ],
     "created_at": "2026-12-28"
 }
