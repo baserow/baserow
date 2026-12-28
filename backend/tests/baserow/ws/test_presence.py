@@ -49,8 +49,8 @@ async def _connect(token):
         f"ws/core/?jwt_token={token}&web_socket_id={ws_id}",
         headers=[(b"origin", b"http://localhost")],
     )
-    await communicator.connect()
-    await communicator.receive_json_from()  # auth message
+    await communicator.connect(timeout=5)
+    await communicator.receive_json_from(timeout=5)  # auth message
     return communicator, ws_id
 
 
@@ -61,8 +61,8 @@ async def _connect_anonymous():
         f"ws/core/?jwt_token={ANONYMOUS_USER_TOKEN}&web_socket_id={ws_id}",
         headers=[(b"origin", b"http://localhost")],
     )
-    await communicator.connect()
-    await communicator.receive_json_from()  # auth message
+    await communicator.connect(timeout=5)
+    await communicator.receive_json_from(timeout=5)  # auth message
     return communicator, ws_id
 
 

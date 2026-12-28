@@ -51,6 +51,13 @@ export const mutations = {
     state.currentCount = state.items.length
     state.totalCount = totalCount
   },
+  // The next page of the list, which is sorted from new to old.
+  ADD_OLDER_NOTIFICATIONS(state, { notifications, totalCount }) {
+    const loaded = new Set(state.items.map(({ id }) => id))
+    state.items.push(...notifications.filter(({ id }) => !loaded.has(id)))
+    state.currentCount = state.items.length
+    state.totalCount = totalCount
+  },
   SET_NOTIFICATIONS_READ(
     state,
     { notificationIds, value, setUserCount, setWorkspaceCount }
@@ -119,6 +126,34 @@ export const mutations = {
     state.perWorkspaceUnreadCount[state.currentWorkspaceId] =
       currentWorkspaceUnreadCount
   },
+  DELETE_NOTIFICATIONS(state, notifications) {
+    const ids = new Set(notifications.map(({ id }) => id))
+    const loaded = new Map(state.items.map((item) => [item.id, item]))
+    const items = state.items.filter(({ id }) => !ids.has(id))
+    state.totalCount -= state.items.length - items.length
+    state.items = items
+    state.currentCount = items.length
+    if (!items.length && state.totalCount > 0) {
+      // Everything shown is gone, but there are older ones, so the panel loads
+      // the list again.
+      state.totalCount = 0
+      state.loaded = false
+    }
+
+    for (const { id, workspace_id: workspaceId, unread } of notifications) {
+      // It may have been read here just before it was deleted.
+      if (!unread || loaded.get(id)?.read) continue
+      if (workspaceId === null) {
+        state.userUnreadCount = Math.max(state.userUnreadCount - 1, 0)
+      } else {
+        state.perWorkspaceUnreadCount[workspaceId] = Math.max(
+          (state.perWorkspaceUnreadCount[workspaceId] || 0) - 1,
+          0
+        )
+      }
+    }
+    state.anyOtherWorkspaceWithUnread = anyUnreadInOtherWorkspaces(state)
+  },
   UPDATE_UNREAD_COUNTS(state, { notificationsAdded }) {
     for (const addedCount of notificationsAdded) {
       const workspaceId = addedCount.workspace_id
@@ -144,11 +179,22 @@ export const actions = {
     try {
       // We have to use offset based paging here as new notifications can be added by the
       // user or come in via realtime events.
+      const offset = state.currentCount
       const { data } = await notificationService($client).fetchAll(
         state.currentWorkspaceId,
-        { offset: state.currentCount }
+        { offset }
       )
-      commit('ADD_NOTIFICATIONS', {
+      if (data.count < state.totalCount || state.currentCount < offset) {
+        // Some were deleted meanwhile, so this page started too far and skipped
+        // others. The list starts over.
+        const { data: first } = await notificationService($client).fetchAll(
+          state.currentWorkspaceId,
+          {}
+        )
+        commit('SET', { notifications: first.results, totalCount: first.count })
+        return
+      }
+      commit('ADD_OLDER_NOTIFICATIONS', {
         notifications: data.results,
         totalCount: data.count,
       })
@@ -307,6 +353,9 @@ export const actions = {
         totalCount: state.totalCount + visibleNotifications.length,
       })
     }
+  },
+  forceDelete({ commit }, { notifications }) {
+    commit('DELETE_NOTIFICATIONS', notifications)
   },
   setWorkspace({ commit }, { workspace }) {
     commit('SET_WORKSPACE', workspace)

@@ -1,6 +1,7 @@
 from typing import List, Optional
 
 from django.contrib.auth.models import AbstractUser
+from django.contrib.contenttypes.models import ContentType
 from django.db.models import QuerySet
 
 from baserow.core.db import specific_iterator
@@ -112,6 +113,17 @@ class CoreService:
         application_qs = self.handler.list_applications_in_workspaces(
             workspaces, base_queryset
         )
+        disabled_models = [
+            application_type.model_class
+            for application_type in application_type_registry.get_all()
+            if not application_type.is_enabled_for_user(user)
+        ]
+        if disabled_models:
+            application_qs = application_qs.exclude(
+                content_type__in=ContentType.objects.get_for_models(
+                    *disabled_models
+                ).values()
+            )
 
         application_qs = self.handler.filter_queryset_for_workspaces(
             user,

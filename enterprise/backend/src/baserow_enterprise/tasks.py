@@ -52,8 +52,9 @@ def unsubscribe_subject_from_tables_currently_subscribed_to_task(
     workspace_id: int,
 ):
     """
-    Unsubscribes a subject from a table. This can involve unsubscribing one user or
-    multiple users if the subject is a Team for example.
+    Unsubscribes a subject from the tables and the docs pages of a scope they lost
+    access to. This can involve unsubscribing one user or multiple users if the
+    subject is a Team for example.
 
     :param subject_id: The id for the subject we are trying to unsubscribe
     :param subject_type_name: The name of the subject type
@@ -62,16 +63,22 @@ def unsubscribe_subject_from_tables_currently_subscribed_to_task(
     :param workspace_id: The id of the workspace in which context this is executed
     """
 
+    from baserow.contrib.docs.tasks import unsubscribe_subject_from_docs
     from baserow_enterprise.role.permission_manager import RolePermissionManagerType
 
-    unsubscribe_subject_from_tables_currently_subscribed_to(
-        subject_id,
-        subject_type_name,
-        scope_id,
-        scope_type_name,
-        workspace_id,
-        RolePermissionManagerType(),
-    )
+    # Docs pages receive live edits too, so readers who lost access leave them.
+    for unsubscribe in (
+        unsubscribe_subject_from_tables_currently_subscribed_to,
+        unsubscribe_subject_from_docs,
+    ):
+        unsubscribe(
+            subject_id,
+            subject_type_name,
+            scope_id,
+            scope_type_name,
+            workspace_id,
+            RolePermissionManagerType(),
+        )
 
 
 __all__ = [

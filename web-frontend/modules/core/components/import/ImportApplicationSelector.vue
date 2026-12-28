@@ -43,7 +43,7 @@
               class="application-selector__group-title"
               @click="handleGroupToggle(group, !isGroupSelected(group))"
             >
-              {{ $t(`applicationType.${group.type}s`) }}
+              {{ groupTitle(group) }}
             </span>
           </div>
           <Icon
@@ -120,6 +120,12 @@ export default {
     })
   },
   methods: {
+    // The file may come from an instance with types this one doesn't know.
+    groupTitle({ type }) {
+      return this.$registry.exists('application', type)
+        ? this.$registry.get('application', type).getNamePlural()
+        : type
+    },
     isGroupSelected(group) {
       const groupAppIds = group.applications.map((app) => app.id)
       return groupAppIds.every((id) => this.selectedApplicationIds.includes(id))

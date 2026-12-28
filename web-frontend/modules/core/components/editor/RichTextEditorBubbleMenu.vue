@@ -122,6 +122,8 @@
             <i class="iconoir-link"></i>
           </button>
         </li>
+        <!-- More buttons from one editor, such as text colour in docs. -->
+        <slot></slot>
       </ul>
     </div>
   </BubbleMenu>
@@ -178,6 +180,17 @@ export default {
         placement: 'top',
         offset: 5,
         onUpdate: this.updateScrollVisibility,
+        // The first placement after showing can measure the menu before it's
+        // laid out and put it far from the selection, so it's placed again on
+        // the next frame.
+        onShow: () =>
+          requestAnimationFrame(() => {
+            if (this.editor && !this.editor.isDestroyed) {
+              this.editor.view.dispatch(
+                this.editor.state.tr.setMeta(this.pluginKey, 'updatePosition')
+              )
+            }
+          }),
       }
       if (this.scrollTarget) {
         opts.scrollTarget = this.scrollTarget

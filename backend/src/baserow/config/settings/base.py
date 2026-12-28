@@ -125,6 +125,7 @@ INSTALLED_APPS = [
     "baserow.contrib.dashboard",
     "baserow.contrib.automation",
     "baserow.contrib.agent",
+    "baserow.contrib.docs",
     *BASEROW_BUILT_IN_PLUGINS,
 ]
 

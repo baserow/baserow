@@ -53,6 +53,7 @@ from baserow.core.exceptions import (
     ApplicationDoesNotExist,
     ApplicationOperationNotSupported,
     DuplicateApplicationMaxLocksExceededException,
+    FeatureDisabledException,
     InstallTemplateMaxLocksExceededException,
     PermissionDenied,
     PermissionException,
@@ -151,6 +152,8 @@ class DuplicateApplicationJobType(JobType):
         # would when it runs.
         if not application.get_type().is_user_managed:
             raise ApplicationOperationNotSupported()
+        if not application.get_type().is_enabled_for_user(user):
+            raise FeatureDisabledException()
 
         return {
             "original_application": application,
@@ -203,6 +206,8 @@ class InstallTemplateJobType(JobType):
         TemplateBlocked: ERROR_TEMPLATE_BLOCKED[2],
         TemplateHasNoContent: "The content of the template was removed.",
         UserTemplatesDisabled: ERROR_USER_TEMPLATES_DISABLED[2],
+        FeatureDisabledException: "The template only has applications that aren't "
+        "enabled for you.",
         TemplateUniqueValuesCollide: "The template can't be installed: field "
         '"{e.field_name}" must hold unique values, but some of its cells become the '
         "same once mentions are replaced.",
@@ -566,6 +571,8 @@ class ImportApplicationsJobType(JobType):
         ImportExportResourceDoesNotExist: ImportExportResourceDoesNotExist.message,
         ImportExportResourceInvalidFile: ImportExportResourceInvalidFile.message,
         ImportExportApplicationIdsNotFound: ImportExportApplicationIdsNotFound.message,
+        FeatureDisabledException: "None of the chosen applications are enabled for "
+        "you.",
     }
 
     request_serializer_field_names = ["resource_id", "application_ids"]

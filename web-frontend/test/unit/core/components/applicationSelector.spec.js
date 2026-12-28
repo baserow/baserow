@@ -32,6 +32,21 @@ describe('ApplicationSelector', () => {
     expect(wrapper.find('.application-selector__title').text()).toBe(title)
   })
 
+  test('names the group of Docs', async () => {
+    await testApp.store.dispatch('application/forceCreate', {
+      id: 12,
+      name: 'Handbook',
+      type: 'docs',
+      pages: [],
+      workspace: { id: 1 },
+    })
+    const wrapper = await mountComponent()
+
+    expect(wrapper.find('.application-selector__group-title').text()).toBe(
+      'applicationType.docsPlural'
+    )
+  })
+
   test('disables its buttons and checkboxes, also for the keyboard', async () => {
     await testApp.store.dispatch('application/forceCreate', {
       id: 11,

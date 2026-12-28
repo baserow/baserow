@@ -692,6 +692,7 @@ def broadcast_to_channel_group(
     payload: Dict[str, Any],
     ignore_web_socket_id: Optional[str] = None,
     exclude_user_ids: Optional[List[int]] = None,
+    record: bool = True,
 ):
     """
     Broadcasts a JSON payload to all users within the channel group having the
@@ -705,6 +706,8 @@ def broadcast_to_channel_group(
         request.
     :param exclude_user_ids: A list of User ids which should be excluded from
         receiving the message.
+    :param record: Whether the event is kept for replay to reconnecting clients.
+        Pass False for events a fresh page load makes redundant anyway.
     """
 
     channel_layer = get_channel_layer()
@@ -717,6 +720,7 @@ def broadcast_to_channel_group(
                 "payload": payload,
                 "ignore_web_socket_id": ignore_web_socket_id,
                 "exclude_user_ids": exclude_user_ids,
+                "record": record,
             },
         ),
     )

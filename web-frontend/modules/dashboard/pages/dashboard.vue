@@ -12,6 +12,7 @@ import { StoreItemLookupError } from '@baserow/modules/core/errors'
 import { normalizeError } from '@baserow/modules/database/utils/errors'
 
 import Dashboard from '@baserow/modules/dashboard/components/Dashboard'
+import { dashboardStorePrefixes } from '@baserow/modules/dashboard/realtime'
 
 definePageMeta({
   layout: 'app',
@@ -90,12 +91,15 @@ useHead(() => ({
 }))
 
 onMounted(() => {
+  dashboardStorePrefixes.add('')
   if (dashboard.value) {
     $realtime.subscribe('dashboard', { dashboard_id: dashboard.value.id })
   }
 })
 
 onBeforeUnmount(() => {
+  // The store keeps the dashboard after the page closes; it stops reacting.
+  dashboardStorePrefixes.delete('')
   if (dashboard.value) {
     $realtime.unsubscribe('dashboard', { dashboard_id: dashboard.value.id })
   }

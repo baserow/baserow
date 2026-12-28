@@ -1,7 +1,10 @@
 import { expect, vi } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
 import MockAdapter from 'axios-mock-adapter'
-import { registerRealtimeEvents } from '@baserow/modules/dashboard/realtime'
+import {
+  dashboardStorePrefixes,
+  registerRealtimeEvents,
+} from '@baserow/modules/dashboard/realtime'
 
 describe('dashboardApplication store', () => {
   const dashboardId = 1
@@ -27,6 +30,8 @@ describe('dashboardApplication store', () => {
     store = $store
     mock = new MockAdapter($client, { onNoMatch: 'throwException' })
     events = {}
+    // As when the dashboard page is open.
+    dashboardStorePrefixes.add('')
     registerRealtimeEvents({
       registerEvent: (name, callback) => {
         events[name] = callback
@@ -50,6 +55,7 @@ describe('dashboardApplication store', () => {
   })
 
   afterEach(() => {
+    dashboardStorePrefixes.clear()
     mock.restore()
   })
 

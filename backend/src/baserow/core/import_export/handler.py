@@ -982,6 +982,8 @@ class ImportExportHandler:
             imported.
         :param progress: A progress instance that allows tracking of the import
             progress.
+        :raises FeatureDisabledException: If the user can't use any of the
+            applications.
         :return: A list of imported Application instances.
         """
 
@@ -1037,6 +1039,15 @@ class ImportExportHandler:
                     }
             manifest = filtered_manifest
             prioritized_applications = list(filtered_manifest["applications"].keys())
+
+        enabled_types = application_type_registry.filter_enabled_for_user(
+            user, prioritized_applications
+        )
+        prioritized_applications = [
+            application_type
+            for application_type in prioritized_applications
+            if application_type in enabled_types
+        ]
 
         application_count = sum(
             len(manifest["applications"][application_type]["items"])

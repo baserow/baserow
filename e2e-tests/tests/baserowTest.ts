@@ -8,6 +8,8 @@ import { createBuilder } from "../fixtures/builder/builder";
 import { createAutomation } from "../fixtures/automation/automation";
 import { createAutomationWorkflow } from "../fixtures/automation/automationWorkflow";
 import { AutomationWorkflowPage } from "../pages/automation/automationWorkflowPage";
+import { createDocs } from "../fixtures/docs/docs";
+import { DocsPagePage } from "../pages/docs/docsPagePage";
 import { expect, test as base } from "@nuxt/test-utils/playwright";
 
 // Declare the types of your fixtures.
@@ -15,6 +17,7 @@ type BaserowFixtures = {
   workspacePage: WorkspacePage;
   builderPagePage: BuilderPagePage;
   automationWorkflowPage: AutomationWorkflowPage;
+  docsPagePage: DocsPagePage;
 };
 
 /**
@@ -79,6 +82,13 @@ export const test = base.extend<BaserowFixtures>({
     );
 
     await use(automationWorkflowPage);
+  },
+  // A Docs app with its first page open.
+  docsPagePage: async ({ page, workspacePage, goto }, use) => {
+    const docs = await createDocs("Handbook", workspacePage.workspace);
+    const docsPagePage = new DocsPagePage({ page, goto }, docs, docs.pages[0]);
+    await docsPagePage.open();
+    await use(docsPagePage);
   },
 });
 export { expect } from "@nuxt/test-utils/playwright";

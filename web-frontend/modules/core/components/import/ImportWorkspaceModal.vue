@@ -14,6 +14,11 @@
       v-for="(component, index) in workspaceImportModalAlertComponents"
       :key="index"
     ></component>
+    <Alert v-if="skippedTypeNames" type="warning">
+      <p>
+        {{ $t('importWorkspaceModal.notEnabled', { types: skippedTypeNames }) }}
+      </p>
+    </Alert>
     <Error :error="error"></Error>
     <div>
       <div v-if="currentStage === STAGES.UPLOAD">
@@ -189,6 +194,8 @@ export default {
       currentStage: STAGES.UPLOAD,
       STAGES,
       applicationGroups: [],
+      // The types in the file that aren't enabled for the user.
+      skippedTypeNames: '',
       selectedApplicationIds: [],
       hasExportedIdentities: false,
     }
@@ -236,7 +243,14 @@ export default {
       const noSelectionWhenShown =
         this.applicationGroups.length > 0 &&
         this.selectedApplicationIds.length === 0
-      return this.uploading || !this.importFile || noSelectionWhenShown
+      const nothingToImport =
+        this.applicationGroups.length === 0 && !!this.skippedTypeNames
+      return (
+        this.uploading ||
+        !this.importFile ||
+        noSelectionWhenShown ||
+        nothingToImport
+      )
     },
   },
   watch: {
@@ -311,7 +325,19 @@ export default {
     async extractManifestFromFile() {
       try {
         const manifest = await extractManifestFromZip(this.importFile)
-        this.applicationGroups = convertManifestToApplicationGroups(manifest)
+        const groups = convertManifestToApplicationGroups(manifest)
+        // The backend skips these, so they can't be selected.
+        const skipped = groups.filter(
+          ({ type }) =>
+            this.$registry.exists('application', type) &&
+            !this.$registry.get('application', type).canBeCreated()
+        )
+        this.applicationGroups = groups.filter((g) => !skipped.includes(g))
+        this.skippedTypeNames = skipped
+          .map(({ type }) =>
+            this.$registry.get('application', type).getNamePlural()
+          )
+          .join(', ')
         this.hasExportedIdentities = manifestHasIdentities(manifest)
 
         this.selectedApplicationIds = this.applicationGroups
@@ -319,6 +345,7 @@ export default {
           .map((app) => app.id)
       } catch (error) {
         this.applicationGroups = []
+        this.skippedTypeNames = ''
         this.selectedApplicationIds = []
         this.hasExportedIdentities = false
 
@@ -388,6 +415,7 @@ export default {
       this.resourceId = null
       this.hideError()
       this.applicationGroups = []
+      this.skippedTypeNames = ''
       this.selectedApplicationIds = []
       this.hasExportedIdentities = false
     },

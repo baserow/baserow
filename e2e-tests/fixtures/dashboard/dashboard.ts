@@ -170,3 +170,16 @@ export async function updateDashboardSharing(
   } = response.data;
   return { public: isPublic, slug, public_has_password, show_logo };
 }
+
+/** Changes a widget, like its `title`, as another user would. */
+export async function updateDashboardWidget(
+  dashboard: Dashboard,
+  widgetId: number,
+  values: Record<string, unknown>
+): Promise<DashboardWidget> {
+  const response: any = await getClient(dashboard.workspace.user).patch(
+    `dashboard/widgets/${widgetId}/`,
+    values
+  );
+  return response.data;
+}

@@ -33,6 +33,8 @@ dependencies = [
     "asgiref==3.11.0",
     "channels[daphne]==4.3.2",
     "channels-redis==4.3.0",
+    # Merges the Yjs edits of docs pages, see `baserow.contrib.docs`.
+    "pycrdt==0.14.13",
     "celery[redis]==5.6.3",
     "django-redis==6.0.0",
     "django-celery-email-reboot==4.2.1",
