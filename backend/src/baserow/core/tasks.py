@@ -129,13 +129,10 @@ ENCRYPT_PLAIN_TEXT_SECRETS_TIME_LIMIT = 30 * 60
 )
 def encrypt_plain_text_secrets() -> None:
     """
-    Encrypts the secrets still stored as plain text once
-    `BASEROW_ENCRYPT_ALL_SECRETS` is on. Periodic, because a process that still runs
-    with the setting off, or an older release, can store plain text after the first run.
+    Encrypts the secrets that earlier releases stored as plain text. Periodic,
+    because the previous release keeps storing plain text while it runs next to
+    this one during the upgrade.
     """
-
-    if not settings.BASEROW_ENCRYPT_ALL_SECRETS:
-        return
 
     for model, field in encrypted_columns():
         encrypted, failures = convert_column(model, field, plain_text_encryption(field))

@@ -48,17 +48,14 @@ def encrypted_columns() -> Iterator[tuple[type[Model], EncryptedFieldMixin]]:
 def reencryption(field: EncryptedFieldMixin) -> Conversion:
     """
     :param field: The encrypted field of the column.
-    :return: Encrypts with the current key what another key encrypted, and plain text
-        unless the column still stores it that way.
+    :return: Encrypts with the current key what another key encrypted, and plain
+        text.
     """
 
     primary_id = get_key_ring().primary_id
 
     def applies(stored: str) -> bool:
-        key_id = get_key_id(stored)
-        if key_id is None:
-            return not field.writes_plain_text
-        return key_id != primary_id
+        return get_key_id(stored) != primary_id
 
     def convert(stored: str) -> str:
         secret = decrypt(stored, field.context) if is_encrypted(stored) else stored
@@ -70,33 +67,14 @@ def reencryption(field: EncryptedFieldMixin) -> Conversion:
 def plain_text_encryption(field: EncryptedFieldMixin) -> Conversion:
     """
     :param field: The encrypted field of the column.
-    :return: Only encrypts plain text, unless the column still stores it that way.
+    :return: Only encrypts plain text.
     """
 
     return Conversion(
-        applies=lambda stored: not (field.writes_plain_text or is_encrypted(stored)),
+        applies=lambda stored: not is_encrypted(stored),
         convert=partial(_encrypt_and_verify, field),
         candidates=field.may_hold_plain_text("stored"),
     )
-
-
-def decryption(field: EncryptedFieldMixin) -> Conversion:
-    """
-    :param field: The encrypted field of the column.
-    :return: Turns every secret back into plain text, except one that would be read as
-        encrypted afterwards.
-    """
-
-    def convert(stored: str) -> str:
-        secret = decrypt(stored, field.context)
-        if is_encrypted(secret):
-            raise DecryptionError(
-                f"A secret in {field.context} looks encrypted itself, so it can't be "
-                "stored as plain text."
-            )
-        return secret
-
-    return Conversion(is_encrypted, convert)
 
 
 def stored_rows(model: type[Model], field: EncryptedFieldMixin) -> QuerySet:

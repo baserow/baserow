@@ -45,15 +45,16 @@ def reload(integration):
     return AIIntegration.objects.get(id=integration.id)
 
 
+def write_plain_text(integration, ai_settings):
+    field = AIIntegration._meta.get_field("ai_settings")
+    AIIntegration.objects.filter(id=integration.id).update(
+        ai_settings=field.stored_value(ai_settings)
+    )
+
+
 @pytest.mark.django_db
 def test_only_the_settings_that_can_be_secret_are_encrypted(data_fixture):
     integration = data_fixture.create_integration(AIIntegration, ai_settings=SETTINGS)
-    assert stored(integration) == SETTINGS
-
-    with override_settings(BASEROW_ENCRYPT_ALL_SECRETS=True):
-        copy = reload(integration)
-        assert copy.ai_settings == SETTINGS
-        copy.save()
 
     raw = stored(integration)
     assert raw["openai"]["models"] == ["gpt-1"]
@@ -65,20 +66,18 @@ def test_only_the_settings_that_can_be_secret_are_encrypted(data_fixture):
 
 
 @pytest.mark.django_db
-@pytest.mark.parametrize("encrypt_all", [False, True])
-def test_a_pasted_ciphertext_is_never_decrypted(data_fixture, encrypt_all):
+def test_a_pasted_ciphertext_is_never_decrypted(data_fixture):
     ciphertext = encrypt("sk-victim", CONTEXT)
     ai_settings = {"openai": {"api_key": ciphertext, "base_url": ciphertext}}
 
-    with override_settings(BASEROW_ENCRYPT_ALL_SECRETS=encrypt_all):
-        integration = data_fixture.create_integration(
-            AIIntegration, ai_settings=ai_settings
-        )
-        assert reload(integration).ai_settings == ai_settings
+    integration = data_fixture.create_integration(
+        AIIntegration, ai_settings=ai_settings
+    )
+
+    assert reload(integration).ai_settings == ai_settings
 
 
 @pytest.mark.django_db
-@override_settings(BASEROW_ENCRYPT_ALL_SECRETS=True)
 def test_an_unreadable_key_keeps_the_other_settings_and_is_saved_back(data_fixture):
     with override_settings(BASEROW_ENCRYPTION_KEY=KEY_A):
         integration = data_fixture.create_integration(
@@ -97,20 +96,18 @@ def test_an_unreadable_key_keeps_the_other_settings_and_is_saved_back(data_fixtu
 
 @pytest.mark.django_db
 def test_reencrypting_converts_every_secret_of_a_json_column(data_fixture):
-    integration = data_fixture.create_integration(AIIntegration, ai_settings=SETTINGS)
+    integration = data_fixture.create_integration(AIIntegration)
+    write_plain_text(integration, SETTINGS)
     data_fixture.create_integration(AIIntegration, ai_settings={})
 
-    def reencrypt():
+    def reencrypt(*args):
         out = StringIO()
-        call_command("reencrypt_secrets", stdout=out)
+        call_command("reencrypt_secrets", *args, stdout=out)
         return out.getvalue()
 
-    assert "AIIntegration.ai_settings: plain text: 2" in reencrypt()
-    assert stored(integration) == SETTINGS
+    assert "AIIntegration.ai_settings: plain text: 2" in reencrypt("--check")
 
-    with override_settings(
-        BASEROW_ENCRYPT_ALL_SECRETS=True, BASEROW_ENCRYPTION_KEY=KEY_A
-    ):
+    with override_settings(BASEROW_ENCRYPTION_KEY=KEY_A):
         assert "AIIntegration.ai_settings: re-encrypted 2" in reencrypt()
         assert "AIIntegration.ai_settings: re-encrypted 0" in reencrypt()
     with override_settings(
@@ -123,14 +120,12 @@ def test_reencrypting_converts_every_secret_of_a_json_column(data_fixture):
 
 
 @pytest.mark.django_db
-@override_settings(BASEROW_ENCRYPT_ALL_SECRETS=True)
 def test_reencrypting_keeps_a_secret_it_cant_read_next_to_the_others(data_fixture):
     with override_settings(BASEROW_ENCRYPTION_KEY=KEY_A):
         lost = encrypt("sk-1", CONTEXT)
     integration = data_fixture.create_integration(AIIntegration)
-    plain = {"openai": {"api_key": "sk-2"}, "groq": {"api_key": lost}}
-    AIIntegration.objects.filter(id=integration.id).update(
-        ai_settings=AIIntegration._meta.get_field("ai_settings").stored_value(plain)
+    write_plain_text(
+        integration, {"openai": {"api_key": "sk-2"}, "groq": {"api_key": lost}}
     )
 
     with pytest.raises(CommandError, match="1 secrets"):
@@ -142,7 +137,6 @@ def test_reencrypting_keeps_a_secret_it_cant_read_next_to_the_others(data_fixtur
 
 
 @pytest.mark.django_db
-@override_settings(BASEROW_ENCRYPT_ALL_SECRETS=True)
 def test_a_dump_keeps_the_secrets_encrypted_and_loads_them_back(data_fixture):
     integration = data_fixture.create_integration(AIIntegration, ai_settings=SETTINGS)
     dump = serializers.serialize("json", [integration])

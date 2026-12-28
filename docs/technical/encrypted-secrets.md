@@ -117,39 +117,16 @@ mistake. A key can't be added to `plain_keys` once values are stored, because th
 encrypted ones would be read as they are. A secret in it that can't be decrypted doesn't
 affect the others.
 
-## Moving a plain text column to the field
+## Columns that were plain text
 
-A release that stored the column as plain text would send the ciphertext as if it were
-the secret, and it can run next to the new one during a deploy, or be restored after it.
-So the column first learns to read encrypted values, and only starts storing them when
-`BASEROW_ENCRYPT_ALL_SECRETS` is on:
+Earlier releases stored some of these columns as plain text, and they carry
+`was_plain_text=True`. It changes nothing any more, and stays until the migrations that
+pass it are squashed. Plain text in them is still read, saved encrypted, and encrypted by
+the hourly task `encrypt_plain_text_secrets` within an hour. Never set it on a new column.
 
-```python
-token = EncryptedTextField(
-    context="integrations.slackbotintegration.token",
-    was_plain_text=True,
-    max_length=255,
-)
-```
-
-| `BASEROW_ENCRYPT_ALL_SECRETS` | Reads                    | Saves      | `reencrypt_secrets`                                          |
-| ----------------------------- | ------------------------ | ---------- | ------------------------------------------------------------ |
-| off                           | plain text and encrypted | plain text | Leaves plain text, moves encrypted values to the current key |
-| on                            | plain text and encrypted | encrypted  | Encrypts everything with the current key                     |
-
-1. Change the field class and set `was_plain_text=True`. Never set it on a new column.
-2. Keep `max_length`, so the API keeps its limit. The column itself becomes `text`,
-   because ciphertext is longer than the secret. PostgreSQL doesn't rewrite the rows.
-3. Remove lookups on the column, see below.
-4. Check for a secret that can't be decrypted wherever it's used.
-
-While the setting is on, the hourly task `encrypt_plain_text_secrets` encrypts the plain
-text that's left. `reencrypt_secrets --decrypt` does the opposite for the columns with
-`was_plain_text=True`, before a rollback to a release that can't read them.
-
-A value that already looks encrypted is always encrypted again, also when the setting is
-off. Stored as is, a ciphertext someone copied from a dump and pasted as their own
-secret would be decrypted for them.
+A value that already looks encrypted is always encrypted again. Stored as is, a
+ciphertext someone copied from a dump and pasted as their own secret would be decrypted
+for them.
 
 ## What the database can do with it
 
@@ -175,8 +152,7 @@ only decrypt values that name it.
 
 ```mermaid
 flowchart LR
-    EK["BASEROW_ENCRYPTION_KEY"] -->|set| Main
-    SK["SECRET_KEY"] -->|"used when the key above isn't set"| Main
+    EK["BASEROW_ENCRYPTION_KEY<br/>required"] --> Main
     Main["Main key<br/>encrypts and decrypts"]
 
     FB["BASEROW_ENCRYPTION_KEY_FALLBACKS<br/>old encryption keys or old SECRET_KEYs"] --> Old
@@ -189,8 +165,9 @@ flowchart LR
 
 Every value is stretched to 32 bytes with HKDF-SHA256, with a different label for
 encryption keys and for `SECRET_KEY`, so the same string set as both still gives two
-keys. A `BASEROW_ENCRYPTION_KEY` shorter than 32 characters, or two keys with the same
-id, stop Baserow at startup. A shorter value in the fallbacks is accepted and treated as
+keys. A missing `BASEROW_ENCRYPTION_KEY` or one shorter than 32 characters, or two keys
+with the same id, stop Baserow at startup. `SECRET_KEY` only decrypts what earlier
+releases encrypted with a key derived from it. A shorter value in the fallbacks is accepted and treated as
 an old `SECRET_KEY`.
 
 ## Changing the key
@@ -271,8 +248,7 @@ refreshing a token, and keeps the stored value.
 | Key lost and no backup                          | Every secret encrypted with it can't be used                              | Enter the secrets again              |
 | `reencrypt_secrets` meets a value it can't read | Moves the rest, then exits with an error and the count                    | Add the missing key and run it again |
 | Key too short, or two keys with the same id     | System check `baserow.E002` stops Baserow at startup                      | Use another key                      |
-| No key configured                               | A key derived from `SECRET_KEY` is used and a warning is logged once      | Set a dedicated key                  |
-| `BASEROW_ENCRYPT_ALL_SECRETS` on, no key        | Baserow doesn't start                                                     | Set a dedicated key                  |
+| No key configured                               | System check `baserow.E002` stops Baserow at startup                      | Set `BASEROW_ENCRYPTION_KEY`         |
 
 ## Tests every adopter keeps
 

@@ -203,13 +203,13 @@ create_secret_env_if_missing .secret SECRET_KEY
 file_env BASEROW_JWT_SIGNING_KEY
 create_secret_env_if_missing .jwt_signing_key BASEROW_JWT_SIGNING_KEY
 
-# Not generated when missing: containers without a shared volume would each get
-# their own key. Unset, it's derived from SECRET_KEY, which they already share.
 file_env BASEROW_ENCRYPTION_KEY
 
 if [[ -z "${DATABASE_URL:-}" && -z "${DISABLE_EMBEDDED_SQL:-}" ]]; then
   file_env DATABASE_PASSWORD
   create_secret_env_if_missing .pgpass DATABASE_PASSWORD
+  # Only with its own database: containers sharing an external one would differ.
+  create_secret_env_if_missing .encryption_key BASEROW_ENCRYPTION_KEY
 else
   echo "Not loading DATABASE_PASSWORD as DATABASE_URL or DISABLED_EMBEDDED_SQL is set."
 fi

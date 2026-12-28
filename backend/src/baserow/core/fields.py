@@ -5,7 +5,6 @@ from functools import cached_property, lru_cache
 from typing import Any
 
 from django import forms
-from django.conf import settings
 from django.core import checks, exceptions, validators
 from django.db import models
 from django.db.models.fields.related_descriptors import ReverseOneToOneDescriptor
@@ -410,9 +409,8 @@ class EncryptedFieldMixin:
             change, also when the model, field or app is renamed, because the
             values stored with the old context can't be decrypted any more.
         :param was_plain_text: Set on a column that a release stored as plain
-            text. It's only encrypted when `BASEROW_ENCRYPT_ALL_SECRETS` is on,
-            so that release can still run next to this one or be restored. A
-            new column never needs it.
+            text. It changes nothing any more, and stays until the migrations
+            that pass it are squashed.
         """
 
         self.context = context
@@ -456,12 +454,6 @@ class EncryptedFieldMixin:
 
         return models.Value(value, output_field=self.raw_field())
 
-    @property
-    def writes_plain_text(self) -> bool:
-        """Whether new values are still stored as plain text."""
-
-        return self.was_plain_text and not settings.BASEROW_ENCRYPT_ALL_SECRETS
-
     def check(self, **kwargs):
         errors = super().check(**kwargs)
         if self.unique or self.db_index:
@@ -483,13 +475,10 @@ class EncryptedFieldMixin:
         return None
 
     def _encrypt(self, secret: str) -> str:
-        from baserow.core.encryption import encrypt, is_encrypted
+        from baserow.core.encryption import encrypt
 
         if isinstance(secret, UndecryptableSecret):
             return secret.stored
-        # A pasted ciphertext stored as is would be decrypted by the next read.
-        if self.writes_plain_text and not is_encrypted(secret):
-            return secret
         return encrypt(secret, self.context)
 
     def _decrypt(self, stored: str) -> str:

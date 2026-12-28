@@ -8,6 +8,9 @@ from .base import *  # noqa: F403, F401
 from .utils import setup_dev_e2e, str_to_bool
 
 SECRET_KEY = os.getenv("SECRET_KEY", "dev_hardcoded_secret_key")  # noqa: F405
+BASEROW_ENCRYPTION_KEY = (
+    os.getenv("BASEROW_ENCRYPTION_KEY") or "dev_hardcoded_encryption_key_0123456789"
+)
 SIMPLE_JWT["SIGNING_KEY"] = (  # noqa: F405
     os.getenv("BASEROW_JWT_SIGNING_KEY") or "dev_hardcoded_jwt_signing_key"
 )
