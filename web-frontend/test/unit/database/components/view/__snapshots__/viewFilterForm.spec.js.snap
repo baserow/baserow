@@ -97,6 +97,7 @@ exports[`ViewFilterForm match snapshots > Full view filter component 1`] = `
             class="filters__field"
           >
             <div
+              aria-label="viewFieldConditionItem.field"
               class="dropdown"
               role="list"
               tabindex="0"
@@ -241,6 +242,7 @@ exports[`ViewFilterForm match snapshots > Full view filter component 1`] = `
             class="filters__type"
           >
             <div
+              aria-label="viewFieldConditionItem.condition"
               class="dropdown"
               role="list"
               tabindex="0"
@@ -596,6 +598,7 @@ exports[`ViewFilterForm match snapshots > Full view filter component 1`] = `
                 class="form-input__wrapper"
               >
                 <input
+                  aria-label="Name viewFilter.is"
                   autocomplete=""
                   class="form-input__input"
                   max="false"
@@ -744,6 +747,7 @@ exports[`ViewFilterForm match snapshots > Full view filter component 1`] = `
             class="filters__field"
           >
             <div
+              aria-label="viewFieldConditionItem.field"
               class="dropdown"
               role="list"
               tabindex="0"
@@ -888,6 +892,7 @@ exports[`ViewFilterForm match snapshots > Full view filter component 1`] = `
             class="filters__type"
           >
             <div
+              aria-label="viewFieldConditionItem.condition"
               class="dropdown"
               role="list"
               tabindex="0"
@@ -1123,7 +1128,9 @@ exports[`ViewFilterForm match snapshots > Full view filter component 1`] = `
               class="filters__value-rating"
             >
               <div
+                aria-label="Stars viewFilter.is"
                 class="rating color--dark-orange editing"
+                role="group"
               >
                 
                 <i
@@ -1259,6 +1266,7 @@ exports[`ViewFilterForm match snapshots > rating filter 1`] = `
             class="filters__field"
           >
             <div
+              aria-label="viewFieldConditionItem.field"
               class="dropdown"
               role="list"
               tabindex="0"
@@ -1437,6 +1445,7 @@ exports[`ViewFilterForm match snapshots > rating filter 1`] = `
                     class="select__search-icon iconoir-search"
                   />
                   <input
+                    aria-label="viewFieldConditionItem.condition"
                     class="select__search-input"
                     placeholder="action.search"
                     tabindex="0"
@@ -1639,7 +1648,9 @@ exports[`ViewFilterForm match snapshots > rating filter 1`] = `
               class="filters__value-rating"
             >
               <div
+                aria-label="Stars viewFilter.is"
                 class="rating color--dark-orange editing"
+                role="group"
               >
                 
                 <i

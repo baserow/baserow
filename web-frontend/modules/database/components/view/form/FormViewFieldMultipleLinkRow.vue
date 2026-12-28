@@ -1,17 +1,31 @@
 <template>
-  <div class="control__elements">
+  <RowFieldControl
+    v-slot="{ controlAttrs, invalid, errorId }"
+    group
+    :label="field.name"
+    :error="visibleError"
+  >
+    <span v-if="!controlAttrs['aria-labelledby']" :id="labelId" hidden>{{
+      field.name
+    }}</span>
     <div
       v-for="(v, index) in value"
-      :key="index + '-' + value[index].id"
+      :key="index + '-' + v.id"
       class="margin-bottom-2 flex"
     >
       <div class="flex-100">
+        <span :id="`${labelId}-${index}`" hidden>
+          {{ $t('formViewField.linkedRow', { number: index + 1 }) }}
+        </span>
         <PaginatedDropdown
+          :aria-labelledby="`${controlAttrs['aria-labelledby'] || labelId} ${labelId}-${index}`"
+          :aria-describedby="hintId"
+          :error-description-id="errorId"
           :fetch-page="fetchPage"
-          :value="value[index].id"
+          :value="v.id"
           :add-empty-item="false"
-          :initial-display-name="rowDisplayName(value[index])"
-          :error="touched && !valid && isInvalidValue(value[index])"
+          :initial-display-name="rowDisplayName(v)"
+          :error="invalid && isInvalidValue(v)"
           :fetch-on-open="lazyLoad"
           :disabled="readOnly"
           :include-display-name-in-selected-event="true"
@@ -40,13 +54,13 @@
         @click="add"
       ></Button>
     </div>
-    <div v-show="touched && !valid" class="error">
-      {{ error }}
-    </div>
-  </div>
+  </RowFieldControl>
 </template>
 
 <script>
+import { useId } from 'vue'
+import { useFormHint } from '@baserow/modules/core/composables/useFormControl'
+import RowFieldControl from '@baserow/modules/database/components/row/RowFieldControl'
 import PaginatedDropdown from '@baserow/modules/core/components/PaginatedDropdown'
 import baseField from '@baserow/modules/database/mixins/baseField'
 import rowEditField from '@baserow/modules/database/mixins/rowEditField'
@@ -55,9 +69,12 @@ import { clone } from '@baserow/modules/core/utils/object'
 
 export default {
   name: 'FormViewFieldMultipleLinkRow',
-  components: { PaginatedDropdown },
+  components: { RowFieldControl, PaginatedDropdown },
   mixins: [rowEditField, formViewLinkRowField],
   emits: ['update'],
+  setup() {
+    return { labelId: useId(), hintId: useFormHint() }
+  },
   created() {
     if (this.value.length === 0 && this.required) {
       this.add()

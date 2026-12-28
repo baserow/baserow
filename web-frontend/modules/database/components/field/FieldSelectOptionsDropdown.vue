@@ -1,5 +1,7 @@
 <template>
   <div
+    v-bind="getTriggerAttrs(open && showSearch)"
+    role="group"
     class="dropdown"
     :class="{
       'dropdown--floating': !showInput,
@@ -53,6 +55,7 @@
       <div v-if="showSearch" class="select__search">
         <i class="select__search-icon iconoir-search"></i>
         <input
+          v-bind="open ? searchAttrs : undefined"
           ref="search"
           v-model="query"
           type="text"
@@ -105,6 +108,10 @@
 </template>
 
 <script>
+import {
+  dropdownControlProps,
+  useDropdownControl,
+} from '@baserow/modules/core/composables/useDropdownControl'
 import dropdown from '@baserow/modules/core/mixins/dropdown'
 import FieldSelectOptionsDropdownItem from '@baserow/modules/database/components/field/FieldSelectOptionsDropdownItem'
 
@@ -113,6 +120,7 @@ export default {
   components: { FieldSelectOptionsDropdownItem },
   mixins: [dropdown],
   props: {
+    ...dropdownControlProps,
     options: {
       type: Array,
       required: true,
@@ -134,6 +142,7 @@ export default {
     },
   },
   emits: ['create-option'],
+  setup: useDropdownControl,
   data() {
     return {
       createOptionLoading: false,

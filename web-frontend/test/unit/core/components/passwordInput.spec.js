@@ -1,3 +1,4 @@
+import PasswordSettings from '@baserow/modules/core/components/settings/PasswordSettings'
 import PasswordInput from '@baserow/modules/core/components/helpers/PasswordInput'
 import { useVuelidate } from '@vuelidate/core'
 import { reactive, computed } from 'vue'
@@ -103,5 +104,36 @@ describe('Password Input Tests', () => {
     await wrapper.vm.v$.password.$touch()
     const inputInvalid = wrapper.vm.v$.$invalid
     expect(inputInvalid).toBeFalsy()
+  })
+
+  test('each password field describes only its own error until corrected', async () => {
+    const wrapper = await testApp.mount(PasswordSettings)
+    const [current, password, confirm] = wrapper.findAll('input')
+    await current.setValue('current')
+    await password.setValue('short')
+    await confirm.setValue('different')
+    const label = (input) =>
+      wrapper.get('#' + input.attributes('aria-labelledby')).text()
+    const message = (input) =>
+      wrapper.get('#' + input.attributes('aria-describedby')).text()
+    expect(label(password)).toBe('passwordSettings.newPasswordLabel')
+    expect(label(confirm)).toBe('passwordSettings.repeatNewPasswordLabel')
+    expect(current.attributes('aria-invalid')).toBeUndefined()
+    expect(password.attributes('aria-invalid')).toBe('true')
+    expect(message(password)).toBe('error.minLength')
+    expect(confirm.attributes('aria-invalid')).toBe('true')
+    expect(message(confirm)).toBe(
+      'passwordSettings.repeatNewPasswordMatchError'
+    )
+    expect(wrapper.find('[aria-live], [role="alert"]').exists()).toBe(false)
+    await password.setValue('long enough')
+    expect(password.attributes('aria-invalid')).toBeUndefined()
+    expect(password.attributes('aria-describedby')).toBeUndefined()
+    expect(message(confirm)).toBe(
+      'passwordSettings.repeatNewPasswordMatchError'
+    )
+    await confirm.setValue('long enough')
+    expect(confirm.attributes('aria-invalid')).toBeUndefined()
+    expect(confirm.attributes('aria-describedby')).toBeUndefined()
   })
 })

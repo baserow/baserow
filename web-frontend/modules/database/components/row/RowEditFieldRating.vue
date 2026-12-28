@@ -1,5 +1,5 @@
 <template>
-  <div class="control__elements">
+  <RowFieldControl group :label="field.name" :error="visibleError">
     <div class="field-rating">
       <Rating
         :rating-style="field.style"
@@ -10,19 +10,17 @@
         @update="update"
       />
     </div>
-    <div v-show="touched && !isValid()" class="error">
-      {{ getError() }}
-    </div>
-  </div>
+  </RowFieldControl>
 </template>
 
 <script>
+import RowFieldControl from '@baserow/modules/database/components/row/RowFieldControl'
 import rowEditField from '@baserow/modules/database/mixins/rowEditField'
 
 import Rating from '@baserow/modules/database/components/Rating'
 
 export default {
-  components: { Rating },
+  components: { RowFieldControl, Rating },
   mixins: [rowEditField],
   emits: ['update'],
   methods: {

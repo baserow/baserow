@@ -2,7 +2,7 @@
   <div @pointerdown.stop @mousedown.stop>
     <FormInput
       :model-value="draft"
-      :error="touched && !valid"
+      :error="(touched && !valid) || undefined"
       :placeholder="
         $t('humanDateFormat.' + getDateHumanReadableFormat(dateFormat))
       "
