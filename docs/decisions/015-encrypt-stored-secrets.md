@@ -78,11 +78,17 @@ kept, so it works again once the right key is configured.
 New secrets are encrypted from their first release. MCP server credentials are the first
 to use this.
 
-Secrets that a release stored as plain text move over in two releases. The first reads
+Secrets that a release stored as plain text move over in three releases. The first reads
 both plain text and encrypted values but still stores plain text, unless the install opts
-in. A later one encrypts all of them. The release before the first can't read encrypted
-values and would send them as if they were the secret, so without the step in between an
-upgrade or a rollback could break every connected service.
+in. The second always encrypts, and an hourly task encrypts what was stored before. The
+release before the first can't read encrypted values and would send them as if they were
+the secret, so without the step in between an upgrade or a rollback could break every
+connected service.
+
+The hourly task, and not a migration, does it in the second release, because the first
+keeps storing plain text while it runs next to the second during a deploy. The third
+release encrypts what's left in a migration and removes the task: the release before it
+never stores plain text.
 
 How to use the field, what the database can do with it, its failure states and the tests
 every adopter must keep are in the [technical guide](../technical/encrypted-secrets.md).
