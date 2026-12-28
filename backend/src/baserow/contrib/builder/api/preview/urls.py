@@ -5,7 +5,6 @@ from baserow.api.user_sources.views import (
     UserSourceObtainJSONWebToken,
     UserSourceTokenRefreshView,
 )
-from baserow.contrib.builder.api.data_sources.views import GetRecordNamesView
 from baserow.contrib.builder.api.domains.public_views import (
     PublicBuilderByIdView,
     PublicBuilderWorkflowActionsView,
@@ -13,6 +12,7 @@ from baserow.contrib.builder.api.domains.public_views import (
     PublicDispatchDataSourcesView,
     PublicDispatchDataSourceView,
     PublicElementsView,
+    PublicGetRecordNamesView,
 )
 from baserow.contrib.builder.api.preview.views import (
     BuilderPreviewExchangeView,
@@ -93,7 +93,7 @@ urlpatterns = [
     re_path(
         r"(?P<builder_id>[0-9]+)/data-sources/"
         r"(?P<data_source_id>[0-9]+)/record-names/$",
-        GetRecordNamesView.as_view(
+        PublicGetRecordNamesView.as_view(
             authentication_classes=PREVIEW_AUTHENTICATION_CLASSES,
             schema=None,
         ),
