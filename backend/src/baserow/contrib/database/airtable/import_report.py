@@ -1,5 +1,6 @@
 import dataclasses
 import random
+from collections.abc import Iterable
 
 from baserow.contrib.database.export_serialized import DatabaseExportSerializedStructure
 from baserow.contrib.database.fields.models import (
@@ -93,7 +94,18 @@ class AirtableImportReport:
             ImportReportFailedItem(object_name, scope, table, error_type, message)
         )
 
-    def get_baserow_export_table(self, order: int) -> dict:
+    def get_baserow_export_table(
+        self, order: int, table_names: Iterable[str] = ()
+    ) -> dict:
+        """
+        Exports the collected items as a table with one row per item.
+
+        :param order: The order of the exported table.
+        :param table_names: The tables that items appended to the exported table later
+            on can belong to, on top of the tables of the collected items.
+        :return: The serialized table.
+        """
+
         # Create an empty grid view because the importing of views doesn't work
         # yet. It's a bit quick and dirty, but it will be replaced soon.
         grid_view = GridView(pk=0, id=None, name="Grid", order=1)
@@ -110,6 +122,7 @@ class AirtableImportReport:
         exported_views = [empty_serialized_grid_view]
 
         unique_table_names = {item.table for item in self.items if item.table}
+        unique_table_names.update(table_names)
         unique_table_select_options = {
             name: SelectOption(
                 id=f"table_{name}",

@@ -15,6 +15,9 @@ class DownloadFile:
     column_id: str
     attachment_id: str
     type: str
+    table_name: str
+    field_name: str
+    baserow_row_id: int
 
 
 class AirtableImportJob(JobWithUserIpAddress, Job):

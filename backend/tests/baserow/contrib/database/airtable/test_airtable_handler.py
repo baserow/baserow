@@ -5,7 +5,7 @@ from collections import defaultdict
 from dataclasses import replace
 from io import BytesIO
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from django.conf import settings
 from django.core.files.storage import FileSystemStorage
@@ -32,7 +32,11 @@ from baserow.contrib.database.airtable.handler import (
     AirtableHandler,
     download_airtable_file,
 )
-from baserow.contrib.database.airtable.import_report import AirtableImportReport
+from baserow.contrib.database.airtable.import_report import (
+    ERROR_TYPE_OTHER,
+    SCOPE_CELL,
+    AirtableImportReport,
+)
 from baserow.contrib.database.airtable.job_types import AirtableImportJobType
 from baserow.contrib.database.airtable.models import AirtableImportJob, DownloadFile
 from baserow.contrib.database.airtable.utils import (
@@ -59,6 +63,9 @@ STUB_AIRTABLE_FETCH_DOWNLOAD_FILE = DownloadFile(
     column_id="",
     attachment_id="",
     type=AIRTABLE_DOWNLOAD_FILE_TYPE_FETCH,
+    table_name="Table",
+    field_name="Files",
+    baserow_row_id=1,
 )
 
 
@@ -1242,9 +1249,16 @@ def test_import_from_airtable_to_workspace(
 
 
 @pytest.mark.django_db
+@pytest.mark.parametrize(
+    "content_range",
+    [
+        pytest.param("bytes 0-503295/503296", id="over the limit before the import"),
+        pytest.param("bytes 0-5/500", id="incomplete during the import"),
+    ],
+)
 @responses.activate
-def test_import_from_airtable_to_workspace_file_size_over_limit(
-    data_fixture, tmpdir, settings
+def test_import_from_airtable_to_workspace_reports_failed_file(
+    data_fixture, tmpdir, settings, content_range
 ):
     settings.BASEROW_FILE_UPLOAD_SIZE_LIMIT_MB = 100 * 1024  # 100kB
     workspace = data_fixture.create_workspace()
@@ -1270,7 +1284,7 @@ def test_import_from_airtable_to_workspace_file_size_over_limit(
             "https://airtable.com/v0.3/row/rec9Imz1INvNXgRIXn1/downloadAttachment",
             status=206,
             body=body,
-            headers={"Content-Range": f"bytes 0-{len(body) - 1}/{len(body)}"},
+            headers={"Content-Range": content_range},
         )
 
     with open(
@@ -1343,10 +1357,10 @@ def test_import_from_airtable_to_workspace_file_size_over_limit(
 
     assert progress.progress == progress.total
 
-    # Oversized file is skipped
+    # The failed file is skipped
     assert UserFile.objects.all().count() == 2
 
-    # Oversized file is in the report
+    # The failed file is in the report
     report_table = database.table_set.last()
     assert report_table.name == "Airtable import report"
 
@@ -1354,7 +1368,7 @@ def test_import_from_airtable_to_workspace_file_size_over_limit(
     row = model.objects.last()
     assert row.object_name == "File"
     assert row.scope.value == "Cell"
-    assert row.table is not None
+    assert row.table.value == "Data"
     assert row.error_type.value == "Other"
     assert (
         row.message
@@ -1911,20 +1925,32 @@ def test_download_airtable_file_http_error():
         )
 
 
+def test_import_report_names_the_table_of_an_item_added_after_the_export():
+    report = AirtableImportReport()
+    table = report.get_baserow_export_table(1, {"Projects"})
+    report.add_failed("File", SCOPE_CELL, "Projects", ERROR_TYPE_OTHER, "Failed")
+    report.append_items_to_exported_table({"tables": [table]}, report.items)
+
+    [option] = table["fields"][2]["select_options"]
+    assert option["value"] == "Projects"
+    assert table["rows"][0]["field_table"] == option["id"]
+
+
 @responses.activate
-def test_airtable_file_import_open_download_failure_raises_key_error():
+def test_airtable_file_import_reports_a_failed_download_once():
     responses.add(responses.GET, STUB_AIRTABLE_FETCH_DOWNLOAD_FILE.url, status=500)
 
-    file_import = AirtableFileImport(
-        init_data={},
-        request_id="req1",
-        cookies={},
-    )
+    report_failed_file = Mock()
+    file_import = AirtableFileImport({}, "req1", {}, report_failed_file)
     file_import.add_files({"broken.pdf": STUB_AIRTABLE_FETCH_DOWNLOAD_FILE})
 
-    with pytest.raises(KeyError, match="could not be downloaded"):
-        with file_import.open("broken.pdf"):
-            pass
+    for _ in range(2):
+        with pytest.raises(KeyError, match="broken.pdf"):
+            with file_import.open("broken.pdf"):
+                pass
+    report_failed_file.assert_called_once_with(
+        "broken.pdf", STUB_AIRTABLE_FETCH_DOWNLOAD_FILE
+    )
 
 
 @responses.activate
@@ -2031,7 +2057,7 @@ def test_airtable_rejects_a_range_fragment_during_the_full_download():
         status=206,
         headers={"Content-Range": "bytes 0-5/500000"},
     )
-    archive = AirtableFileImport({}, "req1", {})
+    archive = AirtableFileImport({}, "req1", {}, Mock())
     archive.add_files({"example": STUB_AIRTABLE_FETCH_DOWNLOAD_FILE})
     with pytest.raises(KeyError, match="could not be downloaded"):
         with archive.open("example"):

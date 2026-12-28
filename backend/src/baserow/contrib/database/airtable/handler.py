@@ -2,10 +2,11 @@ import json
 import re
 import time
 from collections import defaultdict
+from collections.abc import Callable
 from contextlib import AbstractContextManager, contextmanager
 from datetime import datetime, timezone
 from http import HTTPStatus
-from io import BytesIO, IOBase
+from io import IOBase
 from tempfile import SpooledTemporaryFile
 from typing import Dict, List, Optional, Tuple, Union
 
@@ -194,11 +195,19 @@ class AirtableFileImport:
     import process.
     """
 
-    def __init__(self, init_data, request_id, cookies, headers=BASE_HEADERS):
+    def __init__(
+        self,
+        init_data: dict,
+        request_id: str,
+        cookies: dict,
+        report_failed_file: Callable[[str, DownloadFile], None],
+        headers: dict = BASE_HEADERS,
+    ):
         self.files_to_download = {}
         self.init_data = init_data
         self.request_id = request_id
         self.cookies = cookies
+        self.report_failed_file = report_failed_file
         self.headers = headers
 
     def add_files(self, files_to_download):
@@ -227,6 +236,8 @@ class AirtableFileImport:
                     destination=stream,
                 )
             except FileDownloadFailed as exc:
+                # Popped so that a file used in several cells is reported once.
+                self.report_failed_file(name, self.files_to_download.pop(name))
                 raise KeyError(f"File '{name}' could not be downloaded") from exc
             stream.seek(0)
             yield stream
@@ -766,13 +777,10 @@ class AirtableHandler:
         request_id: str,
         cookies: dict,
         config: AirtableImportConfig,
+        report_failed_file: Callable[[str, DownloadFile], None],
         progress_builder: Optional[ChildProgressBuilder] = None,
         files_buffer: Union[None, IOBase] = None,
-        import_report: AirtableImportReport = None,
-        field_mapping_per_table: dict = None,
-        exported_tables: list = None,
-        row_id_mapping: Dict[str, Dict[str, int]] = None,
-    ) -> BytesIO:
+    ) -> AirtableFileImport:
         """
         This method was used to download the files, but now it only collects
         them to be downloaded later so we can upload files to our storage one by one
@@ -788,11 +796,13 @@ class AirtableHandler:
         :param cookies: The cookies dict returned by the initially requested shared
             base.
         :param config: Additional configuration related to the import.
+        :param report_failed_file: Called with the name and the details of a file that
+            can't be downloaded, either now or when the import opens it.
         :param progress_builder: If provided will be used to build a child progress bar
             and report on this methods progress to the parent of the progress_builder.
         :param files_buffer: Optionally a file buffer can be provided to store the
             downloaded files in. They will be stored in memory if not provided.
-        :return: An in memory buffer as zip file containing all the user files.
+        :return: The archive that downloads a user file when the import opens it.
         """
 
         progress = ChildProgressBuilder.build(progress_builder, child_total=1)
@@ -812,7 +822,7 @@ class AirtableHandler:
             init_data=init_data,
             request_id=request_id,
             cookies=cookies,
-            headers=BASE_HEADERS,
+            report_failed_file=report_failed_file,
         )
 
         failed_files = []
@@ -825,33 +835,7 @@ class AirtableHandler:
                     file_name, download_file, init_data, request_id, cookies, headers
                 )
             except FileDownloadFailed:
-                field_name = ""
-                table_name = ""
-                baserow_row_id = download_file.row_id
-
-                for table_id, field_mapping in field_mapping_per_table.items():
-                    if download_file.column_id in field_mapping:
-                        field_info = field_mapping[download_file.column_id]
-                        field_name = field_info["baserow_field"].name
-
-                        for exported_table in exported_tables:
-                            if exported_table["id"] == table_id:
-                                table_name = exported_table["name"]
-                                break
-
-                        if row_id_mapping and table_id in row_id_mapping:
-                            baserow_row_id = row_id_mapping[table_id].get(
-                                download_file.row_id, download_file.row_id
-                            )
-                        break
-
-                import_report.add_failed(
-                    "File",
-                    SCOPE_CELL,
-                    table_name,
-                    ERROR_TYPE_OTHER,
-                    f"Field: {field_name}, Row: {baserow_row_id}, File: {file_name}",
-                )
+                report_failed_file(file_name, download_file)
                 failed_files.append(file_name)
 
         for file_name in failed_files:
@@ -1277,7 +1261,10 @@ class AirtableHandler:
         # so that a new table is created with the import report result for the user to
         # see.
         exported_tables.append(
-            import_report.get_baserow_export_table(len(schema["tableSchemas"]) + 1)
+            import_report.get_baserow_export_table(
+                len(schema["tableSchemas"]) + 1,
+                {file.table_name for file in files_to_download.values()},
+            )
         )
 
         exported_database = CoreExportSerializedStructure.application(
@@ -1290,7 +1277,19 @@ class AirtableHandler:
             **DatabaseExportSerializedStructure.database(tables=exported_tables)
         )
 
-        report_items_count = len(import_report.items)
+        def report_failed_file(file_name: str, download_file: DownloadFile) -> None:
+            import_report.add_failed(
+                "File",
+                SCOPE_CELL,
+                download_file.table_name,
+                ERROR_TYPE_OTHER,
+                f"Field: {download_file.field_name}, "
+                f"Row: {download_file.baserow_row_id}, File: {file_name}",
+            )
+            # The report table is imported last, so this also works during the import.
+            import_report.append_items_to_exported_table(
+                exported_database, import_report.items[-1:]
+            )
 
         # After all the tables have been converted to Baserow format, we must
         # download all the user files. Because we first want to the whole conversion to
@@ -1302,16 +1301,9 @@ class AirtableHandler:
             request_id,
             cookies,
             config,
+            report_failed_file,
             progress.create_child_builder(represents_progress=500),
             download_files_buffer,
-            import_report,
-            field_mapping_per_table,
-            exported_tables,
-            row_id_mapping,
-        )
-
-        import_report.append_items_to_exported_table(
-            exported_database, import_report.items[report_items_count:]
         )
 
         return exported_database, user_files_zip

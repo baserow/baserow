@@ -793,13 +793,15 @@ class MultipleAttachmentAirtableColumnType(AirtableColumnType):
 
         for file in value:
             file_name = "_".join(file["url"].split("/")[-3:])
-            files_to_download[file_name] = file["url"]
             files_to_download[file_name] = DownloadFile(
                 url=file["url"],
                 row_id=raw_airtable_row["airtable_record_id"],
                 column_id=raw_airtable_column["id"],
                 attachment_id=file["id"],
                 type=AIRTABLE_DOWNLOAD_FILE_TYPE_FETCH,
+                table_name=raw_airtable_table["name"],
+                field_name=baserow_field.name,
+                baserow_row_id=raw_airtable_row["id"],
             )
             new_value.append(
                 DatabaseExportSerializedStructure.file_field_value(
