@@ -3,6 +3,19 @@ export function isRelativeUrl(url) {
   return !absoluteUrlRegExp.test(url)
 }
 
+/**
+ * Returns whether the value is a path on the current host. Browsers read a backslash
+ * as a slash and ignore control characters, so `/\\host` and `/\t/host` would leave it.
+ */
+export function isLocalPath(value) {
+  return (
+    typeof value === 'string' &&
+    /^\/(?!\/)/.test(value) &&
+    // eslint-disable-next-line no-control-regex
+    !/[\\\u0000-\u001f\u007f]/.test(value)
+  )
+}
+
 export function addQueryParamsToRedirectUrl(url, params) {
   const parsedUrl = new URL(url)
 
