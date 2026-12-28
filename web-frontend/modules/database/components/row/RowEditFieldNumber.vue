@@ -6,7 +6,7 @@
       size="large"
       :error="touched && !valid"
       :disabled="readOnly"
-      @keyup.enter="$refs.input.blur()"
+      @keydown.enter="onEnter"
       @focus="select()"
       @blur="unselect()"
       @input="handleInput"
@@ -21,7 +21,10 @@
 </template>
 
 <script>
-import { escapeRegExp } from '@baserow/modules/core/utils/string'
+import {
+  formatDecimalNumber,
+  parseNumberEdit,
+} from '@baserow/modules/database/utils/number'
 import rowEditField from '@baserow/modules/database/mixins/rowEditField'
 import rowEditFieldInput from '@baserow/modules/database/mixins/rowEditFieldInput'
 import numberField from '@baserow/modules/database/mixins/numberField'
@@ -29,28 +32,12 @@ import numberField from '@baserow/modules/database/mixins/numberField'
 export default {
   mixins: [rowEditField, rowEditFieldInput, numberField],
   emits: ['input', 'update'],
-  computed: {
-    // The shared parser is deliberately forgiving for imports. Reject malformed
-    // edits before it can strip characters or turn a non-empty draft into null.
-    numberPattern() {
-      const {
-        numberPrefix,
-        numberSuffix,
-        allowNegative,
-        decimalSeparator,
-        thousandSeparator,
-      } = this.getNumberFormatOptions(this.field)
-      const prefix = escapeRegExp(numberPrefix)
-      const suffix = escapeRegExp(numberSuffix)
-      const decimal = escapeRegExp(decimalSeparator)
-      const group = escapeRegExp(thousandSeparator)
-      const integer = group ? `\\d{1,3}(?:${group}\\d{3})+|\\d+` : '\\d+'
-      const sign = allowNegative ? '-?' : ''
-      const amount = `(?:${integer})(?:${decimal}\\d*)?|${decimal}\\d+`
-      return new RegExp(`^${sign}(?:${prefix})?(?:${amount})(?:${suffix})?$`)
-    },
-  },
   watch: {
+    'row.id'() {
+      // The modal reuses this editor even when both rows have the same value.
+      this.editing = false
+      this.initCopy(this.value)
+    },
     field: {
       immediate: true,
       handler() {
@@ -64,20 +51,20 @@ export default {
     },
   },
   methods: {
-    initCopy(value) {
-      this.copy = this.prepareCopy(value ?? '')
-      this.updateFormattedValue(this.field, this.copy ?? '')
-    },
-    getError() {
-      const value = this.editing ? this.prepareValue(this.copy) : this.value
-      if (
-        this.editing &&
-        this.copy !== '' &&
-        (value === null || !this.numberPattern.test(this.copy))
-      ) {
-        return this.$t('fieldErrors.invalidNumber')
+    onEnter(event) {
+      if (event.isComposing) {
+        return
       }
-      return this.getValidationError(value)
+      // A form can submit the old value before keyup commits this edit.
+      event.preventDefault()
+      this.$refs.input.blur()
+    },
+    initCopy(value) {
+      this.copy = this.prepareCopy(value)
+      this.formattedValue = formatDecimalNumber(this.field, value)
+    },
+    prepareValue(copy) {
+      return parseNumberEdit(this.field, copy)
     },
     save() {
       if (this.readOnly) {
