@@ -1,7 +1,9 @@
 import pytest
 
+from baserow.contrib.database.data_sync.exceptions import SyncError
 from baserow.contrib.database.data_sync.models import PostgreSQLDataSync
 from baserow.contrib.database.data_sync.registries import data_sync_type_registry
+from baserow.contrib.database.data_sync.utils import DATA_SYNC_NOT_CONNECTED_ERROR
 from baserow.core.registries import ImportExportConfig
 
 
@@ -124,3 +126,25 @@ def test_import_serialized_handles_null_password(data_fixture):
     assert imported.postgresql_host == "db.example.com"
     assert imported.postgresql_password == ""
     assert imported.postgresql_username == "admin"
+
+
+@pytest.mark.django_db
+def test_an_exported_ical_sync_leaves_its_url_out(data_fixture):
+    url = "https://calendar.example.com/private-secret/basic.ics"
+    data_sync = data_fixture.create_ical_data_sync(ical_url=url)
+    ical_type = data_sync_type_registry.get("ical_calendar")
+
+    excluded = ical_type.export_serialized(
+        data_sync, ImportExportConfig(include_permission_data=True)
+    )
+    included = ical_type.export_serialized(
+        data_sync,
+        ImportExportConfig(include_permission_data=True, exclude_sensitive_data=False),
+    )
+
+    assert excluded["ical_url"] is None
+    assert included["ical_url"] == url
+
+    data_sync.ical_url = ""
+    with pytest.raises(SyncError, match=DATA_SYNC_NOT_CONNECTED_ERROR):
+        list(ical_type.get_all_rows(data_sync))

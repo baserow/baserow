@@ -101,7 +101,8 @@ def test_import_export_data_sync(data_fixture, exported_before_property_metadata
     imported_data_sync = imported_table.data_sync.specific
     assert id_mapping["database_table_data_sync"][data_sync.id] == imported_data_sync.id
     assert isinstance(imported_data_sync, ICalCalendarDataSync)
-    assert imported_data_sync.ical_url == data_sync.ical_url
+    # The secret address of a calendar is sensitive, so an export leaves it out.
+    assert imported_data_sync.ical_url == ""
     assert imported_data_sync.last_sync == data_sync.last_sync
     assert imported_data_sync.last_error == data_sync.last_error
 

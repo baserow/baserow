@@ -12,6 +12,7 @@ from .exceptions import SyncError
 from .models import ICalCalendarDataSync
 from .registries import DataSyncProperty, DataSyncType
 from .utils import (
+    DATA_SYNC_NOT_CONNECTED_ERROR,
     compare_date,
     get_data_sync_blocked_url_error,
     get_data_sync_request_function,
@@ -74,6 +75,8 @@ class ICalCalendarDataSyncType(DataSyncType):
     type = "ical_calendar"
     model_class = ICalCalendarDataSync
     allowed_fields = ["ical_url"]
+    # The secret address of a calendar gives access to it.
+    sensitive_fields = ["ical_url"]
     serializer_field_names = ["ical_url"]
     request_serializer_field_names = ["ical_url"]
     serializer_field_overrides = {"ical_url": serializers.URLField(max_length=2000)}
@@ -95,6 +98,9 @@ class ICalCalendarDataSyncType(DataSyncType):
         # that must completed. We're therefore using working with a total of three
         # because it gives some sense of what's going on.
         progress = ChildProgressBuilder.build(progress_builder, child_total=3)
+
+        if not instance.ical_url:
+            raise SyncError(DATA_SYNC_NOT_CONNECTED_ERROR)
 
         try:
             response = get_data_sync_request_function()(
