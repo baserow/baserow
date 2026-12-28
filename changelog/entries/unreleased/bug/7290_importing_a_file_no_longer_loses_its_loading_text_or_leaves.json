@@ -1,0 +1,9 @@
+{
+    "type": "bug",
+    "message": "Importing a file no longer loses its loading text or leaves the file settings greyed out when the browser translates the page.",
+    "issue_origin": "github",
+    "issue_number": 7290,
+    "domain": "database",
+    "bullet_points": [],
+    "created_at": "2026-12-22"
+}

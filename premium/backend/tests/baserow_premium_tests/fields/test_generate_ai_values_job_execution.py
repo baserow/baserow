@@ -2,17 +2,22 @@
 Tests for GenerateAIValuesJob execution in all modes.
 """
 
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from unittest.mock import patch
 
+from django.db import connection
+from django.test import override_settings
+
 import pytest
 
+from baserow.contrib.database.fields.handler import FieldHandler
 from baserow.contrib.database.rows.handler import RowHandler
 from baserow.core.generative_ai.exceptions import GenerativeAIPromptError
 from baserow.core.jobs.handler import JobHandler
 from baserow.test_utils.sentry import make_openai_error, raised_from
 from baserow_premium.fields.job_types import AIValueGenerator, AIValueUpdate
-from baserow_premium.fields.models import GenerateAIValuesJob
+from baserow_premium.fields.models import AIFieldScheduledUpdate, GenerateAIValuesJob
 
 
 @pytest.mark.django_db
@@ -461,3 +466,128 @@ def test_generator_raises_when_any_row_failed_because_of_baserow(
     with pytest.raises(GenerativeAIPromptError) as exc_info:
         generator.raise_if_error()
     assert type(exc_info.value) is GenerativeAIPromptError
+
+
+def schedule_auto_update(field, rows):
+    now = datetime.now(tz=timezone.utc)
+    AIFieldScheduledUpdate.objects.bulk_create(
+        AIFieldScheduledUpdate(field_id=field.id, row_id=row.id, updated_on=now)
+        for row in rows
+    )
+
+
+def drop_database_connection():
+    connection.ensure_connection()
+    connection.connection.close()
+
+
+@pytest.mark.django_db
+@pytest.mark.field_ai
+@pytest.mark.parametrize("mode", GenerateAIValuesJob.MODES)
+def test_job_generates_when_the_threads_lost_their_database_connection(
+    mode, premium_data_fixture
+):
+    premium_data_fixture.register_fake_generate_ai_type()
+    user = premium_data_fixture.create_user()
+    table = premium_data_fixture.create_database_table(user=user)
+    select = premium_data_fixture.create_single_select_field(table=table)
+    option = premium_data_fixture.create_select_option(field=select, value="Fruit")
+    people = premium_data_fixture.create_multiple_collaborators_field(
+        table=table, name="People"
+    )
+    FieldHandler().create_field(
+        user, table, "formula", name="Formula", formula="field('People')"
+    )
+    field = premium_data_fixture.create_ai_field(
+        table=table, ai_prompt=f"get('fields.{select.db_column}')"
+    )
+    values = {select.db_column: option.id, people.db_column: [{"id": user.id}]}
+    view = premium_data_fixture.create_grid_view(table=table)
+    rows = RowHandler().create_rows(user, table, rows_values=[values] * 2).created_rows
+    schedule_auto_update(field, rows)
+    mode_values = {
+        GenerateAIValuesJob.MODES.ROWS: {"row_ids": [row.id for row in rows]},
+        GenerateAIValuesJob.MODES.VIEW: {"view_id": view.id},
+        GenerateAIValuesJob.MODES.TABLE: {},
+        GenerateAIValuesJob.MODES.AUTO_UPDATE: {"is_auto_update": True},
+    }[mode]
+
+    with (
+        ThreadPoolExecutor(1, initializer=drop_database_connection) as executor,
+        patch("baserow_premium.fields.job_types._generation_executor", executor),
+    ):
+        job = JobHandler().create_and_start_job(
+            user, "generate_ai_values", sync=True, field_id=field.id, **mode_values
+        )
+
+    assert job.mode == mode
+    assert job.state == "finished"
+    assert (
+        list(table.get_model().objects.values_list(field.db_column, flat=True))
+        == ["Generated with temperature None: Fruit"] * 2
+    )
+
+
+@pytest.mark.django_db
+@pytest.mark.field_ai
+def test_job_keeps_a_choice_for_an_empty_prompt_when_the_thread_lost_its_connection(
+    premium_data_fixture,
+):
+    premium_data_fixture.register_fake_generate_ai_type()
+    user = premium_data_fixture.create_user()
+    table = premium_data_fixture.create_database_table(user=user)
+    field = premium_data_fixture.create_ai_field(
+        table=table, ai_output_type="choice", ai_prompt="' '"
+    )
+    premium_data_fixture.create_select_option(field=field, value="Vegetable")
+    option = premium_data_fixture.create_select_option(field=field, value="Fruit")
+    row = RowHandler().create_row(user, table, {field.db_column: option.id})
+
+    with (
+        ThreadPoolExecutor(1, initializer=drop_database_connection) as executor,
+        patch("baserow_premium.fields.job_types._generation_executor", executor),
+    ):
+        job = JobHandler().create_and_start_job(
+            user, "generate_ai_values", sync=True, field_id=field.id
+        )
+
+    assert job.state == "finished"
+    row.refresh_from_db()
+    assert getattr(row, field.db_column) == option
+
+
+@pytest.mark.django_db
+@pytest.mark.field_ai
+@override_settings(BASEROW_AI_FIELD_MAX_CONCURRENT_GENERATIONS=1)
+@patch("baserow_premium.fields.tasks._schedule_generate_ai_value_generation")
+def test_auto_update_job_keeps_rows_scheduled_that_changed_while_it_ran(
+    mock_schedule, premium_data_fixture
+):
+    premium_data_fixture.register_fake_generate_ai_type()
+    user = premium_data_fixture.create_user()
+    table = premium_data_fixture.create_database_table(user=user)
+    field = premium_data_fixture.create_ai_field(table=table, ai_prompt="'Test'")
+    first, second = (
+        RowHandler().create_rows(user, table, rows_values=[{}, {}]).created_rows
+    )
+    schedule_auto_update(field, [first, second])
+
+    def change_second_row(*args, **kwargs):
+        AIFieldScheduledUpdate.objects.filter(row_id=second.id).update(
+            updated_on=datetime.now(tz=timezone.utc)
+        )
+
+    with patch(
+        "baserow.contrib.database.rows.signals.rows_updated.send",
+        side_effect=change_second_row,
+    ):
+        JobHandler().create_and_start_job(
+            user,
+            "generate_ai_values",
+            sync=True,
+            field_id=field.id,
+            is_auto_update=True,
+        )
+
+    assert AIFieldScheduledUpdate.objects.get().row_id == second.id
+    mock_schedule.assert_called_once_with(field_id=field.id)

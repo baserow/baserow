@@ -1,3 +1,4 @@
+import { encodePathSegment } from '@baserow/modules/core/utils/url'
 import {
   defineNuxtRouteMiddleware,
   navigateTo,
@@ -124,7 +125,7 @@ export default defineNuxtRouteMiddleware(async (to) => {
   if (previewToken) {
     const exchangeUrl = `${
       config.public.publicBackendUrl
-    }/api/builder/preview/exchange/${encodeURIComponent(previewToken)}/`
+    }/api/builder/preview/exchange/${encodePathSegment(previewToken)}/`
     return navigateTo(
       `${exchangeUrl}?redirect=${encodeURIComponent(cleanUrl.toString())}`,
       { external: true, redirectCode: 302 }

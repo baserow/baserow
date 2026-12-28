@@ -41,10 +41,50 @@
       content-no-x-padding
     >
       <Tab title="ChatGPT">
+        <template v-if="chatGptInstallUrl">
+          <div class="mcp-oauth-connections__install">
+            <Button
+              tag="a"
+              type="secondary"
+              :href="chatGptInstallUrl"
+              target="_blank"
+              rel="noopener noreferrer"
+              data-test="mcp-oauth-chatgpt-install"
+              >{{ $t('mcpOAuthConnections.addToChatGpt') }}</Button
+            >
+          </div>
+          <MarkdownIt
+            class="mcp-oauth-connections__instructions margin-bottom-1"
+            :content="$t('mcpOAuthConnections.chatGptPluginInstructions')"
+          ></MarkdownIt>
+        </template>
         <MarkdownIt
           class="mcp-oauth-connections__instructions"
           data-test="mcp-oauth-chatgpt"
-          :content="$t('mcpOAuthConnections.chatGptInstructions')"
+          :content="
+            isHttps
+              ? $t('mcpOAuthConnections.chatGptInstructions')
+              : $t('mcpOAuthConnections.chatGptNeedsHttps')
+          "
+        ></MarkdownIt>
+      </Tab>
+      <Tab title="Claude">
+        <div v-if="claudeInstallUrl" class="mcp-oauth-connections__install">
+          <Button
+            tag="a"
+            type="secondary"
+            :href="claudeInstallUrl"
+            target="_blank"
+            rel="noopener noreferrer"
+            data-test="mcp-oauth-claude-install"
+            >{{ $t('mcpOAuthConnections.addToClaude') }}</Button
+          >
+        </div>
+        <MarkdownIt
+          class="mcp-oauth-connections__instructions"
+          data-test="mcp-oauth-claude"
+          :content="claudeInstructions"
+          open-links-in-new-tab
         ></MarkdownIt>
       </Tab>
       <Tab title="Claude Code">
@@ -267,6 +307,7 @@ const emit = defineEmits(['loaded'])
 
 const { $client } = useNuxtApp()
 const { t } = useI18n()
+const config = useRuntimeConfig()
 
 const loaded = ref(false)
 const mcpUrl = ref('')
@@ -286,7 +327,7 @@ const copied = ref(null)
 
 const docsUrl = 'https://baserow.io/user-docs/mcp-server'
 
-// One-click installs for the editors that support them. Both carry this
+// One-click installs for the apps that support them. They carry this
 // instance's URL, so they also work on self-hosted Baserow.
 // The URL with an ASCII hostname (punycode) and percent-encoded path, so a
 // non-Latin instance URL can go through `btoa()`. Null if it doesn't parse.
@@ -297,19 +338,52 @@ const asciiMcpUrl = computed(() => {
     return null
   }
 })
+// ChatGPT and Claude connect from the internet, so a plain HTTP instance can't be
+// added to them.
+const isHttps = computed(() => !!asciiMcpUrl.value?.startsWith('https://'))
+// A published plugin always connects to the instance it was made for, so its link
+// is only set in that instance's environment.
+const chatGptInstallUrl = computed(() =>
+  isHttps.value ? config.public.baserowMcpChatgptPluginUrl : null
+)
+const claudePluginUrl = computed(() => config.public.baserowMcpClaudePluginUrl)
+const claudeConnectorQuery = computed(
+  () =>
+    `modal=add-custom-connector&connectorName=Baserow&connectorUrl=${encodeURIComponent(asciiMcpUrl.value)}`
+)
+const claudeInstallUrl = computed(() => {
+  if (!isHttps.value) {
+    return null
+  }
+  return (
+    claudePluginUrl.value ||
+    `https://claude.ai/customize/connectors?${claudeConnectorQuery.value}`
+  )
+})
+const claudeInstructions = computed(() => {
+  if (!isHttps.value) {
+    return t('mcpOAuthConnections.claudeNeedsHttps')
+  }
+  if (claudePluginUrl.value) {
+    return t('mcpOAuthConnections.claudePluginInstructions')
+  }
+  return t('mcpOAuthConnections.claudeInstructions', {
+    organizationUrl: `https://claude.ai/admin-settings/connectors?${claudeConnectorQuery.value}`,
+  })
+})
 const cursorInstallUrl = computed(() => {
   if (!asciiMcpUrl.value) {
     return null
   }
-  const config = btoa(JSON.stringify({ url: asciiMcpUrl.value }))
-  return `https://cursor.com/install-mcp?name=baserow&config=${encodeURIComponent(config)}`
+  const encodedConfig = btoa(JSON.stringify({ url: asciiMcpUrl.value }))
+  return `https://cursor.com/install-mcp?name=baserow&config=${encodeURIComponent(encodedConfig)}`
 })
 const vsCodeInstallUrl = computed(() => {
   if (!asciiMcpUrl.value) {
     return null
   }
-  const config = JSON.stringify({ type: 'http', url: asciiMcpUrl.value })
-  return `https://vscode.dev/redirect/mcp/install?name=baserow&config=${encodeURIComponent(config)}`
+  const serverConfig = JSON.stringify({ type: 'http', url: asciiMcpUrl.value })
+  return `https://vscode.dev/redirect/mcp/install?name=baserow&config=${encodeURIComponent(serverConfig)}`
 })
 
 onMounted(async () => {

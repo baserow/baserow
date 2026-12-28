@@ -51,4 +51,24 @@ describe('CreateWorkspaceModal', () => {
     })
     expect(wrapper.emitted('created')[0][0].id).toBe(3)
   })
+
+  test('a workspace refused after leaving the page shows only the specific toast', async () => {
+    testApp.dontFailOnErrorResponses()
+    let answer
+    testApp.mock
+      .onPost('/workspaces/')
+      .reply(() => new Promise((resolve) => (answer = resolve)))
+    const wrapper = await testApp.mount(CreateWorkspaceModal)
+    wrapper.vm.show()
+
+    const saving = wrapper.vm.submitted({ name: 'New' })
+    await flushPromises()
+    wrapper.unmount()
+    answer([400, { error: 'PERMISSION_DENIED', detail: '' }])
+    await saving
+
+    expect(testApp.store.state.toast.items.map(({ title }) => title)).toEqual([
+      'createWorkspaceModal.permissionDeniedTitle',
+    ])
+  })
 })

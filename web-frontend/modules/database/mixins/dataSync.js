@@ -36,6 +36,9 @@ export default {
         )
     },
   },
+  beforeUnmount() {
+    this.propertiesRequestId++
+  },
   methods: {
     getCustomHumanReadableJobState(jobState) {
       const translations = {

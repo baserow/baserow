@@ -1,0 +1,9 @@
+{
+    "type": "bug",
+    "message": "Fixes a page freeze when an element's visibility depends on itself through form elements",
+    "issue_origin": "github",
+    "issue_number": null,
+    "domain": "builder",
+    "bullet_points": [],
+    "created_at": "2026-12-10"
+}

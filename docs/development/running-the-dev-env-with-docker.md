@@ -298,6 +298,31 @@ Docker on macOS can be slow with volume mounts. Try:
 2. Use Docker's VirtioFS file sharing (Docker Desktop settings)
 3. Consider [local development](running-the-dev-env-locally.md) for faster iteration
 
+### Nuxt Dev Server Uses Too Much Memory
+
+The `web-frontend` container can use several GB while it compiles pages. To reduce memory use, add this line to `.env.docker-dev` and run `just dc-dev up -d web-frontend`.
+
+```bash
+BASEROW_FRONTEND_LOW_MEMORY=true
+```
+
+Low-memory mode keeps hot reloading and changes how the development server runs.
+
+- Pages render only in the browser. Use standard mode to test server rendering, hydration and code behind `import.meta.server`.
+- Impersonating a user from the admin page has no effect, because it starts during server rendering. Use standard mode for it.
+- Browser DevTools show compiled code without source maps. Nuxt DevTools is disabled. The Sentry module loads only when a DSN is set.
+- Node limits its old-generation heap to 1 GiB. Total memory use can be higher. If Node runs out of memory, increase the limit or switch back to standard mode.
+
+To increase the limit, for example to 2 GiB, also add this line to `.env.docker-dev` and run `just dc-dev up -d web-frontend`. It applies in standard mode too.
+
+```bash
+BASEROW_FRONTEND_NODE_OPTIONS=--max-old-space-size=2048
+```
+
+To restore the default settings, remove both lines and run `just dc-dev up -d web-frontend` again.
+
+For native development, use `.env.local` instead, with `NODE_OPTIONS` in place of `BASEROW_FRONTEND_NODE_OPTIONS`, and restart the frontend after each change.
+
 ### Database Connection Errors
 
 ```bash

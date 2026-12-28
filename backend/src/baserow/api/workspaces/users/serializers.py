@@ -57,6 +57,8 @@ class WorkspaceUserSerializer(serializers.ModelSerializer):
     def get_role_uid(self, workspace_user):
         """Expose the resolved role without changing legacy permissions."""
 
+        if "role_uids" in self.context:
+            return self.context["role_uids"][workspace_user.id]
         return CoreHandler().get_workspace_user_role_uid(workspace_user)
 
     def get_two_factor_auth(self, object):

@@ -1,7 +1,8 @@
 import json
 from collections import defaultdict
-from typing import Any, Dict, List, Optional, Type, Union
+from typing import Any, Dict, Iterable, List, Optional, Type, Union
 
+from django.db.models import Manager
 from django.utils.functional import lazy
 
 from drf_spectacular.openapi import OpenApiTypes
@@ -149,6 +150,15 @@ class FieldOptionsField(serializers.Field):
             return value
 
 
+class ViewFilterListSerializer(serializers.ListSerializer):
+    def to_representation(
+        self, data: Manager | Iterable[ViewFilter]
+    ) -> List[Dict[str, Any]]:
+        view_filters = list(data.all() if isinstance(data, Manager) else data)
+        view_filter_type_registry.prefetch_preload_values(view_filters)
+        return super().to_representation(view_filters)
+
+
 class ViewFilterSerializer(serializers.ModelSerializer):
     preload_values = serializers.DictField(
         help_text="Can contain unique preloaded values per filter. This is for "
@@ -177,6 +187,7 @@ class ViewFilterSerializer(serializers.ModelSerializer):
             "preload_values",
             "group",
         )
+        list_serializer_class = ViewFilterListSerializer
         extra_kwargs = {"id": {"read_only": True}}
 
 
