@@ -69,7 +69,8 @@ PUSH_TIMEOUT_SECONDS = 2.0
 SWEEP_INTERVAL = timedelta(seconds=30)
 SWEEP_BATCH_SIZE = 100
 WAITING_WARNING_AFTER = timedelta(minutes=5)
-NOT_STARTED_AFTER = timedelta(minutes=60)
+# Lets a one-slot worker finish three of the longest runs first.
+NOT_STARTED_AFTER = timedelta(seconds=3 * RUN_TIME_LIMIT_SECONDS)
 PRUNE_INTERVAL = timedelta(hours=1)
 RUN_RETENTION = timedelta(days=7)
 

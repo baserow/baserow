@@ -477,6 +477,8 @@ def create_widgets(
                 raise
             except Exception as exc:
                 errors.append({"index": index, "error": widget_item_error(exc)})
+                continue
+            ctx.record_progress()
     return {"created": created, "errors": errors}
 
 

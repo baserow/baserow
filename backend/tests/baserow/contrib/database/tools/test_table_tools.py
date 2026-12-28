@@ -252,7 +252,7 @@ def test_shared_create_tables_reports_an_incomplete_reused_table(data_fixture):
 
 @pytest.mark.django_db
 def test_shared_create_tables_keeps_tables_and_fields_when_a_field_fails(
-    data_fixture,
+    data_fixture, mocker
 ):
     user = data_fixture.create_user()
     workspace = data_fixture.create_workspace(user=user)
@@ -265,9 +265,10 @@ def test_shared_create_tables_keeps_tables_and_fields_when_a_field_fails(
             raise IntegrityError("duplicate key value")
         return field
 
+    record_progress = mocker.Mock()
     with patch.object(CreateFieldActionType, "do", side_effect=do):
         result = create_tables(
-            ToolContext(user, workspace),
+            ToolContext(user, workspace, record_progress=record_progress),
             database.id,
             [
                 TableItemCreate(
@@ -293,6 +294,8 @@ def test_shared_create_tables_keeps_tables_and_fields_when_a_field_fails(
     assert [(error["item"], error["table_id"]) for error in result["errors"]] == [
         ("Two", orders.id)
     ]
+    # Two tables and the two fields that didn't fail.
+    assert record_progress.call_count == 4
 
 
 @pytest.mark.django_db

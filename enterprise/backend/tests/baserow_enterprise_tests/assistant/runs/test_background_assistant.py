@@ -42,6 +42,7 @@ def test_kuma_counts_new_answer_text_and_successful_tools(background_assistant):
     async def events():
         yield FunctionToolResultEvent(ToolReturnPart("read", {}, outcome="retried"))
         yield FunctionToolResultEvent(ToolReturnPart("read", {"error": "failed"}))
+        yield FunctionToolResultEvent(ToolReturnPart("read", {"changed": False}))
         progress.assert_called_once_with()
         yield FunctionToolResultEvent(ToolReturnPart("read", {"rows": [1]}))
 

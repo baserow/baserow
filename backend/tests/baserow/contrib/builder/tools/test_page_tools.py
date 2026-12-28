@@ -11,8 +11,11 @@ from baserow.core.tools.errors import ToolInputError, tool_error_message
 
 
 @pytest.mark.django_db
-def test_create_pages_with_a_duplicate_path_in_the_middle_keeps_the_others(builder_ctx):
+def test_create_pages_with_a_duplicate_path_in_the_middle_keeps_the_others(
+    builder_ctx, mocker
+):
     builder = builder_ctx["builder"]
+    builder_ctx["ctx"].record_progress = mocker.Mock()
 
     result = pages.create_pages(
         builder_ctx["ctx"],
@@ -25,6 +28,7 @@ def test_create_pages_with_a_duplicate_path_in_the_middle_keeps_the_others(build
     )
 
     assert [p["name"] for p in result["created_pages"]] == ["One", "Three"]
+    assert builder_ctx["ctx"].record_progress.call_count == 2
     assert len(result["errors"]) == 1
     assert result["errors"][0].startswith("Two: The path '/one' is already used by")
     assert not Page.objects.filter(builder=builder, name="Two").exists()

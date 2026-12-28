@@ -1239,6 +1239,8 @@ def create_view_filters(
             created_view_filters.append(
                 {"view_id": view_filter.view_id, "filters": created_filters}
             )
+            if created_filters:
+                ctx.record_progress()
 
     return finish_batch(
         {"created_view_filters": created_view_filters},

@@ -46,7 +46,7 @@ from baserow.core.sentry import was_sent_to_sentry
 from baserow.core.utils import exception_capturer
 from baserow_enterprise.assistant.action_memory import (
     get_verified_tool_outcomes,
-    is_failed_tool_result,
+    is_tool_progress,
 )
 from baserow_enterprise.assistant.agents import main_agent, title_agent
 from baserow_enterprise.assistant.deps import (
@@ -576,7 +576,7 @@ class Assistant:
                         )
                     continue
                 case FunctionToolResultEvent(part=part):
-                    if not is_failed_tool_result(part.content, part.outcome):
+                    if is_tool_progress(part.content, part.outcome):
                         self._tool_helpers.record_progress()
                     reasoning = ""
                     continue

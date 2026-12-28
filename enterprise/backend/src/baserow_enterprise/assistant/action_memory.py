@@ -243,6 +243,14 @@ def is_failed_tool_result(result: Any, outcome: str) -> bool:
     )
 
 
+def is_tool_progress(result: Any, outcome: str) -> bool:
+    """Check that a tool did its work, unlike a failure, a no-op or a mode redirect."""
+
+    if is_failed_tool_result(result, outcome):
+        return False
+    return not isinstance(result, dict) or result.get("changed") is not False
+
+
 def _execution_changed_data(execution: _ToolExecution) -> bool:
     result = execution.result
     if is_failed_tool_result(result, execution.outcome):

@@ -1991,8 +1991,9 @@ def test_create_actions_opens_a_page_without_parameters_with_none(
 
 @pytest.mark.django_db
 def test_a_refused_open_page_leaves_the_other_actions_of_the_call(
-    builder_ctx, two_parameter_page
+    builder_ctx, two_parameter_page, mocker
 ):
+    builder_ctx["ctx"].record_progress = mocker.Mock()
     result = create(
         builder_ctx,
         _opens(builder_ctx, two_parameter_page),
@@ -2001,6 +2002,7 @@ def test_a_refused_open_page_leaves_the_other_actions_of_the_call(
 
     assert [item["type"] for item in result["created_actions"]] == ["notification"]
     assert len(result["errors"]) == 1
+    builder_ctx["ctx"].record_progress.assert_called_once_with()
 
 
 @pytest.mark.django_db

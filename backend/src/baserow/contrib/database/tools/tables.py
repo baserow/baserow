@@ -717,6 +717,7 @@ def _create_empty_table(
             f"The primary_field_name of table '{table.name}' is refused: "
             f"{message.rstrip('.')}. No tables were created."
         ) from exc
+    ctx.record_progress()
     return created_table
 
 
