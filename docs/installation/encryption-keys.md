@@ -39,6 +39,9 @@ any container you use to run management commands. With the `baserow/baserow` ima
 can also set `BASEROW_ENCRYPTION_KEY_FILE`. The image doesn't generate this key for you,
 because containers that don't share a volume would each generate a different one.
 
+With docker compose, take the compose file of the release you run. Older ones don't pass
+the settings on this page to the containers, so a value set in `.env` is ignored.
+
 ## Backups and restores
 
 The key isn't part of a database backup. A database restored without its key loses

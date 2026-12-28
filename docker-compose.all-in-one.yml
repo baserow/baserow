@@ -7,6 +7,9 @@ services:
     environment:
       BASEROW_PUBLIC_URL: 'http://localhost'
       BASEROW_FRONTEND_COOKIE_PREFIX:
+      BASEROW_ENCRYPTION_KEY:
+      BASEROW_ENCRYPTION_KEY_FALLBACKS:
+      BASEROW_ENCRYPT_ALL_SECRETS:
     ports:
       - "80:80"
       - "443:443"
