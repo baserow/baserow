@@ -160,6 +160,39 @@ baserow-embeddings:
   enabled: true
 ```
 
+## Bundled MinIO bucket policy
+
+The default policy of the bundled MinIO bucket only allows opening files by their link. The provisioning job sets this policy on every install and upgrade.
+
+**The job replaces the whole policy of the bucket.** If you added your own rules, put your full policy in `minio.provisioning.extraCommands` before you upgrade, otherwise they are removed.
+
+When you upgrade from an older version of the chart, these installs don't get the default policy automatically, so update them yourself:
+
+- **You set your own `minio.provisioning.extraCommands`**, for example because your bucket has another name. Remove any `mc anonymous set` command from it, and add the two commands from `values.yaml` with your bucket name in both of them.
+- **You upgrade with `--reuse-values`.** Helm then keeps the old command. Use `--reset-then-reuse-values` (Helm 3.14 or newer), or set `minio.provisioning.extraCommands` yourself.
+- **You disabled `minio.provisioning.enabled`, or install without Helm hooks**, for example with `--no-hooks`. Set the policy yourself, as shown below.
+
+To check the policy, open a shell in the MinIO pod. Replace `my-baserow` with the name of your release, and `baserow` with your namespace:
+
+```bash
+kubectl exec -it deploy/my-baserow-minio --namespace baserow -- bash
+```
+
+Then run these commands. Replace `baserow` in `local/baserow` if your bucket has another name:
+
+```bash
+export MC_CONFIG_DIR=/tmp/.mc
+mc alias set local http://localhost:9000 "$MINIO_ROOT_USER" "$MINIO_ROOT_PASSWORD"
+mc anonymous get-json local/baserow
+```
+
+The default policy only has the `s3:GetObject` action. If yours has other actions, set the default policy with these commands. If your bucket has another name, replace `baserow` in the `Resource` as well if needed:
+
+```bash
+echo '{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Principal":{"AWS":["*"]},"Action":["s3:GetObject"],"Resource":["arn:aws:s3:::baserow/*"]}]}' > /tmp/baserow-policy.json
+mc anonymous set-json /tmp/baserow-policy.json local/baserow
+```
+
 ## Different Cloud Providers
 
 On different cloud providers, you may need to configure the Object storage, ingress and Load Balancer differently. Below are some examples of how to configure them.
@@ -577,7 +610,7 @@ caddy:
 | `minio.disableWebUI`                 | Disable the Minio web UI                         | `true`                                           |
 | `minio.provisioning.enabled`         | Enable the Minio provisioning service            | `true`                                           |
 | `minio.provisioning.buckets[0].name` | Name of the bucket to create                     | `baserow`                                        |
-| `minio.provisioning.extraCommands`   | List of extra commands to run after provisioning | `mc anonymous set download provisioning/baserow` |
+| `minio.provisioning.extraCommands`   | Commands to run after provisioning. By default, sets the policy of the bucket | See `values.yaml` |
 
 ### Caddy Configuration
 

@@ -793,7 +793,7 @@ postgresql:
 ## @param minio.disableWebUI Disable the Minio web UI
 ## @param minio.provisioning.enabled Enable the Minio provisioning service
 ## @param minio.provisioning.buckets[0].name Name of the bucket to create
-## @param minio.provisioning.extraCommands List of extra commands to run after provisioning
+## @param minio.provisioning.extraCommands Commands to run after provisioning. By default, sets the policy of the bucket
 minio:
   image:
     registry: docker.io
@@ -807,7 +807,11 @@ minio:
     enabled: true
     buckets:
       - name: baserow
-    extraCommands: mc anonymous set download provisioning/baserow
+    # Sets the policy of the bucket, so that files can be opened by their link. This
+    # replaces the whole policy. Keep the bucket name in sync.
+    extraCommands:
+      - echo '{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Principal":{"AWS":["*"]},"Action":["s3:GetObject"],"Resource":["arn:aws:s3:::baserow/*"]}]}' > /tmp/baserow-policy.json
+      - mc anonymous set-json /tmp/baserow-policy.json provisioning/baserow
 
 ## @section Caddy Configuration
 ## Configuration for the Caddy ingress controller
