@@ -21,6 +21,7 @@ from baserow.core.psycopg import is_unique_violation_error
 from baserow.core.sentry import ignore_sentry_exceptions
 
 from .constants import (
+    AI_PROVIDER_ADDRESS_SETTINGS,
     AI_PROVIDER_FEATURE_AI_AGENT,
     AI_PROVIDER_FEATURE_AI_FIELDS,
     AI_PROVIDER_FEATURE_MODE_DISABLED,
@@ -44,6 +45,7 @@ from .exceptions import (
     AIProviderModelDoesNotExist,
     AIProviderModelInUse,
     AIProviderTypeAlreadyConfigured,
+    InvalidAIProviderSettings,
 )
 from .models import (
     AIProviderConfig,
@@ -417,6 +419,8 @@ class AIProviderHandler:
                 provider.workspace_id is not None and "extra_settings" in values
             ),
         )
+        if "extra_settings" in values and "api_key" not in values:
+            cls._ensure_address_unchanged(provider, validated_extra_settings)
         if values.get("is_active") is False:
             cls._ensure_provider_not_in_use(provider)
 
@@ -452,6 +456,27 @@ class AIProviderHandler:
                 )
         clear_ai_provider_state_cache()
         return cls.get_provider(provider.id, workspace=provider.workspace)
+
+    @staticmethod
+    def _ensure_address_unchanged(
+        provider: AIProviderConfig, extra_settings: dict[str, Any]
+    ) -> None:
+        """
+        Keeps someone who can edit a provider, but not read its key, from sending
+        the key to their own server.
+
+        :param provider: The provider as it's stored.
+        :param extra_settings: Its new settings, without a new API key.
+        :raises InvalidAIProviderSettings: When a stored key would go to a new address.
+        """
+
+        if provider.api_key and any(
+            extra_settings.get(name) != provider.extra_settings.get(name)
+            for name in AI_PROVIDER_ADDRESS_SETTINGS
+        ):
+            raise InvalidAIProviderSettings(
+                {"api_key": ["Enter the API key again to change the address."]}
+            )
 
     @staticmethod
     def delete_provider(provider: AIProviderConfig) -> Workspace | None:
