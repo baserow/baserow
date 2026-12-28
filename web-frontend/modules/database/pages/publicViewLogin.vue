@@ -49,7 +49,10 @@ import { useVuelidate } from '@vuelidate/core'
 import { required, helpers } from '@vuelidate/validators'
 
 import Error from '@baserow/modules/core/components/Error'
-import { isRelativeUrl } from '@baserow/modules/core/utils/url'
+import {
+  isRelativeUrl,
+  encodePathSegment,
+} from '@baserow/modules/core/utils/url'
 
 definePageMeta({
   layout: 'login',
@@ -107,9 +110,12 @@ async function authorizeView() {
 
   try {
     const slug = route.params.slug
-    const rsp = await $client.post(`/database/views/${slug}/public/auth/`, {
-      password: values.password,
-    })
+    const rsp = await $client.post(
+      `/database/views/${encodePathSegment(slug)}/public/auth/`,
+      {
+        password: values.password,
+      }
+    )
 
     await $store.dispatch('page/view/public/setAuthToken', {
       slug,

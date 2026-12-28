@@ -174,6 +174,10 @@ def test_concurrent_generations_share_one_thread_limit(premium_data_fixture):
             "baserow_premium.fields.handler.AIFieldHandler.generate_value_with_ai",
             side_effect=generate,
         ),
+        mock.patch(
+            "baserow_premium.fields.handler.AIFieldHandler.resolve_prompt",
+            return_value="prompt",
+        ),
     ):
         threads = [
             threading.Thread(target=process, args=(generator, index * 100))

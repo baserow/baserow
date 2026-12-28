@@ -31,7 +31,9 @@
     "serviceMisconfiguredTitle": "Incomplete configuration",
     "serviceMisconfiguredMessage": "Please check the configuration.",
     "errorWorkflowActionDispatch": "The \"{name}\" action failed: ",
-    "errorDataSourceDispatch": "Failed to load \"{name}\" data: "
+    "errorDataSourceDispatch": "Failed to load \"{name}\" data: ",
+    "visibilityLoopTitle": "Circular visibility condition",
+    "visibilityLoopMessage": "The visibility of \"{name}\" depends on itself, through the form elements it reads. Check its visibility condition and those elements."
   },
   "dataProviderType": {
     "dataSource": "Data records",
@@ -544,6 +546,7 @@
     "pathPlaceholder": "Enter a path...",
     "pathParamsTitle": "Path parameters",
     "queryParamsTitle": "Query string parameters",
+    "queryParamType": "Query parameter {number} type",
     "pathParamsSubtitle": "Are defined by :parameter in the path",
     "pathParamsSubtitleTutorial": "Path parameters can be used to dynamically load data, depending on the provided parameter. Add :parameter to the path to add one."
   },

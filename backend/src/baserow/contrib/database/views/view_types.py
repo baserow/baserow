@@ -5,6 +5,7 @@ from zipfile import ZipFile
 from django.contrib.auth.models import AbstractUser
 from django.core.exceptions import ValidationError
 from django.core.files.storage import Storage
+from django.core.validators import URLValidator
 from django.db.models import Count, Q
 from django.urls import include, path
 
@@ -1291,6 +1292,13 @@ class FormViewType(ViewType):
         serialized_copy["cover_image"] = get_file(serialized_copy.pop("cover_image"))
         serialized_copy["logo_image"] = get_file(serialized_copy.pop("logo_image"))
         field_options = serialized_copy.pop("field_options")
+        redirect_url = serialized_copy.get("submit_action_redirect_url")
+        if redirect_url:
+            # The import doesn't go through the API validation, so check it here.
+            try:
+                URLValidator()(redirect_url)
+            except ValidationError:
+                serialized_copy["submit_action_redirect_url"] = ""
         form_view = super().import_serialized(
             table,
             serialized_copy,

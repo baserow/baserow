@@ -1497,12 +1497,14 @@ def test_excel_export_strips_xml_illegal_control_characters(
     user = premium_data_fixture.create_user(has_active_premium_license=True)
     table = premium_data_fixture.create_database_table(user=user)
     field = premium_data_fixture.create_text_field(
-        table=table, name="Notes\x1f", primary=True
+        table=table, name="Notes\x1f\uffff", primary=True
     )
     grid_view = premium_data_fixture.create_grid_view(table=table)
     RowHandler().create_row(user, table, {f"field_{field.id}": "Hong Kong\x1f"})
     RowHandler().create_row(user, table, {f"field_{field.id}": "keep\tme\nplease"})
     RowHandler().create_row(user, table, {f"field_{field.id}": "=SUM\x1f(A1)"})
+    RowHandler().create_row(user, table, {f"field_{field.id}": "Label\uffff text"})
+    RowHandler().create_row(user, table, {f"field_{field.id}": "\ufffeSmall jars"})
 
     _, wb_bytes = run_export_job_with_mock_storage(
         table,
@@ -1523,3 +1525,5 @@ def test_excel_export_strips_xml_illegal_control_characters(
     assert worksheet.cell(row=3, column=1).value == "keep\tme\nplease"
     assert worksheet.cell(row=4, column=1).value == "=SUM(A1)"
     assert worksheet.cell(row=4, column=1).data_type == "s"
+    assert worksheet.cell(row=5, column=1).value == "Label text"
+    assert worksheet.cell(row=6, column=1).value == "Small jars"

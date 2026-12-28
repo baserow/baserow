@@ -1,6 +1,8 @@
 <template>
   <div class="filters__value-rating">
     <Rating
+      role="group"
+      :aria-label="ariaLabel"
       :rating-style="field.style"
       :color="field.color"
       :value="copy"
@@ -18,6 +20,9 @@ export default {
   name: 'ViewFilterTypeRating',
   components: { Rating },
   mixins: [filterTypeInput],
+  props: {
+    ariaLabel: { type: String, default: undefined },
+  },
   setup: filterTypeInput.setup,
   created() {
     // Value from server is always a string, we need to parse it.

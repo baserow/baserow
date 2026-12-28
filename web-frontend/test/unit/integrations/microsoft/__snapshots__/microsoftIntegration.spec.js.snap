@@ -4,7 +4,7 @@ exports[`Microsoft integration > only shows custom credentials when no instance 
 "<div class="oauth-client-form">
   <!--v-if-->
   <div class="oauth-client-form__client-fields margin-bottom-2">
-    <div data-form-error="false" class="control"><label for="v-0-0-0" class="control__label control__label--small"><span>microsoftIntegrationForm.clientId</span>
+    <div data-form-error="false" class="control"><label for="v-0-0-0" class="control__label control__label--small"><span id="v-0-0-0-label">microsoftIntegrationForm.clientId</span>
         <!--v-if-->
         <!--v-if-->
         <!--v-if-->
@@ -14,7 +14,7 @@ exports[`Microsoft integration > only shows custom credentials when no instance 
           <div class="control__elements-wrapper">
             <div class="form-input">
               <!--v-if-->
-              <div class="form-input__wrapper"><input id="v-0-0-0" class="form-input__input" type="text" min="false" max="false" step="false" placeholder="microsoftIntegrationForm.clientIdPlaceholder" autocomplete="" value="">
+              <div class="form-input__wrapper"><input id="v-0-0-0" aria-labelledby="v-0-0-0-label" class="form-input__input" type="text" min="false" max="false" step="false" placeholder="microsoftIntegrationForm.clientIdPlaceholder" autocomplete="" value="">
                 <!--v-if-->
                 <!--v-if-->
               </div>
@@ -26,7 +26,7 @@ exports[`Microsoft integration > only shows custom credentials when no instance 
         <!--v-if-->
       </div>
     </div>
-    <div data-form-error="false" class="control"><label for="v-0-0-1" class="control__label control__label--small"><span>microsoftIntegrationForm.clientSecret</span>
+    <div data-form-error="false" class="control"><label for="v-0-0-1" class="control__label control__label--small"><span id="v-0-0-1-label">microsoftIntegrationForm.clientSecret</span>
         <!--v-if-->
         <!--v-if-->
         <!--v-if-->
@@ -36,7 +36,7 @@ exports[`Microsoft integration > only shows custom credentials when no instance 
           <div class="control__elements-wrapper">
             <div class="form-input">
               <!--v-if-->
-              <div class="form-input__wrapper"><input id="v-0-0-1" class="form-input__input" type="password" min="false" max="false" step="false" placeholder="microsoftIntegrationForm.clientSecretPlaceholder" autocomplete="new-password">
+              <div class="form-input__wrapper"><input id="v-0-0-1" aria-labelledby="v-0-0-1-label" class="form-input__input" type="password" min="false" max="false" step="false" placeholder="microsoftIntegrationForm.clientSecretPlaceholder" autocomplete="new-password">
                 <!--v-if-->
                 <!--v-if-->
               </div>
@@ -49,7 +49,7 @@ exports[`Microsoft integration > only shows custom credentials when no instance 
       </div>
     </div>
   </div>
-  <div data-form-error="false" class="control control--messages margin-bottom-2"><label for="v-0-0-2" class="control__label control__label--small"><span>microsoftIntegrationForm.redirectUri</span>
+  <div data-form-error="false" class="control control--messages margin-bottom-2"><label class="control__label control__label--small"><span id="v-0-0-2-label">microsoftIntegrationForm.redirectUri</span>
       <!--v-if-->
       <!--v-if-->
       <!--v-if-->
@@ -62,15 +62,15 @@ exports[`Microsoft integration > only shows custom credentials when no instance 
         <!--v-if-->
       </div>
       <div class="control__messages">
-        <p class="control__helper-text">microsoftIntegrationForm.redirectUriHelp
+        <div id="v-0-0-2-helper" class="control__helper-text">microsoftIntegrationForm.redirectUriHelp
           <!--v-if-->
-        </p>
+        </div>
         <!--v-if-->
         <!--v-if-->
       </div>
     </div>
   </div>
-  <div data-form-error="false" class="control"><label for="v-0-0-3" class="control__label control__label--small"><span>microsoftIntegrationForm.account</span>
+  <div data-form-error="false" class="control"><label class="control__label control__label--small"><span id="v-0-0-3-label">microsoftIntegrationForm.account</span>
       <!--v-if-->
       <!--v-if-->
       <!--v-if-->

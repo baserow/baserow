@@ -8,7 +8,6 @@ from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from baserow.api.authentication import JSONWebTokenAuthentication
 from baserow.api.decorators import (
     map_exceptions,
     require_request_data_type,
@@ -24,9 +23,6 @@ from baserow.api.services.errors import (
     ERROR_SERVICE_INVALID_DISPATCH_CONTEXT_CONTENT,
     ERROR_SERVICE_SORT_PROPERTY_DOES_NOT_EXIST,
     ERROR_SERVICE_UNEXPECTED_DISPATCH_ERROR,
-)
-from baserow.api.user_sources.authentication import (
-    UserSourceJSONWebTokenAuthentication,
 )
 from baserow.api.utils import (
     CustomFieldRegistryMappingSerializer,
@@ -69,16 +65,12 @@ from baserow.contrib.builder.data_sources.exceptions import (
     DataSourceRefinementForbidden,
 )
 from baserow.contrib.builder.data_sources.handler import DataSourceHandler
-from baserow.contrib.builder.data_sources.operations import (
-    DispatchDataSourceOperationType,
-)
 from baserow.contrib.builder.data_sources.service import DataSourceService
 from baserow.contrib.builder.elements.exceptions import ElementDoesNotExist
 from baserow.contrib.builder.pages.exceptions import PageDoesNotExist
 from baserow.contrib.builder.pages.handler import PageHandler
 from baserow.contrib.builder.pages.models import Page
 from baserow.core.exceptions import PermissionException
-from baserow.core.handler import CoreHandler
 from baserow.core.services.exceptions import (
     DoesNotExist,
     InvalidContextContentDispatchException,
@@ -706,11 +698,7 @@ class DispatchDataSourcesView(APIView):
 
 
 class GetRecordNamesView(APIView):
-    permission_classes = (AllowAny,)
-    authentication_classes = (
-        UserSourceJSONWebTokenAuthentication,
-        JSONWebTokenAuthentication,
-    )
+    permission_classes = (IsAuthenticated,)
 
     @extend_schema(
         parameters=[
@@ -766,35 +754,23 @@ class GetRecordNamesView(APIView):
         }
     )
     @require_request_data_type(dict)
-    def get(self, request, data_source_id: int, builder_id: int | None = None):
-        # Find the data source corresponding to the given id
+    def get(self, request, data_source_id: int):
         data_source = DataSourceHandler().get_data_source(data_source_id)
-
-        CoreHandler().check_permissions(
-            request.user,
-            DispatchDataSourceOperationType.type,
-            workspace=data_source.page.builder.workspace,
-            context=data_source,
-        )
-
-        service = data_source.service.specific
-        service_type = service.get_type()
-
-        # Check that the data source service is a ListServiceType
-        if not service_type.returns_list(service):
-            raise ServiceImproperlyConfiguredDispatchException(
-                "This data source does not provide a list service"
-            )
-
-        dispatch_context = BuilderDispatchContext(request, data_source.page)
+        if data_source.page.builder.is_published:
+            raise PermissionException
 
         query = GetRecordIdsSerializer(data=request.query_params)
+        query.is_valid(raise_exception=True)
 
-        if query.is_valid(raise_exception=True):
-            record_ids = service_type.prepare_record_ids(
-                query.validated_data["record_ids"]
-            )
-            record_names = DataSourceHandler().get_record_names(
-                data_source, record_ids, dispatch_context
-            )
-            return Response(record_names)
+        dispatch_context = BuilderDispatchContext(
+            request,
+            data_source.page,
+            only_expose_public_allowed_properties=False,
+        )
+        record_names = DataSourceService().get_record_names(
+            request.user,
+            data_source,
+            query.validated_data["record_ids"],
+            dispatch_context,
+        )
+        return Response(record_names)

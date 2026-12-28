@@ -27,6 +27,9 @@ export default {
   },
   methods: {
     isFormValid() {
+      if (this.loading) {
+        return false
+      }
       this.$refs.selectOptions.v$.$touch()
       return !this.$refs.selectOptions.v$.$invalid
     },

@@ -88,7 +88,6 @@ export default {
         this.hide()
       } catch (error) {
         this.loading = false
-        this.handleError(error, 'workspace')
         this.handleError(error, 'workspace', {
           PERMISSION_DENIED: new ResponseErrorMessage(
             this.$t('createWorkspaceModal.permissionDeniedTitle'),

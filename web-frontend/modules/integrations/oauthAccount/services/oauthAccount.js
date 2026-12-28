@@ -1,3 +1,5 @@
+import { encodePathSegment } from '@baserow/modules/core/utils/url'
+
 /**
  * Signing in to a provider for an integration that connects an account. The
  * endpoints are the same for every such integration type.
@@ -6,7 +8,7 @@
  * @param {string} integrationType The integration type, e.g. `microsoft`.
  */
 export default (client, integrationType) => {
-  const base = `/integrations/oauth/${encodeURIComponent(integrationType)}`
+  const base = `/integrations/oauth/${encodePathSegment(integrationType)}`
   return {
     getConfig() {
       return client.get(`${base}/config/`)

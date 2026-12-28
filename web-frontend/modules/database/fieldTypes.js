@@ -3759,6 +3759,9 @@ export class FileFieldType extends FieldType {
   }
 
   toHumanReadableString(field, value) {
+    if (value === undefined || value === null) {
+      return ''
+    }
     return value.map((file) => file.visible_name).join(', ')
   }
 

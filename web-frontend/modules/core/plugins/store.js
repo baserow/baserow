@@ -25,6 +25,8 @@ export default defineNuxtPlugin({
   name: 'create-store',
   async setup(nuxtApp) {
     const store = createStore({
+      // Vuex devtools keep every server-rendered store alive in a global list.
+      devtools: import.meta.server ? false : undefined,
       modules: {
         undoRedo: undoRedoStoreModule,
         workspace: workspaceStoreModule,

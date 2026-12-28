@@ -1,9 +1,20 @@
 <template>
   <div class="field-date__container">
+    <template v-if="field.date_include_time">
+      <span v-if="!labelId" :id="fallbackLabelId" hidden>{{ field.name }}</span>
+      <span :id="dateLabelId" hidden>{{ $t('rowEditFieldDate.date') }}</span>
+      <span :id="timeLabelId" hidden>{{ $t('rowEditFieldDate.time') }}</span>
+    </template>
     <FormGroup class="field-date" :error="touched && !valid">
       <FormInput
         ref="date"
         v-model="date"
+        :aria-labelledby="
+          field.date_include_time
+            ? [labelId || fallbackLabelId, dateLabelId].join(' ')
+            : undefined
+        "
+        :error-description-id="field.date_include_time ? errorId : undefined"
         size="large"
         :error="touched && !valid"
         :placeholder="getDatePlaceholder(field)"
@@ -34,6 +45,9 @@
           />
         </client-only>
       </Context>
+      <template v-if="!field.date_include_time" #error>
+        {{ error }}
+      </template>
     </FormGroup>
 
     <FormGroup
@@ -44,6 +58,7 @@
       <FormInput
         ref="time"
         v-model="time"
+        :aria-labelledby="[labelId || fallbackLabelId, timeLabelId].join(' ')"
         size="large"
         :error="touched && !valid"
         :placeholder="getTimePlaceholder(field)"
@@ -65,9 +80,7 @@
       />
 
       <template #error>
-        <span v-show="touched && !valid">
-          {{ error }}
-        </span>
+        <span :id="errorId">{{ error }}</span>
       </template>
     </FormGroup>
 
@@ -77,6 +90,7 @@
   </div>
 </template>
 <script>
+import { useFormLabelId } from '@baserow/modules/core/composables/useFormControl'
 import TimeSelectContext from '@baserow/modules/core/components/TimeSelectContext'
 import rowEditField from '@baserow/modules/database/mixins/rowEditField'
 import rowEditFieldInput from '@baserow/modules/database/mixins/rowEditFieldInput'
@@ -87,7 +101,15 @@ export default {
   components: { TimeSelectContext },
   mixins: [rowEditField, rowEditFieldInput, dateField],
   setup() {
-    return useDatePickerLanguage()
+    const id = useId()
+    return {
+      ...useDatePickerLanguage(),
+      labelId: useFormLabelId(),
+      fallbackLabelId: id + '-label',
+      dateLabelId: id + '-date',
+      timeLabelId: id + '-time',
+      errorId: id + '-error',
+    }
   },
   methods: {
     focus(...args) {

@@ -1,3 +1,4 @@
+import { encodePathSegment } from '@baserow/modules/core/utils/url'
 import addPublicAuthTokenHeader from '@baserow/modules/database/utils/publicView'
 import { fetchRowsInChunks } from '@baserow/modules/database/utils/view'
 import {
@@ -296,7 +297,7 @@ export default (client) => {
       }
 
       return client.get(
-        `/database/views/grid/${slug}/public/aggregations/`,
+        `/database/views/grid/${encodePathSegment(slug)}/public/aggregations/`,
         config
       )
     },

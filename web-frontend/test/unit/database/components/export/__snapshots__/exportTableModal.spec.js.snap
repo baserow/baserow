@@ -48,7 +48,9 @@ exports[`Preview exportTableModal > Modal with no view 1`] = `
                 class="control__label control__label--small"
                 for="v-0-0-10"
               >
-                <span>
+                <span
+                  id="v-0-0-10-label"
+                >
                   exportTableForm.viewLabel
                 </span>
                 <!--v-if-->
@@ -66,6 +68,7 @@ exports[`Preview exportTableModal > Modal with no view 1`] = `
                   >
                     
                     <div
+                      aria-labelledby="v-0-0-10-label"
                       class="dropdown"
                       id="v-0-0-10"
                       role="list"
@@ -196,9 +199,10 @@ exports[`Preview exportTableModal > Modal with no view 1`] = `
               
               <label
                 class="control__label control__label--small"
-                for="v-0-0-11"
               >
-                <span>
+                <span
+                  id="v-0-0-11-label"
+                >
                   exporterTypeChoices.formatLabel
                 </span>
                 <!--v-if-->
@@ -367,7 +371,9 @@ exports[`Preview exportTableModal > Modal with no view 1`] = `
                   class="control__label control__label--small"
                   for="v-0-0-12"
                 >
-                  <span>
+                  <span
+                    id="v-0-0-12-label"
+                  >
                     tableCSVExporter.columnSeparatorLabel
                   </span>
                   <!--v-if-->
@@ -385,6 +391,7 @@ exports[`Preview exportTableModal > Modal with no view 1`] = `
                     >
                       
                       <div
+                        aria-labelledby="v-0-0-12-label"
                         class="dropdown"
                         id="v-0-0-12"
                         role="list"
@@ -633,7 +640,9 @@ exports[`Preview exportTableModal > Modal with no view 1`] = `
                   class="control__label control__label--small"
                   for="v-0-0-13"
                 >
-                  <span>
+                  <span
+                    id="v-0-0-13-label"
+                  >
                     tableCSVExporter.encodingLabel
                   </span>
                   <!--v-if-->
@@ -651,6 +660,7 @@ exports[`Preview exportTableModal > Modal with no view 1`] = `
                     >
                       
                       <div
+                        aria-labelledby="v-0-0-13-label"
                         class="dropdown"
                         id="v-0-0-13"
                         role="list"
@@ -1684,9 +1694,10 @@ exports[`Preview exportTableModal > Modal with no view 1`] = `
                 
                 <label
                   class="control__label control__label--small"
-                  for="v-0-0-14"
                 >
-                  <span>
+                  <span
+                    id="v-0-0-14-label"
+                  >
                     tableCSVExporter.includeHeader
                   </span>
                   <!--v-if-->
@@ -1798,9 +1809,10 @@ exports[`Preview exportTableModal > Modal with no view 1`] = `
                 
                 <label
                   class="control__label control__label--small"
-                  for="v-0-0-16"
                 >
-                  <span>
+                  <span
+                    id="v-0-0-16-label"
+                  >
                     exportTableForm.includeRowId
                   </span>
                   <!--v-if-->
@@ -1908,9 +1920,10 @@ exports[`Preview exportTableModal > Modal with no view 1`] = `
                 
                 <label
                   class="control__label control__label--small"
-                  for="v-0-0-18"
                 >
-                  <span>
+                  <span
+                    id="v-0-0-18-label"
+                  >
                     exportTableForm.includePrimaryField
                   </span>
                   <!--v-if-->
@@ -2104,7 +2117,9 @@ exports[`Preview exportTableModal > Modal with view 1`] = `
                 class="control__label control__label--small"
                 for="v-0-0-10"
               >
-                <span>
+                <span
+                  id="v-0-0-10-label"
+                >
                   exportTableForm.viewLabel
                 </span>
                 <!--v-if-->
@@ -2122,6 +2137,7 @@ exports[`Preview exportTableModal > Modal with view 1`] = `
                   >
                     
                     <div
+                      aria-labelledby="v-0-0-10-label"
                       class="dropdown"
                       id="v-0-0-10"
                       role="list"
@@ -2254,9 +2270,10 @@ exports[`Preview exportTableModal > Modal with view 1`] = `
               
               <label
                 class="control__label control__label--small"
-                for="v-0-0-11"
               >
-                <span>
+                <span
+                  id="v-0-0-11-label"
+                >
                   exporterTypeChoices.formatLabel
                 </span>
                 <!--v-if-->
@@ -2425,7 +2442,9 @@ exports[`Preview exportTableModal > Modal with view 1`] = `
                   class="control__label control__label--small"
                   for="v-0-0-12"
                 >
-                  <span>
+                  <span
+                    id="v-0-0-12-label"
+                  >
                     tableCSVExporter.columnSeparatorLabel
                   </span>
                   <!--v-if-->
@@ -2443,6 +2462,7 @@ exports[`Preview exportTableModal > Modal with view 1`] = `
                     >
                       
                       <div
+                        aria-labelledby="v-0-0-12-label"
                         class="dropdown"
                         id="v-0-0-12"
                         role="list"
@@ -2691,7 +2711,9 @@ exports[`Preview exportTableModal > Modal with view 1`] = `
                   class="control__label control__label--small"
                   for="v-0-0-13"
                 >
-                  <span>
+                  <span
+                    id="v-0-0-13-label"
+                  >
                     tableCSVExporter.encodingLabel
                   </span>
                   <!--v-if-->
@@ -2709,6 +2731,7 @@ exports[`Preview exportTableModal > Modal with view 1`] = `
                     >
                       
                       <div
+                        aria-labelledby="v-0-0-13-label"
                         class="dropdown"
                         id="v-0-0-13"
                         role="list"
@@ -3742,9 +3765,10 @@ exports[`Preview exportTableModal > Modal with view 1`] = `
                 
                 <label
                   class="control__label control__label--small"
-                  for="v-0-0-14"
                 >
-                  <span>
+                  <span
+                    id="v-0-0-14-label"
+                  >
                     tableCSVExporter.includeHeader
                   </span>
                   <!--v-if-->
@@ -3856,9 +3880,10 @@ exports[`Preview exportTableModal > Modal with view 1`] = `
                 
                 <label
                   class="control__label control__label--small"
-                  for="v-0-0-16"
                 >
-                  <span>
+                  <span
+                    id="v-0-0-16-label"
+                  >
                     exportTableForm.includeRowId
                   </span>
                   <!--v-if-->
@@ -3966,9 +3991,10 @@ exports[`Preview exportTableModal > Modal with view 1`] = `
                 
                 <label
                   class="control__label control__label--small"
-                  for="v-0-0-18"
                 >
-                  <span>
+                  <span
+                    id="v-0-0-18-label"
+                  >
                     exportTableForm.includePrimaryField
                   </span>
                   <!--v-if-->

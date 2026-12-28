@@ -14,7 +14,11 @@
         class="http-key-value-list__row http-key-value-list__locked-row"
       >
         <div class="http-key-value-list__name">
-          <FormInput :model-value="lockedRow.name" disabled />
+          <FormInput
+            :model-value="lockedRow.name"
+            :aria-label="$t('httpKeyValueList.lockedName')"
+            disabled
+          />
         </div>
         <div class="http-key-value-list__value">
           <div
@@ -60,6 +64,10 @@
         <div class="http-key-value-list__name">
           <FormInput
             :model-value="row.key"
+            :aria-label="
+              $t(`httpKeyValueList.${keyPrefix}Name`, { number: index + 1 })
+            "
+            :error-description-id="`${errorId}-${index}`"
             :error="!!errorAt(index)"
             :placeholder="$t('coreHTTPRequestServiceForm.namePlaceholder')"
             @update:model-value="updateRow(index, { key: $event })"
@@ -69,6 +77,9 @@
         <div class="http-key-value-list__value">
           <InjectedFormulaInput
             :model-value="row.value"
+            :aria-label="
+              $t(`httpKeyValueList.${keyPrefix}Value`, { number: index + 1 })
+            "
             :placeholder="$t('coreHTTPRequestServiceForm.valuePlaceholder')"
             @update:model-value="updateRow(index, { value: $event })"
           />
@@ -80,7 +91,11 @@
             @click="deleteRow(row)"
           />
         </div>
-        <div v-show="errorAt(index)" class="error http-key-value-list__error">
+        <div
+          v-show="errorAt(index)"
+          :id="`${errorId}-${index}`"
+          class="error http-key-value-list__error"
+        >
           {{ errorAt(index) }}
         </div>
       </div>
@@ -151,6 +166,7 @@ const rules = {
 
 const v$ = useVuelidate(rules, { rows: computed(() => rows.value) })
 
+const errorId = `${useId()}-error`
 const errorAt = (index) => v$.value.rows.$each.$message[index]?.[0]
 
 const updateRow = (index, changes) => {

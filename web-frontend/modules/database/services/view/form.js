@@ -1,3 +1,4 @@
+import { encodePathSegment } from '@baserow/modules/core/utils/url'
 import addPublicAuthTokenHeader from '@baserow/modules/database/utils/publicView'
 
 export default (client) => {
@@ -12,23 +13,30 @@ export default (client) => {
   return {
     getMetaInformation(slug, publicAuthToken = null) {
       const config = prepareRequestConfig({ publicAuthToken })
-      return client.get(`/database/views/form/${slug}/submit/`, config)
+      return client.get(
+        `/database/views/form/${encodePathSegment(slug)}/submit/`,
+        config
+      )
     },
     submit(slug, values, publicAuthToken = null) {
       const config = prepareRequestConfig({ publicAuthToken })
-      return client.post(`/database/views/form/${slug}/submit/`, values, config)
+      return client.post(
+        `/database/views/form/${encodePathSegment(slug)}/submit/`,
+        values,
+        config
+      )
     },
     getEditRow(slug, editToken, publicAuthToken = null) {
       const config = prepareRequestConfig({ publicAuthToken })
       return client.get(
-        `/database/views/form/${slug}/edit-row/${editToken}/`,
+        `/database/views/form/${encodePathSegment(slug)}/edit-row/${encodePathSegment(editToken)}/`,
         config
       )
     },
     submitEditRow(slug, editToken, values, publicAuthToken = null) {
       const config = prepareRequestConfig({ publicAuthToken })
       return client.patch(
-        `/database/views/form/${slug}/edit-row/${editToken}/`,
+        `/database/views/form/${encodePathSegment(slug)}/edit-row/${encodePathSegment(editToken)}/`,
         values,
         config
       )
@@ -54,7 +62,7 @@ export default (client) => {
       }
 
       return client.post(
-        `/database/views/form/${slug}/upload-file/`,
+        `/database/views/form/${encodePathSegment(slug)}/upload-file/`,
         formData,
         config
       )

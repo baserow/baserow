@@ -1,3 +1,4 @@
+import { encodePathSegment } from '@baserow/modules/core/utils/url'
 import addPublicAuthTokenHeader from '@baserow/modules/database/utils/publicView'
 
 export default (client) => {
@@ -10,7 +11,7 @@ export default (client) => {
       }
 
       return client.post(
-        `/database/view/${slug}/export-public-view/`,
+        `/database/view/${encodePathSegment(slug)}/export-public-view/`,
         {
           ...values,
         },

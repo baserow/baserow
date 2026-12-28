@@ -41,6 +41,25 @@ def test_can_add_fields_with_update_statements_in_same_starting_table(
 
 
 @pytest.mark.django_db
+def test_can_update_without_collecting_the_updated_row_ids(data_fixture):
+    field = data_fixture.create_text_field(name="field")
+    model = field.table.get_model(attribute_names=True)
+    row = model.objects.create(field="starting value")
+
+    update_collector = FieldUpdateCollector(field.table, collect_updated_row_ids=False)
+    field_cache = FieldCache()
+    update_collector.add_field_with_pending_update_statement(field, Value("other"))
+    with CaptureQueriesContext(connection) as queries:
+        updated_rows_per_table = update_collector.apply_updates(field_cache)
+
+    assert updated_rows_per_table == {field.table_id: set()}
+    assert update_collector.get_dependant_rows_updates() == []
+    assert not [query for query in queries if "RETURNING" in query["sql"]]
+    row.refresh_from_db()
+    assert row.field == "other"
+
+
+@pytest.mark.django_db
 def test_updates_schedule_search_updates(
     api_client, data_fixture, django_assert_num_queries
 ):

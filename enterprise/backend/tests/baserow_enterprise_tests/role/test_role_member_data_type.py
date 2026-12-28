@@ -1,5 +1,7 @@
+from django.db import connection
 from django.shortcuts import reverse
 from django.test import override_settings
+from django.test.utils import CaptureQueriesContext
 
 import pytest
 from baserow_enterprise_tests.role.test_role_permission_manager import (
@@ -7,8 +9,13 @@ from baserow_enterprise_tests.role.test_role_permission_manager import (
 )
 
 from baserow.core.models import WorkspaceUser
+from baserow_enterprise.features import RBAC
+from baserow_enterprise.license_types import EnterpriseLicenseType
 from baserow_enterprise.role.handler import RoleAssignmentHandler
 from baserow_enterprise.role.member_data_types import EnterpriseRolesDataType
+from baserow_premium.license.license_types import PremiumLicenseType
+from baserow_premium.license.plugin import LicensePlugin
+from baserow_premium.plugins import PremiumPlugin
 
 
 @pytest.fixture(autouse=True)
@@ -70,6 +77,111 @@ def test_workspace_users_expose_resolved_roles_without_changing_permissions(
     assert response.status_code == 200
     assert response.json()["permissions"] == "ADMIN"
     assert response.json()["role_uid"] == "ADMIN"
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("licensed", [True, False])
+def test_listing_workspaces_queries_do_not_grow_with_workspaces(
+    api_client,
+    data_fixture,
+    enterprise_data_fixture,
+    synced_roles,
+    settings,
+    licensed,
+):
+    settings.BASEROW_USE_LOCAL_CACHE = False
+    if not licensed:
+        enterprise_data_fixture.delete_all_licenses()
+
+    def count_queries(workspace_count):
+        user, token = data_fixture.create_user_and_token()
+        for _ in range(workspace_count):
+            data_fixture.create_workspace(user=user)
+        headers = {"HTTP_AUTHORIZATION": f"JWT {token}"}
+        api_client.get(reverse("api:workspaces:list"), **headers)
+        with CaptureQueriesContext(connection) as queries:
+            response = api_client.get(reverse("api:workspaces:list"), **headers)
+        assert len(response.json()) == workspace_count
+        return len(queries.captured_queries)
+
+    assert count_queries(5) == count_queries(1)
+
+
+class OneByOneLicensePlugin(LicensePlugin):
+    def __init__(self, license_types):
+        super().__init__()
+        self.license_types = license_types
+
+    def get_active_instance_wide_license_types(self, user):
+        return iter(())
+
+    def get_active_workspace_licenses(self, workspace):
+        yield from self.license_types.get(workspace.id, [])
+
+
+class BulkLicensePlugin(OneByOneLicensePlugin):
+    def __init__(self, license_types):
+        super().__init__(license_types)
+        self.bulk_lookups = 0
+
+    def get_active_workspace_licenses(self, workspace):
+        raise AssertionError("The licenses must be looked up in bulk.")
+
+    def get_active_licenses_for_workspaces(self, workspaces):
+        self.bulk_lookups += 1
+        assert self.bulk_lookups == 1
+        return {
+            workspace.id: self.license_types[workspace.id]
+            for workspace in workspaces
+            if workspace.id in self.license_types
+        }
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("plugin_class", [OneByOneLicensePlugin, BulkLicensePlugin])
+def test_listing_workspaces_resolves_roles_by_the_license_of_each_workspace(
+    api_client, data_fixture, synced_roles, monkeypatch, plugin_class
+):
+    user, token = data_fixture.create_user_and_token()
+    licensed, unlicensed, without_roles, other_licensed = [
+        data_fixture.create_user_workspace(
+            workspace=data_fixture.create_workspace(user=user), permissions="MEMBER"
+        )
+        for _ in range(4)
+    ]
+    plugin = plugin_class(
+        {
+            licensed.workspace_id: [EnterpriseLicenseType()],
+            without_roles.workspace_id: [PremiumLicenseType()],
+            other_licensed.workspace_id: [EnterpriseLicenseType()],
+        }
+    )
+    monkeypatch.setattr(PremiumPlugin, "get_license_plugin", lambda *a, **kw: plugin)
+
+    response = api_client.get(
+        reverse("api:workspaces:list"), HTTP_AUTHORIZATION=f"JWT {token}"
+    )
+
+    roles = {u["id"]: u["role_uid"] for w in response.json() for u in w["users"]}
+    assert roles[licensed.id] == "BUILDER"
+    assert roles[unlicensed.id] == "MEMBER"
+    assert roles[without_roles.id] == "MEMBER"
+    assert roles[other_licensed.id] == "BUILDER"
+
+
+@pytest.mark.django_db
+def test_default_bulk_license_lookup_stops_at_the_first_license_with_the_feature(
+    data_fixture,
+):
+    class StopsAtFirstMatchPlugin(OneByOneLicensePlugin):
+        def get_active_workspace_licenses(self, workspace):
+            yield from super().get_active_workspace_licenses(workspace)
+            raise AssertionError("No license should be looked up after a match.")
+
+    workspace = data_fixture.create_workspace()
+    plugin = StopsAtFirstMatchPlugin({workspace.id: [EnterpriseLicenseType()]})
+
+    assert plugin.get_workspace_ids_with_feature(RBAC, [workspace]) == {workspace.id}
 
 
 @pytest.mark.django_db

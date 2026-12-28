@@ -1197,6 +1197,59 @@ def test_table_usage_handler_creates_usage_entries_if_missing(data_fixture):
     ]
 
 
+# The foreign key is only checked on commit, so these need real transactions.
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.parametrize("has_pending_update", [True, False])
+def test_update_tables_usage_skips_table_deleted_while_running(
+    data_fixture, has_pending_update
+):
+    user = data_fixture.create_user()
+    database = data_fixture.create_database_application(user=user)
+    table_1 = data_fixture.create_database_table(user, database=database)
+    deleted_table = data_fixture.create_database_table(user, database=database)
+    table_3 = data_fixture.create_database_table(user, database=database)
+    deleted_table_id = deleted_table.id
+
+    if has_pending_update:
+        for table in [table_1, deleted_table, table_3]:
+            TableUsageHandler.mark_table_for_usage_update(table.id, 1)
+
+    calculate_storage_usage = TableUsageHandler.calculate_table_storage_usage
+
+    def delete_table_and_calculate(table_id):
+        if table_id == deleted_table_id:
+            with transaction.atomic():
+                TrashHandler.permanently_delete(deleted_table)
+        return calculate_storage_usage(table_id)
+
+    with patch.object(
+        TableUsageHandler,
+        "calculate_table_storage_usage",
+        side_effect=delete_table_and_calculate,
+    ):
+        TableUsageHandler.update_tables_usage()
+
+    assert not Table.objects_and_trash.filter(id=deleted_table_id).exists()
+    assert list(
+        TableUsage.objects.order_by("table_id").values_list("table_id", flat=True)
+    ) == [table_1.id, table_3.id]
+    assert TableUsageUpdate.objects.count() == 0
+
+
+@pytest.mark.django_db(transaction=True)
+def test_bulk_create_or_update_usage_keeps_other_tables_of_the_chunk(data_fixture):
+    table = data_fixture.create_database_table()
+    trashed_table = data_fixture.create_database_table(trashed=True)
+
+    usages = TableUsageHandler._bulk_create_or_update(
+        [table.id, trashed_table.id, trashed_table.id + 1000]
+    )
+
+    assert [usage.table_id for usage in usages] == [table.id, trashed_table.id]
+    assert TableUsage.objects.count() == 2
+    assert TableUsageHandler._bulk_create_or_update([trashed_table.id + 1000]) == []
+
+
 @pytest.mark.django_db
 def test_table_usage_handler_create_updates_for_all_tables_in_database(data_fixture):
     user = data_fixture.create_user()

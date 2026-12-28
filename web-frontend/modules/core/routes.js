@@ -170,12 +170,12 @@ export const routes = [
 
   {
     name: 'template',
-    path: '/template/:slug',
+    path: '/template/:slug([-\\w]+)',
     file: path.resolve(__dirname, 'pages/template.vue'),
   },
   {
     name: 'template-private-link',
-    path: '/template/:slug/private-link/:token([0-9a-f]{64})',
+    path: '/template/:slug([-\\w]+)/private-link/:token([0-9a-f]{64})',
     file: path.resolve(__dirname, 'pages/templatePrivateLink.vue'),
     meta: { preventPageViewTracking: true },
   },

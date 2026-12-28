@@ -79,3 +79,17 @@ export function parseHostnamesFromUrls(urlsString) {
     })
     .filter((hostname) => hostname !== null)
 }
+
+/**
+ * Encodes a value, such as a slug from a link, so that it stays one segment of
+ * the API path it's put in.
+ *
+ * `encodeURIComponent` keeps `.` and `..`, and URL parsers also resolve their
+ * `%2E` form. Those are encoded twice, so the backend answers with a normal 404.
+ */
+export function encodePathSegment(value) {
+  const encoded = encodeURIComponent(value)
+  return encoded === '.' || encoded === '..'
+    ? encoded.replaceAll('.', '%252E')
+    : encoded
+}

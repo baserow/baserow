@@ -240,12 +240,37 @@ class AIFieldHandler:
         return result.formula
 
     @classmethod
+    def resolve_prompt(cls, ai_field: AIField, row: GeneratedTableModel) -> str:
+        """
+        Resolve the prompt formula of the AI field for the given row. This reads the
+        human readable values of the row, which can query the database.
+
+        :param ai_field: The AI field of which the prompt is resolved.
+        :param row: The row that provides the values.
+        :return: The resolved prompt.
+        :raises AIFieldEmptyPromptError: If the resolved prompt is empty.
+        """
+
+        context = HumanReadableRowContext(row, exclude_field_ids=[ai_field.id])
+        prompt = str(
+            resolve_formula(
+                ai_field.ai_prompt, formula_runtime_function_registry, context
+            )
+        )
+        if not prompt.strip():
+            raise AIFieldEmptyPromptError(
+                "The resolved prompt is empty; nothing to send to the model."
+            )
+        return prompt
+
+    @classmethod
     def generate_value_with_ai(
         cls,
         ai_field: AIField,
         row: GeneratedTableModel,
         state: ScopedAIProviderState | None = None,
         usage_reference: tuple[str, Any] | None = None,
+        prompt: str | None = None,
     ) -> Any:
         """
         Generate a single AI field value for the given row. Handles model
@@ -258,6 +283,8 @@ class AIFieldHandler:
             rows resolves the workspace once instead of once per row.
         :param usage_reference: The reference type and id the AI usage is
             reported with, if any.
+        :param prompt: The result of `resolve_prompt`, for callers on a thread that
+            must not query the database. Resolved here when not provided.
         :return: The generated value.
         :raises AIFieldEmptyPromptError: If the resolved prompt is empty.
         """
@@ -268,17 +295,7 @@ class AIFieldHandler:
         workspace = ai_field.table.database.workspace
 
         # 1. Resolve prompt from formula
-        context = HumanReadableRowContext(row, exclude_field_ids=[ai_field.id])
-        message = str(
-            resolve_formula(
-                ai_field.ai_prompt, formula_runtime_function_registry, context
-            )
-        )
-
-        if not message or not message.strip():
-            raise AIFieldEmptyPromptError(
-                "The resolved prompt is empty; nothing to send to the model."
-            )
+        message = cls.resolve_prompt(ai_field, row) if prompt is None else prompt
 
         instructions = ai_output_type.get_prompt_instructions(ai_field)
         if instructions:

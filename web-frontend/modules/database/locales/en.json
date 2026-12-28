@@ -361,6 +361,7 @@
     "changePrimaryField": "Change primary field"
   },
   "fieldForm": {
+    "type": "Field type",
     "name": "Name",
     "description": "Description",
     "fieldAlreadyExists": "A field with this name already exists.",
@@ -579,7 +580,13 @@
     "addCondition": "Add condition",
     "addConditionGroup": "Add condition group"
   },
+  "rowEditFieldDate": {
+    "date": "Date",
+    "time": "Time"
+  },
   "viewFieldConditionItem": {
+    "field": "Filter field",
+    "condition": "Condition for {field}",
     "filterMisconfigured": "The field this filter is associated with has been trashed."
   },
   "viewFilterContext": {
@@ -967,6 +974,7 @@
     "description": "Learn more about our code"
   },
   "formViewField": {
+    "linkedRow": "Row {number}",
     "required": "required",
     "descriptionPlaceholder": "Description",
     "includeAllSelectOptions": "include all select options",

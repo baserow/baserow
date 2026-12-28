@@ -2295,9 +2295,9 @@ class Baserow2dArrayAgg(OneArgumentBaserowFunction, CollapseManyBaserowFunction)
     ) -> BaserowExpression[BaserowFormulaType]:
         return func_call.with_valid_type(arg.expression_type)
 
-    def to_django_expression(self, arg: Expression) -> Expression:
+    def to_django_expression(self, arg: Expression, order_by=()) -> Expression:
         return Func(
-            Func(JSONBAgg(arg), function="jsonb_array_elements"),
+            Func(JSONBAgg(arg, order_by=order_by), function="jsonb_array_elements"),
             function="jsonb_array_elements",
             output_field=JSONField(),
         )
@@ -2307,7 +2307,11 @@ class Baserow2dArrayAgg(OneArgumentBaserowFunction, CollapseManyBaserowFunction)
         args: List["WrappedExpressionWithMetadata"],
         context: BaserowExpressionContext,
     ) -> "WrappedExpressionWithMetadata":
-        subquery = super().to_django_expression_given_args(args, context)
+        orders = _calculate_aggregate_orders(list(dict.fromkeys(args[0].join_ids)))
+        unnested = WrappedExpressionWithMetadata.from_args(
+            self.to_django_expression(args[0].expression, order_by=orders), args
+        )
+        subquery = aggregate_wrapper(unnested, context.model)
         return WrappedExpressionWithMetadata(
             Func(Func(subquery.expression, function="array"), function="to_jsonb")
         )
