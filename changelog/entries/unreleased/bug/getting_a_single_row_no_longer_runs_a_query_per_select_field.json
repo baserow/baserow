@@ -1,0 +1,9 @@
+{
+    "type": "bug",
+    "message": "Getting a single row through the API no longer runs an extra database query for every single select field.",
+    "issue_origin": "github",
+    "issue_number": null,
+    "domain": "database",
+    "bullet_points": [],
+    "created_at": "2026-12-26"
+}
