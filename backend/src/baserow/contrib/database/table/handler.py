@@ -165,7 +165,8 @@ class TableUsageHandler:
     def _bulk_create_or_update(cls, table_ids: List[int]) -> List[TableUsage]:
         """
         Creates or updates the table usage for the provided table ids. It uses
-        `bulk_create` to do this in a single query.
+        `bulk_create` to do this in a single query. Tables that have been permanently
+        deleted in the meantime are skipped.
 
         :param table_ids: The ids of the tables that need to be updated.
         :return: The list of created or updated TableUsage objects.
@@ -182,17 +183,32 @@ class TableUsageHandler:
             )
             entries.append(table_usage)
 
-        return TableUsage.objects.bulk_create(
-            entries,
-            update_conflicts=True,
-            update_fields=[
-                "row_count",
-                "row_count_updated_at",
-                "storage_usage",
-                "storage_usage_updated_at",
-            ],
-            unique_fields=["table_id"],
-        )
+        try:
+            return TableUsage.objects.bulk_create(
+                entries,
+                update_conflicts=True,
+                update_fields=[
+                    "row_count",
+                    "row_count_updated_at",
+                    "storage_usage",
+                    "storage_usage_updated_at",
+                ],
+                unique_fields=["table_id"],
+            )
+        except IntegrityError:
+            # The ids come from a long-running loop, so a table can be permanently
+            # deleted before or while its usage is calculated. Checking upfront can't
+            # rule that out, and locking the table while counting would block changes
+            # to it, so retry with the tables that are left.
+            existing_ids = set(
+                Table.objects_and_trash.filter(id__in=table_ids).values_list(
+                    "id", flat=True
+                )
+            )
+            remaining_ids = [id_ for id_ in table_ids if id_ in existing_ids]
+            if len(remaining_ids) == len(table_ids):
+                raise
+            return cls._bulk_create_or_update(remaining_ids)
 
     @classmethod
     def _create_missing_tables_usage(
@@ -240,10 +256,10 @@ class TableUsageHandler:
         ):
             table_ids = [u["table_id"] for u in chunk]
 
-            cls._bulk_create_or_update(table_ids)
+            updated_table_usages = cls._bulk_create_or_update(table_ids)
             TableUsageUpdate.objects.filter(table_id__in=table_ids).delete()
 
-            total_tables_counted += len(table_ids)
+            total_tables_counted += len(updated_table_usages)
 
         return total_tables_counted
 
