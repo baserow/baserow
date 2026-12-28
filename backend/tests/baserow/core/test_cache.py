@@ -389,3 +389,34 @@ def test_redis_lock_preserves_a_shorter_local_wait():
         run.call(wait)
     lock.acquire.assert_called_once_with(blocking=False)
     lock.release.assert_not_called()
+
+
+def test_redis_lock_waits_for_another_task_to_release_it():
+    run = _TaskRun("redis")
+    run.set_time_limits(10, None, None)
+    lock = Mock(blocking=True, sleep=0.001, blocking_timeout=None)
+    lock.acquire.side_effect = [False, False, True]
+    acquires_before_work = []
+
+    def work():
+        with redis_lock(lock):
+            acquires_before_work.append(lock.acquire.call_count)
+
+    run.call(work)
+    assert acquires_before_work == [3]
+    lock.release.assert_called_once_with()
+
+
+def test_redis_lock_stops_waiting_at_the_task_limit():
+    run = _TaskRun("redis")
+    run.set_time_limits(0.1, None, None)
+    lock = Mock(blocking=True, sleep=0.01, blocking_timeout=None)
+    lock.acquire.return_value = False
+
+    def work():
+        with redis_lock(lock):
+            pytest.fail("Entered without owning the lock")
+
+    with pytest.raises(SoftTimeLimitExceeded):
+        run.call(work)
+    lock.release.assert_not_called()

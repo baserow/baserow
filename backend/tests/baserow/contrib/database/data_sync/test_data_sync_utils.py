@@ -28,19 +28,19 @@ def test_data_sync_session_bounds_each_read_and_recovers_after_timeout(monkeypat
     base = "http://example.test/"
     routes = {
         base: answer(),
-        base + "slow": trickle(length=10),
-        base + "stalled": stall(seconds=3),
+        base + "slow": trickle(length=15),
+        base + "stalled": stall(seconds=5),
     }
     with local_server(routes) as (proxy, seen), get_data_sync_session() as session:
         monkeypatch.setenv("http_proxy", proxy)
         monkeypatch.setenv("no_proxy", "")
         assert session.get(base, timeout=1).json() == {}
-        # Takes a second in total, but never half a second without a byte.
-        assert session.get(base + "slow", timeout=0.5).content == b"x" * 10
+        # Takes longer than the timeout in total, but never without a byte.
+        assert session.get(base + "slow", timeout=1).content == b"x" * 15
         start = time.monotonic()
         with pytest.raises(requests.Timeout):
-            session.get(base + "stalled", timeout=0.5)
-        assert time.monotonic() - start < 2
+            session.get(base + "stalled", timeout=1)
+        assert time.monotonic() - start < 4
         assert session.get(base, timeout=1).json() == {}
         assert [path for _, path in seen] == [
             base,

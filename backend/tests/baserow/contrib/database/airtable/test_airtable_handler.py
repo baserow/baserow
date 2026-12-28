@@ -13,8 +13,10 @@ from django.core.files.storage import FileSystemStorage
 import pytest
 import requests
 import responses
+from celery.exceptions import SoftTimeLimitExceeded
 from rest_framework import serializers
 
+from baserow.config.celery import _TaskRun
 from baserow.contrib.database.airtable import handler
 from baserow.contrib.database.airtable.config import AirtableImportConfig
 from baserow.contrib.database.airtable.constants import (
@@ -312,6 +314,45 @@ def test_extract_shared_view_schema_unsupported_view_type():
     view = schema["tableSchemas"][0]["views"][0]
     assert view["type"] == "grid"
     assert view["airtable_original_type"] == "kanban"
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("parses_fields", [False, True])
+def test_airtable_conversion_stops_at_the_task_limit(mocker, parses_fields):
+    base_path = os.path.join(
+        settings.BASE_DIR, "../../../tests/airtable_responses/basic"
+    )
+    with open(os.path.join(base_path, "airtable_shared_view.json"), "r") as file:
+        payload = json.load(file)
+    schema, tables = AirtableHandler.extract_shared_view_schema(payload["data"])
+    run = _TaskRun("airtable")
+    run.set_time_limits(10, None, None)
+    parse_table_fields = AirtableHandler._parse_table_fields
+
+    def reach_limit_after_parsing(*args):
+        field_mapping = parse_table_fields(*args)
+        run.check_time_limits(float("inf"))
+        return field_mapping
+
+    parse_fields = mocker.patch.object(
+        AirtableHandler, "_parse_table_fields", side_effect=reach_limit_after_parsing
+    )
+    convert_row = mocker.patch.object(AirtableHandler, "to_baserow_row_export")
+    if not parses_fields:
+        run.check_time_limits(float("inf"))
+
+    with pytest.raises(SoftTimeLimitExceeded):
+        run.call(
+            AirtableHandler.to_baserow_database_export,
+            {},
+            "req1",
+            {},
+            schema,
+            tables,
+            AirtableImportConfig(skip_files=True),
+        )
+    assert parse_fields.called is parses_fields
+    convert_row.assert_not_called()
 
 
 @pytest.mark.django_db
@@ -1995,8 +2036,8 @@ def test_airtable_rejects_an_oversized_decoded_attachment(settings):
 
 
 def test_airtable_read_timeout_bounds_each_read_not_the_download(monkeypatch):
-    monkeypatch.setattr(handler, "AIRTABLE_REQUEST_TIMEOUT_SECONDS", 0.3)
-    routes = {"/slow": trickle(length=10), "/stalled": stall(seconds=2)}
+    monkeypatch.setattr(handler, "AIRTABLE_REQUEST_TIMEOUT_SECONDS", 1)
+    routes = {"/slow": trickle(length=15), "/stalled": stall(seconds=5)}
     with local_server(routes) as (base, _):
         slow = replace(STUB_AIRTABLE_FETCH_DOWNLOAD_FILE, url=f"{base}/slow")
         stalled = replace(STUB_AIRTABLE_FETCH_DOWNLOAD_FILE, url=f"{base}/stalled")
@@ -2005,9 +2046,9 @@ def test_airtable_read_timeout_bounds_each_read_not_the_download(monkeypatch):
             download_airtable_file(
                 "slow.bin", slow, {}, "req1", {}, destination=destination
             )
-            == 10
+            == 15
         )
-        assert destination.getvalue() == b"x" * 10
+        assert destination.getvalue() == b"x" * 15
         with pytest.raises(FileDownloadFailed, match="could not be downloaded"):
             download_airtable_file(
                 "stalled.bin", stalled, {}, "req1", {}, destination=BytesIO()

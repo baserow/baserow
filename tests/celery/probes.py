@@ -61,8 +61,10 @@ def request(port, client, budget):
             provider.base_url = url
             provider._request("GET", "")
         elif client == "airtable":
-            archive = AirtableFileImport({}, "test", {})
-            file = DownloadFile(url, "", "", "", AIRTABLE_DOWNLOAD_FILE_TYPE_FETCH)
+            archive = AirtableFileImport({}, "test", {}, lambda name, file: None)
+            file = DownloadFile(
+                url, "", "", "", AIRTABLE_DOWNLOAD_FILE_TYPE_FETCH, "Table", "Files", 1
+            )
             archive.add_files({"example": file})
             with archive.open("example"):
                 return "downloaded"

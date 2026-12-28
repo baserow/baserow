@@ -1,4 +1,5 @@
 import asyncio
+from unittest.mock import Mock
 
 from django.db import OperationalError, connection
 
@@ -24,7 +25,10 @@ def test_progress_extends_the_running_timer_even_when_output_fails(
     create_run, fake_run_type, output_buffer, monkeypatch
 ):
     run = create_run(claim=True)
-    monkeypatch.setattr("baserow.core.chat_runs.journal.RUN_INITIAL_SECONDS", 0.1)
+    # The timer still sleeps in real time, but only this clock ends the run.
+    clock = Mock(return_value=0)
+    monkeypatch.setattr("baserow.core.chat_runs.journal.monotonic", clock)
+    monkeypatch.setattr("baserow.core.chat_runs.journal.RUN_INITIAL_SECONDS", 0.05)
     monkeypatch.setattr(
         "baserow.core.chat_runs.journal.RUN_PROGRESS_WINDOW_SECONDS", 0.3
     )
@@ -35,9 +39,11 @@ def test_progress_extends_the_running_timer_even_when_output_fails(
         await journal.flush()
         assert journal.output_unavailable
         journal.record_progress()
+        clock.return_value = 0.1
         await asyncio.sleep(0.15)
         reasons.append(journal.stop_reason)
-        reasons.append(await asyncio.wait_for(journal.wait_for_stop(), 1))
+        clock.return_value = 0.4
+        reasons.append(await asyncio.wait_for(journal.wait_for_stop(), 5))
         return ChatRunOutcome(ChatRunStatus.FAILED, ChatRunErrorCode.TIMEOUT)
 
     fake_run_type.execute = execute

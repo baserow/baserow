@@ -1822,9 +1822,11 @@ def test_sync_postgresql_data_sync_keeps_one_row_per_key_also_zero_empty_or_fals
 
 
 @pytest.mark.django_db
-@pytest.mark.parametrize("total", [None, 10])
-@override_settings(BASEROW_POSTGRESQL_DATA_SYNC_STATEMENT_TIMEOUT=10)
-def test_unresponsive_postgresql_source_honours_the_task_limit(total):
+@pytest.mark.parametrize("statement_timeout,total", [(10, None), (10, 10), (0, None)])
+def test_unresponsive_postgresql_source_honours_the_task_limit(
+    settings, statement_timeout, total
+):
+    settings.BASEROW_POSTGRESQL_DATA_SYNC_STATEMENT_TIMEOUT = statement_timeout
     run = _TaskRun("remote_database")
     with FakePostgreSQLServer("hang_query") as server:
         instance = PostgreSQLDataSync(**server.source)
