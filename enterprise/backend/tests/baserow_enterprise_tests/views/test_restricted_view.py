@@ -1362,6 +1362,65 @@ def test_grid_view_filter_endpoint_excludes_hidden_fields(
 
 @pytest.mark.django_db
 @override_settings(DEBUG=True)
+def test_grid_view_filter_endpoint_excludes_rows_outside_the_view_filters(
+    enterprise_data_fixture, api_client
+):
+    enterprise_data_fixture.enable_enterprise()
+
+    user, token = enterprise_data_fixture.create_user_and_token()
+    user2, token2 = enterprise_data_fixture.create_user_and_token()
+    workspace = enterprise_data_fixture.create_workspace(user=user, members=[user2])
+    database = enterprise_data_fixture.create_database_application(workspace=workspace)
+    table = enterprise_data_fixture.create_database_table(database=database)
+    name_field = enterprise_data_fixture.create_text_field(table=table, primary=True)
+    status_field = enterprise_data_fixture.create_text_field(table=table)
+    visible, outside = (
+        RowHandler().create_row(
+            user,
+            table,
+            values={
+                f"field_{name_field.id}": status,
+                f"field_{status_field.id}": status,
+            },
+        )
+        for status in ("visible", "secret")
+    )
+
+    view = enterprise_data_fixture.create_grid_view(
+        table=table, ownership_type=RestrictedViewOwnershipType.type
+    )
+    enterprise_data_fixture.create_view_filter(
+        view=view, field=status_field, type="equal", value="visible"
+    )
+    RoleAssignmentHandler().assign_role(
+        user2, workspace, role=Role.objects.get(uid="NO_ACCESS"), scope=workspace
+    )
+    RoleAssignmentHandler().assign_role(
+        user2,
+        workspace,
+        role=Role.objects.get(uid="VIEWER"),
+        scope=View.objects.get(id=view.id),
+    )
+
+    def list_row_ids(jwt, **body):
+        response = api_client.post(
+            reverse("api:database:views:grid:list", kwargs={"view_id": view.id}),
+            {"row_ids": [visible.id, outside.id], **body},
+            format="json",
+            HTTP_AUTHORIZATION=f"JWT {jwt}",
+        )
+        assert response.status_code == HTTP_200_OK
+        return [row["id"] for row in response.json()]
+
+    assert list_row_ids(token2) == [visible.id]
+    # The filtered field doesn't have to be one of the requested fields.
+    assert list_row_ids(token2, field_ids=[name_field.id]) == [visible.id]
+    # A builder can change the filters, so they are not enforced.
+    assert list_row_ids(token) == [visible.id, outside.id]
+
+
+@pytest.mark.django_db
+@override_settings(DEBUG=True)
 @pytest.mark.parametrize("role_uid", ["VIEWER", "COMMENTER"])
 def test_hidden_fields_excluded_from_field_listing_for_all_lower_roles(
     enterprise_data_fixture, api_client, role_uid
