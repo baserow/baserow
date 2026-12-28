@@ -1,0 +1,9 @@
+{
+    "type": "bug",
+    "message": "Changing rows is faster when formulas in many other tables depend on them",
+    "issue_origin": "github",
+    "issue_number": null,
+    "domain": "database",
+    "bullet_points": [],
+    "created_at": "2026-12-28"
+}

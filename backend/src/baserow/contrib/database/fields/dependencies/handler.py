@@ -298,7 +298,8 @@ class FieldDependencyHandler:
 
         # This hook is called for every unique field type in the specific_iterator of
         # the fields. The `table` and `link_row_table` references are later needed,
-        # so we're prefetching them here based on the type.
+        # so we're prefetching them here based on the type. Generating the update
+        # expression of a formula field also needs the workspace of its table.
         from baserow.contrib.database.fields.field_types import LinkRowFieldType
 
         link_row_field_model = field_type_registry.get(
@@ -306,7 +307,7 @@ class FieldDependencyHandler:
         ).model_class
 
         def queryset_hook(model, queryset):
-            queryset = queryset.select_related("table")
+            queryset = queryset.select_related("table__database__workspace")
             if model == link_row_field_model:
                 queryset = queryset.select_related("link_row_table")
             return queryset

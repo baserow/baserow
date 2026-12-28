@@ -22,6 +22,7 @@ from baserow.contrib.database.fields.field_cache import FieldCache
 from baserow.contrib.database.fields.models import Field, LinkRowField
 from baserow.contrib.database.fields.signals import field_updated, fields_type_changed
 from baserow.contrib.database.search.handler import SearchHandler
+from baserow.contrib.database.table.cache import prefetch_model_caches
 from baserow.contrib.database.table.constants import (
     ROW_NEEDS_BACKGROUND_UPDATE_COLUMN_NAME,
 )
@@ -1200,7 +1201,9 @@ class FieldUpdateCollector:
     def set_dependant_fields(self, fields: Iterable[Field]) -> None:
         """
         Call before the first `apply_updates`, so tables whose checked views don't
-        filter on these fields skip the locks and view checks.
+        filter on these fields skip the locks and view checks. Call it before the
+        models of the dependant tables are built as well, so that their caches are
+        read at once instead of one table at a time.
 
         :param fields: Every dependant field, at every depth.
         """
@@ -1209,6 +1212,14 @@ class FieldUpdateCollector:
         for field in fields:
             dependant_field_ids_per_table[field.table_id].add(field.id)
         self._dependant_field_ids_per_table = dict(dependant_field_ids_per_table)
+        # The model of the starting table already exists.
+        prefetch_model_caches(
+            [
+                table_id
+                for table_id in dependant_field_ids_per_table
+                if table_id != self._starting_table.id
+            ]
+        )
 
     def apply_updates(self, field_cache: FieldCache) -> Dict[int, Set[int]]:
         """
