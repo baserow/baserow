@@ -198,6 +198,7 @@ class WebhookEventType(Instance):
         for webhook in webhooks:
             try:
                 payload = self.get_payload(event_id, webhook, **kwargs)
+                # TODO ZDM: pass None in the next release, older workers only send these.
                 headers = webhook.header_dict
                 headers.update(**webhook_handler.get_headers(self.type, event_id))
                 call_webhook.delay(

@@ -136,6 +136,37 @@ def test_call_webhook_with_a_header_that_cant_be_read(data_fixture):
 
 @pytest.mark.django_db(transaction=True)
 @responses.activate
+@pytest.mark.parametrize(
+    "scheduled_headers",
+    [{"Authorization": "Bearer old", "X-Deleted": "gone"}, None],
+    ids=["stale values", "no values"],
+)
+@patch("baserow.contrib.database.webhooks.tasks.RedisQueue", WebhookRedisQueue)
+@patch("baserow.contrib.database.webhooks.tasks.cache", MagicMock())
+def test_call_webhook_sends_the_headers_stored_when_it_runs(
+    data_fixture, scheduled_headers
+):
+    responses.add(responses.POST, "http://localhost/", json={}, status=200)
+    webhook = data_fixture.create_table_webhook(headers={"Authorization": "Bearer new"})
+
+    call_webhook.run(
+        webhook_id=webhook.id,
+        event_id="00000000-0000-0000-0000-000000000000",
+        event_type="rows.created",
+        method="POST",
+        url="http://localhost/",
+        headers=scheduled_headers,
+        payload={"type": "rows.created"},
+    )
+
+    sent = responses.calls[0].request.headers
+    assert sent["Authorization"] == "Bearer new"
+    assert "X-Deleted" not in sent
+    assert sent["X-Baserow-Event"] == "rows.created"
+
+
+@pytest.mark.django_db(transaction=True)
+@responses.activate
 @patch("baserow.contrib.database.webhooks.tasks.RedisQueue", WebhookRedisQueue)
 @patch("baserow.contrib.database.webhooks.tasks.cache", MagicMock())
 def test_call_webhook_doesnt_log_an_invalid_header_value(data_fixture):

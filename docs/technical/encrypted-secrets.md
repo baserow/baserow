@@ -30,6 +30,10 @@ named like a secret.
 4. Code that uses it first checks [that it could be
    decrypted](#a-secret-that-cant-be-decrypted).
 
+Webhook header values are an exception for now. The API returns them, because the
+webhook form edits them in place. Until the next release they're also passed in Celery
+arguments, because workers of older releases only send the headers they're given.
+
 For an integration, list the field in its type's `secret_fields` to keep it out of the
 API, in `sensitive_fields` to keep it out of exports and the action log, and in
 `secret_field_dependencies` with the address it's sent to.

@@ -60,7 +60,7 @@ def call_webhook(
     event_type: str,
     method: str,
     url: str,
-    headers: dict,
+    headers: dict | None,
     payload: dict,
     retries: int = 0,
     **kwargs: dict,
@@ -80,8 +80,8 @@ def call_webhook(
     :param event_type: The event type related to the webhook trigger.
     :param method: The request method the must be used.
     :param url: The URL can must be called.
-    :param headers: The additional headers that must be added to the request. The key
-        is the name and the value is the value.
+    :param headers: Not used, the headers stored on the webhook when the call is made
+        are sent. Calls scheduled by an older release still pass their values.
     :param payload: The JSON serializable payload that must be used as request body.
     :param retries: Because the task can be added to a queue, we can't on the
         self.request.retries value. We're therefore passing in the kwargs so that we
@@ -138,7 +138,7 @@ def call_webhook(
                 )
             else:
                 success = make_request_and_save_result(
-                    webhook, event_id, event_type, method, url, headers, payload
+                    webhook, event_id, event_type, method, url, payload
                 )
                 # enqueue the next call if there is still remaining payload
                 if success and remaining:
@@ -176,9 +176,7 @@ def call_webhook(
         self.retry(countdown=2**retries, kwargs=kwargs)
 
 
-def make_request_and_save_result(
-    webhook, event_id, event_type, method, url, headers, payload
-):
+def make_request_and_save_result(webhook, event_id, event_type, method, url, payload):
     from requests import RequestException
     from requests.exceptions import InvalidHeader
 
@@ -191,7 +189,7 @@ def make_request_and_save_result(
 
     handler = WebhookHandler()
     baserow_headers = handler.get_headers(event_type, event_id)
-    user_header_names = headers.keys() - baserow_headers.keys()
+    user_header_names = set()
 
     request = None
     response = None
@@ -199,10 +197,9 @@ def make_request_and_save_result(
     error = ""
 
     try:
-        # A value that couldn't be read when the call was scheduled is empty in `headers`.
         stored_headers = handler.get_stored_headers(webhook)
-        user_header_names |= stored_headers.keys() - baserow_headers.keys()
-        headers = {**headers, **stored_headers, **baserow_headers}
+        user_header_names = stored_headers.keys() - baserow_headers.keys()
+        headers = {**stored_headers, **baserow_headers}
         request, response = handler.make_request(method, url, headers, payload)
         success = response.ok
     except TableWebhookHeaderUnreadable as exception:

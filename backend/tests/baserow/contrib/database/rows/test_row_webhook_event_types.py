@@ -787,7 +787,7 @@ def test_rows_updated_event_type_payload_for_linked_tables(data_fixture):
         )
 
         assert p.call_count == 1
-        assert p.call_args.args[6] == {
+        assert p.call_args.args[5] == {
             "table_id": table_b.id,
             "database_id": table_b.database_id,
             "workspace_id": table_b.database.workspace_id,
@@ -879,7 +879,7 @@ def test_rows_updated_payload_for_linked_tables_is_paginated(data_fixture):
             "total_count": 3,
         }
         first_call_args = p.call_args_list[0][0]
-        assert first_call_args[6] == {
+        assert first_call_args[5] == {
             # Send all the rows data
             "items": [
                 {
@@ -906,7 +906,7 @@ def test_rows_updated_payload_for_linked_tables_is_paginated(data_fixture):
         }
 
         second_call_args = p.call_args_list[1][0]
-        assert second_call_args[6] == {
+        assert second_call_args[5] == {
             "items": [
                 {
                     "id": row_b3.id,
