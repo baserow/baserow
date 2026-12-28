@@ -385,7 +385,7 @@ describe('Workspace sidebar', () => {
       },
     })
 
-    const account = wrapper.get('button[aria-label="Ada Lovelace"]')
+    const account = wrapper.get('button[aria-label^="Ada Lovelace"]')
     await account.trigger('click')
     await flushPromises()
     expect(account.attributes('aria-expanded')).toBe('true')

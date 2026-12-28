@@ -6,7 +6,9 @@
           <button
             type="button"
             class="sidebar__account-trigger"
-            :aria-label="name"
+            :aria-label="
+              whatsNewUnseen ? `${name}, ${$t('sidebar.whatsNew')}` : name
+            "
             :aria-expanded="accountContextOpen"
             @click="
               whenMounted(
@@ -16,12 +18,19 @@
               )
             "
           >
-            <Avatar
-              :initials="$filters.nameAbbreviation(name)"
-              color="purple"
-              rounded
-              aria-hidden="true"
-            ></Avatar>
+            <span class="sidebar__account-avatar">
+              <Avatar
+                :initials="$filters.nameAbbreviation(name)"
+                color="purple"
+                rounded
+                aria-hidden="true"
+              ></Avatar>
+              <span
+                v-if="whatsNewUnseen"
+                class="sidebar__account-dot"
+                aria-hidden="true"
+              ></span>
+            </span>
             <span v-show="!collapsed" class="sidebar__account-name">{{
               firstName
             }}</span>
@@ -80,6 +89,7 @@ import undoRedo from '@baserow/modules/core/mixins/undoRedo'
 import whenMounted from '@baserow/modules/core/mixins/whenMounted'
 import ExternalLinkBaserowLogo from '@baserow/modules/core/components/ExternalLinkBaserowLogo'
 import SidebarAccountMenu from '@baserow/modules/core/components/sidebar/SidebarAccountMenu.vue'
+import { useWhatsNew } from '@baserow/modules/core/composables/useWhatsNew'
 
 export default {
   name: 'SidebarFoot',
@@ -101,11 +111,18 @@ export default {
     },
   },
   emits: ['set-col1-width', 'toggle-admin'],
+  setup() {
+    return { whatsNewHasUnseen: useWhatsNew().hasUnseen }
+  },
   data() {
     return { accountContextOpen: false }
   },
   computed: {
-    ...mapGetters({ name: 'auth/getName' }),
+    ...mapGetters({ name: 'auth/getName', workspaces: 'workspace/getAll' }),
+    // The What's new page lives in a workspace.
+    whatsNewUnseen() {
+      return this.whatsNewHasUnseen && this.workspaces.length > 0
+    },
     firstName() {
       return this.name.trim().split(/\s+/)[0]
     },

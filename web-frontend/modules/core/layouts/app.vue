@@ -85,6 +85,7 @@
     </div>
 
     <WorkspaceSearchModal ref="workspaceSearchModal" />
+    <WhatsNewAnnouncement />
   </div>
 </template>
 
@@ -99,6 +100,7 @@ import RightSidebar from '@baserow/modules/core/components/sidebar/RightSidebar.
 import HorizontalResize from '@baserow/modules/core/components/HorizontalResize.vue'
 import GuidedTour from '@baserow/modules/core/components/guidedTour/GuidedTour.vue'
 import WorkspaceSearchModal from '@baserow/modules/core/components/workspace/WorkspaceSearchModal.vue'
+import WhatsNewAnnouncement from '@baserow/modules/core/components/whatsNew/WhatsNewAnnouncement.vue'
 import {
   CORE_ACTION_SCOPES,
   getSidebarActionScopes,

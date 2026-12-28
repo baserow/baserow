@@ -3,42 +3,40 @@ import { computed } from 'vue'
 import { useUserPreference } from '@baserow/modules/core/composables/useUserPreference'
 import { WHATS_NEW_RELEASES } from '@baserow/modules/core/whatsNew'
 
-const FEATURES = WHATS_NEW_RELEASES.flatMap((release) =>
-  release.features.map((feature) => ({ ...feature, release }))
-)
-const FEATURE_IDS = new Set(FEATURES.map((feature) => feature.id))
+const LATEST_RELEASE = WHATS_NEW_RELEASES[0]
 
 /**
- * The What's new features with the ones the user hasn't seen yet. Seen features
+ * Whether the user has seen the features of the newest release. Seen features
  * are stored in the `whats_new_seen` user preference, so they follow the user
- * across devices.
+ * across devices. Older releases stay on the What's new page, but only the
+ * newest one is announced.
  */
 export function useWhatsNew() {
   const seen = useUserPreference('whats_new_seen', [])
 
   const unseenFeatures = computed(() => {
     const seenIds = new Set(seen.value)
-    return FEATURES.filter((feature) => !seenIds.has(feature.id))
+    return LATEST_RELEASE.features.filter((feature) => !seenIds.has(feature.id))
   })
 
   /**
-   * Adds the given feature ids to the seen ones. Only ids of features that ship
-   * are sent, the backend adds them to the stored ones.
+   * Marks the features of the newest release as seen. The whole list is sent
+   * because the store shows it right away, the backend adds it to the stored
+   * ids, so another tab's ids aren't lost.
    */
-  function markSeen(ids) {
-    const next = [...new Set([...seen.value, ...ids])].filter((id) =>
-      FEATURE_IDS.has(id)
-    )
-    if (next.join() !== seen.value.join()) {
-      seen.value = next
+  function markLatestSeen() {
+    if (unseenFeatures.value.length) {
+      // The backend accepts and keeps at most 200 ids.
+      seen.value = [
+        ...seen.value,
+        ...unseenFeatures.value.map((feature) => feature.id),
+      ].slice(-200)
     }
   }
 
   return {
-    features: FEATURES,
-    unseenFeatures,
-    unseenCount: computed(() => unseenFeatures.value.length),
-    seenIds: computed(() => new Set(seen.value)),
-    markSeen,
+    latestRelease: LATEST_RELEASE,
+    hasUnseen: computed(() => unseenFeatures.value.length > 0),
+    markLatestSeen,
   }
 }

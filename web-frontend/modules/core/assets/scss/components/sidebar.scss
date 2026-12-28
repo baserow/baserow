@@ -349,6 +349,28 @@ $sidebar-home-inset: calc(($sidebar-home-size - $sidebar-brand-height) / 2);
   line-height: 12px;
 }
 
+.sidebar__account-avatar {
+  position: relative;
+  display: flex;
+  flex: none;
+}
+
+// Shows until the user has seen the newest release on the What's new page.
+.sidebar__account-dot {
+  position: absolute;
+  top: -2px;
+  right: -2px;
+  width: 9px;
+  height: 9px;
+  border: 2px solid $palette-neutral-50;
+  border-radius: 50%;
+  background-color: $palette-blue-500;
+}
+
+.sidebar-account-menu__new {
+  margin-left: auto;
+}
+
 .sidebar-account-menu__chevron {
   flex: none;
   margin-left: auto;

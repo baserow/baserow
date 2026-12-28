@@ -61,6 +61,31 @@
           </button>
         </li>
 
+        <li
+          v-if="whatsNewWorkspaceId"
+          class="context__menu-item context__menu-item--with-separator"
+        >
+          <nuxt-link
+            class="context__menu-item-link"
+            data-sidebar-tab-stop
+            :to="{
+              name: 'whats-new',
+              params: { workspaceId: whatsNewWorkspaceId },
+            }"
+            @click="context.hide()"
+          >
+            <i class="context__menu-item-icon iconoir-gift"></i>
+            {{ $t('sidebar.whatsNew') }}
+            <Badge
+              v-if="whatsNewUnseen"
+              color="purple"
+              size="small"
+              class="sidebar-account-menu__new"
+              >{{ $t('whatsNew.new') }}</Badge
+            >
+          </nuxt-link>
+        </li>
+
         <li class="context__menu-item context__menu-item--with-separator">
           <button
             type="button"
@@ -104,6 +129,7 @@ import vSidebarTabOrder from '@baserow/modules/core/directives/sidebarTabOrder'
 import SidebarAdmin from '@baserow/modules/core/components/sidebar/SidebarAdmin.vue'
 import SettingsModal from '@baserow/modules/core/components/settings/SettingsModal.vue'
 import { logoutAndRedirectToLogin } from '@baserow/modules/core/utils/auth'
+import { useWhatsNew } from '@baserow/modules/core/composables/useWhatsNew'
 
 const props = defineProps({
   selectedWorkspace: {
@@ -126,6 +152,11 @@ const settingsModal = ref(null)
 const adminMenuOpen = ref(false)
 const logoffLoading = ref(false)
 
+const { hasUnseen: whatsNewUnseen } = useWhatsNew()
+// The page lives in a workspace, also when none is selected.
+const whatsNewWorkspaceId = computed(
+  () => props.selectedWorkspace.id ?? store.getters['workspace/getAll'][0]?.id
+)
 const email = computed(() => store.getters['auth/getUsername'])
 const isStaff = computed(() => store.getters['auth/isStaff'])
 const accountComponents = computed(() =>

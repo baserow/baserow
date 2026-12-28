@@ -79,6 +79,7 @@
 
 <script setup>
 import { getCookieName } from '@baserow/modules/core/utils/cookie'
+import { useWhatsNew } from '@baserow/modules/core/composables/useWhatsNew'
 
 const helpDisplayCookieName = 'baserow_dashboard_alert_closed_v2'
 const config = useRuntimeConfig()
@@ -90,7 +91,12 @@ const closedCookie = useCookie(getCookieName(config, helpDisplayCookieName), {
   path: '/',
 })
 
-const displayAlert = computed(() => showAlert.value && !closedCookie.value)
+// It shares the bottom right corner with the What's new announcement, which
+// goes first. It waits for the next visit, so the two don't follow each other.
+const whatsNewAnnounced = useWhatsNew().hasUnseen.value
+const displayAlert = computed(
+  () => showAlert.value && !closedCookie.value && !whatsNewAnnounced
+)
 
 const handleAlertClose = () => {
   showAlert.value = false

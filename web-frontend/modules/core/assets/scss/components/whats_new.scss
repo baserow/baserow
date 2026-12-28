@@ -7,93 +7,442 @@
 
 .whats-new__head {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  margin-bottom: 20px;
+  margin-bottom: 24px;
 }
 
 .whats-new__title {
+  margin: 0;
   font-size: 22px;
   font-weight: 600;
   color: $palette-neutral-1200;
-  margin: 0;
 }
 
 .whats-new__views {
-  flex-shrink: 0;
+  flex: none;
   width: 240px;
 }
 
-.whats-new__subtitle {
-  margin-top: 4px;
+.whats-new__release {
+  border: 1px solid $palette-neutral-200;
+  border-radius: $rounded-xl;
+  box-shadow: $elevation-low;
+  overflow: hidden;
+}
+
+.whats-new__date {
+  font-size: 12px;
   color: $palette-neutral-900;
 }
 
-.whats-new__caught-up {
+.whats-new__release-title {
+  margin: 4px 0 12px;
+  font-size: 18px;
+  font-weight: 600;
+  color: $palette-neutral-1200;
+}
+
+.whats-new__subtitle {
+  margin: 36px 0 16px;
+  font-size: 15px;
+  font-weight: 600;
+  color: $palette-neutral-1200;
+}
+
+.whats-new__fixes {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  color: $palette-green-800;
-  font-weight: 500;
-  animation: whats-new-rise 0.4s both;
+  margin-top: 24px;
+  font-size: 13px;
+  color: $palette-neutral-900;
+
+  &:hover {
+    color: $palette-neutral-1200;
+    text-decoration: none;
+  }
 }
 
-.whats-new__meta {
+.whats-new__filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 28px;
+}
+
+// A rail with a dot for each release.
+.whats-new__timeline-release {
+  position: relative;
+  padding: 0 0 36px 28px;
+  border-left: 1px solid $palette-neutral-200;
+  margin-left: 4px;
+
+  &::before {
+    content: '';
+    position: absolute;
+    left: -5px;
+    top: 7px;
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background-color: $palette-neutral-400;
+  }
+
+  &:first-of-type::before {
+    background-color: $palette-blue-500;
+  }
+
+  &:last-child {
+    border-left-color: transparent;
+  }
+}
+
+.whats-new__timeline-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  margin-bottom: 16px;
+
+  .whats-new__release-title {
+    margin: 0;
+    font-size: 16px;
+  }
+}
+
+.whats-new__close {
   display: flex;
   align-items: center;
-  gap: 6px;
-  color: $palette-neutral-800;
-  font-size: 12px;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: $rounded-md;
+  background: none;
+  color: $palette-neutral-900;
+  font-size: 18px;
+  cursor: pointer;
+
+  &:hover {
+    background-color: $palette-neutral-100;
+    color: $palette-neutral-1200;
+  }
 }
 
-.whats-new__meta-fill {
-  flex: 1;
+// A release with its features on the side and the demo of the selected one.
+.whats-new-release {
+  display: grid;
+  grid-template-columns: minmax(280px, 380px) 1fr;
+  min-height: 420px;
 }
 
-.whats-new__unread {
-  display: inline-block;
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background-color: $palette-blue-500;
+.whats-new-release__side {
+  display: flex;
+  flex-direction: column;
+  padding: 32px;
 }
 
-.sidebar__whats-new-icon--unseen {
-  transform-origin: 50% 20%;
-  animation: whats-new-wiggle 4s ease-in-out 3;
+.whats-new-release__features {
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
-// Demos: small scenes that act a feature out, built from the app's components.
+.whats-new-release__feature + .whats-new-release__feature {
+  border-top: 1px solid $palette-neutral-100;
+}
+
+.whats-new-release__feature-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 14px 0;
+  border: 0;
+  background: none;
+  font-family: inherit;
+  font-size: 14px;
+  color: $palette-neutral-900;
+  text-align: left;
+  cursor: pointer;
+
+  i {
+    flex: none;
+    font-size: 16px;
+  }
+
+  &:hover {
+    color: $palette-neutral-1200;
+  }
+
+  .whats-new-release__feature--active & {
+    color: $palette-neutral-1200;
+    font-weight: 500;
+    cursor: default;
+
+    i {
+      color: $palette-blue-500;
+    }
+  }
+}
+
+.whats-new-release__feature-body {
+  padding: 0 0 16px 26px;
+
+  p {
+    margin: 0 0 8px;
+    font-size: 13px;
+    line-height: 20px;
+    color: $palette-neutral-900;
+  }
+}
+
+.whats-new-release__stage {
+  position: relative;
+  min-height: 300px;
+  background-color: $palette-neutral-50;
+  border-left: 1px solid $palette-neutral-100;
+}
+
+.whats-new-release__stage--enter-active,
+.whats-new-release__stage--leave-active {
+  transition: opacity 0.2s;
+}
+
+.whats-new-release__stage--enter-from,
+.whats-new-release__stage--leave-to {
+  opacity: 0;
+}
+
+.whats-new-release__arrows,
+.whats-new-card__arrows {
+  display: flex;
+  gap: 8px;
+}
+
+.whats-new-release__arrows {
+  position: absolute;
+  right: 16px;
+  bottom: 16px;
+}
+
+// The demo of a feature, scaled to the size it gets.
+.whats-new-stage {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+
+// The demo is scaled to fit this box, which leaves room for what is around it.
+.whats-new-stage__fit {
+  position: absolute;
+  inset: 12px;
+
+  .whats-new-release__stage & {
+    inset: 24px 24px 72px;
+  }
+}
+
+.whats-new-stage__scaled {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 560px;
+  height: 380px;
+}
+
+.whats-new-stage__icon {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 64px;
+  height: 64px;
+  border: 1px solid $palette-neutral-200;
+  border-radius: $rounded-xl;
+  background-color: $white;
+  box-shadow: $elevation-low;
+  color: $palette-neutral-1100;
+  font-size: 28px;
+  transform: translate(-50%, -50%);
+}
+
+// The announcement of a release that isn't major.
+.whats-new-card {
+  width: 360px;
+  border: 1px solid $palette-neutral-200;
+  border-radius: $rounded-xl;
+  background-color: $white;
+  box-shadow: $elevation-high;
+  overflow: hidden;
+}
+
+.whats-new-announcement {
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  z-index: $z-index-layout-resize;
+  max-width: calc(100vw - 40px);
+}
+
+.whats-new-card--enter-active,
+.whats-new-card--leave-active {
+  transition:
+    opacity 0.25s,
+    transform 0.35s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.whats-new-card--enter-from,
+.whats-new-card--leave-to {
+  opacity: 0;
+  transform: translateY(16px);
+}
+
+.whats-new-card__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 12px 10px 16px;
+}
+
+.whats-new-card__title {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: $palette-neutral-1200;
+}
+
+.whats-new-card__stage {
+  position: relative;
+  height: 210px;
+  background-color: $palette-neutral-50;
+  border-block: 1px solid $palette-neutral-100;
+}
+
+.whats-new-card__body {
+  padding: 16px;
+}
+
+.whats-new-card__steps {
+  display: flex;
+  gap: 4px;
+
+  span {
+    width: 16px;
+    height: 3px;
+    border-radius: 2px;
+    background-color: $palette-neutral-200;
+    transition: background-color 0.2s;
+  }
+
+  .whats-new-card__step--active {
+    background-color: $palette-blue-500;
+  }
+}
+
+.whats-new-card__feature {
+  margin: 12px 0 4px;
+  font-size: 15px;
+  font-weight: 600;
+  color: $palette-neutral-1200;
+}
+
+.whats-new-card__description {
+  margin: 0 0 16px;
+  font-size: 13px;
+  line-height: 20px;
+  color: $palette-neutral-900;
+}
+
+.whats-new-card__foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+// The announcement of a major release.
+.whats-new-modal .modal__box {
+  max-width: 920px;
+  overflow: hidden;
+}
+
+.whats-new-modal__title {
+  margin: 0 0 12px;
+  font-size: 20px;
+  font-weight: 600;
+  color: $palette-neutral-1200;
+}
+
+.whats-new-modal__foot {
+  display: flex;
+  gap: 8px;
+  margin-top: auto;
+  padding-top: 24px;
+
+  > * {
+    flex: 1;
+    justify-content: center;
+  }
+}
+
+.whats-new-modal__close {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 1;
+}
+
+// Smaller changes of a release, one line each.
+.whats-new-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px 32px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.whats-new-list__item {
+  display: flex;
+  gap: 14px;
+}
+
+.whats-new-list__icon {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border: 1px solid $palette-neutral-200;
+  border-radius: $rounded-lg;
+  color: $palette-neutral-1100;
+  font-size: 16px;
+}
+
+.whats-new-list__title {
+  font-size: 13px;
+  font-weight: 500;
+  color: $palette-neutral-1200;
+}
+
+.whats-new-list__description {
+  margin: 2px 0 4px;
+  font-size: 13px;
+  line-height: 20px;
+  color: $palette-neutral-900;
+}
 
 .whats-new-demo {
   position: relative;
   height: 100%;
   font-size: 12px;
   color: $palette-neutral-1100;
-}
-
-.whats-new-demo--agent,
-.whats-new-demo--product {
-  background: linear-gradient(135deg, $palette-blue-50, $palette-purple-50);
-}
-
-.whats-new-demo--product {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.whats-new-demo--template {
-  background: linear-gradient(135deg, $palette-green-50, $palette-cyan-50);
-}
-
-.whats-new-demo--date {
-  background: linear-gradient(135deg, $palette-yellow-50, $palette-red-50);
-}
-
-.whats-new-demo--select {
-  background: linear-gradient(135deg, $palette-purple-50, $palette-blue-50);
 }
 
 .whats-new-demo__card {
@@ -495,409 +844,6 @@
   background-color: $palette-blue-50;
 }
 
-// Story player
-
-.whats-new-story__stage {
-  display: grid;
-  grid-template-columns: 1.2fr 1fr;
-  height: 380px;
-  border: 1px solid $palette-neutral-200;
-  border-radius: 14px;
-  overflow: hidden;
-  animation: whats-new-rise 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) both;
-}
-
-.whats-new-story__visual {
-  position: relative;
-  overflow: hidden;
-
-  .whats-new-demo {
-    position: absolute;
-    inset: 0;
-  }
-}
-
-.whats-new-story__visual--enter-active,
-.whats-new-story__visual--leave-active {
-  transition:
-    opacity 0.5s,
-    transform 0.7s cubic-bezier(0.2, 0.8, 0.2, 1);
-}
-
-.whats-new-story__visual--enter-from {
-  opacity: 0;
-  transform: scale(1.04);
-}
-
-.whats-new-story__visual--leave-to {
-  opacity: 0;
-}
-
-.whats-new-story__progress {
-  position: absolute;
-  top: 14px;
-  left: 16px;
-  right: 16px;
-  z-index: 2;
-  display: flex;
-  gap: 6px;
-
-  span {
-    flex: 1;
-    height: 3px;
-    border-radius: 2px;
-    background-color: rgba($palette-neutral-1200, 0.12);
-    overflow: hidden;
-  }
-
-  i {
-    display: block;
-    height: 100%;
-    background-color: $palette-neutral-1200;
-    transform-origin: left;
-  }
-}
-
-.whats-new-story__pause {
-  position: absolute;
-  left: 14px;
-  bottom: 14px;
-  z-index: 2;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 30px;
-  height: 30px;
-  border: 0;
-  border-radius: 50%;
-  background-color: rgba($palette-neutral-1200, 0.72);
-  color: $white;
-  cursor: pointer;
-  opacity: 0;
-  transition: opacity 0.2s;
-
-  &:focus-visible,
-  .whats-new-story--paused &,
-  .whats-new-story__stage:hover & {
-    opacity: 1;
-  }
-
-  // Touch screens can't hover, so the only way to stop the story stays visible.
-  @media (hover: none) {
-    opacity: 1;
-  }
-}
-
-.whats-new-story__copy {
-  position: relative;
-}
-
-.whats-new-story__text {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  align-items: flex-start;
-  padding: 0 34px;
-}
-
-.whats-new-story__text--enter-active {
-  transition:
-    opacity 0.3s 0.15s,
-    transform 0.45s 0.15s cubic-bezier(0.2, 0.8, 0.2, 1);
-}
-
-.whats-new-story__text--leave-active {
-  transition: opacity 0.2s;
-}
-
-.whats-new-story__text--enter-from {
-  opacity: 0;
-  transform: translateY(12px);
-}
-
-.whats-new-story__text--leave-to {
-  opacity: 0;
-}
-
-.whats-new-story__title {
-  font-size: 21px;
-  font-weight: 600;
-  line-height: 1.3;
-  color: $palette-neutral-1200;
-  margin: 14px 0 6px;
-}
-
-.whats-new-story__description {
-  font-size: 14px;
-  line-height: 1.55;
-  color: $palette-neutral-1000;
-  margin: 0 0 20px;
-}
-
-.whats-new-story__playlist {
-  display: grid;
-  grid-template-columns: repeat(var(--whats-new-story-columns), minmax(0, 1fr));
-  gap: 10px;
-  margin-top: 12px;
-}
-
-.whats-new-story__item {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 10px 12px;
-  border: 1px solid $palette-neutral-200;
-  border-radius: 10px;
-  background-color: $white;
-  text-align: left;
-  cursor: pointer;
-  animation: whats-new-rise 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) both;
-  animation-delay: calc(0.25s + var(--whats-new-story-index) * 70ms);
-  transition:
-    border-color 0.2s,
-    box-shadow 0.2s,
-    background-color 0.2s;
-
-  &:hover {
-    background-color: $palette-neutral-25;
-    border-color: $palette-neutral-400;
-  }
-}
-
-.whats-new-story__item--active,
-.whats-new-story__item--active:hover {
-  border-color: $palette-blue-500;
-  box-shadow: 0 0 0 3px $palette-blue-50;
-}
-
-.whats-new-story__item-body {
-  display: flex;
-  flex-direction: column;
-  flex: 1;
-  min-width: 0;
-}
-
-.whats-new-story__item-title {
-  @extend %ellipsis;
-
-  font-weight: 500;
-  color: $palette-neutral-1200;
-}
-
-.whats-new-story__item-meta {
-  font-size: 11px;
-  color: $palette-neutral-800;
-  margin-top: 2px;
-}
-
-.whats-new-story__item-state {
-  position: relative;
-  flex-shrink: 0;
-  width: 16px;
-  height: 16px;
-
-  .whats-new__unread {
-    position: absolute;
-    left: 4px;
-    top: 4px;
-    transition: transform 0.3s;
-  }
-
-  i {
-    position: absolute;
-    inset: 0;
-    font-size: 16px;
-    color: $palette-green-600;
-    transform: scale(0);
-    transition: transform 0.35s cubic-bezier(0.3, 1.6, 0.5, 1);
-  }
-
-  .whats-new-story__item--seen & {
-    .whats-new__unread {
-      transform: scale(0);
-    }
-
-    i {
-      transform: scale(1);
-    }
-  }
-}
-
-// Timeline
-
-.whats-new-timeline__filters {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin-bottom: 26px;
-}
-
-.whats-new-timeline__release {
-  position: relative;
-  padding: 0 0 8px 28px;
-
-  &::before {
-    content: '';
-    position: absolute;
-    left: 5px;
-    top: 8px;
-    bottom: -8px;
-    width: 2px;
-    background-color: $palette-neutral-200;
-    transform-origin: top;
-    animation: whats-new-draw 1.1s cubic-bezier(0.2, 0.8, 0.2, 1) both;
-    animation-delay: calc(var(--whats-new-timeline-index) * 250ms);
-  }
-
-  > * {
-    animation: whats-new-rise 0.55s cubic-bezier(0.2, 0.8, 0.2, 1) both;
-    animation-delay: calc(120ms + var(--whats-new-timeline-index) * 250ms);
-  }
-}
-
-.whats-new-timeline__dot {
-  position: absolute;
-  left: 0;
-  top: 4px;
-  width: 12px;
-  height: 12px;
-  border: 2px solid $palette-neutral-600;
-  border-radius: 50%;
-  background-color: $white;
-
-  .whats-new-timeline__release--installed & {
-    border-color: $palette-blue-500;
-    background-color: $palette-blue-500;
-    animation:
-      whats-new-pop 0.45s cubic-bezier(0.3, 1.6, 0.5, 1) both,
-      whats-new-ring 2.4s 0.5s ease-out infinite;
-  }
-}
-
-.whats-new-timeline__head {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-bottom: 14px;
-}
-
-.whats-new-timeline__item {
-  display: grid;
-  grid-template-columns: 300px 1fr;
-  gap: 22px;
-  padding-bottom: 22px;
-}
-
-.whats-new-timeline__item--compact {
-  grid-template-columns: 1fr;
-  padding-bottom: 14px;
-}
-
-.whats-new-timeline__visual {
-  position: relative;
-  height: 190px;
-  border-radius: 10px;
-  overflow: hidden;
-
-  .whats-new-demo {
-    position: absolute;
-    inset: 0;
-
-    // The demos are laid out for the story player, the timeline shows them
-    // smaller.
-    width: 160%;
-    height: 160%;
-    transform: scale(0.625);
-    transform-origin: top left;
-  }
-}
-
-.whats-new-timeline__title {
-  font-size: 15px;
-  font-weight: 600;
-  color: $palette-neutral-1200;
-  margin: 8px 0 4px;
-}
-
-.whats-new-timeline__description {
-  color: $palette-neutral-1000;
-  line-height: 1.55;
-  margin: 0 0 8px;
-}
-
-.whats-new-timeline__fixes {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  margin-bottom: 18px;
-  color: $palette-neutral-900;
-
-  &:hover {
-    color: $palette-neutral-1200;
-    text-decoration: none;
-  }
-}
-
-.whats-new-story--paused .whats-new-demo * {
-  animation-play-state: paused;
-}
-
-@keyframes whats-new-rise {
-  from {
-    opacity: 0;
-    transform: translateY(14px);
-  }
-}
-
-@keyframes whats-new-draw {
-  from {
-    transform: scaleY(0);
-  }
-}
-
-@keyframes whats-new-pop {
-  from {
-    transform: scale(0);
-  }
-}
-
-@keyframes whats-new-ring {
-  0% {
-    box-shadow: 0 0 0 0 rgba($palette-blue-500, 0.5);
-  }
-
-  70%,
-  100% {
-    box-shadow: 0 0 0 10px rgba($palette-blue-500, 0);
-  }
-}
-
-@keyframes whats-new-wiggle {
-  0%,
-  82%,
-  100% {
-    transform: rotate(0);
-  }
-
-  85% {
-    transform: rotate(-14deg);
-  }
-
-  88% {
-    transform: rotate(12deg);
-  }
-
-  91% {
-    transform: rotate(-8deg);
-  }
-
-  94% {
-    transform: rotate(4deg);
-  }
-}
-
 @keyframes whats-new-dots {
   0%,
   60%,
@@ -924,40 +870,51 @@
   }
 }
 
-// The page is narrower than the story and timeline layouts, for example on a
-// phone or next to an expanded sidebar.
-@container (max-width: 760px) {
-  .whats-new__head {
-    flex-wrap: wrap;
-  }
-
-  .whats-new-story__stage {
+// The page is narrower than the release layout, for example on a phone or
+// next to an expanded sidebar.
+@container (max-width: 720px) {
+  .whats-new-release {
     grid-template-columns: 1fr;
-
-    // The text is positioned to cross-fade, so its row needs a height.
-    grid-template-rows: 260px 280px;
-    height: auto;
   }
 
-  .whats-new-story__text {
-    padding: 0 20px;
+  .whats-new-release__side {
+    padding: 24px 20px;
   }
 
-  .whats-new-story__playlist {
-    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  .whats-new-release__stage {
+    grid-row: 1;
+    min-height: 240px;
+    border-left: 0;
+    border-bottom: 1px solid $palette-neutral-100;
   }
 
-  .whats-new-timeline__item {
+  .whats-new-list {
     grid-template-columns: 1fr;
   }
 }
 
+@media (max-width: 720px) {
+  .whats-new-modal .whats-new-release {
+    grid-template-columns: 1fr;
+  }
+
+  .whats-new-modal .whats-new-release__stage {
+    grid-row: 1;
+    min-height: 220px;
+  }
+
+  .whats-new-announcement {
+    left: 12px;
+    right: 12px;
+    bottom: 12px;
+    width: auto;
+    max-width: none;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .whats-new,
-  .whats-new *,
-  .whats-new-timeline__release::before,
-  .sidebar__whats-new-icon--unseen {
-    animation: none !important;
+  .whats-new-card,
+  .whats-new-release__stage * {
     transition: none !important;
   }
 }

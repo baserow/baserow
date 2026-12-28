@@ -2,21 +2,7 @@
   <div class="layout__col-2-scroll layout__col-2-scroll--white-background">
     <div class="whats-new">
       <div class="whats-new__head">
-        <div>
-          <h1 class="whats-new__title">{{ $t('whatsNew.title') }}</h1>
-          <div v-if="view === 0" class="whats-new__subtitle">
-            <span v-if="unseenCount" class="whats-new__unseen">{{
-              $t('whatsNew.unseen', { count: unseenCount })
-            }}</span>
-            <span v-else class="whats-new__caught-up">
-              <i class="iconoir-check-circle"></i>
-              {{ $t('whatsNew.caughtUp') }}
-            </span>
-          </div>
-          <div v-else class="whats-new__subtitle">
-            {{ $t('whatsNew.allReleasesDescription') }}
-          </div>
-        </div>
+        <h1 class="whats-new__title">{{ $t('whatsNew.title') }}</h1>
         <SegmentControl
           v-model:active-index="view"
           class="whats-new__views"
@@ -27,28 +13,97 @@
           ]"
         />
       </div>
-      <WhatsNewStoryPlayer
-        v-if="view === 0"
-        :key="playlist.map((feature) => feature.id).join()"
-        :features="playlist"
-        :seen-ids="seenIds"
-        @seen="markSeen([$event])"
-        @ended="playlist = pickPlaylist()"
-      />
-      <WhatsNewTimeline v-else />
+
+      <template v-if="view === 0">
+        <div class="whats-new__release">
+          <WhatsNewRelease :release="latestRelease">
+            <template #head>
+              <div class="whats-new__date">
+                {{ formatDate(latestRelease.date, $i18n.locale) }}
+              </div>
+              <h2 class="whats-new__release-title">
+                {{ $t('whatsNew.baserow', { version: latestRelease.version }) }}
+              </h2>
+            </template>
+          </WhatsNewRelease>
+        </div>
+        <template v-if="latestRelease.also?.length">
+          <h2 class="whats-new__subtitle">
+            {{ $t('whatsNew.alsoIn', { version: latestRelease.version }) }}
+          </h2>
+          <WhatsNewList :items="latestRelease.also" />
+        </template>
+        <a
+          class="whats-new__fixes"
+          :href="changelogUrl"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          <i class="iconoir-nav-arrow-right" aria-hidden="true"></i>
+          {{ $t('whatsNew.fixes', { count: latestRelease.fixes }) }}
+        </a>
+      </template>
+
+      <template v-else>
+        <div class="whats-new__filters">
+          <Chips
+            v-for="filter in filters"
+            :key="filter"
+            size="small"
+            :icon="filter === 'all' ? null : products[filter].icon"
+            :active="filter === product"
+            :aria-pressed="filter === product"
+            @click="product = filter"
+            >{{ $t(`whatsNew.product_${filter}`) }}</Chips
+          >
+        </div>
+        <section
+          v-for="release in visibleReleases"
+          :key="release.version"
+          class="whats-new__timeline-release"
+        >
+          <div class="whats-new__timeline-head">
+            <h2 class="whats-new__release-title">
+              {{ $t('whatsNew.baserow', { version: release.version }) }}
+            </h2>
+            <span class="whats-new__date">
+              {{ formatDate(release.date, $i18n.locale) }}
+              <template v-if="release.version === $baserowVersion">
+                · {{ $t('whatsNew.installed') }}
+              </template>
+            </span>
+          </div>
+          <WhatsNewList :items="release.items" />
+          <a
+            class="whats-new__fixes"
+            :href="changelogUrl"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            <i class="iconoir-nav-arrow-right" aria-hidden="true"></i>
+            {{ $t('whatsNew.fixes', { count: release.fixes }) }}
+          </a>
+        </section>
+      </template>
     </div>
   </div>
 </template>
 
 <script setup>
-import { ref, shallowRef, watch } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { createError, useNuxtApp, useRoute } from '#app'
 import { useHead } from '#imports'
 
 import { StoreItemLookupError } from '@baserow/modules/core/errors'
-import WhatsNewStoryPlayer from '@baserow/modules/core/components/whatsNew/WhatsNewStoryPlayer'
-import WhatsNewTimeline from '@baserow/modules/core/components/whatsNew/WhatsNewTimeline'
+import WhatsNewList from '@baserow/modules/core/components/whatsNew/WhatsNewList'
+import WhatsNewRelease from '@baserow/modules/core/components/whatsNew/WhatsNewRelease'
 import { useWhatsNew } from '@baserow/modules/core/composables/useWhatsNew'
+import {
+  WHATS_NEW_CHANGELOG_URL as changelogUrl,
+  WHATS_NEW_PRODUCTS as products,
+  WHATS_NEW_RELEASES,
+  formatWhatsNewDate as formatDate,
+} from '@baserow/modules/core/whatsNew'
 
 definePageMeta({
   layout: 'app',
@@ -80,24 +135,30 @@ try {
   })
 }
 
-const { features, unseenFeatures, unseenCount, seenIds, markSeen } =
-  useWhatsNew()
+const { latestRelease, markLatestSeen } = useWhatsNew()
+// Opening the page shows the newest release, so it no longer needs announcing.
+onMounted(markLatestSeen)
 
-// The story plays the 4 newest unseen features, or the latest release when
-// everything is seen. A feature stays in it after it is marked as seen, the
-// next unseen ones come in when the story ends or Latest is opened again.
-const PLAYLIST_SIZE = 4
-const pickPlaylist = () =>
-  (unseenFeatures.value.length
-    ? unseenFeatures.value
-    : features.filter((feature) => feature.release === features[0].release)
-  ).slice(0, PLAYLIST_SIZE)
-// Shallow, so the demo components aren't made reactive.
-const playlist = shallowRef(pickPlaylist())
 const view = ref(0)
-watch(view, (value) => {
-  if (value === 0) playlist.value = pickPlaylist()
-})
+
+const filters = [
+  'all',
+  ...new Set(
+    WHATS_NEW_RELEASES.flatMap((release) =>
+      [...release.features, ...(release.also ?? [])].map((item) => item.product)
+    )
+  ),
+]
+const product = ref('all')
+
+const visibleReleases = computed(() =>
+  WHATS_NEW_RELEASES.map((release) => ({
+    ...release,
+    items: [...release.features, ...(release.also ?? [])].filter(
+      (item) => product.value === 'all' || item.product === product.value
+    ),
+  })).filter((release) => release.items.length)
+)
 
 useHead(() => ({ title: $i18n.t('whatsNew.title') }))
 </script>

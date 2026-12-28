@@ -9,12 +9,12 @@ const WhatsNew = defineComponent({
   setup() {
     return useWhatsNew()
   },
-  template: '<div>{{ unseenCount }}</div>',
+  template: '<div>{{ hasUnseen }}</div>',
 })
 
-const ids = WHATS_NEW_RELEASES.flatMap((release) =>
-  release.features.map((feature) => feature.id)
-)
+const latest = WHATS_NEW_RELEASES[0].features.map((feature) => feature.id)
+// Not part of the newest release, like a feature of an older one.
+const older = 'older-feature'
 
 describe('useWhatsNew', () => {
   let testApp = null
@@ -24,8 +24,8 @@ describe('useWhatsNew', () => {
     testApp.store.dispatch('auth/forceSetUserData', {
       user: {
         id: 1,
-        // A feature that no longer ships, and one that still does.
-        preferences: { whats_new_seen: ['removed-feature', ids[0]] },
+        // A feature of an older release, and one of the newest.
+        preferences: { whats_new_seen: [older, latest[0]] },
       },
       access_token:
         `eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJ1c2VybmFtZSI6ImpvaG5AZXhhb` +
@@ -40,23 +40,25 @@ describe('useWhatsNew', () => {
     await testApp.afterEach()
   })
 
-  test('counts unseen features and sends only shipped ids', async () => {
+  test('only announces the newest release until it is seen', async () => {
     testApp.mock
       .onPatch('/user/preferences/')
       .reply((config) => [200, JSON.parse(config.data)])
     const wrapper = await testApp.mount(WhatsNew)
-    expect(wrapper.text()).toBe(String(ids.length - 1))
+    expect(wrapper.text()).toBe('true')
 
-    wrapper.vm.markSeen([ids[1], ids[0]])
+    wrapper.vm.markLatestSeen()
     await flushPromises()
 
-    expect(wrapper.text()).toBe(String(ids.length - 2))
+    // Older releases don't keep the announcement around.
+    expect(wrapper.text()).toBe('false')
+    // The ids already seen are kept, so the store stays complete.
     expect(JSON.parse(testApp.mock.history.patch[0].data)).toEqual({
-      whats_new_seen: [ids[0], ids[1]],
+      whats_new_seen: [older, ...latest],
     })
 
-    // Seeing features again doesn't send another request.
-    wrapper.vm.markSeen([ids[1]])
+    // Seeing the release again doesn't send another request.
+    wrapper.vm.markLatestSeen()
     await flushPromises()
     expect(testApp.mock.history.patch).toHaveLength(1)
   })

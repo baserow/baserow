@@ -136,6 +136,7 @@ import AuthService from '@baserow/modules/core/services/auth'
 import WorkspaceService from '@baserow/modules/core/services/workspace'
 import error from '@baserow/modules/core/mixins/error'
 import jobProgress from '@baserow/modules/core/mixins/jobProgress'
+import { useWhatsNew } from '@baserow/modules/core/composables/useWhatsNew'
 
 definePageMeta({
   middleware: ['settings', 'authenticated', 'redirectCompletedOnboarding'],
@@ -149,6 +150,7 @@ export default {
     useHead({
       title: t('onboarding.title'),
     })
+    return { markWhatsNewSeen: useWhatsNew().markLatestSeen }
   },
   data() {
     return {
@@ -339,6 +341,8 @@ export default {
           completed_onboarding: true,
         })
         this.$store.dispatch('auth/forceUpdateUserData', { user: data })
+        // Everything is new to a new user, so the release isn't announced.
+        this.markWhatsNewSeen()
       } catch (error) {
         notifyIf(error)
       }

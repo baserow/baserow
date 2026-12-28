@@ -1,6 +1,6 @@
 {
     "type": "feature",
-    "message": "See the features of each release on a new What's new page, with short animated demos and a count of the ones you haven't seen",
+    "message": "See what's new after an update in a short card with animated demos, and browse every release on a new What's new page",
     "issue_origin": "github",
     "issue_number": null,
     "domain": "core",
