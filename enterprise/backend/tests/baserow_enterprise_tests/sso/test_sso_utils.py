@@ -397,3 +397,33 @@ def test_redirect_user_on_success(enterprise_data_fixture):
     location = response.headers["Location"]
     assert "token=" in location
     assert "user_session=" in location
+    assert "original=" not in location
+
+
+@pytest.mark.django_db()
+@pytest.mark.parametrize(
+    "requested,original",
+    [
+        (None, None),
+        ("/all-workspaces", None),
+        ("http://other.example/x", None),
+        ("/database/1/table/2", "/database/1/table/2"),
+        # An absolute url comes from the SAML relay state.
+        ("http://localhost:3000/invite/a?language=en", "/invite/a?language=en"),
+        # The port isn't compared to the one of the frontend.
+        ("http://localhost:9999/x", "/x"),
+        ("http://localhost:3000/x?token=a&original=/b", "/x?token=a&original=/b"),
+    ],
+)
+def test_redirect_user_on_success_sends_the_original_url_apart(
+    enterprise_data_fixture, requested, original
+):
+    user = enterprise_data_fixture.create_user()
+    location = urlparse(redirect_user_on_success(user, requested).headers["Location"])
+    query = parse_qs(location.query)
+
+    assert location._replace(query="").geturl() == (
+        "http://localhost:3000/all-workspaces"
+    )
+    assert len(query["token"]) == len(query["user_session"]) == 1
+    assert query.get("original") == (None if original is None else [original])

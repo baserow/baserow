@@ -197,6 +197,7 @@ if (route.query.token || route.query.user_session) {
   const newQuery = { ...route.query }
   delete newQuery.token
   delete newQuery.user_session
+  delete newQuery.original
   router.replace({ query: newQuery })
 }
 

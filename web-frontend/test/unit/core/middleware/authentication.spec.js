@@ -8,7 +8,11 @@ import {
   setUserSessionCookie,
 } from '@baserow/modules/core/utils/auth'
 
-const { store } = vi.hoisted(() => ({ store: { current: null } }))
+const { store, navigate } = vi.hoisted(() => ({
+  store: { current: null },
+  navigate: vi.fn(),
+}))
+mockNuxtImport('navigateTo', () => navigate)
 // Nuxt itself also calls useNuxtApp, so only the store is swapped.
 mockNuxtImport('useNuxtApp', (original) => () => {
   const nuxtApp = original()
@@ -40,6 +44,7 @@ const buildStore = () => {
 describe('authentication middleware', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    getTokenIfEnoughTimeLeft.mockResolvedValue(null)
   })
 
   test('uses the cookie token when the query token is of the same session', async () => {
@@ -86,5 +91,72 @@ describe('authentication middleware', () => {
     expect(dispatch).toHaveBeenCalledWith('auth/refresh', cookieToken)
     expect(setToken).not.toHaveBeenCalled()
     expect(setUserSessionCookie).not.toHaveBeenCalled()
+  })
+
+  test('opens the original page once the token is stored', async () => {
+    buildStore()
+
+    await authenticationMiddleware({
+      query: {
+        token: buildToken({ jti: 'first' }),
+        original: '/database/1/table/2?a=b',
+      },
+    })
+
+    expect(setToken).toHaveBeenCalled()
+    expect(navigate).toHaveBeenCalledWith('/database/1/table/2?a=b', {
+      external: true,
+    })
+  })
+
+  test('opens the original page from a page with strict cookies', async () => {
+    buildStore()
+    const publicConfig = useRuntimeConfig().public
+    const sameSite = publicConfig.baserowFrontendSameSiteCookie
+    publicConfig.baserowFrontendSameSiteCookie = 'Strict'
+
+    try {
+      await authenticationMiddleware({
+        query: {
+          token: buildToken({ jti: 'first' }),
+          original: '/database/1/table/2',
+        },
+      })
+    } finally {
+      publicConfig.baserowFrontendSameSiteCookie = sameSite
+    }
+
+    expect(navigate).toHaveBeenCalledWith('/database/1/table/2', {
+      external: true,
+      redirectCode: 200,
+    })
+  })
+
+  test.each([
+    '//other.example',
+    '/\\other.example',
+    '/\t/other.example',
+    'https://other.example',
+    'javascript:alert(1)',
+    'relative',
+    '',
+    ['/a', '/b'],
+  ])('does not open %j as the original page', async (original) => {
+    buildStore()
+
+    await authenticationMiddleware({
+      query: { token: buildToken({ jti: 'first' }), original },
+    })
+
+    expect(navigate).not.toHaveBeenCalled()
+  })
+
+  test('ignores the original page without a query token', async () => {
+    buildStore()
+    getTokenIfEnoughTimeLeft.mockResolvedValue(buildToken({ jti: 'first' }))
+
+    await authenticationMiddleware({ query: { original: '/dashboard' } })
+
+    expect(navigate).not.toHaveBeenCalled()
   })
 })
