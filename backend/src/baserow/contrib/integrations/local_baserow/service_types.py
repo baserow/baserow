@@ -1509,6 +1509,13 @@ class LocalBaserowTableRowsListServiceTypeMixin(ListServiceTypeMixin):
             queryset = self.build_queryset(
                 service, table, dispatch_context, model
             ).filter(pk__in=record_ids)
+            allowed_fields = dispatch_context.get_allowed_record_name_fields(service)
+            if allowed_fields is not None:
+                # Check the primary field on the same model that renders str(row).
+                primary = model.get_primary_field()
+                if primary is None or primary.db_column not in allowed_fields:
+                    return {}
+
             record_names = {row.id: str(row) for row in queryset}
             return record_names
         except TableDoesNotExist as e:

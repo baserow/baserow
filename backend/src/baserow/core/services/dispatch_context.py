@@ -258,6 +258,11 @@ class DispatchContext(RuntimeFormulaContext, ABC):
 
         return None
 
+    def get_allowed_record_name_fields(self, service: Service) -> list[str] | None:
+        """Fields that may supply record names, or None for unrestricted lookups."""
+
+        return None
+
     def validate_filter_search_sort_fields(
         self, fields: List[str], refinement: ServiceAdhocRefinements
     ):
