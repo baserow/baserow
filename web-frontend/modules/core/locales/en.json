@@ -1693,6 +1693,7 @@
     "apiKey": "API key",
     "changeApiKey": "Change API key",
     "apiKeyUpdateHint": "Enter a new API key to replace the existing key.",
+    "apiKeyAddressHint": "The address changed, so enter the API key again to send it there.",
     "extraField_organization": "Organization",
     "extraField_base_url": "Base URL",
     "extraField_host": "Host",

@@ -10,7 +10,11 @@ from baserow.core.generative_ai.registries import (
     generative_ai_model_type_registry,
 )
 
-from .constants import AI_PROVIDER_TYPES, PROVIDER_ENVIRONMENT_SETTINGS
+from .constants import (
+    AI_PROVIDER_ADDRESS_SETTINGS,
+    AI_PROVIDER_TYPES,
+    PROVIDER_ENVIRONMENT_SETTINGS,
+)
 from .exceptions import AIProviderTypeNotSupported, InvalidAIProviderSettings
 
 
@@ -45,6 +49,7 @@ def get_provider_type_metadata() -> list[dict[str, Any]]:
                         getattr(field, "allow_blank", False)
                         and not is_explicitly_required
                     ),
+                    "is_address": name in AI_PROVIDER_ADDRESS_SETTINGS,
                 }
             )
         result.append(

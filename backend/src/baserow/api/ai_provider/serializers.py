@@ -256,6 +256,10 @@ class AIProviderTypeExtraFieldSerializer(serializers.Serializer):
     name = serializers.CharField()
     required = serializers.BooleanField()
     allow_blank = serializers.BooleanField()
+    is_address = serializers.BooleanField(
+        help_text="Whether it chooses where the API key is sent, so changing it "
+        "needs the API key again."
+    )
 
 
 class AIProviderTypeSerializer(serializers.Serializer):

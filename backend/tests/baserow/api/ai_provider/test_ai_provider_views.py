@@ -1094,6 +1094,12 @@ def test_provider_type_metadata_marks_required_connection_settings(
     assert response.status_code == HTTP_200_OK
     provider_types = {item["type"]: item for item in response.json()}
     assert provider_types["openai"]["uses_api_key"] is True
+    assert {
+        "name": "base_url",
+        "required": False,
+        "allow_blank": True,
+        "is_address": True,
+    } in provider_types["openai"]["extra_fields"]
     assert provider_types["google"] == {
         "type": "google",
         "name": "Google Gemini",
@@ -1111,8 +1117,18 @@ def test_provider_type_metadata_marks_required_connection_settings(
         "name": "Amazon Bedrock",
         "uses_api_key": True,
         "extra_fields": [
-            {"name": "region", "required": True, "allow_blank": False},
-            {"name": "access_key_id", "required": False, "allow_blank": True},
+            {
+                "name": "region",
+                "required": True,
+                "allow_blank": False,
+                "is_address": False,
+            },
+            {
+                "name": "access_key_id",
+                "required": False,
+                "allow_blank": True,
+                "is_address": False,
+            },
         ],
     }
     assert provider_types["xai"] == {
@@ -1129,7 +1145,7 @@ def test_provider_type_metadata_marks_required_connection_settings(
     }
     assert provider_types["ollama"]["uses_api_key"] is False
     assert provider_types["ollama"]["extra_fields"] == [
-        {"name": "host", "required": True, "allow_blank": False}
+        {"name": "host", "required": True, "allow_blank": False, "is_address": True}
     ]
 
 
