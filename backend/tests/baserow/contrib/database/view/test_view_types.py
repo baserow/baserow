@@ -942,6 +942,34 @@ def test_import_export_form_view_with_allowed_select_options(data_fixture, api_c
 
 
 @pytest.mark.django_db
+@pytest.mark.parametrize(
+    "redirect_url,expected",
+    [
+        ("https://example.com/?row={row_id}", "https://example.com/?row={row_id}"),
+        ("", ""),
+        ("not a url", ""),
+        ("custom:value", ""),
+        ("custom://example.com/", ""),
+    ],
+)
+def test_import_form_view_drops_invalid_redirect_url(
+    data_fixture, redirect_url, expected
+):
+    form_view = data_fixture.create_form_view(submit_action="REDIRECT")
+    form_view_type = view_type_registry.get("form")
+    config = ImportExportConfig(include_permission_data=False)
+    serialized = form_view_type.export_serialized(form_view, config, {})
+    serialized["submit_action_redirect_url"] = redirect_url
+
+    imported = form_view_type.import_serialized(
+        form_view.table, serialized, config, {"owned_by": {}, "database_views": {}}, {}
+    )
+
+    imported.refresh_from_db()
+    assert imported.submit_action_redirect_url == expected
+
+
+@pytest.mark.django_db
 def test_import_export_view_ownership_type(data_fixture):
     workspace = data_fixture.create_workspace()
     user = data_fixture.create_user(workspace=workspace)

@@ -1,3 +1,5 @@
+import { encodePathSegment } from '@baserow/modules/core/utils/url'
+
 export default (client) => {
   return {
     fetchAll(workspaceId, { offset = 0, limit = 50 }) {
@@ -12,9 +14,12 @@ export default (client) => {
       return client.post(`/notifications/${workspaceId}/mark-all-as-read/`)
     },
     markAsRead(workspaceId, notificationId) {
-      return client.patch(`/notifications/${workspaceId}/${notificationId}/`, {
-        read: true,
-      })
+      return client.patch(
+        `/notifications/${encodePathSegment(workspaceId)}/${encodePathSegment(notificationId)}/`,
+        {
+          read: true,
+        }
+      )
     },
   }
 }
