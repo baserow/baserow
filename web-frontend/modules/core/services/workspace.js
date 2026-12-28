@@ -1,3 +1,4 @@
+import { encodePathSegment } from '@baserow/modules/core/utils/url'
 import baseService from '@baserow/modules/core/crudTable/baseService'
 import { invitationLinkHeaders } from '@baserow/modules/core/utils/invitationLink'
 import { getRealtimeRecoveryRequestConfig } from '@baserow/modules/core/plugins/realtimeProtocol'
@@ -55,7 +56,9 @@ export default (client) => {
         return client.get(`/workspaces/invitations/workspace/${workspaceId}/`)
       },
       fetchInvitationByToken(token) {
-        return client.get(`/workspaces/invitations/token/${token}/`)
+        return client.get(
+          `/workspaces/invitations/token/${encodePathSegment(token)}/`
+        )
       },
       updateInvitation(invitationId, values) {
         return client.patch(`/workspaces/invitations/${invitationId}/`, values)
@@ -101,20 +104,20 @@ export default (client) => {
       },
       fetchInvitationLinkBySlug(slug, token = null) {
         return client.get(
-          `/workspaces/invitation-links/slug/${encodeURIComponent(slug)}/`,
+          `/workspaces/invitation-links/slug/${encodePathSegment(slug)}/`,
           { headers: invitationLinkHeaders(token) }
         )
       },
       joinInvitationLink(slug, token = null) {
         return client.post(
-          `/workspaces/invitation-links/slug/${encodeURIComponent(slug)}/join/`,
+          `/workspaces/invitation-links/slug/${encodePathSegment(slug)}/join/`,
           null,
           { headers: invitationLinkHeaders(token) }
         )
       },
       authInvitationLink(slug, password) {
         return client.post(
-          `/workspaces/invitation-links/slug/${encodeURIComponent(slug)}/auth/`,
+          `/workspaces/invitation-links/slug/${encodePathSegment(slug)}/auth/`,
           { password }
         )
       },

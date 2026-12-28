@@ -56,6 +56,7 @@ import {
   getPrefills,
   prefillField,
 } from '@baserow/modules/database/utils/form'
+import { urlWithAllowedProtocol } from '@baserow/modules/database/utils/buttonField'
 import { matchSearchFilters } from '@baserow/modules/database/utils/view'
 import FormViewFooterLinks from '@baserow/modules/database/components/view/form/FormViewFooterLinks'
 
@@ -395,11 +396,12 @@ async function submit() {
     submitted.value = true
     submitAction.value = submitResponse.submit_action
     submitActionMessage.value = submitResponse.submit_action_message
-    submitActionRedirectUrl.value =
+    submitActionRedirectUrl.value = urlWithAllowedProtocol(
       submitResponse.submit_action_redirect_url.replace(
         `{row_id}`,
         submitResponse.row_id
       )
+    )
 
     if (isRedirect.value) {
       setTimeout(() => {

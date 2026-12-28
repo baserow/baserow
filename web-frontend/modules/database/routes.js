@@ -57,22 +57,22 @@ export const routes = [
   },
   {
     name: 'database-table-form',
-    path: '/form/:slug',
+    path: '/form/:slug([-\\w]+)',
     file: path.resolve(__dirname, 'pages/form.vue'),
   },
   {
     name: 'database-public-grid-view',
-    path: '/public/grid/:slug',
+    path: '/public/grid/:slug([-\\w]+)',
     file: path.resolve(__dirname, 'pages/publicView.vue'),
   },
   {
     name: 'database-public-gallery-view',
-    path: '/public/gallery/:slug',
+    path: '/public/gallery/:slug([-\\w]+)',
     file: path.resolve(__dirname, 'pages/publicView.vue'),
   },
   {
     name: 'database-public-view-auth',
-    path: '/public/auth/:slug',
+    path: '/public/auth/:slug([-\\w]+)',
     file: path.resolve(__dirname, 'pages/publicViewLogin.vue'),
     meta: { layout: 'login' },
   },
