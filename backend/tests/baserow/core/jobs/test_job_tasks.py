@@ -3,7 +3,8 @@ from datetime import datetime, timedelta, timezone
 from unittest.mock import Mock, patch
 
 from django.core.cache import cache
-from django.db import transaction
+from django.db import connection, transaction
+from django.test.utils import CaptureQueriesContext
 
 import pytest
 from celery.exceptions import SoftTimeLimitExceeded
@@ -23,6 +24,7 @@ from baserow.core.jobs.handler import JobHandler
 from baserow.core.jobs.models import Job
 from baserow.core.jobs.registries import JobType, job_type_registry
 from baserow.core.jobs.tasks import clean_up_jobs, run_async_job
+from baserow.core.snapshots.models import RestoreSnapshotJob
 from baserow.core.trash.handler import TrashHandler
 
 
@@ -329,6 +331,60 @@ def test_cleanup_file_import_job(storage_mock, data_fixture, settings):
     assert Job.objects.is_running().count() == 2
     assert Job.objects.is_ended().count() == 2
     assert Job.objects.is_pending_or_running().count() == 3
+
+
+@pytest.mark.django_db
+def test_clean_up_jobs_query_count_does_not_depend_on_job_count(
+    data_fixture, settings, patch_filefield_storage
+):
+    user = data_fixture.create_user()
+    now = datetime.now(tz=timezone.utc)
+    expired = now - timedelta(minutes=settings.BASEROW_JOB_EXPIRATION_TIME_LIMIT + 1)
+
+    def count_clean_up_queries(jobs_per_type):
+        with freeze_time(expired):
+            jobs = [
+                job
+                for _ in range(jobs_per_type)
+                for job in (
+                    RestoreSnapshotJob.objects.create(user=user, state=JOB_FINISHED),
+                    data_fixture.create_file_import_job(user=user, state=JOB_FINISHED),
+                )
+            ]
+        for job in jobs:
+            job.set_cached_state()
+        with freeze_time(now), CaptureQueriesContext(connection) as queries:
+            clean_up_jobs()
+        assert not Job.objects.exists()
+        assert all(job.get_from_cache() is None for job in jobs)
+        return len(queries)
+
+    with patch_filefield_storage():
+        # The first run also fills the content type cache.
+        count_clean_up_queries(1)
+        assert count_clean_up_queries(5) == count_clean_up_queries(1)
+
+
+@pytest.mark.django_db
+def test_clean_up_jobs_deletes_the_jobs_before_one_that_fails(data_fixture, settings):
+    now = datetime.now(tz=timezone.utc)
+    expired = now - timedelta(minutes=settings.BASEROW_JOB_EXPIRATION_TIME_LIMIT + 1)
+    with freeze_time(expired):
+        jobs = [data_fixture.create_fake_job(state=JOB_FINISHED) for _ in range(3)]
+
+    def before_delete(job):
+        if job.id == jobs[1].id:
+            raise RuntimeError("Storage is down")
+
+    job_type = job_type_registry.get_by_model(Job)
+    with (
+        freeze_time(now),
+        patch.object(job_type, "before_delete", side_effect=before_delete),
+        pytest.raises(RuntimeError),
+    ):
+        clean_up_jobs()
+
+    assert list(Job.objects.values_list("id", flat=True)) == [jobs[1].id, jobs[2].id]
 
 
 @pytest.mark.django_db(transaction=True)

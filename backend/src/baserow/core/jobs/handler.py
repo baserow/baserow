@@ -1,18 +1,23 @@
+from collections import defaultdict
 from datetime import datetime, timedelta, timezone
-from typing import Any, Dict, List, Optional, Type
+from itertools import batched
+from typing import Any, Dict, Iterable, List, Optional, Type
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import AbstractUser
 from django.contrib.contenttypes.models import ContentType
+from django.core.cache import cache
 from django.db import transaction
 from django.db.models import Q, QuerySet
 
 from celery.exceptions import SoftTimeLimitExceeded
 
 from baserow.core.action.context import get_action_source, set_action_source
+from baserow.core.db import specific_iterator
 from baserow.core.utils import Progress
 
+from .cache import job_progress_key
 from .constants import JOB_CANCELLED
 from .exceptions import JobCancelled, JobDoesNotExist, JobNotCancellable
 from .models import Job
@@ -20,6 +25,9 @@ from .registries import job_type_registry
 from .signals import job_started
 from .tasks import run_async_job
 from .types import AnyJob
+
+# Django also deletes at most 100 rows per query.
+DELETE_JOBS_BATCH_SIZE = 100
 
 
 class JobHandler:
@@ -322,8 +330,9 @@ class JobHandler:
         limit_date = now - timedelta(
             minutes=(settings.BASEROW_JOB_EXPIRATION_TIME_LIMIT)
         )
-        for job_to_delete in Job.objects.filter(created_on__lte=limit_date).is_ended():
-            self.delete_job(job_to_delete.specific)
+        expired_jobs = Job.objects.filter(created_on__lte=limit_date).is_ended()
+        for jobs in batched(expired_jobs, DELETE_JOBS_BATCH_SIZE):
+            self.delete_jobs(specific_iterator(jobs, base_model=Job))
 
         # Expire non expired jobs
         limit_date = now - timedelta(seconds=(settings.BASEROW_JOB_SOFT_TIME_LIMIT + 1))
@@ -357,7 +366,25 @@ class JobHandler:
         :param job: The specific job to delete.
         """
 
-        job_type = job_type_registry.get_by_model(job)
-        job_type.before_delete(job)
-        job.clear_job_cache()
-        job.delete()
+        cls.delete_jobs([job])
+
+    @classmethod
+    def delete_jobs(cls, jobs: Iterable[AnyJob]):
+        """
+        Deletes multiple jobs with a fixed number of queries per job type, besides
+        what the `before_delete` of the job types needs for each job.
+
+        :param jobs: The specific jobs to delete.
+        """
+
+        job_ids_by_model = defaultdict(list)
+        try:
+            for job in jobs:
+                job_type_registry.get_by_model(job).before_delete(job)
+                job_ids_by_model[type(job)].append(job.id)
+        finally:
+            # If one job fails, the ones before it must still be deleted because
+            # their `before_delete` can't be undone.
+            for model, job_ids in job_ids_by_model.items():
+                cache.delete_many([job_progress_key(job_id) for job_id in job_ids])
+                model._base_manager.filter(id__in=job_ids).delete()
