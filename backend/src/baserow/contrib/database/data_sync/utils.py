@@ -175,7 +175,8 @@ def get_data_sync_request_function() -> Callable:
     """
 
     def request(method, url, **kwargs):
-        return get_data_sync_session().request(method, url, **kwargs)
+        with get_data_sync_session() as session:
+            return session.request(method, url, **kwargs)
 
     return request
 

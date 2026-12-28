@@ -1,5 +1,6 @@
 import ipaddress
 import json
+import time
 from unittest.mock import patch
 
 from django.core.exceptions import ValidationError
@@ -7,6 +8,7 @@ from django.test import override_settings
 
 import pytest
 import responses
+from requests.exceptions import Timeout
 
 from advocate import AddrValidator
 from advocate.exceptions import UnacceptableAddressException
@@ -485,3 +487,28 @@ def test_webhook_skips_a_slow_redirect_body_and_logs_the_original_request():
     assert request.method == "POST"
     assert request.url == base + "/start"
     assert response.content == b"ok"
+
+
+@override_settings(
+    BASEROW_WEBHOOKS_ALLOW_PRIVATE_ADDRESS=True,
+    BASEROW_WEBHOOKS_REQUEST_TIMEOUT_SECONDS=1,
+)
+def test_webhook_timeout_applies_per_operation_with_twice_that_in_total():
+    def slow_answer(handler):
+        time.sleep(0.7)
+        answer(b"ok")(handler)
+
+    routes = {
+        "/slow": redirect("/done", delay=0.7),
+        "/done": slow_answer,
+        "/silent": redirect("/done", delay=3),
+        "/loop": redirect("/loop", delay=0.7),
+    }
+    with local_server(routes) as (base, _):
+        _, response = WebhookHandler().make_request("POST", base + "/slow", {}, {})
+        assert response.content == b"ok"
+        for path, limit in [("/silent", 1), ("/loop", 2)]:
+            started = time.monotonic()
+            with pytest.raises(Timeout):
+                WebhookHandler().make_request("POST", base + path, {}, {})
+            assert limit - 0.1 < time.monotonic() - started < limit + 0.8

@@ -51,6 +51,39 @@ def test_data_sync_session_bounds_each_read_and_recovers_after_timeout(monkeypat
 
 
 @override_settings(BASEROW_DATA_SYNC_ALLOW_PRIVATE_ADDRESS=True)
+def test_data_sync_session_reuses_its_connection_within_the_task_deadline(
+    monkeypatch,
+):
+    page, slow = "http://example.test/", "http://example.test/slow"
+    clients = []
+
+    def answer_page(handler):
+        clients.append(handler.client_address)
+        answer()(handler)
+
+    def answer_slowly(handler):
+        clients.append(handler.client_address)
+        trickle(length=30)(handler)
+
+    with (
+        local_server({page: answer_page, slow: answer_slowly}) as (proxy, _),
+        get_data_sync_session() as session,
+    ):
+        monkeypatch.setenv("http_proxy", proxy)
+        monkeypatch.setenv("no_proxy", "")
+        for _ in range(3):
+            session.get(page, timeout=5)
+        run = _TaskRun("data-sync")
+        run.set_time_limits(0.5, None, None)
+        start = time.monotonic()
+        with pytest.raises(SoftTimeLimitExceeded):
+            run.call(session.get, slow, timeout=5)
+        assert time.monotonic() - start < 2
+    assert len(clients) == 4
+    assert len(set(clients)) == 1
+
+
+@override_settings(BASEROW_DATA_SYNC_ALLOW_PRIVATE_ADDRESS=True)
 def test_data_sync_proxy_cannot_trickle_past_task_deadline(monkeypatch):
     url = "http://example.test/ical.ics"
     with local_server({url: trickle(length=30)}) as (proxy, seen):

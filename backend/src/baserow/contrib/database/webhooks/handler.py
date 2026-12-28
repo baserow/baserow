@@ -412,13 +412,18 @@ class WebhookHandler:
     def make_request(
         self, method: str, url: str, headers: dict, payload: dict
     ) -> tuple[PreparedRequest, Response]:
-        """Deliver the webhook and retain a bounded preview for the call log."""
+        """
+        Deliver the webhook and retain a bounded preview for the call log. A single
+        connect or read waits at most the configured timeout, and the whole delivery
+        at most twice that.
+        """
+
         validator = (
             None
             if settings.BASEROW_WEBHOOKS_ALLOW_PRIVATE_ADDRESS is True
             else get_advocate_address_validator()
         )
-        deadline = time.monotonic() + settings.BASEROW_WEBHOOKS_REQUEST_TIMEOUT_SECONDS
+        timeout = settings.BASEROW_WEBHOOKS_REQUEST_TIMEOUT_SECONDS
         response = None
         body = bytearray()
         try:
@@ -427,7 +432,8 @@ class WebhookHandler:
                 url,
                 headers=headers,
                 json=payload,
-                deadline=deadline,
+                deadline=time.monotonic() + 2 * timeout,
+                operation_timeout=timeout,
                 validator=validator,
             ) as response:
                 for chunk in response.iter_content(chunk_size=64 * 1024):

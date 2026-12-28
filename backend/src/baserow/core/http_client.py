@@ -75,7 +75,7 @@ class RequestDeadline:
         self._lock = threading.Lock()
 
     def watch(self, sock: socket.socket) -> None:
-        watched = socket.fromfd(sock.fileno(), sock.family, sock.type)
+        watched = socket.socket(fileno=os.dup(sock.fileno()))
         with self._lock:
             # Record and check under one lock: a socket opened while the
             # watchdog hangs up is either shut down by it or sees `hung_up`.
@@ -279,6 +279,13 @@ class _WatchedConnectionMixin:
             request_deadline.watch(sock)
         return sock
 
+    def request(self, *args, **kwargs):
+        request_deadline = _current_request_deadline.get()
+        # A kept-alive socket was opened, and only watched, by an earlier request.
+        if request_deadline is not None and self.sock is not None:
+            request_deadline.watch(self.sock)
+        return super().request(*args, **kwargs)
+
 
 class _DeadlineConnectMixin:
     """
@@ -380,7 +387,7 @@ class _DeadlineMixin:
     @contextlib.contextmanager
     def _stream_request(self, method, url, deadline, **kwargs):
         request_deadline = RequestDeadline(task_deadline(deadline))
-        with self, watch_request(request_deadline):
+        with watch_request(request_deadline):
             self.request_deadline = request_deadline
             with super().request(
                 method,
@@ -404,7 +411,8 @@ class _DeadlineMixin:
         self, method, url, *, timeout: float, **kwargs
     ) -> requests.Response:
         """
-        Buffer one page and release its pooled sockets.
+        Buffer one page. The connection stays open for the session's next page, so
+        the caller closes the session.
 
         :param timeout: The longest a single connect or read may wait. The whole
             request is bounded by the job and task limits, so a large page that
@@ -414,7 +422,7 @@ class _DeadlineMixin:
         self.operation_timeout = timeout
         deadline = time.monotonic() + settings.BASEROW_JOB_SOFT_TIME_LIMIT
         with self._stream_request(method, url, deadline, **kwargs) as response:
-            # Load the body before closing the session and disarming the watchdog.
+            # Load the body before disarming the watchdog.
             _ = response.content
             return response
 
@@ -515,7 +523,8 @@ def request_provider_page(
     method, url, *, timeout: float, **kwargs
 ) -> requests.Response:
     """Buffer one page from a fixed provider URL using ordinary Requests networking."""
-    return DeadlineSession().request_page(method, url, timeout=timeout, **kwargs)
+    with DeadlineSession() as session:
+        return session.request_page(method, url, timeout=timeout, **kwargs)
 
 
 @contextlib.contextmanager
@@ -572,5 +581,8 @@ def stream_http_request(
         else DeadlineSession()
     )
     session.operation_timeout = operation_timeout
-    with session._stream_request(method, url, deadline, **kwargs) as response:
+    with (
+        session,
+        session._stream_request(method, url, deadline, **kwargs) as response,
+    ):
         yield response
