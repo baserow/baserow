@@ -31,7 +31,9 @@
     "serviceMisconfiguredTitle": "Incomplete configuration",
     "serviceMisconfiguredMessage": "Please check the configuration.",
     "errorWorkflowActionDispatch": "The \"{name}\" action failed: ",
-    "errorDataSourceDispatch": "Failed to load \"{name}\" data: "
+    "errorDataSourceDispatch": "Failed to load \"{name}\" data: ",
+    "visibilityLoopTitle": "Circular visibility condition",
+    "visibilityLoopMessage": "The visibility of \"{name}\" depends on itself, through the form elements it reads. Check its visibility condition and those elements."
   },
   "dataProviderType": {
     "dataSource": "Data records",
