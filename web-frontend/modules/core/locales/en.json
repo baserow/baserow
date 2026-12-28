@@ -1595,6 +1595,7 @@
     "linkEditDone": "Done"
   },
   "richTextEditorFloatingMenu": {
+    "blockType": "Block type",
     "hierarchy": "Hierarchy",
     "lists": "Lists",
     "paragraph": "Paragraph",

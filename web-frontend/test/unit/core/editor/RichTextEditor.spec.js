@@ -1,4 +1,6 @@
 import RichTextEditor from '@baserow/modules/core/components/editor/RichTextEditor.vue'
+import RichTextEditorBubbleMenu from '@baserow/modules/core/components/editor/RichTextEditorBubbleMenu'
+import RichTextEditorFloatingMenu from '@baserow/modules/core/components/editor/RichTextEditorFloatingMenu'
 import { plainTextToMarkdown } from '@baserow/modules/core/editor/richTextClipboard'
 import { TestApp } from '@baserow/test/helpers/testApp'
 
@@ -39,6 +41,15 @@ describe('RichTextEditor Markdown persistence', () => {
       'B',
     ])
     expect(wrapper.vm.serializeToMarkdown()).toBe('A\n\n\n\nB')
+  })
+
+  test('only an editable editor is a textbox', async () => {
+    const editable = await mountEditor('text')
+    const readOnly = await mountEditor('text', { editable: false })
+
+    expect(editable.find('.tiptap').attributes('role')).toBe('textbox')
+    expect(readOnly.find('.tiptap').attributes('role')).toBe('none')
+    expect(readOnly.find('.tiptap').text()).toBe('text')
   })
 
   test('treats a nullable database value as empty content', async () => {
@@ -1216,5 +1227,35 @@ describe('RichTextEditor enter stops editing', () => {
     await wrapper.find('.tiptap').trigger('keydown', { key: 'Enter' })
 
     expect(wrapper.emitted('stop-edit')).toBeUndefined()
+  })
+
+  const editor = {
+    isActive: (name, attrs) => name === 'bold' || attrs?.level === 2,
+    getAttributes: () => ({}),
+    state: { tr: { setMeta: () => {} } },
+    view: { dispatch: () => {} },
+  }
+
+  const mountMenu = (menu) =>
+    testApp.mount(menu, {
+      props: { editor },
+      global: { stubs: { BubbleMenu: { template: '<div><slot /></div>' } } },
+    })
+
+  test('every button is named and only the active ones are pressed', async () => {
+    const marks = await mountMenu(RichTextEditorBubbleMenu)
+    const blocks = await mountMenu(RichTextEditorFloatingMenu)
+    expect(blocks.find('button').attributes('aria-label')).toBeTruthy()
+    await blocks.find('button').trigger('click')
+    const buttons = [...marks.findAll('button'), ...blocks.findAll('button')]
+
+    expect(buttons.every((button) => button.attributes('aria-label'))).toBe(
+      true
+    )
+    expect(
+      buttons.map((button) => button.attributes('aria-pressed')).join()
+    ).toBe(
+      'true,false,false,false,false,false,false,true,false,false,false,false,false'
+    )
   })
 })

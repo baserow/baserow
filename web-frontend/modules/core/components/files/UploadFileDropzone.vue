@@ -8,7 +8,8 @@
       :accept="fileTypesAcceptable"
       @change="$emit('input', $event)"
     />
-    <div
+    <button
+      type="button"
       class="upload-files__dropzone"
       :class="{ 'upload-files__dropzone--dragging': dragging }"
       @click.prevent="$refs.file.click($event)"
@@ -17,21 +18,21 @@
       @dragenter.prevent="dragging = true"
       @dragleave.prevent="dragging = false"
     >
-      <div class="upload-files__dropzone-content">
+      <span class="upload-files__dropzone-content">
         <i class="upload-files__dropzone-icon iconoir-cloud-upload"></i>
-        <div class="upload-files__dropzone-text">
+        <span class="upload-files__dropzone-text">
           <template v-if="dragging"
             >{{ $t('uploadFileDropzone.drop') }}
           </template>
           <template v-else>{{ $t('uploadFileDropzone.clickOrDrop') }}</template>
-        </div>
-      </div>
-      <div
+        </span>
+      </span>
+      <span
         v-if="uploading"
         class="upload-files__dropzone-progress"
         :style="{ width: uploadingPercentage + '%' }"
-      ></div>
-    </div>
+      ></span>
+    </button>
   </div>
 </template>
 

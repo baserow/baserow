@@ -23,6 +23,7 @@ describe('RowCreateModal', () => {
     return [
       { id: 1, name: 'Name', type: 'text', primary: true, text_default: '' },
       { id: 2, name: 'URL', type: 'url', primary: false },
+      { id: 3, name: 'Email', type: 'email', primary: false },
     ].map((field) => populateField(field, registry))
   }
 
@@ -61,7 +62,10 @@ describe('RowCreateModal', () => {
   test('emits created when all field values are valid', async () => {
     const { wrapper } = await mountModal()
 
-    wrapper.vm.create()
+    await getModalField(wrapper, 'email')
+      .find('input')
+      .setValue('Dörte@example.com')
+    document.querySelector('form').requestSubmit()
     await flushPromises()
 
     expect(wrapper.emitted('created')).toHaveLength(1)

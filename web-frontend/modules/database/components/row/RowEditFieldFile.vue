@@ -36,7 +36,7 @@
     <ButtonText
       v-if="!readOnly"
       icon="iconoir-plus"
-      tag="a"
+      button-type="button"
       @click.prevent="showModal()"
     >
       {{ $t('rowEditFieldFile.addFile') }}

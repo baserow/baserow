@@ -34,7 +34,7 @@
             @change="select($event)"
           />
           <Button
-            tag="a"
+            button-type="button"
             type="upload"
             size="large"
             icon="iconoir-cloud-upload"

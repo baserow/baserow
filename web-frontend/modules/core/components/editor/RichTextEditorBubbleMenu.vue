@@ -73,6 +73,8 @@
         >
           <button
             :class="{ 'is-active': editor.isActive('bold') }"
+            :aria-label="$t('richTextEditorBubbleMenu.bold')"
+            :aria-pressed="editor.isActive('bold')"
             @click.stop.prevent="toggleMark('bold')"
           >
             <i class="iconoir-bold"></i>
@@ -84,6 +86,8 @@
         >
           <button
             :class="{ 'is-active': editor.isActive('italic') }"
+            :aria-label="$t('richTextEditorBubbleMenu.italic')"
+            :aria-pressed="editor.isActive('italic')"
             @click.stop.prevent="toggleMark('italic')"
           >
             <i class="iconoir-italic"></i>
@@ -95,6 +99,8 @@
         >
           <button
             :class="{ 'is-active': editor.isActive('underline') }"
+            :aria-label="$t('richTextEditorBubbleMenu.underline')"
+            :aria-pressed="editor.isActive('underline')"
             @click.stop.prevent="toggleMark('underline')"
           >
             <i class="iconoir-underline"></i>
@@ -106,6 +112,8 @@
         >
           <button
             :class="{ 'is-active': editor.isActive('strike') }"
+            :aria-label="$t('richTextEditorBubbleMenu.strikethrough')"
+            :aria-pressed="editor.isActive('strike')"
             @click.stop.prevent="toggleMark('strike')"
           >
             <i class="iconoir-strikethrough"></i>
@@ -117,6 +125,8 @@
         >
           <button
             :class="{ 'is-active': editor.isActive('link') }"
+            :aria-label="$t('richTextEditorBubbleMenu.link')"
+            :aria-pressed="editor.isActive('link')"
             @click.stop.prevent="showEditLinkInput"
           >
             <i class="iconoir-link"></i>

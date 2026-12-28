@@ -12,7 +12,14 @@
     </RadioGroup>
 
     <div v-if="!required" class="margin-top-1">
-      <a @click=";[touch(), updateValue(null, value)]">clear value</a>
+      <button
+        type="button"
+        class="form-view__clear-value"
+        :aria-label="$t('formViewField.clearValueFor', { name: questionName })"
+        @click=";[touch(), updateValue(null, value)]"
+      >
+        {{ $t('formViewField.clearValue') }}
+      </button>
     </div>
     <div v-show="touched && !valid" class="error">
       {{ error }}

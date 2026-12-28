@@ -1,4 +1,5 @@
 .field-boolean__checkbox {
+  position: relative;
   color: $color-success-600;
   cursor: pointer;
   width: 20px;
@@ -24,4 +25,13 @@
   }
 }
 
-// @TODO add the to use a checkbox input here.
+.field-boolean__checkbox-native {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+  pointer-events: none;
+}

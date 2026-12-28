@@ -19,6 +19,7 @@
           :workspace-id="0"
           :slug="slug"
           :field="field.field"
+          :question-name="field.name"
           :value="value"
           :read-only="false"
           :required="field.required"
