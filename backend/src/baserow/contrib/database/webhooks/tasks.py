@@ -78,10 +78,11 @@ def call_webhook(
     :param event_id: A unique event id that can used as id for the table webhook call
         model.
     :param event_type: The event type related to the webhook trigger.
-    :param method: The request method the must be used.
-    :param url: The URL can must be called.
-    :param headers: Not used, the headers stored on the webhook when the call is made
-        are sent. Calls scheduled by an older release still pass their values.
+    :param method: Not used, like url and headers: the call is made with the
+        settings stored on the webhook when it runs, so they always belong together.
+        Workers of an older release still read them.
+    :param url: Not used, see method.
+    :param headers: Not used, see method.
     :param payload: The JSON serializable payload that must be used as request body.
     :param retries: Because the task can be added to a queue, we can't on the
         self.request.retries value. We're therefore passing in the kwargs so that we
@@ -138,7 +139,7 @@ def call_webhook(
                 )
             else:
                 success = make_request_and_save_result(
-                    webhook, event_id, event_type, method, url, payload
+                    webhook, event_id, event_type, payload
                 )
                 # enqueue the next call if there is still remaining payload
                 if success and remaining:
@@ -176,7 +177,15 @@ def call_webhook(
         self.retry(countdown=2**retries, kwargs=kwargs)
 
 
-def make_request_and_save_result(webhook, event_id, event_type, method, url, payload):
+def make_request_and_save_result(
+    webhook, event_id: str, event_type: str, payload: dict
+) -> bool:
+    """
+    Calls the webhook with the settings stored on it, and logs the call.
+
+    :return: Whether the call is done. A failed request isn't, so it's retried.
+    """
+
     from requests import RequestException
     from requests.exceptions import InvalidHeader
 
@@ -194,16 +203,21 @@ def make_request_and_save_result(webhook, event_id, event_type, method, url, pay
     request = None
     response = None
     success = False
+    unreadable_header = False
     error = ""
 
     try:
         stored_headers = handler.get_stored_headers(webhook)
         user_header_names = stored_headers.keys() - baserow_headers.keys()
         headers = {**stored_headers, **baserow_headers}
-        request, response = handler.make_request(method, url, headers, payload)
+        request, response = handler.make_request(
+            webhook.request_method, webhook.url, headers, payload
+        )
         success = response.ok
     except TableWebhookHeaderUnreadable as exception:
+        unreadable_header = True
         error = str(exception)
+        logger.warning("Webhook {} wasn't called: {}", webhook.id, error)
     except InvalidHeader:
         # The message of the exception contains the value.
         error = "The call wasn't made because the value of a header is invalid."
@@ -221,7 +235,7 @@ def make_request_and_save_result(webhook, event_id, event_type, method, url, pay
         webhook=webhook,
         defaults={
             "called_time": datetime.now(tz=timezone.utc),
-            "called_url": url,
+            "called_url": webhook.url,
             "request": handler.format_request(request, hidden_headers=user_header_names)
             if request is not None
             else None,
@@ -233,6 +247,10 @@ def make_request_and_save_result(webhook, event_id, event_type, method, url, pay
         },
     )
     handler.clean_webhook_calls(webhook)
+
+    # No request was made, so the URL didn't fail and retrying can't help.
+    if unreadable_header:
+        return True
 
     if success:
         if webhook.failed_triggers != 0:
