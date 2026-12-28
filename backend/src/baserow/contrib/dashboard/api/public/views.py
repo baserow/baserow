@@ -12,6 +12,7 @@ from rest_framework.views import APIView
 
 from baserow.api.decorators import map_exceptions, validate_body
 from baserow.api.schemas import get_error_schema
+from baserow.config.settings.utils import str_to_bool
 from baserow.contrib.dashboard.api.data_sources.errors import (
     ERROR_DASHBOARD_DATA_DOES_NOT_EXIST,
     ERROR_DASHBOARD_DATA_SOURCE_DOES_NOT_EXIST,
@@ -34,11 +35,16 @@ from baserow.contrib.dashboard.data_sources.exceptions import (
 )
 from baserow.contrib.dashboard.data_sources.handler import DashboardDataSourceHandler
 from baserow.contrib.dashboard.data_sources.models import DashboardDataSource
+from baserow.contrib.dashboard.data_sources.service import DashboardDataSourceService
 from baserow.contrib.dashboard.exceptions import (
     DashboardDoesNotExist,
     NoAuthorizationToPublicDashboard,
 )
 from baserow.contrib.dashboard.handler import DashboardHandler
+from baserow.contrib.dashboard.signals import (
+    public_dashboard_auth_failed,
+    public_dashboard_viewed,
+)
 from baserow.contrib.dashboard.widgets.exceptions import InvalidDashboardFilterValue
 from baserow.contrib.dashboard.widgets.handler import WidgetHandler
 from baserow.core.services.exceptions import (
@@ -74,7 +80,15 @@ class PublicDashboardInfoView(APIView):
     permission_classes = (AllowAny,)
 
     @extend_schema(
-        parameters=[SLUG_PARAMETER],
+        parameters=[
+            SLUG_PARAMETER,
+            OpenApiParameter(
+                name="refresh",
+                type=OpenApiTypes.BOOL,
+                default=False,
+                description="Set to true when refreshing an already open dashboard.",
+            ),
+        ],
         tags=["Dashboard public"],
         operation_id="get_public_dashboard_info",
         description=(
@@ -103,6 +117,16 @@ class PublicDashboardInfoView(APIView):
         )
         widgets = WidgetHandler().get_widgets(dashboard)
         data_sources = DashboardDataSourceHandler().get_data_sources(dashboard)
+
+        # Private previews, HEAD requests and filter recovery are not new visits.
+        if (
+            dashboard.public
+            and request.method == "GET"
+            and not str_to_bool(request.query_params.get("refresh", "false"))
+        ):
+            public_dashboard_viewed.send_robust(
+                self, dashboard=dashboard, widgets=widgets
+            )
 
         return Response(
             PublicDashboardInfoSerializer(
@@ -181,6 +205,8 @@ class PublicDashboardAuthView(APIView):
         )
 
         if not dashboard.check_public_password(data["password"]):
+            if dashboard.public:
+                public_dashboard_auth_failed.send_robust(self, dashboard=dashboard)
             raise AuthenticationFailed()
 
         access_token = handler.encode_public_access_token(dashboard)
@@ -269,4 +295,6 @@ class PublicDashboardDataSourceDispatchView(APIView):
             dashboard=dashboard,
             data=serializer.validated_data,
         )
-        return Response(handler.dispatch_data_source(data_source, dispatch_context))
+        with DashboardDataSourceService().observe_dispatch(data_source, is_public=True):
+            result = handler.dispatch_data_source(data_source, dispatch_context)
+        return Response(result)

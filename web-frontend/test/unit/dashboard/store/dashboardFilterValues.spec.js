@@ -135,6 +135,7 @@ describe('Dashboard filter dispatch', () => {
       '/dashboard/public/public-slug/',
       {
         headers: { 'Baserow-Dashboard-Authorization': 'JWT public-token' },
+        params: { refresh: true },
       }
     )
     expect(state.widgets.find(({ id }) => id === 12).input_format).toBe(
