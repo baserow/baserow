@@ -483,6 +483,14 @@ class GridViewView(APIView):
         model = view.table.get_model(field_ids=data["field_ids"])
         results = model.objects.filter(pk__in=data["row_ids"])
 
+        # The view may restrict the user to the rows matching its filters. The full
+        # model is used because the filters can use fields that are not requested.
+        hidden_row_ids = ViewHandler().get_hidden_row_ids(
+            request.user, view, view.table.get_model(), data["row_ids"]
+        )
+        if hidden_row_ids:
+            results = results.exclude(pk__in=hidden_row_ids)
+
         serializer_class = get_row_serializer_class(
             model,
             RowSerializer,
