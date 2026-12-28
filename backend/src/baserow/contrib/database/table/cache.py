@@ -14,6 +14,7 @@ When we construct a model we:
 5. If they are the same use the cached field attrs.
 """
 
+import pickle  # nosec B403
 import typing
 import uuid
 from typing import Any, Dict, Optional
@@ -32,6 +33,7 @@ generated_models_cache = caches[settings.GENERATED_MODEL_CACHE_NAME]
 
 
 _NOT_PREFETCHED = object()
+_NOT_READ = object()
 
 
 def table_model_cache_entry_key(table_id: int) -> str:
@@ -56,6 +58,20 @@ def _prefetched_cache_entry_local_key(table_id: int) -> str:
     return f"{table_model_local_key(table_id)}_prefetched_cache_entry"
 
 
+def _cache_entry_copy_local_key(table_id: int) -> str:
+    return f"{table_model_local_key(table_id)}_cache_entry_copy"
+
+
+def _is_cache_entry_available_locally(table_id: int) -> bool:
+    prefetched = local_cache.get_if_cached(
+        _prefetched_cache_entry_local_key(table_id), _NOT_PREFETCHED
+    )
+    return (
+        prefetched is not _NOT_PREFETCHED
+        or local_cache.get_if_cached(_cache_entry_copy_local_key(table_id)) is not None
+    )
+
+
 def prefetch_model_caches(table_ids: list[int]) -> None:
     """
     Reads the versions and cached field attrs of the tables in one query and one
@@ -70,23 +86,34 @@ def prefetch_model_caches(table_ids: list[int]) -> None:
     if not settings.BASEROW_USE_LOCAL_CACHE or settings.BASEROW_DISABLE_MODEL_CACHE:
         return
 
-    table_ids = [
+    table_ids = {
         table_id
-        for table_id in set(table_ids)
+        for table_id in table_ids
+        if not _is_cache_entry_available_locally(table_id)
+    }
+    table_ids_without_version = {
+        table_id
+        for table_id in table_ids
         if local_cache.get_if_cached(refreshed_table_version_local_key(table_id))
         is None
-    ]
+    }
+    if table_ids_without_version:
+        versions = dict(
+            Table.objects_and_trash.filter(
+                id__in=table_ids_without_version
+            ).values_list("id", "version")
+        )
+        for table_id, version in versions.items():
+            local_cache.get(refreshed_table_version_local_key(table_id), version)
+        # Tables that no longer exist have no entry to read.
+        table_ids -= table_ids_without_version - versions.keys()
     if not table_ids:
         return
 
-    versions = dict(
-        Table.objects_and_trash.filter(id__in=table_ids).values_list("id", "version")
-    )
     entries = generated_models_cache.get_many(
-        [table_model_cache_entry_key(table_id) for table_id in versions]
+        [table_model_cache_entry_key(table_id) for table_id in table_ids]
     )
-    for table_id, version in versions.items():
-        local_cache.get(refreshed_table_version_local_key(table_id), version)
+    for table_id in table_ids:
         local_cache.get(
             _prefetched_cache_entry_local_key(table_id),
             entries.get(table_model_cache_entry_key(table_id)),
@@ -109,6 +136,35 @@ def _take_prefetched_cache_entry(table_id: int) -> Any:
     return cache_entry
 
 
+def _read_cache_entry(table_id: int) -> Any:
+    """
+    Reads the cache entry of a table, at most twice per request from the shared
+    cache. A table that many others link to is needed once for each of their models,
+    so the second read keeps a pickled copy that the next ones are loaded from. The
+    first read doesn't, because most tables are only read once.
+
+    :param table_id: The table whose entry is read.
+    :return: An entry the caller can mutate, or None if there is none.
+    """
+
+    copy_key = _cache_entry_copy_local_key(table_id)
+    # None means that the entry was read once, without keeping a copy.
+    pickled_entry = local_cache.get_if_cached(copy_key, _NOT_READ)
+    if pickled_entry is not _NOT_READ and pickled_entry is not None:
+        return pickle.loads(pickled_entry)  # noqa: S301  # nosec B301
+
+    cache_entry = _take_prefetched_cache_entry(table_id)
+    if cache_entry is _NOT_PREFETCHED:
+        cache_entry = generated_models_cache.get(table_model_cache_entry_key(table_id))
+
+    if pickled_entry is _NOT_READ:
+        local_cache.get(copy_key, None)
+    elif cache_entry is not None:
+        local_cache.delete(copy_key)
+        local_cache.get(copy_key, pickle.dumps(cache_entry, pickle.HIGHEST_PROTOCOL))
+    return cache_entry
+
+
 def get_cached_model_field_attrs(
     table: "Table", version: Optional[str] = None
 ) -> Optional[Dict[str, Any]]:
@@ -122,10 +178,7 @@ def get_cached_model_field_attrs(
     if version is None:
         version = table.version
 
-    cache_entry = _take_prefetched_cache_entry(table.id)
-    if cache_entry is _NOT_PREFETCHED:
-        cache_entry = generated_models_cache.get(table_model_cache_entry_key(table.id))
-
+    cache_entry = _read_cache_entry(table.id)
     if cache_entry and cache_entry["version"] == version:
         return cache_entry["field_attrs"]
     else:
@@ -151,6 +204,8 @@ def set_cached_model_field_attrs(
         {"field_attrs": field_attrs, "version": version},
         timeout=None,
     )
+    # A copy kept by this request is of the entry that was just replaced.
+    local_cache.delete(_cache_entry_copy_local_key(table.id))
 
 
 def clear_generated_model_cache():
