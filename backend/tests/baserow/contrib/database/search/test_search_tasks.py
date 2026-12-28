@@ -9,6 +9,8 @@ from celery.exceptions import Retry
 from freezegun import freeze_time
 from kombu.exceptions import OperationalError as BrokerError
 
+from baserow.contrib.database.fields.handler import FieldHandler
+from baserow.contrib.database.fields.registries import field_type_registry
 from baserow.contrib.database.rows.handler import RowHandler
 from baserow.contrib.database.search.handler import SearchHandler
 from baserow.contrib.database.search.models import PendingSearchValueUpdate
@@ -24,6 +26,7 @@ from baserow.contrib.database.search.tasks import (
     schedule_update_search_data,
     update_search_data,
 )
+from baserow.contrib.database.table.cache import invalidate_table_in_model_cache
 from baserow.contrib.database.table.handler import TableHandler
 
 pytestmark = pytest.mark.enable_signals(
@@ -282,3 +285,37 @@ def test_update_task_finishes_while_the_same_cells_are_queued_again(
         for value in ("golf", "hotel", "tango")
     ] == [[row.id] for row in rows]
     assert not PendingSearchValueUpdate.objects.exists()
+
+
+@pytest.mark.django_db(transaction=True)
+def test_update_task_finishes_while_a_field_type_is_changed(data_fixture, settings):
+    settings.PG_FULLTEXT_SEARCH_ENABLED = True
+    user = data_fixture.create_user()
+    table = data_fixture.create_database_table(user=user)
+    field = data_fixture.create_text_field(table=table, primary=True)
+    update_search_data(table.id)
+    updater_type = search_data_updater_registry.get(FullTextSearchDataUpdaterType.type)
+    updater_type.queue(table, [field.id], None)
+    invalidate_table_in_model_cache(table.id)
+    text_field_type = field_type_registry.get("text")
+    enhance_field_queryset = text_field_type.enhance_field_queryset
+    changed = []
+
+    def change_type():
+        FieldHandler().update_field(user, field, new_type_name="long_text")
+
+    # Called after the base fields are selected, but before the text fields are.
+    def change_type_after_base_query(queryset, model):
+        if not changed:
+            changed.append(True)
+            with ThreadPoolExecutor(max_workers=1) as pool:
+                pool.submit(_in_thread, change_type).result()
+        return enhance_field_queryset(queryset, model)
+
+    with patch.object(
+        text_field_type, "enhance_field_queryset", change_type_after_base_query
+    ):
+        update_search_data(table.id)
+
+    assert changed
+    assert not PendingSearchValueUpdate.objects.filter(field_id=field.id).exists()

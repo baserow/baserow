@@ -17,6 +17,7 @@ from typing import (
     Optional,
     Set,
     Tuple,
+    Type,
     TypeVar,
 )
 
@@ -37,6 +38,7 @@ from django.db.transaction import Atomic, get_connection
 
 from loguru import logger
 
+from baserow.cachalot_patch import cachalot_disabled
 from baserow.core.exceptions import DeadlockException
 from baserow.core.psycopg import is_deadlock_error, sql
 
@@ -191,6 +193,50 @@ class LockedAtomicTransaction(Atomic):
 T = TypeVar("T", bound=Model)
 
 
+def _fetch_specific_objects(
+    items: Iterable[T],
+    base_model: Type[T],
+    per_content_type_queryset_hook: Callable[[T, QuerySet[T]], QuerySet[T]]
+    | None = None,
+) -> Tuple[Dict[int, T], Set[Tuple[int, int]]]:
+    """
+    Fetches the specific objects of the base objects, with one query per content type.
+
+    :param items: The base objects to fetch the specific objects of.
+    :param base_model: The model used for content types without a model class.
+    :param per_content_type_queryset_hook: If provided, it will be called for every
+        specific queryset to allow extending it.
+    :return: The specific objects by id, and the id and content type id of the base
+        objects without a specific object.
+    """
+
+    types_and_pks = defaultdict(list)
+    for item in items:
+        content_type = ContentType.objects.get_for_id(item.content_type_id)
+        types_and_pks[content_type].append(item.id)
+
+    specific_objects = {}
+    for content_type, pks in types_and_pks.items():
+        model = content_type.model_class() or base_model
+        # We deliberately want to use the `_base_manager` here so it's works exactly
+        # the same as the `.specific` property and so that trashed objects will still
+        # be fetched.
+        objects = model._base_manager.filter(pk__in=pks)
+
+        if per_content_type_queryset_hook is not None:
+            objects = per_content_type_queryset_hook(model, objects)
+
+        for obj in objects:
+            specific_objects[obj.id] = obj
+
+    missing = {
+        (item.id, item.content_type_id)
+        for item in items
+        if item.id not in specific_objects
+    }
+    return specific_objects, missing
+
+
 def specific_iterator(
     queryset_or_list: QuerySet[T] | Iterable[T],
     per_content_type_queryset_hook: Callable[[T, QuerySet[T]], QuerySet[T]]
@@ -263,26 +309,23 @@ def specific_iterator(
         select_related_keys = [] if select_related is None else select_related
         resolved_queryset = queryset_or_list
 
-    types_and_pks = defaultdict(list)
-    for item in resolved_queryset:
-        content_type = ContentType.objects.get_for_id(item.content_type_id)
-        types_and_pks[content_type].append(item.id)
+    specific_objects, missing = _fetch_specific_objects(
+        resolved_queryset, base_model, per_content_type_queryset_hook
+    )
 
-    # Fetch the specific objects by executing a single query for each unique content
-    # type and construct a mapping containing them by id.
-    specific_objects = {}
-    for content_type, pks in types_and_pks.items():
-        model = content_type.model_class() or base_model
-        # We deliberately want to use the `_base_manager` here so it's works exactly
-        # the same as the `.specific` property and so that trashed objects will still
-        # be fetched.
-        objects = model._base_manager.filter(pk__in=pks)
-
-        if per_content_type_queryset_hook is not None:
-            objects = per_content_type_queryset_hook(model, objects)
-
-        for obj in objects:
-            specific_objects[obj.id] = obj
+    # The base and specific objects are read by separate queries, so another
+    # transaction can change the type of an object or delete it in between. Read them
+    # again until nothing is missing, or an object is still missing with the same
+    # type. Without a queryset, there is nothing to read again.
+    while missing and isinstance(queryset_or_list, QuerySet):
+        previously_missing = missing
+        with cachalot_disabled():
+            resolved_queryset = list(queryset_or_list.all())
+            specific_objects, missing = _fetch_specific_objects(
+                resolved_queryset, base_model, per_content_type_queryset_hook
+            )
+        if missing & previously_missing:
+            break
 
     # Create an array with specific objects in the right order.
     ordered_specific_objects = []
