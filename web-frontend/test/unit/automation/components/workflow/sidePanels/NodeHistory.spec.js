@@ -156,10 +156,16 @@ describe('NodeHistory attempts', () => {
 describe('NodeHistory of a run in progress', () => {
   afterEach(() => {
     mounted.splice(0).forEach((wrapper) => wrapper.unmount())
+    vi.useRealTimers()
   })
 
   test('a waiting node says until when it waits, in the local time zone', () => {
     const resumeAt = '2026-09-15T10:00:30Z'
+    // The clock is on the day the node resumes, in the user's time zone.
+    vi.useFakeTimers()
+    vi.setSystemTime(
+      moment.utc(resumeAt).tz(getUserTimeZone()).startOf('day').toDate()
+    )
     const wrapper = mountNodeHistory(
       attempt({ node_type: 'wait', status: 'waiting', resume_at: resumeAt })
     )
@@ -180,6 +186,24 @@ describe('NodeHistory of a run in progress', () => {
     expect(wrapper.find('.node-history__header-show-result').exists()).toBe(
       false
     )
+  })
+
+  test('a node waiting until another day says the date as well', () => {
+    const resumeAt = '2026-09-15T10:00:30Z'
+    const expected = moment.utc(resumeAt).tz(getUserTimeZone())
+    // The clock is on the day before, in the user's time zone.
+    vi.useFakeTimers()
+    vi.setSystemTime(expected.clone().subtract(1, 'day').toDate())
+    const wrapper = mountNodeHistory(
+      attempt({ node_type: 'wait', status: 'waiting', resume_at: resumeAt })
+    )
+
+    expect(labels(wrapper)).toEqual([
+      `historySidePanel.waitingUntil:${expected.format('YYYY-MM-DD HH:mm:ss')}`,
+    ])
+    expect(
+      wrapper.find('.node-history__header-info-pass').attributes('title')
+    ).toBe(expected.format('YYYY-MM-DD HH:mm:ss'))
   })
 
   test('a node that is running right now is badged as such', () => {

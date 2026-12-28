@@ -1221,6 +1221,14 @@ class AutomationWorkflowHandler:
         """
         If an history entry is still not finished after a certain duration, this execution
         is marked as failed.
+
+        Time spent in a Wait node does not count: a run that has a node history
+        with a `resume_at` inside the timeout window or in the future is left
+        alone. `resume_at` stays on a node history after the node resumed, so a
+        run whose wait has not ended is skipped, and a run that resumed gets the
+        full timeout again from the moment its wait was due. A run whose latest
+        `resume_at` is older than the timeout is timed out as before, including
+        a node still waiting that long after its `resume_at`.
         """
 
         now = timezone.now()
@@ -1233,7 +1241,17 @@ class AutomationWorkflowHandler:
             "Cancellation was requested and the run was force-stopped after timing out."
         )
 
+        # Written as an `Exists` so that the condition applies to a single node
+        # row of the run, the same shape as in `_get_stall_candidates`.
+        has_resume_in_window = Exists(
+            AutomationNodeHistory.objects.filter(
+                workflow_history=OuterRef("pk"),
+                resume_at__gte=max_history_date,
+            )
+        )
+
         timed_out_histories = AutomationWorkflowHistory.objects.filter(
+            ~has_resume_in_window,
             status=HistoryStatusChoices.STARTED,
             started_on__lt=max_history_date,
         )
@@ -1271,8 +1289,10 @@ class AutomationWorkflowHandler:
             completed_on=now,
         )
 
-        # A waiting node belongs to a run that is still going, so it times out
-        # with it; its resume task finds the run resolved and leaves it alone.
+        # A waiting node only reaches this point when its `resume_at` is older
+        # than the timeout, so its resume is long overdue: it times out with
+        # the run, and a late resume task finds the run resolved and leaves it
+        # alone.
         AutomationNodeHistory.objects.filter(
             workflow_history_id__in=workflow_history_ids,
             status__in=(HistoryStatusChoices.STARTED, HistoryStatusChoices.WAITING),
@@ -1512,6 +1532,39 @@ class AutomationWorkflowHandler:
 
         return histories
 
+    def _get_rate_limit_histories(
+        self, workflow: AutomationWorkflow, oldest_start_window: datetime
+    ) -> List[Tuple[datetime, str, bool]]:
+        """
+        The runs `_check_is_rate_limited` counts: those that started inside the
+        largest window, and the unfinished ones that are working. A waiting run
+        only counts by its start time, so one that started before the largest
+        window is left out, and runs parked for days are not loaded on every new
+        event.
+
+        :param workflow: The workflow whose runs are counted.
+        :param oldest_start_window: The start of the largest window.
+        :return: The start time, status and whether a node is waiting, per run.
+        """
+
+        return list(
+            self._get_histories_for_current_workflow_version(workflow)
+            .annotate(
+                is_waiting=Exists(
+                    AutomationNodeHistory.objects.filter(
+                        workflow_history=OuterRef("pk"),
+                        status=HistoryStatusChoices.WAITING,
+                    )
+                )
+            )
+            .filter(
+                Q(started_on__gte=oldest_start_window)
+                | Q(status=HistoryStatusChoices.STARTED, is_waiting=False)
+            )
+            .order_by()
+            .values_list("started_on", "status", "is_waiting")
+        )
+
     def _check_is_rate_limited(self, workflow: AutomationWorkflow) -> bool:
         """
         Checks workflow histories against the configured rate limit windows.
@@ -1537,23 +1590,8 @@ class AutomationWorkflowHandler:
         largest_window_seconds = max(
             window_seconds for _, window_seconds in rate_limits
         )
-        oldest_start_window = now - timedelta(seconds=largest_window_seconds)
-        history_windows = list(
-            self._get_histories_for_current_workflow_version(workflow)
-            .filter(
-                Q(started_on__gte=oldest_start_window)
-                | Q(status=HistoryStatusChoices.STARTED)
-            )
-            .annotate(
-                is_waiting=Exists(
-                    AutomationNodeHistory.objects.filter(
-                        workflow_history=OuterRef("pk"),
-                        status=HistoryStatusChoices.WAITING,
-                    )
-                )
-            )
-            .order_by()
-            .values_list("started_on", "status", "is_waiting")
+        history_windows = self._get_rate_limit_histories(
+            workflow, now - timedelta(seconds=largest_window_seconds)
         )
 
         for max_runs, window_seconds in rate_limits:
@@ -1589,9 +1627,13 @@ class AutomationWorkflowHandler:
 
         now = timezone.now()
 
-        # Single query for all checks
-        qs = self._get_histories_for_current_workflow_version(workflow).exclude(
-            status=HistoryStatusChoices.STARTED
+        # Single query for all checks. A run that failed without the workflow
+        # being at fault, such as one refused because too many runs were
+        # waiting, neither counts as an error nor breaks a series of them.
+        qs = (
+            self._get_histories_for_current_workflow_version(workflow)
+            .exclude(status=HistoryStatusChoices.STARTED)
+            .exclude(excluded_from_error_limits=True)
         )
 
         if error_limits:

@@ -2,6 +2,7 @@ import time
 from types import SimpleNamespace
 from unittest.mock import ANY, patch
 
+from django.core.cache import cache
 from django.test.utils import override_settings
 from django.utils import timezone
 
@@ -2070,6 +2071,20 @@ def test_dispatch_node_enforces_per_run_dispatch_limit(data_fixture):
     history.refresh_from_db()
     assert history.status == HistoryStatusChoices.ERROR
     assert "exceeded the maximum of 1 node dispatches" in history.message
+
+
+@pytest.mark.django_db
+@override_settings(AUTOMATION_WAIT_MAX_SECONDS=100, AUTOMATION_WORKFLOW_TIMEOUT_HOURS=1)
+def test_dispatch_node_keeps_dispatch_count_for_the_run_timeout(data_fixture):
+    # A run that no node parks ends within the run timeout, so its counter
+    # does not stay in the cache any longer, whatever the longest wait is.
+    node, history = create_dispatch_limit_workflow(data_fixture)
+    key = AutomationNodeHandler()._node_dispatch_count_cache_key(history.id)
+
+    AutomationNodeHandler().dispatch_node(node.id, history.id)
+
+    assert cache.get(key) == 1
+    assert 0 < cache.ttl(key) <= 3600
 
 
 @pytest.mark.django_db

@@ -14,6 +14,8 @@ from baserow.contrib.integrations.core.constants import (
     PERIODIC_INTERVAL_CHOICES,
     PERIODIC_TIMEZONE_DEFAULT,
     RESPONSE_BODY_TYPE,
+    WAIT_MODE,
+    WAIT_TIMEZONE_DEFAULT,
 )
 from baserow.core.fields import EncryptedTextField
 from baserow.core.formula.field import FormulaField
@@ -458,9 +460,13 @@ class CoreGotoService(Service):
 
 class CoreWaitService(Service):
     """
-    A service that pauses for a number of seconds. The pause is not spent here:
-    the service asks the consumer that dispatched it to resume it later (see
+    A service that pauses, either for a number of seconds (`duration` mode) or
+    until a date and time (`until` mode). The pause is not spent here: the
+    service asks the consumer that dispatched it to resume it later (see
     `PendingDispatch`), so no worker is held while waiting.
+
+    Both formulas stay stored when the mode changes, only the active mode's one
+    is resolved.
     """
 
     seconds = FormulaField(
@@ -468,6 +474,27 @@ class CoreWaitService(Service):
         blank=True,
         help_text="A formula resolving to the number of seconds to wait before "
         "continuing.",
+    )
+    mode = models.CharField(
+        max_length=10,
+        choices=WAIT_MODE.choices,
+        default=WAIT_MODE.DURATION,
+        db_default=WAIT_MODE.DURATION,
+        help_text="Whether to wait for the number of seconds in `seconds` "
+        "(`duration`) or until the date and time in `until` (`until`).",
+    )
+    until = FormulaField(
+        default="",
+        blank=True,
+        help_text="A formula resolving to the date and time to wait until before "
+        "continuing.",
+    )
+    timezone = models.CharField(
+        max_length=255,
+        default=WAIT_TIMEZONE_DEFAULT,
+        db_default=WAIT_TIMEZONE_DEFAULT,
+        help_text="The IANA timezone that a date and time without an offset of its "
+        "own is read in.",
     )
 
 
