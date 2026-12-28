@@ -9,7 +9,10 @@ from django.utils.translation import gettext_lazy as _
 from baserow.contrib.automation.actions import AUTOMATION_ACTION_CONTEXT
 from baserow.contrib.automation.handler import AutomationHandler
 from baserow.contrib.automation.models import AutomationWorkflow
-from baserow.contrib.automation.workflows.constants import ALLOW_TEST_RUN_MINUTES
+from baserow.contrib.automation.workflows.constants import (
+    ALLOW_TEST_RUN_MINUTES,
+    WorkflowState,
+)
 from baserow.contrib.automation.workflows.handler import AutomationWorkflowHandler
 from baserow.contrib.automation.workflows.service import AutomationWorkflowService
 from baserow.contrib.automation.workflows.trash_types import (
@@ -142,15 +145,42 @@ class UpdateAutomationWorkflowActionType(UndoableActionType):
         return ApplicationActionScopeType.value(automation_id)
 
     @classmethod
+    def _get_values_to_restore(
+        cls, workflow_id: int, values: dict[str, any]
+    ) -> dict[str, any]:
+        """
+        Leaves the state out while the published workflow is disabled, so that undo
+        and redo can't make a workflow live again that was disabled after too many
+        errors. The lock is held until the transaction of the undo or redo ends, so
+        the workflow can't be disabled between this check and the update.
+
+        :param workflow_id: The ID of the draft workflow.
+        :param values: The stored values that undo or redo is about to restore.
+        :return: The values that can be restored.
+        """
+
+        if "state" not in values:
+            return values
+
+        handler = AutomationWorkflowHandler()
+        published_workflow = handler.get_published_workflow_for_update(
+            handler.get_workflow(workflow_id)
+        )
+        if published_workflow and published_workflow.state == WorkflowState.DISABLED:
+            return {key: value for key, value in values.items() if key != "state"}
+        return values
+
+    @classmethod
     def undo(
         cls,
         user: AbstractUser,
         params: Params,
         action_to_undo: Action,
     ):
-        AutomationWorkflowService().update_workflow(
-            user, params.workflow_id, **params.workflow_original_params
+        values = cls._get_values_to_restore(
+            params.workflow_id, params.workflow_original_params
         )
+        AutomationWorkflowService().update_workflow(user, params.workflow_id, **values)
 
     @classmethod
     def redo(
@@ -159,9 +189,10 @@ class UpdateAutomationWorkflowActionType(UndoableActionType):
         params: Params,
         action_to_redo: Action,
     ):
-        AutomationWorkflowService().update_workflow(
-            user, params.workflow_id, **params.workflow_new_params
+        values = cls._get_values_to_restore(
+            params.workflow_id, params.workflow_new_params
         )
+        AutomationWorkflowService().update_workflow(user, params.workflow_id, **values)
 
 
 class DeleteAutomationWorkflowActionType(UndoableActionType):
