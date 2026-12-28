@@ -1,0 +1,12 @@
+{
+    "type": "breaking_change",
+    "message": "MCP list_table_rows uses cursor instead of page",
+    "issue_origin": "github",
+    "issue_number": null,
+    "domain": "database",
+    "bullet_points": [
+        "A page above 1 is refused with an error",
+        "count is only returned on the first call"
+    ],
+    "created_at": "2026-12-24"
+}

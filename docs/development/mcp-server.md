@@ -235,7 +235,7 @@ So a breaking change reaches connected clients through the tool's error messages
 3. **Say in the error what to do instead**, for a model that only has the old description of the tool. Raise `MCPToolInputError` from the MCP tool's `call`, before the arguments are validated.
 4. **Keep the old calls that still mean the same working.**
 5. **Test the old call**, next to the tool's other MCP tests.
-6. **Update what describes the tool**: the tools table above, the table in [section 3 of the test plan](../testing/mcp-test-plan.md#3-available-tools) and the matching skill in [baserow/baserow-mcp](https://github.com/baserow/baserow-mcp). Say it in the PR description too, as a script has no model to read the error.
+6. **Update what describes the tool**: the tools table above, the table in [section 3 of the test plan](../testing/mcp-test-plan.md#3-available-tools) and the matching skill in [baserow/baserow-mcp](https://github.com/baserow/baserow-mcp). Add a `breaking_change` changelog entry and say it in the PR description too, as a script has no model to read the error.
 7. **Remove the refusal** once clients have had a release to connect again.
 
 For example, `list_table_rows` replaced `page` with `cursor`. Left alone, `page=2` would have been ignored and returned the first rows again. `ListRowsMcpTool` refuses a `page` above 1 with "The argument page was replaced by cursor. To read the next rows, set cursor to the cursor of the last call.", and still accepts `page=1`. A connected client's first call for a second page fails once, and its model goes on with `cursor`.

@@ -71,7 +71,7 @@ def read_all_rows(ctx: ToolContext, table_id: int, between_calls=None, **kwargs)
 
 
 @pytest.mark.django_db
-def test_listed_rows_are_each_read_once_while_others_change(data_fixture):
+def test_rows_listed_by_id_are_each_read_once_while_others_change(data_fixture):
     user = data_fixture.create_user()
     table = data_fixture.create_database_table(user=user)
     data_fixture.create_text_field(name="Name", table=table, primary=True)
@@ -87,7 +87,9 @@ def test_listed_rows_are_each_read_once_while_others_change(data_fixture):
         d.save()
         model.objects.create(name="E", order=-2)
 
-    assert read_all_rows(ctx, table.id, change_rows) == ["A", "B", "C", "D", "E"]
+    names = read_all_rows(ctx, table.id, change_rows, order_by="id")
+
+    assert names == ["A", "B", "C", "D", "E"]
 
 
 @pytest.mark.django_db
@@ -136,25 +138,28 @@ def test_listed_rows_continue_in_the_asked_order_while_others_change(
 
 
 @pytest.mark.django_db
-def test_listed_rows_with_equal_values_continue_after_a_row_was_moved(data_fixture):
+@pytest.mark.parametrize("order_by", [None, "Score"])
+def test_listed_rows_follow_the_table_order_while_a_row_is_moved(
+    data_fixture, order_by
+):
     user = data_fixture.create_user()
     table = data_fixture.create_database_table(user=user)
     data_fixture.create_text_field(name="Name", table=table, primary=True)
     data_fixture.create_number_field(name="Score", table=table)
     model = table.get_model(attribute_names=True)
-    _, b, *_ = (
+    _, _, c, _ = (
         model.objects.create(name=name, score=7, order=order)
-        for order, name in enumerate("ABCD")
+        for name, order in zip("ABCD", (4, 3, 2, 1))
     )
     ctx = ToolContext(user=user, workspace=table.database.workspace)
 
     def move_last_row_received():
-        b.order = 5
-        b.save()
+        c.order = 5
+        c.save()
 
-    names = read_all_rows(ctx, table.id, move_last_row_received, order_by="Score")
+    names = read_all_rows(ctx, table.id, move_last_row_received, order_by=order_by)
 
-    assert names == ["A", "B", "C", "D"]
+    assert names == ["D", "C", "B", "A", "C"]
 
 
 @pytest.mark.django_db
@@ -257,6 +262,20 @@ def test_listed_rows_are_counted_on_the_first_call_only(data_fixture):
     assert first["count"] == 3
     assert "count" not in following
     assert "cursor" not in following
+
+
+@pytest.mark.django_db
+def test_a_cursor_takes_an_empty_order_for_none(data_fixture):
+    user = data_fixture.create_user()
+    table = data_fixture.create_database_table(user=user)
+    model = table.get_model()
+    _, second = (model.objects.create() for _ in range(2))
+    ctx = ToolContext(user=user, workspace=table.database.workspace)
+
+    cursor = rows.list_table_rows(ctx, table.id, size=1)["cursor"]
+    following = rows.list_table_rows(ctx, table.id, order_by="", cursor=cursor)
+
+    assert [row["id"] for row in following["results"]] == [second.id]
 
 
 @pytest.mark.django_db

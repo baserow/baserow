@@ -111,9 +111,12 @@ def _validate_rows(
     return data["items"]
 
 
-def _order_rows(queryset: TableModelQuerySet, order_by: str) -> TableModelQuerySet:
+def _order_rows(
+    queryset: TableModelQuerySet, order_by: str | None
+) -> TableModelQuerySet:
     """
-    Orders rows by ID, or by fields like the REST API's ``order_by`` does.
+    Orders rows by ID, or like the REST API's ``order_by`` does: by fields if any,
+    then in the table's own order.
 
     :raises ToolInputError: When a field is missing or can't be sorted by, or
         when there are too many fields.
@@ -125,12 +128,11 @@ def _order_rows(queryset: TableModelQuerySet, order_by: str) -> TableModelQueryS
         ordered = queryset.order_by_fields_string(order_by, user_field_names=True)
     except (OrderByFieldNotFound, OrderByFieldNotPossible) as exc:
         raise ToolInputError(user_error_message(exc)) from exc
-    if len(split_comma_separated_string(order_by)) > MAX_ORDER_BY_FIELDS:
+    if order_by and len(split_comma_separated_string(order_by)) > MAX_ORDER_BY_FIELDS:
         raise ToolInputError(
             f"Rows can be sorted by at most {MAX_ORDER_BY_FIELDS} fields."
         )
-    # Equal values go by ID alone, as moving a row between calls changes its order.
-    return ordered.order_by(*(key for key in ordered.query.order_by if key != "order"))
+    return ordered
 
 
 class _Cursor(BaseModel):
@@ -155,8 +157,8 @@ class _Cursor(BaseModel):
         return sort_values
 
 
-def _cursor_scope(table_id: int, order_by: str) -> str:
-    return hashlib.sha256(f"{table_id}:{order_by}".encode()).hexdigest()[:8]
+def _cursor_scope(table_id: int, order_by: str | None) -> str:
+    return hashlib.sha256(f"{table_id}:{order_by or ''}".encode()).hexdigest()[:8]
 
 
 def _unusable_cursor() -> ToolInputError:
@@ -222,13 +224,14 @@ def list_table_rows(
         str | None, Field(description="Optional search term to filter rows.")
     ] = None,
     order_by: Annotated[
-        str,
+        str | None,
         Field(
             description=f"Up to {MAX_ORDER_BY_FIELDS} field names to sort by, "
             "separated by commas, each with a leading - to sort descending. Or id "
-            "for the oldest rows first, and -id for the newest first."
+            "for the oldest rows first, and -id for the newest first. Leave empty "
+            "for the order people arranged the rows in."
         ),
-    ] = "id",
+    ] = None,
     cursor: Annotated[
         str | None,
         Field(description="To read the next rows, the cursor of the last call."),
