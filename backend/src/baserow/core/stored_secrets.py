@@ -2,13 +2,14 @@
 
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
+from dataclasses import field as dataclass_field
 from functools import partial
 from itertools import batched
 from typing import Any
 
 from django.apps import apps
 from django.db import DEFAULT_DB_ALIAS, transaction
-from django.db.models import F, Manager, Model, QuerySet
+from django.db.models import F, Manager, Model, Q, QuerySet
 from django.db.models.functions import Cast
 
 from baserow.core.encryption import (
@@ -33,6 +34,8 @@ class Conversion:
 
     applies: Callable[[str], bool]
     convert: Callable[[str], str]
+    candidates: Q = dataclass_field(default_factory=Q)
+    """Narrows in SQL the rows to read, so a run with nothing to do reads none."""
 
 
 def encrypted_columns() -> Iterator[tuple[type[Model], EncryptedFieldMixin]]:
@@ -73,6 +76,7 @@ def plain_text_encryption(field: EncryptedFieldMixin) -> Conversion:
     return Conversion(
         applies=lambda stored: not (field.writes_plain_text or is_encrypted(stored)),
         convert=partial(_encrypt_and_verify, field),
+        candidates=field.may_hold_plain_text("stored"),
     )
 
 
@@ -148,6 +152,7 @@ def convert_column(
     pks = (
         pk
         for pk, stored in stored_rows(model, field)
+        .filter(conversion.candidates)
         .order_by("pk")
         .values_list("pk", "stored")
         .iterator()

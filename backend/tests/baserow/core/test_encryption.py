@@ -28,10 +28,12 @@ from baserow.core.encryption import (
     encrypt,
     get_key_id,
     get_key_ring,
+    is_encrypted,
 )
 from baserow.core.fields import is_unreadable_secret
 from baserow.core.integrations.exceptions import IntegrationCredentialRequired
 from baserow.core.integrations.service import IntegrationService
+from baserow.core.stored_secrets import plain_text_encryption, stored_rows
 from baserow.core.tasks import encrypt_plain_text_secrets
 from baserow.test_utils.helpers import unreadable_secret
 
@@ -628,6 +630,30 @@ def test_the_hourly_task_only_encrypts_leftover_plain_text(data_fixture):
             encrypt_plain_text_secrets()
         assert decrypt(stored(plain, "token"), SLACK_CONTEXT) == "xoxb-1"
         assert [stored(unreadable, "token"), stored(old, "token")] == left_alone
+
+
+@pytest.mark.django_db
+def test_the_hourly_task_only_reads_rows_that_may_hold_plain_text(data_fixture):
+    values = [
+        "xoxb-1",
+        "enc:abc",
+        "enc:v1:ABCDEF12:uppercase-key-id",
+        "enc:v1:abcdef12:damaged",
+        encrypt("xoxb-2", SLACK_CONTEXT),
+    ]
+    for value in values:
+        write_stored(
+            data_fixture.create_integration(SlackBotIntegration), value, "token"
+        )
+    field = SlackBotIntegration._meta.get_field("token")
+
+    candidates = stored_rows(SlackBotIntegration, field).filter(
+        plain_text_encryption(field).candidates
+    )
+
+    assert sorted(candidates.values_list("stored", flat=True)) == sorted(
+        value for value in values if not is_encrypted(value)
+    )
 
 
 @pytest.mark.django_db

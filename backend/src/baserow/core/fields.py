@@ -434,6 +434,14 @@ class EncryptedFieldMixin:
 
         raise NotImplementedError()
 
+    def may_hold_plain_text(self, column: str) -> models.Q:
+        """
+        :param column: The name the stored value is selected as.
+        :return: A filter for the rows that may still hold a secret as plain text.
+        """
+
+        raise NotImplementedError()
+
     def stored_value(self, value: Any) -> models.Value:
         """
         :param value: The value as it's stored, with its secrets already encrypted.
@@ -523,6 +531,11 @@ class EncryptedTextField(EncryptedFieldMixin, models.TextField):
             return value
         return convert(value if isinstance(value, str) else str(value))
 
+    def may_hold_plain_text(self, column: str) -> models.Q:
+        from baserow.core.encryption import ENCRYPTED_PREFIX_PATTERN
+
+        return ~models.Q(**{f"{column}__regex": ENCRYPTED_PREFIX_PATTERN})
+
     def from_db_value(self, value, expression, connection):
         return self.map_secrets(value, self._decrypt)
 
@@ -554,6 +567,10 @@ class EncryptedJSONField(EncryptedFieldMixin, models.JSONField):
 
     def raw_field(self) -> models.Field:
         return models.JSONField()
+
+    def may_hold_plain_text(self, column: str) -> models.Q:
+        # Its secrets can be at any depth, next to plain values.
+        return models.Q()
 
     def map_secrets(self, value: Any, convert: Callable[[str], str]) -> Any:
         if isinstance(value, dict):

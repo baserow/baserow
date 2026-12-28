@@ -144,6 +144,8 @@ def _associated_data(key_id: str, context: str) -> bytes:
 
 # Recognizes an encrypted value by its prefix alone, so a damaged one is still
 # treated as encrypted: unusable and kept, never read as a plain secret.
+ENCRYPTED_PREFIX_PATTERN = rf"^{re.escape(PREFIX)}v[0-9]+:[0-9a-f]{{8}}:"
+"""What starts an encrypted value, as a regex PostgreSQL also understands."""
 _ENCRYPTED = re.compile(
     rf"^{re.escape(PREFIX)}(?P<version>v[0-9]+):(?P<key_id>[0-9a-f]{{8}}):"
     r"(?P<token>.*)$",
