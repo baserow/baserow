@@ -5,6 +5,7 @@ from collections import defaultdict
 from types import MethodType
 from typing import (
     Any,
+    Container,
     Iterable,
     Iterator,
     List,
@@ -327,47 +328,30 @@ class TableModelQuerySet(MultiFieldPrefetchQuerysetMixin, BaserowCTEQuerySet):
 
     def order_by_fields_string(
         self,
-        order_string,
-        user_field_names=False,
-        only_order_by_field_ids=None,
-        group_by_string=None,
-    ):
+        order_string: str | None,
+        user_field_names: bool = False,
+        only_order_by_field_ids: Container[int] | None = None,
+        group_by_string: str | None = None,
+    ) -> "TableModelQuerySet":
         """
-        Orders the query by the given field order string. This string is often
-        directly forwarded from a GET, POST or other user provided parameter.
-        Multiple fields can be provided by separating the values by a comma. When
-        user_field_names is False the order_string must contain a comma separated
-        list of field ids. The field id is extracted from the string so it can either
-        be provided as field_1, 1, id_1, etc. When user_field_names is True the
-        order_string is treated as a comma separated list of the actual field names,
-        use quotes to wrap field names containing commas.
+        Orders the rows by the given fields, and equal rows by the table's own order.
+        Without fields, all rows are in the table's own order.
 
-        When ``group_by_string`` is provided, those fields are ordered first using
-        ``get_group_by_sort_order`` (set-based ordering for M2M fields), followed
-        by the regular sort fields from ``order_string`` using ``get_order``.
+        The fields are separated by commas and often come straight from a request. A
+        leading ``-`` sorts descending. After an ID, ``[type]`` picks a sort type.
 
-        :param order_string: The field ids to order the queryset by separated by a
-            comma. For example `field_1,2` which will order by field with id 1 first
-            and then by field with id 2 second.
-        :type order_string: str
-        :param user_field_names: If true then the order_string is instead treated as
-        a comma separated list of actual field names and not field ids.
-        :type user_field_names: bool
-        :param only_order_by_field_ids: Only field ids in this iterable will be
-            ordered by. Other fields not in the iterable will be ignored and not be
-            filtered.
-        :type only_order_by_field_ids: Optional[Iterable[int]]
-        :param group_by_string: Optional comma-separated field string (same format
-            as ``order_string``) whose fields use ``get_group_by_sort_order``
-            instead of ``get_order``. Group-by fields are ordered before sort
-            fields.
-        :type group_by_string: Optional[str]
-        :raises OrderByFieldNotFound: when the provided field id is not found in the
-            model.
-        :raises OrderByFieldNotPossible: when it is not possible to order by the
-            field's type.
-        :return: The queryset ordered by the provided order_string.
-        :rtype: QuerySet
+        :param order_string: The fields to sort by, like ``field_1,-field_2``. None or
+            empty when there are none.
+        :param user_field_names: Whether fields are given by name instead of by ID. A
+            name that contains a comma must be quoted.
+        :param only_order_by_field_ids: The IDs of the fields that may be used. None
+            allows every field.
+        :param group_by_string: The fields to group by, written like ``order_string``.
+            They come before the fields to sort by, and use
+            ``get_group_by_sort_order`` instead of ``get_order``.
+        :raises OrderByFieldNotFound: When a field doesn't exist or may not be used.
+        :raises OrderByFieldNotPossible: When a field's type can't be sorted by.
+        :return: The ordered queryset.
         """
 
         if user_field_names:

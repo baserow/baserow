@@ -1350,6 +1350,17 @@ def test_update_returning_ids_with_provably_empty_filter(data_fixture):
 
 
 @pytest.mark.django_db
+@pytest.mark.parametrize("order_string", [None, ""])
+def test_order_by_fields_string_without_fields(data_fixture, order_string):
+    model = data_fixture.create_database_table().get_model()
+    last, first, second = (model.objects.create(order=order) for order in (2, 1, 1))
+
+    ordered = model.objects.all().order_by_fields_string(order_string)
+
+    assert list(ordered) == [first, second, last]
+
+
+@pytest.mark.django_db
 def test_order_by_fields_string_without_group_by_string(data_fixture):
     """
     When group_by_string is not provided (the default), order_by_fields_string
