@@ -435,6 +435,143 @@ def group_by_data_page_request_key(
     return group_by_data_page_key(parent, group_by_fields), offset, limit
 
 
+def resolve_group_by_data_parent_row_offsets(
+    view_handler: ViewHandler,
+    base_queryset: QuerySet,
+    view_group_bys: List[ViewGroupBy],
+    group_by_fields: List[Field],
+    parent_requests: List[Dict[str, Any]],
+) -> Dict[Tuple[Any, ...], int]:
+    """
+    **Parent mode.** Resolves the absolute row offset of every requested parent.
+
+    Uses the ``parent_row_offset`` the client threaded in, and looks up all the missing
+    ones together.
+
+    :param view_handler: The view handler used to look up the offsets.
+    :param base_queryset: The filtered/searched rows queryset to group.
+    :param view_group_bys: The view group-by configuration rows.
+    :param group_by_fields: The ordered group-by fields configured on the view.
+    :param parent_requests: The requested parent page dicts.
+    :return: The absolute row offsets by parent page key.
+    """
+
+    offset_by_key = {}
+    missing_parents = {}
+    for request in parent_requests:
+        parent_key = group_by_data_page_key(request["parent"], group_by_fields)
+        if request.get("parent_row_offset") is None:
+            missing_parents[parent_key] = request["parent"]
+        else:
+            offset_by_key[parent_key] = request["parent_row_offset"]
+
+    missing_parents = {
+        key: parent
+        for key, parent in missing_parents.items()
+        if key not in offset_by_key
+    }
+    if len(missing_parents) == 1:
+        [(parent_key, parent)] = missing_parents.items()
+        offset_by_key[parent_key] = view_handler.get_group_by_path_row_offset(
+            base_queryset, view_group_bys, parent
+        )
+    elif missing_parents:
+        row_offsets = view_handler.get_group_by_path_row_offsets(
+            base_queryset, view_group_bys, list(missing_parents.values())
+        )
+        offset_by_key.update(zip(missing_parents, row_offsets))
+
+    return offset_by_key
+
+
+def split_group_by_level_groups_by_parent(
+    groups: List[Dict[str, Any]],
+    group_by_fields: List[Field],
+    offset: int,
+    limit: int,
+    offset_by_key: Dict[Tuple[Any, ...], int],
+) -> Dict[Tuple[Any, ...], Dict[str, Any]]:
+    """
+    **Parent mode.** Splits the groups of a batched level query into one page per
+    parent, making each group's parent-relative ``row_offset`` absolute.
+
+    :param groups: The groups returned by ``get_group_by_data_for_parents``.
+    :param group_by_fields: The ordered group-by fields configured on the view.
+    :param offset: The sibling offset the groups were requested with.
+    :param limit: The per-parent limit the groups were requested with.
+    :param offset_by_key: The absolute row offsets by parent page key.
+    :return: The pages by parent page key, in the order the parents first appear.
+    """
+
+    page_by_key = {}
+    for group in groups:
+        parent_key = group_by_data_page_key(group["_parent_path"], group_by_fields)
+        page = page_by_key.get(parent_key)
+        if page is None:
+            page = {
+                "parent": group["_parent_path"],
+                "groups": [],
+                "offset": offset,
+                "limit": limit,
+                "group_count": group["_parent_group_count"],
+            }
+            page_by_key[parent_key] = page
+        group["row_offset"] += offset_by_key.get(parent_key, 0)
+        page["groups"].append(group)
+    return page_by_key
+
+
+def get_batched_group_by_data_parent_pages(
+    view_handler: ViewHandler,
+    base_queryset: QuerySet,
+    view_group_bys: List[ViewGroupBy],
+    group_by_fields: List[Field],
+    parent_requests: List[Dict[str, Any]],
+    offset_by_key: Dict[Tuple[Any, ...], int],
+    aggregations: Optional[List[Tuple[Field, str]]] = None,
+) -> Dict[Tuple[Any, ...], Dict[str, Any]]:
+    """
+    **Parent mode.** Loads the requested pages that share a depth, offset and limit
+    with one query for all their parents.
+
+    :param view_handler: The view handler used to fetch the groups.
+    :param base_queryset: The filtered/searched rows queryset to group.
+    :param view_group_bys: The view group-by configuration rows.
+    :param group_by_fields: The ordered group-by fields configured on the view.
+    :param parent_requests: The requested parent page dicts.
+    :param offset_by_key: The absolute row offsets by parent page key.
+    :param aggregations: The ``(field, aggregation_raw_type)`` pairs to compute.
+    :return: The loaded pages by page request key. Pages that can't be batched, or that
+        have no groups, are left out, and must be fetched individually.
+    """
+
+    parents_by_slice = defaultdict(dict)
+    for request in parent_requests:
+        parent_key = group_by_data_page_key(request["parent"], group_by_fields)
+        page_slice = (len(parent_key), request["offset"], request["limit"])
+        parents_by_slice[page_slice][parent_key] = request["parent"]
+
+    pages = {}
+    for (depth, offset, limit), parents in parents_by_slice.items():
+        if len(parents) == 1:
+            continue
+        groups = view_handler.get_group_by_data_for_parents(
+            base_queryset,
+            view_group_bys,
+            list(parents.values()),
+            depth,
+            offset=offset,
+            per_parent_limit=limit,
+            aggregations=aggregations,
+        )
+        page_by_key = split_group_by_level_groups_by_parent(
+            groups, group_by_fields, offset, limit, offset_by_key
+        )
+        for parent_key, page in page_by_key.items():
+            pages[(parent_key, offset, limit)] = page
+    return pages
+
+
 def get_group_by_data_pages(
     view_handler: ViewHandler,
     base_queryset: QuerySet,
@@ -473,9 +610,34 @@ def get_group_by_data_pages(
         truncated by a cap.
     """
 
-    # No descendants: fetch each requested page individually, which reports empty pages,
-    # their total sibling count, and arbitrary offsets exactly.
+    # No descendants: return exactly the requested pages. Several parents are loaded
+    # together, and only the pages the batch has no groups for are fetched individually,
+    # which reports empty pages and their total sibling count exactly.
     if not include_descendants:
+        offset_by_key = {}
+        batched_pages = {}
+        # The values-only refresh has no layout, so it needs no row offsets.
+        if len(parent_requests) > 1 and not aggregations_only:
+            parent_requests_to_load = parent_requests[
+                :GROUP_BY_DATA_DESCENDANT_MAX_PAGES
+            ]
+            offset_by_key = resolve_group_by_data_parent_row_offsets(
+                view_handler,
+                base_queryset,
+                view_group_bys,
+                group_by_fields,
+                parent_requests_to_load,
+            )
+            batched_pages = get_batched_group_by_data_parent_pages(
+                view_handler,
+                base_queryset,
+                view_group_bys,
+                group_by_fields,
+                parent_requests_to_load,
+                offset_by_key,
+                aggregations=aggregations,
+            )
+
         pages = []
         seen = set()
         group_count = 0
@@ -494,16 +656,20 @@ def get_group_by_data_pages(
             if request_key in seen:
                 continue
             seen.add(request_key)
-            page = view_handler.get_group_by_data(
-                base_queryset,
-                view_group_bys,
-                parent_path=parent,
-                offset=request["offset"],
-                limit=request["limit"],
-                parent_row_offset=request.get("parent_row_offset"),
-                aggregations=aggregations,
-                aggregations_only=aggregations_only,
-            )
+            page = batched_pages.get(request_key)
+            if page is None:
+                page = view_handler.get_group_by_data(
+                    base_queryset,
+                    view_group_bys,
+                    parent_path=parent,
+                    offset=request["offset"],
+                    limit=request["limit"],
+                    parent_row_offset=offset_by_key.get(
+                        request_key[0], request.get("parent_row_offset")
+                    ),
+                    aggregations=aggregations,
+                    aggregations_only=aggregations_only,
+                )
             page["parent"] = parent
             group_count += len(page.get("groups", []))
             pages.append(page)
@@ -518,17 +684,9 @@ def get_group_by_data_pages(
     # thread it in (so threading stays a pure speedup). The descent then expands only
     # groups whose rows start within ``[start, start + row_budget)``, not the whole
     # breadth of a wide tree.
-    initial_offset_by_key = {}
-    for request in parent_requests:
-        parent = request["parent"]
-        parent_row_offset = request.get("parent_row_offset")
-        if parent_row_offset is None:
-            parent_row_offset = view_handler.get_group_by_path_row_offset(
-                base_queryset, view_group_bys, parent
-            )
-        initial_offset_by_key[group_by_data_page_key(parent, group_by_fields)] = (
-            parent_row_offset
-        )
+    initial_offset_by_key = resolve_group_by_data_parent_row_offsets(
+        view_handler, base_queryset, view_group_bys, group_by_fields, parent_requests
+    )
     # Anchor the window where the fetched groups start, not the parent's first row: a
     # scrolled slice (offset > 0) begins deep in the parent, so anchoring on the parent
     # offset would window the tree's top and expand nothing visible.
@@ -576,27 +734,9 @@ def get_group_by_data_pages(
                 aggregations=aggregations,
             )
 
-            # Split the batched groups into one page per parent, making each group's
-            # parent-relative ``row_offset`` absolute via its parent's offset.
-            page_by_key: Dict[Any, Dict[str, Any]] = {}
-            page_order = []
-            for group in groups:
-                parent_key = group_by_data_page_key(
-                    group["_parent_path"], group_by_fields
-                )
-                page = page_by_key.get(parent_key)
-                if page is None:
-                    page = {
-                        "parent": group["_parent_path"],
-                        "groups": [],
-                        "offset": offset,
-                        "limit": limit,
-                        "group_count": group["_parent_group_count"],
-                    }
-                    page_by_key[parent_key] = page
-                    page_order.append(parent_key)
-                group["row_offset"] += offset_by_key.get(parent_key, 0)
-                page["groups"].append(group)
+            page_by_key = split_group_by_level_groups_by_parent(
+                groups, group_by_fields, offset, limit, offset_by_key
+            )
 
             # A requested parent that yields no groups (e.g. a view whose filters
             # match nothing) must still report its empty page with exact counts,
@@ -614,7 +754,6 @@ def get_group_by_data_pages(
                 )
                 page["parent"] = parent
                 page_by_key[parent_key] = page
-                page_order.append(parent_key)
 
             if window_end is None and page_by_key:
                 group_row_offsets = [
@@ -625,7 +764,7 @@ def get_group_by_data_pages(
                 if group_row_offsets:
                     window_end = row_budget + min(group_row_offsets)
 
-            for parent_key in page_order:
+            for page in page_by_key.values():
                 if (
                     len(pages) >= GROUP_BY_DATA_DESCENDANT_MAX_PAGES
                     or group_count >= GROUP_BY_DATA_DESCENDANT_MAX_GROUPS
@@ -633,7 +772,6 @@ def get_group_by_data_pages(
                     truncated = True
                     stop = True
                     break
-                page = page_by_key[parent_key]
                 group_count += len(page["groups"])
                 pages.append(page)
                 for group in page["groups"]:

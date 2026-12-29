@@ -1096,6 +1096,134 @@ def test_returns_group_by_data_for_multiple_parent_pages(api_client, data_fixtur
 
 
 @pytest.mark.django_db
+@pytest.mark.parametrize("include_descendants", [False, True])
+def test_group_by_data_query_count_does_not_grow_with_parents(
+    api_client, data_fixture, include_descendants
+):
+    user, token = data_fixture.create_user_and_token()
+    table = data_fixture.create_database_table(user=user)
+    color = data_fixture.create_text_field(table=table, name="Color")
+    size = data_fixture.create_text_field(table=table, name="Size")
+    status = data_fixture.create_text_field(table=table, name="Status")
+    grid = data_fixture.create_grid_view(table=table)
+    for field in (color, size, status):
+        data_fixture.create_view_group_by(view=grid, field=field)
+
+    model = table.get_model()
+    for color_value in ("Blue", "Green"):
+        for size_value in ("Large", "Medium", "Small"):
+            for status_value in ("Done", "Todo"):
+                model.objects.create(
+                    **{
+                        color.db_column: color_value,
+                        size.db_column: size_value,
+                        status.db_column: status_value,
+                    }
+                )
+
+    url = reverse("api:database:views:grid:group-by-data", kwargs={"view_id": grid.id})
+
+    def fetch(parents):
+        params = {
+            "parents": json.dumps(
+                [{"parent": parent, "offset": 0, "limit": 40} for parent in parents]
+            )
+        }
+        if include_descendants:
+            params["include_descendants"] = "true"
+        with CaptureQueriesContext(connection) as captured:
+            response = api_client.get(url, params, HTTP_AUTHORIZATION=f"JWT {token}")
+        assert response.status_code == HTTP_200_OK
+        window_queries = [
+            query for query in captured if "windowed_grouped_data" in query["sql"]
+        ]
+        return response.json()["pages"], len(window_queries)
+
+    # Not in tree order, because the pages must come back in the requested order.
+    parents = [
+        {color.db_column: color_value, size.db_column: size_value}
+        for size_value in ("Small", "Large", "Medium")
+        for color_value in ("Green", "Blue")
+    ]
+    single_results = [fetch([parent]) for parent in parents]
+    pages, query_count = fetch(parents)
+
+    # One query per level to locate the parents, and one for all their pages.
+    assert [count for _, count in single_results] == [3] * len(parents)
+    assert query_count == 3
+
+    single_pages = [page for result, _ in single_results for page in result]
+    if include_descendants:
+        # The descent returns the pages in tree order.
+        single_pages.sort(key=lambda page: page["groups"][0]["row_offset"])
+        pages.sort(key=lambda page: page["groups"][0]["row_offset"])
+    assert pages == single_pages
+    assert sorted(
+        group["row_offset"] for page in pages for group in page["groups"]
+    ) == list(range(12))
+
+
+@pytest.mark.django_db
+def test_group_by_data_parents_mix_loaded_empty_and_threaded_pages(
+    api_client, data_fixture
+):
+    user, token = data_fixture.create_user_and_token()
+    table = data_fixture.create_database_table(user=user)
+    color = data_fixture.create_text_field(table=table, name="Color")
+    size = data_fixture.create_text_field(table=table, name="Size")
+    grid = data_fixture.create_grid_view(table=table)
+    data_fixture.create_view_group_by(view=grid, field=color)
+    data_fixture.create_view_group_by(view=grid, field=size)
+
+    model = table.get_model()
+    for color_value in ("Blue", "Green", None):
+        for size_value in ("Large", "Small"):
+            model.objects.create(
+                **{color.db_column: color_value, size.db_column: size_value}
+            )
+
+    url = reverse("api:database:views:grid:group-by-data", kwargs={"view_id": grid.id})
+    requests = [
+        {"parent": {color.db_column: "Green"}, "offset": 1, "limit": 1},
+        {"parent": {color.db_column: "Unknown"}, "offset": 0, "limit": 10},
+        {"parent": {}, "offset": 0, "limit": 10},
+        {"parent": {color.db_column: "Blue"}, "offset": 5, "limit": 10},
+        {"parent": {color.db_column: None}, "offset": 0, "limit": 10},
+        {
+            "parent": {color.db_column: "Blue"},
+            "offset": 0,
+            "limit": 10,
+            "parent_row_offset": 2,
+        },
+    ]
+
+    def fetch(parent_requests):
+        response = api_client.get(
+            url,
+            {"parents": json.dumps(parent_requests)},
+            HTTP_AUTHORIZATION=f"JWT {token}",
+        )
+        assert response.status_code == HTTP_200_OK
+        return response.json()["pages"]
+
+    pages = fetch(requests)
+
+    assert pages == [fetch([request])[0] for request in requests]
+    assert [
+        [(group["sibling_index"], group["row_offset"]) for group in page["groups"]]
+        for page in pages
+    ] == [
+        [(1, 5)],
+        [],
+        [(0, 0), (1, 2), (2, 4)],
+        [],
+        [(0, 0), (1, 1)],
+        [(0, 2), (1, 3)],
+    ]
+    assert [page["group_count"] for page in pages] == [2, 0, 3, 2, 2, 2]
+
+
+@pytest.mark.django_db
 def test_group_by_data_can_include_bounded_descendant_pages(api_client, data_fixture):
     user, token = data_fixture.create_user_and_token()
     table = data_fixture.create_database_table(user=user)
