@@ -1,6 +1,6 @@
 {
     "type": "bug",
-    "message": "Updating rows no longer runs extra queries for every table with formulas that depend on them.",
+    "message": "Creating, updating and deleting rows no longer runs extra queries for every table with formulas that depend on them.",
     "issue_origin": "github",
     "issue_number": null,
     "domain": "database",

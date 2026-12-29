@@ -91,6 +91,9 @@ def prefetch_model_caches(table_ids: list[int]) -> None:
         for table_id in table_ids
         if not _is_cache_entry_available_locally(table_id)
     }
+    if not table_ids:
+        return
+
     table_ids_without_version = {
         table_id
         for table_id in table_ids
@@ -98,17 +101,11 @@ def prefetch_model_caches(table_ids: list[int]) -> None:
         is None
     }
     if table_ids_without_version:
-        versions = dict(
-            Table.objects_and_trash.filter(
-                id__in=table_ids_without_version
-            ).values_list("id", "version")
-        )
-        for table_id, version in versions.items():
+        versions = Table.objects_and_trash.filter(
+            id__in=table_ids_without_version
+        ).values_list("id", "version")
+        for table_id, version in versions:
             local_cache.get(refreshed_table_version_local_key(table_id), version)
-        # Tables that no longer exist have no entry to read.
-        table_ids -= table_ids_without_version - versions.keys()
-    if not table_ids:
-        return
 
     entries = generated_models_cache.get_many(
         [table_model_cache_entry_key(table_id) for table_id in table_ids]
