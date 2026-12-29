@@ -203,7 +203,7 @@ def _convert_rows(
             stored_rows(model, field)
             .filter(pk__in=pks)
             .order_by("pk")
-            .select_for_update(of=("self",))
+            .select_for_update(of=("self",), no_key=True)
             .values_list("pk", "stored")
         )
         updates = []
