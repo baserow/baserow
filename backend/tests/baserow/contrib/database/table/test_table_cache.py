@@ -1,10 +1,14 @@
+import pickle
 from collections import Counter
 
 from django.db import connection
 from django.test.utils import CaptureQueriesContext, override_settings
 
 import pytest
+from django_redis.cache import RedisCache
+from fakeredis import FakeConnection, FakeServer
 
+from baserow.config.settings.base import CACHES, GENERATED_MODEL_CACHE_NAME
 from baserow.contrib.database.fields.handler import FieldHandler
 from baserow.contrib.database.rows.handler import RowHandler
 from baserow.contrib.database.table.cache import (
@@ -320,12 +324,12 @@ def test_every_model_in_a_request_reads_its_linked_tables_at_once(data_fixture, 
         for table in tables:
             table.get_model()
 
-    # Every model links to all the other tables, but an entry is read at most twice.
+    # Every model links to all the other tables, but each entry is read once.
     read_keys = [call.args[0] for call in cache_get.call_args_list]
     for call in read_many.call_args_list:
         read_keys.extend(call.args[0])
-    assert max(Counter(read_keys).values()) <= 2
-    assert cache_get.call_count + read_many.call_count <= len(tables) + 1
+    assert max(Counter(read_keys).values()) == 1
+    assert (cache_get.call_count, read_many.call_count) == (1, 1)
     cache_set.assert_not_called()
 
 
@@ -357,13 +361,15 @@ def test_models_of_the_same_linked_table_do_not_share_fields(data_fixture):
 
 
 @pytest.mark.django_db
+@pytest.mark.parametrize("chain", [False, True])
 def test_updating_a_row_does_not_read_more_for_every_dependant_table(
-    data_fixture, mocker
+    data_fixture, mocker, chain
 ):
     user = data_fixture.create_user()
     table = data_fixture.create_database_table(user=user)
     data_fixture.create_text_field(table=table, primary=True)
     number_field = data_fixture.create_number_field(table=table)
+    linked_tables = []
     # Every dependant table links to this one too, so its model is needed for each.
     shared_table = data_fixture.create_database_table(
         user=user, database=table.database
@@ -378,10 +384,25 @@ def test_updating_a_row_does_not_read_more_for_every_dependant_table(
         data_fixture.create_text_field(table=dependant_table, primary=True)
         link_field, _ = [
             FieldHandler().create_field(
-                user, dependant_table, "link_row", link_row_table=linked, name=name
+                user,
+                dependant_table,
+                "link_row",
+                link_row_table=linked,
+                name=name,
+                has_related_field=not chain,
             )
             for linked, name in [(table, "Link"), (shared_table, "Shared")]
         ]
+        if chain and linked_tables:
+            FieldHandler().create_field(
+                user,
+                linked_tables[-1],
+                "link_row",
+                name="Next",
+                link_row_table=dependant_table,
+                has_related_field=False,
+            )
+        linked_tables.append(dependant_table)
         sum_field = FieldHandler().create_field(
             user,
             dependant_table,
@@ -448,7 +469,7 @@ def test_repeated_reads_return_separate_and_current_field_attrs(data_fixture, mo
 
     with local_cache.context():
         reads = [get_cached_model_field_attrs(table) for _ in range(4)]
-        assert cache_get.call_count == 2
+        assert cache_get.call_count == 1
         assert len({id(attrs[field.db_column]) for attrs in reads}) == 4
 
         # Changes to what a read returned are not seen by the next one.
@@ -457,3 +478,27 @@ def test_repeated_reads_return_separate_and_current_field_attrs(data_fixture, mo
 
         set_cached_model_field_attrs(table, {"replaced": True})
         assert get_cached_model_field_attrs(table) == {"replaced": True}
+
+
+def test_model_cache_can_be_shared_with_versions_that_pickle_in_redis():
+    # During a rolling deploy, both use the same Redis. The test settings replace the
+    # Redis cache, so the serializer is taken from the settings they are based on.
+    serializer = CACHES[GENERATED_MODEL_CACHE_NAME]["OPTIONS"]["SERIALIZER"]
+    server = FakeServer()
+    options = {
+        "CONNECTION_POOL_KWARGS": {"connection_class": FakeConnection, "server": server}
+    }
+    old, new = [
+        RedisCache("redis://localhost:6379/1", {"OPTIONS": {**options, **extra}})
+        for extra in ({}, {"SERIALIZER": serializer})
+    ]
+    entry = {"field_attrs": {"field_1": "a"}, "version": "1"}
+
+    old.set("old", entry)
+    new.set("new", pickle.dumps(entry, pickle.HIGHEST_PROTOCOL))
+
+    pickled_by_old = pickle.dumps(entry, pickle.DEFAULT_PROTOCOL)
+    assert new.get("old") == pickled_by_old
+    assert new.get_many(["old"]) == {"old": pickled_by_old}
+    assert old.get("new") == entry
+    assert new.get("missing") is None
