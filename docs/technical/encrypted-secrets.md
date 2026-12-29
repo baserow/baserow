@@ -30,9 +30,15 @@ named like a secret.
 4. Code that uses it first checks [that it could be
    decrypted](#a-secret-that-cant-be-decrypted).
 
-The API still returns three secrets: webhook header values, SSO client secrets and the
-iCal URL. A webhook keeps its headers when its URL changes, because whoever can edit it
-can also read them.
+Of the secrets Baserow sends to other services, the API still returns three: webhook
+header values, SSO client secrets and the iCal URL. A webhook keeps its headers when its
+URL changes, because whoever can edit it can also read them. The API also returns webhook
+URLs, which can hold a secret, the keys of database tokens and MCP endpoints, and, only
+while two-factor authentication is being set up, its provisioning URL and QR code.
+
+Sentry receives the local variables of an error. `core/sentry.py` lists the modules that
+hold decrypted secrets, and leaves the variables out of the errors that pass through
+them. Add a module there when it hands secrets to other code.
 
 A webhook header value that can't be decrypted is returned as `null`, and its name is
 listed in `unreadable_secrets`. Sending `null` back keeps the stored value, so saving the
@@ -208,7 +214,8 @@ sequenceDiagram
     Baserow->>DB: decrypt every value, save it with B
     Admin->>Baserow: 4. reencrypt_secrets --check
     Baserow-->>Admin: counts per key, error if any value can't be read
-    Admin->>Baserow: 5. remove A from the fallbacks, restart all
+    Note over Baserow: 5. wait for webhook calls queued with A,<br/>including retries
+    Admin->>Baserow: 6. remove A from the fallbacks, restart all
 ```
 
 Without step 1, a process still running with only A can't read what an already restarted

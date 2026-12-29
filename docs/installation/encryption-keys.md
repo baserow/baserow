@@ -10,8 +10,8 @@ encrypted:
 
 These are encrypted once you [turn that on](#encrypting-every-stored-secret):
 
-- AI providers: the API keys and other settings, also those of a workspace or an
-  integration,
+- AI providers: the API keys, also those of a workspace or an integration. Other
+  settings, such as the base URL or the Bedrock access key ID, stay readable,
 - Data syncs: the PostgreSQL password, the iCal URL, and the Jira, GitHub, GitLab and
   HubSpot tokens,
 - Single sign-on: the client secrets of the OAuth 2 and OpenID Connect providers,
@@ -166,9 +166,12 @@ While the setting is on, Baserow also encrypts any plain text it still finds eve
 for example what was saved before the last service restarted.
 
 Turning the setting off leaves existing encrypted values and queued webhook calls
-readable by this release. Before returning to 3.0.2, let encrypted calls and their
-retries finish and decrypt the migrated columns. Older workers cannot read encrypted
-calls.
+readable by this release, but 3.0.2 can't read them. Before you go back to 3.0.2:
+
+1. Set `BASEROW_ENCRYPT_ALL_SECRETS=false` on every service and restart everything.
+2. Wait for webhook calls queued with the setting on to finish, including retries.
+3. Run `reencrypt_secrets --decrypt`. It stores as plain text again what this setting
+   encrypted, and exits with an error when a secret can't be decrypted.
 
 ## Upgrading
 
