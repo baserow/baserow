@@ -45,7 +45,7 @@ def test_agent(
     """
     Start a test conversation with an Agent. Every tool that changes data, every
     tool of a connected app and every action asks first in it, so the test changes
-    nothing without the user's say-so.
+    nothing until the user approves a call in Baserow.
 
     Returns the conversation's uuid and title. The Agent replies in the background:
     read the reply with get_agent_conversation.
@@ -81,6 +81,9 @@ def get_agent_conversation(
     Read the Agent's last reply in a conversation as it is now: its status, text, the
     tools it called and the calls waiting for the user's decision. While the status
     is queued or running the Agent is still replying: call this tool again later.
+
+    No tool decides a call in waiting_for_approval: the user approves or rejects it in
+    Baserow, in the conversation called conversation_title on the Agent's page.
     """
 
     agent = get_visible_agent(ctx, agent_id)

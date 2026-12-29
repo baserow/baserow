@@ -325,6 +325,40 @@ describe('McpToolPicker', () => {
     expect(area.text()).not.toContain('Read application builders')
   })
 
+  test('labels the Agent groups and area', async () => {
+    const { wrapper } = await mount({
+      groups: [
+        {
+          type: 'agent_read',
+          title: 'Read Agents',
+          area: 'agent',
+          read_only_preset: true,
+        },
+        {
+          type: 'agent_edit',
+          title: 'Build and test Agents',
+          area: 'agent',
+          read_only_preset: false,
+        },
+      ],
+      tools: [
+        ['get_agent', 'agent_read'],
+        ['test_agent', 'agent_edit'],
+      ].map(([name, group]) => ({
+        name,
+        title: name,
+        read_only: group === 'agent_read',
+        destructive: false,
+        group,
+      })),
+    })
+    const area = wrapper.find('[data-test="mcp-tool-picker-area-agent"]')
+
+    expect(area.text()).toContain('mcpToolPicker.areaAgent')
+    expect(area.text()).toContain('mcpToolPicker.agentRead')
+    expect(area.text()).toContain('mcpToolPicker.agentEdit')
+  })
+
   test('labels the data source groups and area', async () => {
     const dataSourceGroups = [
       {

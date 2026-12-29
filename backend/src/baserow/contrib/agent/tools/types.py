@@ -36,9 +36,9 @@ ACTION_DESCRIPTION_MAX_LENGTH = 10000
 Trimmed = StringConstraints(strip_whitespace=True)
 
 TRIGGER_MESSAGE = (
-    "Leave blank so each run opens with the event, such as the rows that changed. "
-    "Text here replaces the event, and the Agent no longer knows which rows "
-    "changed."
+    "Leave blank so each run opens with the event: the rows that changed, the "
+    "webhook request or the time. Text here replaces the event, and the Agent no "
+    "longer knows, for example, which rows changed."
 )
 
 
@@ -63,7 +63,9 @@ class NewIdentity(BaseModel):
 
 class Schedule(BaseModel):
     interval: Literal["MINUTE", "HOUR", "DAY", "WEEK", "MONTH"]
-    hour: int = Field(default=9, ge=0, le=23)
+    hour: int = Field(
+        default=9, ge=0, le=23, description="Used by DAY, WEEK and MONTH."
+    )
     minute: int = Field(
         default=0,
         ge=0,
@@ -155,7 +157,7 @@ class ActionSpec(BaseModel):
 class ScheduleChange(BaseModel):
     """A new schedule for a periodic trigger, which keeps its name and message."""
 
-    trigger_id: int
+    trigger_id: int = Field(description="The periodic trigger, from get_agent.")
     schedule: Schedule
 
 
@@ -192,8 +194,12 @@ class AgentSetup(BaseModel):
         description="With model_identifier, a model from list_agent_options. Unset "
         "on a new Agent picks the first enabled model.",
     )
-    model_identifier: str | None = None
-    web_search_enabled: bool | None = None
+    model_identifier: str | None = Field(
+        default=None, description="Listed with provider_type: send both."
+    )
+    web_search_enabled: bool | None = Field(
+        default=None, description="Whether the Agent can search the web."
+    )
     web_fetch_enabled: bool | None = Field(
         default=None,
         description="Only false: the user turns web fetch on in the Agent's "
@@ -205,11 +211,12 @@ class AgentSetup(BaseModel):
         "Agent's Configuration.",
     )
     turn_off_triggers: list[int] = Field(
-        default_factory=list, description="The trigger_id of each trigger to turn off."
+        default_factory=list,
+        description="The trigger_id, from get_agent, of each trigger to turn off.",
     )
     remove_triggers: list[int] = Field(
         default_factory=list,
-        description="The trigger_id of each trigger to delete.",
+        description="The trigger_id, from get_agent, of each trigger to delete.",
     )
     change_schedules: list[ScheduleChange] = Field(
         default_factory=list,
@@ -222,7 +229,8 @@ class AgentSetup(BaseModel):
         "recipient or URL in the Agent's Configuration, then turns them on.",
     )
     remove_actions: list[int] = Field(
-        default_factory=list, description="The action_id of each action to delete."
+        default_factory=list,
+        description="The action_id, from get_agent, of each action to delete.",
     )
 
     @model_validator(mode="after")

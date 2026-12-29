@@ -125,10 +125,11 @@ def apply_agent_setup(
     can create one.
 
     Triggers and actions are added turned off, and a granted tool that changes data
-    asks first. Only a person turns a trigger or action on, stops a tool from asking
-    first or turns web fetch on, in the Agent's Configuration. While a trigger is
-    on, a change to the Agent's identity or, when it opens web pages or changes data
-    without asking, to its instructions is refused.
+    asks first: the Agent waits until a person approves the call in Baserow. Only a
+    person turns a trigger or action on, stops a tool from asking first or turns web
+    fetch on, in the Agent's Configuration in Baserow. While a trigger is on, a
+    change to the Agent's identity is refused. So are new instructions and turning
+    web search on when the Agent opens web pages or changes data without asking.
 
     Returns the setup before and after the change, and warnings for the user. To
     undo the change, call this tool with revert.setup; revert.cannot_undo lists what

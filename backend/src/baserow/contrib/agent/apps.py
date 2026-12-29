@@ -7,6 +7,12 @@ class AgentConfig(AppConfig):
     def ready(self):
         from baserow.core.action.registries import action_type_registry
         from baserow.core.chat_runs.registries import chat_run_type_registry
+        from baserow.core.mcp.groups import (
+            AgentEditMCPToolGroup,
+            AgentReadMCPToolGroup,
+            mcp_tool_group_registry,
+        )
+        from baserow.core.mcp.registries import mcp_tool_registry
         from baserow.core.registries import (
             application_type_registry,
             last_viewed_item_type_registry,
@@ -59,6 +65,14 @@ class AgentConfig(AppConfig):
         from .channels.trash_types import AgentChannelTrashableItemType
         from .chat_run_type import AgentChatRunType
         from .last_viewed_types import AgentLastViewedItemType
+        from .mcp.tools import (
+            ApplyAgentSetupMcpTool,
+            GetAgentConversationMcpTool,
+            GetAgentMcpTool,
+            ListAgentOptionsMcpTool,
+            ListAgentsMcpTool,
+            TestAgentMcpTool,
+        )
         from .operations import (
             ApproveAgentToolCallsOperationType,
             ContinueAgentTriggeredConversationOperationType,
@@ -193,6 +207,17 @@ class AgentConfig(AppConfig):
             DeleteRowsAgentToolType,
         ):
             agent_tool_type_registry.register(tool_type())
+        mcp_tool_group_registry.register(AgentReadMCPToolGroup())
+        mcp_tool_group_registry.register(AgentEditMCPToolGroup())
+        for mcp_tool in (
+            ListAgentsMcpTool,
+            GetAgentMcpTool,
+            ListAgentOptionsMcpTool,
+            GetAgentConversationMcpTool,
+            ApplyAgentSetupMcpTool,
+            TestAgentMcpTool,
+        ):
+            mcp_tool_registry.register(mcp_tool())
         service_type_registry.add_trigger_listener(agent_trigger_dispatcher.on_event)
 
         from baserow.core.registries import permission_manager_type_registry
