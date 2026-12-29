@@ -599,6 +599,8 @@
     "clientIdPlaceholder": "Provider's client ID",
     "secret": "Secret",
     "secretPlaceholder": "Provider's secret",
+    "secretKeepPlaceholder": "Leave blank to keep the saved secret",
+    "secretAgain": "Enter the secret again when the URL or client ID changes.",
     "baseUrl": "URL",
     "baseUrlPlaceholder": "Provider's base URL",
     "duplicateBaseUrl": "The entered URL already exists in another provider",

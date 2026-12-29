@@ -85,7 +85,12 @@
     <FormGroup
       small-label
       :label="$t('oauthSettingsForm.secret')"
-      :error="fieldHasErrors('secret')"
+      :error="fieldHasErrors('secret') || !!serverErrors.secret"
+      :helper-text="
+        storedProvider.has_secret && !secretIsKept
+          ? $t('oauthSettingsForm.secretAgain')
+          : ''
+      "
       class="margin-bottom-2"
       required
     >
@@ -93,13 +98,18 @@
         ref="secret"
         v-model="v$.values.secret.$model"
         size="large"
-        :error="fieldHasErrors('secret')"
-        :placeholder="$t('oauthSettingsForm.secretPlaceholder')"
+        :error="fieldHasErrors('secret') || !!serverErrors.secret"
+        :placeholder="
+          secretIsKept
+            ? $t('oauthSettingsForm.secretKeepPlaceholder')
+            : $t('oauthSettingsForm.secretPlaceholder')
+        "
         @blur="v$.values.secret.$touch"
+        @input="serverErrors.secret = null"
       ></FormInput>
 
       <template #error>
-        {{ v$.values.secret.$errors[0]?.$message }}
+        {{ v$.values.secret.$errors[0]?.$message || $t('error.requiredField') }}
       </template>
     </FormGroup>
 
@@ -219,13 +229,20 @@
 <script>
 import authProviderForm from '@baserow/modules/core/mixins/authProviderForm'
 import { useVuelidate } from '@vuelidate/core'
-import { required, url, helpers, maxLength } from '@vuelidate/validators'
+import {
+  required,
+  requiredIf,
+  url,
+  helpers,
+  maxLength,
+} from '@vuelidate/validators'
 
 const alphanumericDotDashUnderscore = helpers.regex(/^[a-zA-Z0-9._-]*$/)
 
 export default {
   name: 'OpenIdConnectSettingsForm',
   mixins: [authProviderForm],
+  emits: ['values-changed'],
   setup() {
     return { v$: useVuelidate({ $lazy: true }) }
   },
@@ -251,9 +268,22 @@ export default {
         last_name_attr_key: '',
         use_id_token: false,
       },
+      // The default values follow the edits, so the stored ones are kept here.
+      storedProvider: { ...this.defaultValues },
     }
   },
   computed: {
+    /**
+     * Whether the secret can stay blank. The API never returns it, and asks for it
+     * again when it would be sent to another provider.
+     */
+    secretIsKept() {
+      return (
+        this.storedProvider.has_secret === true &&
+        this.values.base_url === this.storedProvider.base_url &&
+        this.values.client_id === this.storedProvider.client_id
+      )
+    },
     callbackUrl() {
       return this.authProviderType.getCallbackUrl(this.authProvider)
     },
@@ -271,6 +301,12 @@ export default {
           this.defaultAttrs.first_name_attr_key &&
         this.values.last_name_attr_key === this.defaultAttrs.last_name_attr_key
       )
+    },
+  },
+  methods: {
+    emitChange(values) {
+      const secret = values.secret || undefined
+      this.$emit('values-changed', { ...values, secret })
     },
   },
   validations() {
@@ -295,7 +331,7 @@ export default {
         secret: {
           required: helpers.withMessage(
             this.$t('error.requiredField'),
-            required
+            requiredIf(() => !this.secretIsKept)
           ),
         },
         use_id_token: {},

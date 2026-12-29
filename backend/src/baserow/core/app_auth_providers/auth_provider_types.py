@@ -1,23 +1,41 @@
 from contextlib import contextmanager
-from typing import TYPE_CHECKING, Any, Callable, List, Tuple, Type, Union
+from typing import (
+    TYPE_CHECKING,
+    Any,
+    Callable,
+    Dict,
+    Iterable,
+    List,
+    Tuple,
+    Type,
+    Union,
+)
 
 from django.contrib.auth.models import AbstractUser
 
 from loguru import logger
+from rest_framework import serializers
 
 from baserow.core.app_auth_providers.exceptions import IncompatibleUserSourceType
 from baserow.core.app_auth_providers.types import AppAuthProviderTypeDict
 from baserow.core.auth_provider.exceptions import UnverifiedEmailFromProvider
 from baserow.core.auth_provider.registries import BaseAuthProviderType
 from baserow.core.auth_provider.types import AuthProviderModelSubClass, UserInfo
-from baserow.core.registry import EasyImportExportMixin, PublicCustomFieldsInstanceMixin
+from baserow.core.registry import (
+    EasyImportExportMixin,
+    PublicCustomFieldsInstanceMixin,
+    SecretFieldsInstanceMixin,
+)
 
 if TYPE_CHECKING:
     from baserow.core.user_sources.types import UserSourceSubClass
 
 
 class AppAuthProviderType(
-    EasyImportExportMixin, PublicCustomFieldsInstanceMixin, BaseAuthProviderType
+    EasyImportExportMixin,
+    SecretFieldsInstanceMixin,
+    PublicCustomFieldsInstanceMixin,
+    BaseAuthProviderType,
 ):
     """
     Authentication provider for application user sources.
@@ -94,10 +112,72 @@ class AppAuthProviderType(
         source's auth providers for undo/redo, since the generic
         `extract_undo_redo_values` cannot serialise related models. This is the
         counterpart of `prepare_values` (mirroring `ServiceType.export_prepared_values`);
-        types with foreign-key fields override this to emit the `_id` form.
+        types with foreign-key fields override this to emit the `_id` form. The
+        secrets are left out, because the values end up in the action log.
         """
 
-        return {key: getattr(instance, key) for key in self.allowed_fields}
+        return self.exclude_secrets(
+            {key: getattr(instance, key) for key in self.allowed_fields}
+        )
+
+    def exclude_secrets(self, values: Dict[str, Any]) -> Dict[str, Any]:
+        """
+        :param values: The values of an auth provider of this type.
+        :return: The same values without the secrets.
+        """
+
+        return {
+            name: value
+            for name, value in values.items()
+            if name not in self.secret_fields
+        }
+
+    def keep_stored_secrets(
+        self,
+        values: Dict[str, Any],
+        stored_auth_providers: Iterable[AuthProviderModelSubClass],
+    ) -> Dict[str, Any]:
+        """
+        Adds the secrets that the values leave out. A secret is only taken from an
+        auth provider that sends it to the same place, see
+        `secret_field_dependencies`.
+
+        :param values: The new values of an auth provider of this type.
+        :param stored_auth_providers: The auth providers that the user source has.
+        :return: The values with the secrets that could be kept.
+        """
+
+        kept = {}
+        for secret in self.secret_fields:
+            if secret in values:
+                continue
+            for stored in stored_auth_providers:
+                if isinstance(stored, self.model_class) and all(
+                    values.get(target) == getattr(stored, target)
+                    for target in self.secret_field_dependencies[secret]
+                ):
+                    kept[secret] = getattr(stored, secret)
+        return {**values, **kept}
+
+    def before_create(self, user: AbstractUser, **values):
+        """
+        :raises ValidationError: When a secret is neither provided nor stored.
+        """
+
+        super().before_create(user, **values)
+
+        missing = [secret for secret in self.secret_fields if secret not in values]
+        if missing:
+            raise serializers.ValidationError(
+                {
+                    secret: {
+                        "detail": "This secret is required for a new provider, and "
+                        "when the provider it's sent to changes.",
+                        "code": "required",
+                    }
+                    for secret in missing
+                }
+            )
 
     def check_user_source_compatibility(self, user_source):
         """

@@ -118,6 +118,17 @@ class OpenIdConnectAppAuthProviderType(
     public_serializer_field_names = ["name", "base_url"]
 
     sensitive_fields = ["secret"]
+    secret_fields = ["secret"]
+    # A stored secret is never sent to a provider that someone else chose.
+    secret_field_dependencies = {"secret": ["base_url", "client_id"]}
+    serializer_field_extra_kwargs = {
+        "secret": {
+            "required": False,
+            "help_text": "The client secret. Write-only: it is never returned, see "
+            "`has_secret`. Omit it on an update to keep the stored value, as long as "
+            "the `base_url` and `client_id` stay the same.",
+        }
+    }
 
     class SerializedDict(
         OpenIdConnectAuthProviderTypeMixin.OpenIdConnectSerializedDict,
@@ -193,7 +204,7 @@ class OpenIdConnectAppAuthProviderType(
             create related objects when the import / export functionality is tested.
         """
 
-        return {"base_url": "http://example.com"}
+        return {"base_url": "http://example.com", "secret": "secret"}  # nosec B105
 
     @contextmanager
     def apply_patch_pytest(self):
