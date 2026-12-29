@@ -1,13 +1,17 @@
 """What a tool can't change while a trigger of the Agent is on."""
 
+from collections.abc import Callable
 from typing import Any
 
 from baserow.contrib.agent.action_tools.registries import agent_action_type_registry
 from baserow.contrib.integrations.mcp.models import MCPServerTool
 from baserow.core.tools.errors import ToolInputError
 
-from .setup import CheckedSetup, changes_data
+from .setup import CheckedSetup, changes_data, quote_name
 from .types import AgentSetup
+
+# What the model reads of an action, next to the Agent's instructions.
+_READ_BY_THE_MODEL = {"name", "description", "inputs"}
 
 
 def runs_by_itself(
@@ -55,10 +59,12 @@ def acts_without_asking(
         if name in current["allowed_tools"]
     ):
         return True
+    # An action that is added or changed asks first too.
+    asking_or_gone = {*checked.action_changes, *setup.remove_actions}
     if any(
         action["enabled"]
         and not action["ask_first"]
-        and action["action_id"] not in setup.remove_actions
+        and action["action_id"] not in asking_or_gone
         and agent_action_type_registry.get(action["type"]).changes_data
         for action in current["actions"]
     ):
@@ -91,6 +97,9 @@ def _get_unwatched_changes(
     elif setup.run_as_identity_id and setup.run_as_identity_id != current_identity:
         changes.append("run it as another identity")
     steering = _get_steering(current, setup)
+    added = [action.name for action in setup.add_actions if action.enabled]
+    steering += [f'add the action "{name}"' for name in added]
+    steering += _describe_action_changes(current, checked, _get_action_steering)
     if steering and acts_without_asking(current, setup, checked):
         because = (
             "as it opens web pages, changes data or uses a connected app without "
@@ -104,7 +113,8 @@ def _get_steering(current: dict[str, Any], setup: AgentSetup) -> list[str]:
     """
     :param current: The Agent's setup now.
     :param setup: The proposed change.
-    :return: In plain words, each change to what the model follows or reads.
+    :return: In plain words, each change to what the model follows or reads, next to
+        its actions.
     """
 
     changes = []
@@ -113,6 +123,42 @@ def _get_steering(current: dict[str, Any], setup: AgentSetup) -> list[str]:
     if setup.instructions not in (None, current["instructions"]):
         changes.append("change its instructions")
     return changes
+
+
+def _describe_action_changes(
+    current: dict[str, Any],
+    checked: CheckedSetup,
+    get_verb: Callable[[dict[str, Any], dict[str, Any]], str | None],
+) -> list[str]:
+    """
+    :param current: The Agent's setup now.
+    :param checked: What the change comes down to.
+    :param get_verb: Gives what a change does to an action, from the action as it is
+        read now and its values that really change, or None when it may be made.
+    :return: In plain words, each change to an action that isn't made.
+    """
+
+    actions = {action["action_id"]: action for action in current["actions"]}
+    return [
+        f"{verb} the action {quote_name(actions[action_id])}"
+        for action_id, values in checked.action_changes.items()
+        if (verb := get_verb(actions[action_id], values))
+    ]
+
+
+def _get_action_steering(action: dict[str, Any], values: dict[str, Any]) -> str | None:
+    """
+    :param action: An action as it is read now.
+    :param values: Its values that really change.
+    :return: What the change does that gives the model another text to follow, or
+        None.
+    """
+
+    if values.get("enabled"):
+        return "turn on"
+    if values.get("enabled", action["enabled"]) and values.keys() & _READ_BY_THE_MODEL:
+        return "change the name, description or inputs of"
+    return None
 
 
 def check_live_limits(

@@ -799,6 +799,27 @@ def test_read_tool_contract(case: ReadToolCase, seed: SeededWorkspace) -> None:
     case.check(case.invoke(ctx, seed), seed)
 
 
+@pytest.mark.django_db
+@pytest.mark.parametrize("licensed", [True, False])
+def test_an_agent_type_is_only_available_with_its_license(
+    licensed: bool, enterprise_data_fixture: Any, settings: Any, synced_roles: None
+) -> None:
+    settings.DEBUG = True
+    if licensed:
+        enterprise_data_fixture.enable_enterprise()
+    user = enterprise_data_fixture.create_user()
+    workspace = enterprise_data_fixture.create_workspace(user=user)
+
+    with patch(
+        "baserow_enterprise.semantic_search.handler.vector_search_available",
+        return_value=True,
+    ):
+        options = list_agent_options(make_test_ctx(user, workspace), thought="contract")
+
+    search = {"type": "local_baserow_semantic_search", "available": licensed}
+    assert search in options["action_types"]
+
+
 # ===========================================================================
 # Registry coverage guard
 # ===========================================================================

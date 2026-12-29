@@ -319,23 +319,35 @@ def test_the_builder_is_told_when_a_request_with_hidden_values_has_no_fixed_host
 
 
 @pytest.mark.django_db
+@pytest.mark.parametrize(
+    "before, after, trace, shown",
+    [
+        ("/T000/SECRET/", "", "orders", "/•"),
+        ("/find?q=", "&limit=10", "acme", "/•?q=•&limit=•"),
+        # The input can't make a query name of the fixed text after it.
+        ("/", "/SECRET/rows?limit=10", "a?", "/•?•=•"),
+        ("/find?SECRET", "", "=1", "/•?•=•"),
+        ("/", "/SECRET/rows?limit=10", "a#", "/•"),
+        # Nor a part of the host.
+        ("", "/SECRET=1", "?", "/?•=•"),
+    ],
+)
 def test_the_approver_reads_the_inputs_a_fixed_url_mixes_in_but_not_its_path(
-    http_action,
+    http_action, before, after, trace, shown
 ):
-    action = update(
-        http_action,
-        url=formula(f"concat('https://hooks.example.com/T000/SECRET/', {TRACE})"),
-        headers=[],
-    )
+    url = f"concat('https://hooks.example.com{before}', {TRACE}, '{after}')"
+    action = update(http_action, url=formula(url), headers=[])
     action_type = HTTPRequestAgentActionType()
-    arguments = {"body": "{}", "trace": "orders"}
+    arguments = {"body": "{}", "trace": trace}
 
     values = action_type.get_preview(
         action, action_type.prepare(action, arguments), arguments
     )["values"]
 
-    assert values["url"] == f"https://hooks.example.com/{HIDDEN_VALUE}"
-    assert values["inputs"] == {"trace": "orders"}
+    assert values["url"] == "https://hooks.example.com" + shown.replace(
+        "•", HIDDEN_VALUE
+    )
+    assert values["inputs"] == {"trace": trace}
 
 
 @pytest.mark.django_db
@@ -672,6 +684,27 @@ def test_the_approver_reads_that_an_authenticated_call_carries_a_key(
 
 
 @pytest.mark.django_db
+def test_the_builder_is_told_when_a_fixed_url_cant_be_sent_to(authenticated_action):
+    action_type = HTTPRequestAgentActionType()
+    service = authenticated_action.service
+    service.url = raw("https://other.example.com/v1")
+    service.save()
+    assert action_type.get_configuration_errors(authenticated_action) == {
+        "url": "invalid"
+    }
+
+    service.integration = None
+    service.save()
+    assert action_type.get_configuration_errors(authenticated_action) == {}
+
+    service.url = raw("other.example.com/v1")
+    service.save()
+    assert action_type.get_configuration_errors(authenticated_action) == {
+        "url": "invalid"
+    }
+
+
+@pytest.mark.django_db
 def test_an_authenticated_call_off_the_base_url_is_refused_when_prepared(
     authenticated_action,
 ):
@@ -686,3 +719,35 @@ def test_an_authenticated_call_off_the_base_url_is_refused_when_prepared(
         )
 
     assert code_of(error.value) == ToolErrorCode.INVALID_INPUT
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    "stored, hidden",
+    [
+        (raw("https://api.example.com"), None),
+        (
+            raw("https://api.example.com/orders"),
+            f"https://api.example.com/{HIDDEN_VALUE}",
+        ),
+        (
+            raw("https://api.example.com/?URLSECRET&a=1"),
+            f"https://api.example.com/?{HIDDEN_VALUE}&a={HIDDEN_VALUE}",
+        ),
+        (
+            formula(f"concat('https://api.example.com/', {TRACE})"),
+            f"https://api.example.com/{HIDDEN_VALUE}",
+        ),
+        (raw("/orders"), HIDDEN_VALUE),
+        (formula(TRACE), None),
+    ],
+)
+def test_a_client_reads_the_server_of_a_url_and_nothing_else_of_it(
+    http_action, stored, hidden
+):
+    action = update(http_action, url=stored)
+
+    values = HTTPRequestAgentActionType().get_hidden_values(action)
+
+    assert values.pop("url", None) == hidden
+    assert values == {"headers.0.value": HIDDEN_VALUE, "headers.2.value": HIDDEN_VALUE}

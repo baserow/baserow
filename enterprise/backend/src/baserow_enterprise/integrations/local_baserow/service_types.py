@@ -127,8 +127,8 @@ class LocalBaserowSemanticSearchServiceType(
             "search_field_ids": serializers.ListField(
                 child=serializers.IntegerField(),
                 required=False,
-                help_text="The fields with semantic search enabled to search in. All "
-                "of them when empty.",
+                help_text="The IDs of the fields to search in, which must have "
+                "semantic search enabled. Empty searches every field that has it.",
             ),
             "include_all_fields": serializers.BooleanField(
                 read_only=True,
@@ -139,8 +139,8 @@ class LocalBaserowSemanticSearchServiceType(
             "included_field_ids": serializers.ListField(
                 child=serializers.IntegerField(),
                 required=False,
-                help_text="The fields of which the values are returned. All when "
-                "empty.",
+                help_text="The IDs of the fields whose values are returned. Empty "
+                "returns every field.",
             ),
             "search_query": FormulaSerializerField(
                 required=False, help_text="The text to search for."
@@ -149,15 +149,16 @@ class LocalBaserowSemanticSearchServiceType(
                 required=False,
                 min_value=1,
                 max_value=settings.BASEROW_SEMANTIC_SEARCH_MAX_RESULTS,
-                help_text="The maximum number of rows to return.",
+                help_text="The maximum number of rows to return, from 1 to "
+                f"{settings.BASEROW_SEMANTIC_SEARCH_MAX_RESULTS}.",
             ),
             "min_similarity": serializers.FloatField(
                 required=False,
                 allow_null=True,
                 min_value=0,
                 max_value=1,
-                help_text="Rows of which the meaning is less similar to the query "
-                "are left out.",
+                help_text="How similar in meaning to the query a row must be, from 0 "
+                "to 1, or null for no minimum. Less similar rows are left out.",
             ),
         }
 

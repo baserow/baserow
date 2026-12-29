@@ -1,3 +1,4 @@
+from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
@@ -93,10 +94,10 @@ def is_filterable_service(service: Any) -> bool:
     )
 
 
-def _get_table_to_save(ctx: ToolContext, table_id: int) -> Table:
+def get_readable_table(ctx: ToolContext, table_id: int) -> Table:
     """
-    Returns the table picked for a service without one, which the user must be able
-    to read in the context's workspace.
+    Returns a table picked for a service, which the user must be able to read in the
+    context's workspace.
 
     :raises ServiceFilterTargetNotSupported: When it can't be found there.
     :raises PermissionException: When the user may not read it.
@@ -172,7 +173,7 @@ def resolve_service_filter_target(
         raise ServiceFilterTargetNotSupported(reason)
 
     if table_id is not None and service.table_id is None:
-        table = _get_table_to_save(ctx, table_id)
+        table = get_readable_table(ctx, table_id)
         return ServiceFilterTarget(
             target_type, owner, service, workspace, table, saves_table=True
         )
@@ -204,6 +205,35 @@ def _load_select_options(field) -> dict[int, str]:
     return {option.id: option.value for option in field.select_options.all()}
 
 
+def get_filter_validation(
+    table: Table,
+    check_formula: Callable[[str], str | None] | None,
+    allow_filter_groups: bool = True,
+) -> FilterValidationContext:
+    """
+    :param table: The table the filters apply to.
+    :param check_formula: Returns why a formula can't be a filter value, or None when
+        it can. None when filter values can only be raw values.
+    :param allow_filter_groups: Whether filters can be put in groups.
+    :return: What is needed to validate filters without touching the database again.
+    """
+
+    fields = _load_fields(table)
+    return FilterValidationContext(
+        fields={field.id: field for field in fields},
+        compatible_types={
+            field.id: get_compatible_filter_types(field) for field in fields
+        },
+        select_options={
+            field.id: options
+            for field in fields
+            if (options := _load_select_options(field))
+        },
+        check_formula=check_formula,
+        allow_filter_groups=allow_filter_groups,
+    )
+
+
 def prepare_service_filters(
     ctx: ToolContext, target: ServiceFilterTarget
 ) -> PreparedServiceFilters:
@@ -212,25 +242,15 @@ def prepare_service_filters(
     read, so changes can be validated without touching the database again.
     """
 
-    fields = _load_fields(target.table)
-    select_options = {
-        field.id: options
-        for field in fields
-        if (options := _load_select_options(field))
-    }
-    validation = FilterValidationContext(
-        fields={field.id: field for field in fields},
-        compatible_types={
-            field.id: get_compatible_filter_types(field) for field in fields
-        },
-        select_options=select_options,
-        check_formula=target.target_type.get_formula_check(ctx.user, target.owner),
-        allow_filter_groups=target.target_type.supports_filter_groups,
+    validation = get_filter_validation(
+        target.table,
+        target.target_type.get_formula_check(ctx.user, target.owner),
+        target.target_type.supports_filter_groups,
     )
     return PreparedServiceFilters(
         target=target,
         fields=validation.fields,
-        select_options=select_options,
+        select_options=validation.select_options,
         state=FilterState.from_service(target.service),
         validation=validation,
     )

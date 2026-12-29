@@ -144,10 +144,15 @@ def get_agent(
     agent_id: Annotated[int, Field(description="The Agent's ID from list_agents.")],
 ) -> dict[str, Any]:
     """
-    Read one Agent's full setup: instructions, model, identity, tools, triggers and
-    actions. Read it before changing an Agent with apply_agent_setup, whose
-    update_triggers takes the values of a trigger as they are shown here, with its
-    type and enabled left out.
+    Read one Agent's full setup: instructions, model, suggested messages, identity,
+    tools, triggers and actions. Read it before changing an Agent with
+    apply_agent_setup, whose update_triggers takes the values of a trigger as they are
+    shown here, with its type and enabled left out, and update_actions those of an
+    action, with its type, ask_first and missing left out.
+
+    What an action still needs is in its missing, by field. A value that may be a
+    credential is shown as ••••••••: it is kept as long as you leave it out, or send
+    it back exactly where and as it is shown.
 
     The URL of a webhook trigger and the address of an email trigger start the Agent,
     so they aren't in the result: the user copies them from the Agent's Configuration
@@ -173,22 +178,25 @@ def apply_agent_setup(
     call this again with its revert.setup, without what an error names when that is
     refused; revert.cannot_undo lists what stays.
 
-    First read list_agent_options, with the trigger types you add or change in
-    describe, and get_agent before changing an Agent. An Agent with tools needs an
+    First read list_agent_options, with the trigger and action types you add or change
+    in describe, and get_agent before changing an Agent. An Agent with tools needs an
     identity: run_as_identity_id, or new_identity when the user can create one.
 
-    Only a person, in the Agent's Configuration in Baserow, turns a trigger or action
-    on, stops a tool from asking first and turns web fetch on.
+    Only a person, in the Agent's Configuration in Baserow, turns a trigger on, stops a
+    tool or action from asking first, turns web fetch on, and enters a password or API
+    key. Never ask for a secret: the integration you pick with integration_id holds it.
 
     Triggers are added turned off, and turned off when their values really change:
-    triggers_turned_off lists them. Actions are added turned off too. A tool that
-    changes data asks first once granted: the Agent waits until a person approves the
-    call.
+    triggers_turned_off lists them. An action is added on when nothing is missing, and
+    off otherwise. A tool or action that changes data asks first once added or changed:
+    the Agent waits until a person approves the call.
 
-    While a trigger is on, another identity is refused. So are new instructions and
-    web search when the Agent opens web pages, changes data or uses a connected app
-    without asking. Tell the user why, and ask whether to turn the trigger off in the
-    same call.
+    While a trigger is on, another identity is refused. So are new instructions, web
+    search, and adding, turning on or rewording an action when the Agent opens web
+    pages, changes data or uses a connected app without asking. Tell the user why, and
+    ask whether to turn the trigger off in the same call.
+
+    While an action keeps a hidden value, its address and integration can't change.
 
     Returns the setup before (no instructions) and after, and warnings for the user.
     """
@@ -213,14 +221,18 @@ def apply_agent_setup(
         # The actions saved another copy, so this one still has the old identity.
         agent.refresh_from_db()
         after = read_setup(user, agent)
-        revert = get_revert(current, after, setup)
+        revert = get_revert(current, after, setup, checked)
     allowed_before = (current or {}).get("allowed_tools") or []
-    needed = lowest_role(ctx.workspace, after["allowed_tools"])
+    needed = lowest_role(
+        ctx.workspace, after["allowed_tools"], [a["type"] for a in after["actions"]]
+    )
     warning = role_warning(after["run_as"], needed)
     # Instructions can be long, and the revert has them when they changed.
     previous = current and {n: v for n, v in current.items() if n != "instructions"}
     return {
-        "changed": after != current,
+        # A hidden value that was replaced reads the same.
+        "changed": after != current
+        or any("service" in values for values in checked.action_changes.values()),
         "created": current is None,
         "previous_setup": previous,
         "setup": after,
@@ -229,12 +241,21 @@ def apply_agent_setup(
             for name in after["allowed_tools"]
             if name not in allowed_before and name not in setup.grant_tools
         ],
-        "triggers_turned_off": [
-            {name: trigger[name] for name in ("trigger_id", "type", "name")}
-            for trigger in get_turned_off(
-                (current or {}).get("triggers", []), after["triggers"], "trigger_id"
-            )
-        ],
+        **{
+            f"{kind}s_turned_off": [
+                {
+                    f"{kind}_id": item[f"{kind}_id"],
+                    "type": item["type"],
+                    "name": item["name"],
+                }
+                for item in get_turned_off(
+                    (current or {}).get(f"{kind}s", []),
+                    after[f"{kind}s"],
+                    f"{kind}_id",
+                )
+            ]
+            for kind in ("trigger", "action")
+        },
         "revert": revert,
         "warnings": [warning] if warning else [],
     }

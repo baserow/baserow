@@ -344,8 +344,12 @@ def _validate_formula_value(ctx: FilterValidationContext, formula: str) -> str |
     return f"invalid formula {formula!r}: {error}" if error else None
 
 
-def _check_filter(ctx: FilterValidationContext, state_filter: StateFilter) -> list[str]:
-    """Validates a filter the agent added or changed."""
+def check_filter(ctx: FilterValidationContext, state_filter: StateFilter) -> list[str]:
+    """
+    :param ctx: The table's fields and what its filters accept.
+    :param state_filter: A filter a client added or changed.
+    :return: What is wrong with it, empty when nothing is.
+    """
 
     label = f"Filter {state_filter.id}"
     field = ctx.fields.get(state_filter.field_id)
@@ -548,7 +552,7 @@ def apply_operations(
 
     for state_filter in filters:
         if state_filter.id in touched:
-            errors.extend(_check_filter(ctx, state_filter))
+            errors.extend(check_filter(ctx, state_filter))
 
     # A group the agent created but left empty would show as an empty group.
     used_groups = {f.group for f in filters} | {g.parent_group for g in groups}

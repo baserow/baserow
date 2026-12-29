@@ -414,3 +414,6 @@ class LocalBaserowTableServiceFieldMapping(models.Model):
         on_delete=models.CASCADE,
         help_text="The LocalBaserow Service that this field mapping relates to.",
     )
+
+    class Meta:
+        ordering = ("id",)

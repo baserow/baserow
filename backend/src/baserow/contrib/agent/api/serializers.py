@@ -10,6 +10,7 @@ from baserow.contrib.agent.constants import (
     AGENT_SUGGESTED_MESSAGE_MAX_LENGTH,
     AGENT_SUGGESTED_MESSAGES_MAX,
     ASK_PERSON_ANSWER_MAX_LENGTH,
+    REASONING_EFFORT_CHOICES,
     RUN_AS_SUBJECT_TYPES,
     AgentConfigurationErrorCode,
     AgentReadinessState,
@@ -29,12 +30,10 @@ from baserow.contrib.agent.validators import (
     AGENT_TEXT_MAX_LENGTH,
 )
 from baserow.core.chat_runs.constants import ChatRunStepStatus
-from baserow.core.generative_ai.constants import ReasoningEffort
 from baserow.core.services.registries import service_type_registry
 from baserow.core.tools.errors import ToolErrorCode
 
 READINESS_CHOICES = [state.value for state in AgentReadinessState]
-REASONING_EFFORT_CHOICES = [effort.value for effort in ReasoningEffort]
 
 
 class AgentApplicationSerializer(serializers.ModelSerializer):

@@ -1,12 +1,12 @@
 """
 Read, check and apply the setup of an Agent. No change makes an Agent run by itself:
-triggers and actions are added turned off and only a person turns one on, a tool that
+triggers are added turned off and only a person turns one on, a tool or action that
 changes data asks first until a person says otherwise in the Agent's Configuration,
-and a new identity gets the lowest role that covers the Agent's tools.
+and a new identity gets the lowest role that covers the Agent's tools and actions.
 """
 
 import json
-from collections.abc import Iterable, Iterator
+from collections.abc import Callable, Iterable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
 from dataclasses import field as dataclass_field
@@ -16,10 +16,11 @@ from django.contrib.auth.models import AbstractUser
 
 from baserow.api.utils import validate_data
 from baserow.contrib.agent.action_tools.actions import (
-    CreateAgentActionActionType,
     DeleteAgentActionActionType,
     UpdateAgentActionActionType,
 )
+from baserow.contrib.agent.action_tools.handler import AgentActionHandler
+from baserow.contrib.agent.action_tools.registries import agent_action_type_registry
 from baserow.contrib.agent.action_tools.service import AgentActionService
 from baserow.contrib.agent.actions import UpdateAgentConfigurationActionType
 from baserow.contrib.agent.api.serializers import AgentConfigurationUpdateSerializer
@@ -52,16 +53,19 @@ from baserow.core.tools.applications import (
 )
 from baserow.core.tools.errors import ToolInputError
 
+from .actions import add_action, change_action, get_action_changes, read_action
 from .errors import readable_errors
-from .options import enabled_models, identity_options
+from .options import enabled_models, get_action_fields, identity_options
 from .triggers import add_trigger, change_trigger, get_trigger_changes, read_trigger
-from .types import AgentSetup
+from .types import DEFAULT_REASONING_EFFORT, AgentSetup
 
 # What is read, sent and saved under the same name.
 CONFIGURATION_FIELDS = (
     "instructions",
     "provider_type",
     "model_identifier",
+    "reasoning_effort",
+    "suggested_messages",
     "web_search_enabled",
     "web_fetch_enabled",
 )
@@ -95,6 +99,9 @@ class CheckedSetup:
     its setting and a new one that changes data asks first."""
     trigger_changes: dict[int, dict[str, Any]] = dataclass_field(default_factory=dict)
     """The values that really change, by trigger_id. Changing one turns it off."""
+    action_changes: dict[int, dict[str, Any]] = dataclass_field(default_factory=dict)
+    """The values that really change, by action_id. One that changes data asks first
+    again after any of them."""
 
 
 def quote_name(item: dict[str, Any]) -> str:
@@ -111,7 +118,7 @@ def errors_name(kind: str, item: dict[str, Any]) -> Iterator[None]:
     """
     Start an error with the item it is about: one call can change several.
 
-    :param kind: The kind of item, such as `trigger`.
+    :param kind: The kind of item: trigger or action.
     :param item: The item as it is read before the change.
     :raises ToolInputError: For each refusal of the change.
     """
@@ -154,6 +161,7 @@ def read_setup(user: AbstractUser, agent: AgentApplication) -> dict[str, Any]:
     can_act = run_as.status == AgentRunAsState.ACTIVE
     triggers = AgentTriggerService().list_triggers(user, agent.id)
     actions = AgentActionService().list_actions(user, agent.id)
+    missing = AgentActionHandler().get_configuration_errors_by_action(agent, actions)
     return {
         "agent_id": agent.id,
         "name": agent.name,
@@ -164,6 +172,8 @@ def read_setup(user: AbstractUser, agent: AgentApplication) -> dict[str, Any]:
         "instructions": configuration.instructions,
         "provider_type": configuration.provider_type,
         "model_identifier": configuration.model_identifier,
+        "reasoning_effort": configuration.reasoning_effort or DEFAULT_REASONING_EFFORT,
+        "suggested_messages": configuration.suggested_messages,
         "run_as": read_run_as(
             run_as.subject_id,
             run_as.name,
@@ -176,16 +186,7 @@ def read_setup(user: AbstractUser, agent: AgentApplication) -> dict[str, Any]:
         "web_search_enabled": configuration.web_search_enabled,
         "web_fetch_enabled": configuration.web_fetch_enabled,
         "triggers": [read_trigger(trigger) for trigger in triggers],
-        "actions": [
-            {
-                "action_id": action.id,
-                "type": action.get_type_name(),
-                "name": action.name,
-                "enabled": action.enabled,
-                "ask_first": action.ask_first,
-            }
-            for action in actions
-        ],
+        "actions": [read_action(action, missing[action.id]) for action in actions],
     }
 
 
@@ -294,20 +295,25 @@ def check_identity(
         raise AgentRunAsSubjectDoesNotExist
 
 
-def lowest_role(workspace: Workspace, tools: list[str]) -> str:
+def lowest_role(workspace: Workspace, tools: list[str], action_types: list[str]) -> str:
     """
     :param workspace: The workspace the tool acts in.
     :param tools: The tools the Agent is allowed after the change.
-    :return: The lowest workspace role that covers what each tool needs.
+    :param action_types: The types of the actions it has after the change.
+    :return: The lowest workspace role that covers what each of them needs.
     """
 
-    known = agent_tool_type_registry.get_types()
+    needs = [
+        registry.get(name).needs
+        for registry, names in (
+            (agent_tool_type_registry, tools),
+            (agent_action_type_registry, action_types),
+        )
+        for name in names
+        if name in registry.get_types()
+    ]
     wanted = max(
-        (
-            ROLES_BY_REACH.index(ROLE_FOR_NEEDS[agent_tool_type_registry.get(n).needs])
-            for n in tools
-            if n in known
-        ),
+        (ROLES_BY_REACH.index(ROLE_FOR_NEEDS[need]) for need in needs if need),
         default=0,
     )
     for role in ROLES_BY_REACH[wanted:]:
@@ -321,7 +327,7 @@ def lowest_role(workspace: Workspace, tools: list[str]) -> str:
 def role_warning(run_as: dict[str, Any] | None, needed: str) -> str | None:
     """
     :param run_as: The identity the Agent acts as after the change.
-    :param needed: The lowest role that covers the Agent's tools.
+    :param needed: The lowest role that covers the Agent's tools and actions.
     :return: What to tell the user when the identity's role is below it.
     """
 
@@ -332,7 +338,7 @@ def role_warning(run_as: dict[str, Any] | None, needed: str) -> str | None:
         return None
     return (
         f'The identity "{run_as["name"]}" has the {role} role, but the Agent\'s '
-        f"tools need {needed}: its calls will be refused until an admin "
+        f"tools and actions need {needed}: its calls will be refused until an admin "
         "raises the role or the Agent acts as another identity."
     )
 
@@ -377,29 +383,40 @@ def check_known_ids(
         )
 
 
-def check_trigger_changes(
-    current: dict[str, Any] | None, setup: AgentSetup
+def check_item_changes(
+    kind: str,
+    current: dict[str, Any] | None,
+    setup: AgentSetup,
+    get_changes: Callable[[dict[str, Any], Any], dict[str, Any]],
 ) -> dict[int, dict[str, Any]]:
     """
+    :param kind: What the items are: `trigger` or `action`.
     :param current: The Agent's setup now, or None for a new Agent.
     :param setup: The proposed change.
-    :raises ToolInputError: When the change names a trigger the Agent doesn't have, or
+    :param get_changes: Given an item as it is read and its change, gives the values
+        that really change.
+    :raises ToolInputError: When the change names an item the Agent doesn't have, or
         a value of one can't be saved.
-    :return: The values that really change, by trigger_id.
+    :return: The values that really change, by the ID of the item.
     """
 
-    triggers = {t["trigger_id"]: t for t in (current or {}).get("triggers", [])}
-    sent = {change.trigger_id: change for change in setup.update_triggers}
+    id_field = f"{kind}_id"
+    items = {item[id_field]: item for item in (current or {}).get(f"{kind}s", [])}
+    sent = {getattr(c, id_field): c for c in getattr(setup, f"update_{kind}s")}
     check_known_ids(
-        "trigger",
-        list(triggers.values()),
-        [*sent, *setup.turn_off_triggers, *setup.remove_triggers],
+        kind,
+        list(items.values()),
+        [
+            *sent,
+            *getattr(setup, f"turn_off_{kind}s", []),
+            *getattr(setup, f"remove_{kind}s"),
+        ],
     )
     changes = {}
-    for trigger_id, change in sent.items():
-        with errors_name("trigger", triggers[trigger_id]):
-            changes[trigger_id] = get_trigger_changes(triggers[trigger_id], change)
-    return {trigger_id: values for trigger_id, values in changes.items() if values}
+    for item_id, change in sent.items():
+        with errors_name(kind, items[item_id]):
+            changes[item_id] = get_changes(items[item_id], change)
+    return {item_id: values for item_id, values in changes.items() if values}
 
 
 def check_setup(
@@ -443,8 +460,10 @@ def check_setup(
             hint="Leave web_fetch_enabled out and tell the user to turn web fetch "
             "on in the Agent's Configuration.",
         )
-    trigger_changes = check_trigger_changes(current, setup)
-    check_known_ids("action", (current or {}).get("actions", []), setup.remove_actions)
+    for action in setup.add_actions:
+        get_action_fields(action.type)
+    trigger_changes = check_item_changes("trigger", current, setup, get_trigger_changes)
+    action_changes = check_item_changes("action", current, setup, get_action_changes)
     tools_after = get_tools_after(current, setup)
     tools = tools_after if setup.grant_tools or setup.revoke_tools else None
     ask_first = None
@@ -484,6 +503,7 @@ def check_setup(
         tools_after=tools_after,
         ask_first=ask_first,
         trigger_changes=trigger_changes,
+        action_changes=action_changes,
     )
 
 
@@ -508,13 +528,24 @@ def apply_setup(
 
     user, workspace = ctx.user, ctx.workspace
     triggers = {t["trigger_id"]: t for t in (current or {}).get("triggers", [])}
+    actions = {a["action_id"]: a for a in (current or {}).get("actions", [])}
     run_as_id = setup.run_as_identity_id
     if setup.new_identity:
+        kept_actions = [
+            a for a in actions.values() if a["action_id"] not in setup.remove_actions
+        ]
         identity = action_type_registry.get_by_type(CreateIdentityActionType).do(
             user,
             workspace,
             name=setup.new_identity.name,
-            role_uid=lowest_role(workspace, checked.tools_after),
+            role_uid=lowest_role(
+                workspace,
+                checked.tools_after,
+                [
+                    *(action["type"] for action in kept_actions),
+                    *(action.type for action in setup.add_actions),
+                ],
+            ),
         )
         run_as_id = identity.id
     values: dict[str, Any] = {}
@@ -522,6 +553,8 @@ def apply_setup(
         value = getattr(setup, field)
         if value is not None:
             values[field] = value
+    if setup.reasoning_effort == DEFAULT_REASONING_EFFORT:
+        values["reasoning_effort"] = None
     if run_as_id:
         values["run_as_subject_type"] = UserSubjectType.type
         values["run_as_subject_id"] = run_as_id
@@ -563,15 +596,11 @@ def apply_setup(
     for trigger_id, changes in checked.trigger_changes.items():
         with errors_name("trigger", triggers[trigger_id]):
             change_trigger(ctx, agent.id, trigger_id, changes)
-    for spec in setup.add_actions:
-        action_type_registry.get_by_type(CreateAgentActionActionType).do(
-            user,
-            agent.id,
-            spec.type,
-            name=spec.name,
-            description=spec.description,
-            enabled=False,
-        )
+    for action_id, changes in checked.action_changes.items():
+        with errors_name("action", actions[action_id]):
+            change_action(ctx, agent.id, actions[action_id], changes)
+    for action in setup.add_actions:
+        add_action(ctx, agent.id, action)
     return agent
 
 

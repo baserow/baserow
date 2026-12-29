@@ -11,6 +11,7 @@ from baserow.contrib.agent.models import (
 from baserow.contrib.agent.tools.agents import apply_agent_setup, get_agent
 from baserow.contrib.agent.tools.types import AgentSetup
 from baserow.contrib.database.table.models import Table
+from baserow.contrib.integrations.core.models import HTTPHeader
 from baserow.contrib.integrations.mcp.models import MCPServerIntegration, MCPServerTool
 from baserow.core.tools import ToolContext
 
@@ -45,6 +46,10 @@ class SetupTools:
         action = {"type": type, "name": "do_it", **values}
         return self.apply(add_actions=[action])["setup"]["actions"][-1]
 
+    def change_action(self, action: dict[str, Any], **change: Any) -> dict[str, Any]:
+        change["action_id"] = action["action_id"]
+        return self.apply(update_actions=[change])
+
     def add_free_action(self) -> AgentAction:
         """Add an action that doesn't ask first, which only a person can choose."""
 
@@ -72,6 +77,9 @@ class SetupTools:
                 **values,
             )
         return server
+
+    def http_headers(self) -> list[HTTPHeader]:
+        return list(HTTPHeader.objects.order_by("id"))
 
 
 @pytest.fixture

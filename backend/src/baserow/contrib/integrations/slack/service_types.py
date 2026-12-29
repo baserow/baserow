@@ -69,7 +69,7 @@ class SlackWriteMessageServiceType(ServiceType):
                 help_text="The id of the Slack bot integration.",
             ),
             "channel": serializers.CharField(
-                help_text=SlackWriteMessageService._meta.get_field("channel").help_text,
+                help_text="The name of the Slack channel to post in, without the `#`.",
                 # Refused here rather than by the insert, which answers 500.
                 max_length=SlackWriteMessageService._meta.get_field(
                     "channel"

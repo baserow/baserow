@@ -2,7 +2,7 @@ import json
 import math
 import re
 from typing import Any
-from urllib.parse import SplitResult, parse_qsl, quote_plus, urlsplit, urlunsplit
+from urllib.parse import SplitResult, urlsplit, urlunsplit
 from uuid import uuid4
 
 from django.conf import settings
@@ -38,6 +38,7 @@ from baserow.contrib.integrations.local_baserow.mixins import (
     LocalBaserowTableServiceSearchableMixin,
 )
 from baserow.core.formula import resolve_formula
+from baserow.core.formula.literals import read_string_literal
 from baserow.core.formula.registries import formula_runtime_function_registry
 from baserow.core.formula.types import BASEROW_FORMULA_MODE_RAW, BaserowFormulaObject
 from baserow.core.formula.validator import ensure_string
@@ -69,6 +70,13 @@ _HTTP_ROWS = (
     ("form_data", "form_data"),
 )
 """Each list of key and value rows, with the prefix of its resolved values."""
+
+_BODY_FIELDS = {
+    BODY_TYPE.JSON: "body_content",
+    BODY_TYPE.RAW: "body_content",
+    BODY_TYPE.FORM: "form_data",
+}
+"""The field each body type sends."""
 
 _LINE_BREAK = re.compile(r"[\r\n]")
 
@@ -181,6 +189,18 @@ class HTTPRequestAgentActionType(AgentActionType):
     """
 
     type = "http_request"
+    destination_fields = ("url",)
+    routing_headers = (
+        "host",
+        "forwarded",
+        "x-forwarded-host",
+        "x-forwarded-server",
+        "x-host",
+        "x-http-host-override",
+        "x-original-host",
+        "x-original-url",
+        "x-rewrite-url",
+    )
 
     def get_defaults(self) -> AgentActionDefaults:
         body_id = str(uuid4())
@@ -225,13 +245,12 @@ class HTTPRequestAgentActionType(AgentActionType):
             lists.get(key, key): error
             for key, error in super().get_configuration_errors(action, identity).items()
         }
-        if (
-            "url" not in errors
-            and _reads_tool_input(service.url)
-            and self._sends_fixed_values(service)
-            and self._get_fixed_url(action, service) is None
-        ):
-            errors["url"] = "fixed_host"
+        if "url" not in errors and self._get_fixed_url(action, service) is None:
+            if not _reads_tool_input(service.url):
+                # Another server than the integration's, or no server at all.
+                errors["url"] = "invalid"
+            elif self._sends_fixed_values(service):
+                errors["url"] = "fixed_host"
         return errors
 
     def _sends_fixed_values(self, service: CoreHTTPRequestService) -> bool:
@@ -240,18 +259,62 @@ class HTTPRequestAgentActionType(AgentActionType):
             one the builder typed, at least in part.
         """
 
-        keys = ["url"]
-        if service.body_type in (BODY_TYPE.JSON, BODY_TYPE.RAW):
-            keys.append("body_content")
+        body = _BODY_FIELDS.get(service.body_type)
+        sent = ("url", "headers", "query_params", body)
+        return any(key.split(".")[0] in sent for key in self._get_fixed_keys(service))
+
+    def _get_fixed_keys(self, service: CoreHTTPRequestService) -> list[str]:
+        """
+        :return: The key of each stored value the builder typed, at least in part,
+            also of one the body type doesn't send.
+        """
+
+        keys = ["url", "body_content"]
         for field, _ in _HTTP_ROWS:
-            if field != "form_data" or service.body_type == BODY_TYPE.FORM:
-                rows = getattr(service, field).all()
-                keys.extend(f"{field}.{position}" for position in range(len(rows)))
-        return any(
-            (self._get_formula(service, key).get("formula") or "").strip()
-            and not self._is_shown(service, key)
+            rows = getattr(service, field).all()
+            keys.extend(f"{field}.{position}" for position in range(len(rows)))
+        return [
+            key
             for key in keys
+            if (self._get_formula(service, key).get("formula") or "").strip()
+            and not self._is_shown(service, key)
+        ]
+
+    def get_hidden_values(self, action: AgentAction) -> dict[str, str]:
+        service = action.service.specific
+        hidden = {
+            f"{key}.value" if "." in key else key: HIDDEN_VALUE
+            for key in self._get_fixed_keys(service)
+        }
+        if "url" in hidden:
+            url = self._get_hidden_url(action, service)
+            if url is None:
+                del hidden["url"]
+            else:
+                hidden["url"] = url
+        return hidden
+
+    def _get_hidden_url(
+        self, action: AgentAction, service: CoreHTTPRequestService
+    ) -> str | None:
+        """
+        :return: The URL without what may be a credential, or None when the stored
+            one names nothing but a server.
+        """
+
+        fixed = self._get_fixed_url(action, service)
+        if fixed is None:
+            return HIDDEN_VALUE
+        url = _hide_url_secrets(fixed.geturl(), fixed).rstrip("/")
+        if HIDDEN_VALUE in url:
+            return url
+        stored = (
+            service.url["formula"]
+            if service.url.get("mode") == BASEROW_FORMULA_MODE_RAW
+            else read_string_literal(service.url["formula"])
         )
+        # Any other formula can hold more than what it resolves to now.
+        return None if stored and stored.rstrip("/") == url else f"{url}/{HIDDEN_VALUE}"
 
     def prepare(self, action: AgentAction, arguments: dict[str, Any]) -> dict[str, Any]:
         """
@@ -294,10 +357,11 @@ class HTTPRequestAgentActionType(AgentActionType):
         self, service: CoreHTTPRequestService
     ) -> HTTPAuthIntegration | None:
         """
-        :return: The service's HTTP authentication, or None without one.
+        :return: The service's HTTP authentication, or None without one or while it
+            is in the trash.
         """
 
-        if not service.integration_id:
+        if service.integration is None:
             return None
         integration = service.integration.specific
         return integration if isinstance(integration, HTTPAuthIntegration) else None
@@ -523,13 +587,17 @@ class HTTPRequestAgentActionType(AgentActionType):
         arguments: dict[str, Any],
     ) -> dict[str, Any]:
         """
-        Adds the inputs that no shown value is exactly, such as one the URL or a
-        body mixes with fixed text, so that the approver reads every choice of
-        the model.
+        Adds the names of the URL's query values the builder wrote, and the inputs
+        that no shown value is exactly, such as one the URL or a body mixes with
+        fixed text, so that the approver reads every choice of the model.
         """
 
         preview = super().get_preview(action, resolved_values, arguments)
         service = action.service.specific
+        if not self._is_shown(service, "url"):
+            preview["values"]["url"] = _hide_url_secrets(
+                resolved_values["url"], self._get_fixed_url(action, service)
+            )
         shown = {self._shown_input(service, key) for key in resolved_values}
         inputs = {
             item["name"]: arguments[item["name"]]
@@ -816,6 +884,8 @@ class LocalBaserowCreateRowAgentActionType(LocalBaserowAgentActionType):
     type = "local_baserow_create_row"
     service_type_name = "local_baserow_upsert_row"
     change_operations = (CreateRowDatabaseTableOperationType.type,)
+    # With a row ID the service updates that row instead of creating one.
+    unused_service_fields = ("row_id",)
 
     def get_defaults(self) -> AgentActionDefaults:
         return {
@@ -869,6 +939,7 @@ class LocalBaserowCreateRowAgentActionType(LocalBaserowAgentActionType):
 class LocalBaserowUpdateRowAgentActionType(LocalBaserowCreateRowAgentActionType):
     type = "local_baserow_update_row"
     change_operations = (UpdateDatabaseRowOperationType.type,)
+    unused_service_fields = ()
 
     def get_defaults(self) -> AgentActionDefaults:
         row_id, formula = bound_input(
@@ -1064,9 +1135,20 @@ def _parse_finite_float(text: str) -> float:
     return value
 
 
-def _hide_url_secrets(url: str) -> str:
+def _split_query(parts: SplitResult) -> list[tuple[str, str, str]]:
+    """
+    :param parts: The parts of a URL.
+    :return: The name, the "=" if any and the value of each query parameter.
+    """
+
+    return [parameter.partition("=") for parameter in parts.query.split("&")]
+
+
+def _hide_url_secrets(url: str, fixed: SplitResult | None = None) -> str:
     """
     :param url: A URL the builder fixed, at least in part.
+    :param fixed: The same URL with every input empty. Only its query names are
+        shown: an input with a "?" or a "&" makes a name of the fixed text after it.
     :return: The URL with its user, password, path and query values hidden,
         where a key or a webhook token sits. The server it goes to stays
         readable, and the inputs the URL reads are listed apart.
@@ -1077,9 +1159,18 @@ def _hide_url_secrets(url: str) -> str:
     if "@" in netloc:
         netloc = f"{HIDDEN_VALUE}@{netloc.rsplit('@', 1)[1]}"
     path = parts.path if parts.path in ("", "/") else f"/{HIDDEN_VALUE}"
+    # A parameter without a value may be a key by itself.
+    shown = (
+        {name for name, separator, _ in _split_query(fixed) if separator}
+        if fixed
+        else set()
+    )
     query = "&".join(
-        f"{quote_plus(key)}={HIDDEN_VALUE}"
-        for key, _ in parse_qsl(parts.query, keep_blank_values=True)
+        f"{name if name in shown else HIDDEN_VALUE}={HIDDEN_VALUE}"
+        if separator
+        else HIDDEN_VALUE
+        for name, separator, _ in _split_query(parts)
+        if name or separator
     )
     return urlunsplit(
         parts._replace(netloc=netloc, path=path, query=query, fragment="")

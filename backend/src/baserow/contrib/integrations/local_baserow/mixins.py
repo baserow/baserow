@@ -12,6 +12,7 @@ from typing import (
 
 from django.db.models import OrderBy, Prefetch, QuerySet
 
+from rest_framework import serializers
 from rest_framework.exceptions import ValidationError as DRFValidationError
 
 from baserow.contrib.database.api.utils import extract_field_ids_from_list
@@ -20,6 +21,7 @@ from baserow.contrib.database.fields.models import Field
 from baserow.contrib.database.search.handler import SearchHandler
 from baserow.contrib.database.views.filters import AdHocFilters
 from baserow.contrib.database.views.handler import ViewHandler
+from baserow.contrib.database.views.models import FILTER_TYPES
 from baserow.contrib.integrations.local_baserow.api.serializers import (
     LocalBaserowTableServiceFilterSerializerMixin,
     LocalBaserowTableServiceSortSerializerMixin,
@@ -141,7 +143,14 @@ class LocalBaserowTableServiceFilterableMixin:
 
     mixin_allowed_fields = ["filter_type"]
     mixin_serializer_field_names = ["filter_type"]
-    mixin_serializer_field_overrides = {}
+    mixin_serializer_field_overrides = {
+        "filter_type": serializers.ChoiceField(
+            choices=FILTER_TYPES,
+            required=False,
+            help_text="Whether a row must match all filters and filter groups (AND) or "
+            "any of them (OR).",
+        )
+    }
     mixin_serializer_mixins = [LocalBaserowTableServiceFilterSerializerMixin]
 
     class SerializedDict(ServiceDict):
@@ -995,8 +1004,8 @@ class LocalBaserowTableServiceSearchableMixin:
     mixin_serializer_field_names = ["search_query"]
     mixin_serializer_field_overrides = {
         "search_query": FormulaSerializerField(
-            help_text="Any search queries to apply to the "
-            "service when it is dispatched.",
+            help_text="Text to search the table's rows for. Only the rows that match "
+            "are used, or all of them when it is empty.",
         )
     }
 
@@ -1109,7 +1118,7 @@ class LocalBaserowTableServiceSpecificRowMixin:
     mixin_serializer_field_names = ["row_id"]
     mixin_serializer_field_overrides = {
         "row_id": FormulaSerializerField(
-            help_text="A formula for defining the intended row.",
+            help_text="The ID of the row to use.",
         ),
     }
 

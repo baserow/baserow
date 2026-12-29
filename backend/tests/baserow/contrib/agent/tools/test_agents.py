@@ -6,7 +6,8 @@ from django.test.utils import CaptureQueriesContext
 import pytest
 
 from baserow.contrib.agent.models import AgentAllowedTool, AgentApplication
-from baserow.contrib.agent.tools.agents import get_agent, list_agents
+from baserow.contrib.agent.tools.agents import apply_agent_setup, get_agent, list_agents
+from baserow.contrib.agent.tools.types import AgentSetup
 from baserow.core.exceptions import PermissionException
 from baserow.core.models import User, UserProfile
 from baserow.core.tools.errors import ToolInputError
@@ -127,3 +128,18 @@ def test_a_change_whose_result_cant_be_read_is_not_saved(agent_setup, monkeypatc
         agent_setup.apply(name="New")
 
     assert agent_setup.read() == before
+
+
+@pytest.mark.django_db
+def test_a_new_identity_can_do_what_the_actions_of_the_same_call_need(agent_setup):
+    service = {"table_id": agent_setup.table.id}
+    action = {"type": "local_baserow_create_row", "name": "add", "service": service}
+    setup = AgentSetup(
+        name="Orders", new_identity={"name": "Reader"}, add_actions=[action]
+    )
+
+    result = apply_agent_setup(agent_setup.ctx, setup)
+
+    assert result["setup"]["run_as"]["role"] == "MEMBER"
+    [added] = result["setup"]["actions"]
+    assert (added["enabled"], added["missing"]) == (True, {})
