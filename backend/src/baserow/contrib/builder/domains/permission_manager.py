@@ -78,7 +78,11 @@ class AllowBuilderPreviewPermissionManagerType(PermissionManagerType):
             if builder is None:
                 continue
 
-            if builder.id == check.actor.builder_id:
+            # Only a draft builder is previewed. A published one has no workspace.
+            if (
+                builder.id == check.actor.builder_id
+                and builder.workspace_id is not None
+            ):
                 result[check] = True
             else:
                 result[check] = PermissionDenied(check.actor)

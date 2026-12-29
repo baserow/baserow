@@ -58,13 +58,15 @@ from baserow.contrib.builder.preview import (
 )
 from baserow.contrib.builder.service import BuilderService
 from baserow.core.exceptions import ApplicationDoesNotExist
+from baserow.core.handler import CoreHandler
+from baserow.core.operations import UpdateApplicationOperationType
 
 
 class BuilderPreviewGrantView(APIView):
     """Start the preview process for a logged-in editor.
 
     This is the only step that uses the editor's normal account login. It makes
-    sure the editor may read the requested builder before issuing a temporary
+    sure the editor may update the requested builder before issuing a temporary
     preview pass. The returned URL is then opened by the browser to continue
     with :class:`BuilderPreviewExchangeView`.
     """
@@ -90,13 +92,23 @@ class BuilderPreviewGrantView(APIView):
     def post(self, request, data, builder_id: int):
         """Return a preview URL containing a short-lived signed token.
 
-        ``BuilderService.get_builder`` checks the editor's access. The signed
-        token identifies that builder and the editor who requested the preview,
-        while ``path`` preserves the page the editor wanted to preview. No
+        Only a draft builder can be previewed, by someone who may update it. The
+        signed token identifies that builder and the editor who requested the
+        preview, while ``path`` preserves the page the editor wanted to preview. No
         preview cookie is created at this stage.
         """
 
         builder = BuilderService().get_builder(request.user, builder_id)
+        if builder.workspace_id is None:
+            raise BuilderDoesNotExist()
+
+        CoreHandler().check_permissions(
+            request.user,
+            UpdateApplicationOperationType.type,
+            workspace=builder.workspace,
+            context=builder.application_ptr,
+        )
+
         token = BuilderPreviewGrantHandler().create_grant(builder, request.user)
         url = BuilderPreviewGrantHandler().get_preview_url(
             builder.id, data["path"], token

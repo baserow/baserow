@@ -14,7 +14,9 @@ from rest_framework.status import (
     HTTP_401_UNAUTHORIZED,
     HTTP_404_NOT_FOUND,
 )
+from rest_framework.test import APIClient
 
+from baserow.contrib.builder.elements.models import Element
 from baserow.contrib.builder.preview import (
     BUILDER_PREVIEW_HANDOFF_QUERY_PARAM,
     BUILDER_PREVIEW_TOKEN_QUERY_PARAM,
@@ -23,6 +25,7 @@ from baserow.contrib.builder.preview import (
     get_builder_preview_cookie_name,
     get_builder_preview_cookie_path,
 )
+from baserow.contrib.builder.workflow_actions.models import EventTypes
 from baserow.core.cache import global_cache
 
 
@@ -43,7 +46,7 @@ def current_preview_url(builder_id):
 
 
 @pytest.mark.django_db
-def test_editor_with_read_access_can_create_and_exchange_preview_token(
+def test_editor_can_create_and_exchange_preview_token(
     api_client, data_fixture, settings
 ):
     user, token = data_fixture.create_user_and_token()
@@ -499,7 +502,7 @@ def test_preview_grant_url_uses_fixed_builder_path(data_fixture, settings):
 
 
 @pytest.mark.django_db
-def test_user_without_read_access_cannot_create_preview_grant(api_client, data_fixture):
+def test_user_outside_workspace_cannot_create_preview_grant(api_client, data_fixture):
     user = data_fixture.create_user()
     _, other_token = data_fixture.create_user_and_token()
     builder = data_fixture.create_builder_application(user=user)
@@ -701,3 +704,124 @@ def test_unmarked_request_without_cookie_can_access_published_builder(
 
     assert response.status_code == HTTP_200_OK
     assert response.json()["id"] == builder.id
+
+
+def create_published_app_with_action(data_fixture):
+    """
+    A published app with a create row action on a button for logged-in users of the
+    application.
+    """
+
+    owner = data_fixture.create_user()
+    table, fields, _ = data_fixture.build_table(
+        user=owner, columns=[("Name", "text")], rows=[]
+    )
+    draft = data_fixture.create_builder_application(
+        user=owner, workspace=table.database.workspace
+    )
+    published = data_fixture.create_builder_application(workspace=None)
+    data_fixture.create_builder_custom_domain(builder=draft, published_to=published)
+    page = data_fixture.create_builder_page(builder=published)
+    element = data_fixture.create_builder_button_element(
+        page=page, visibility=Element.VISIBILITY_TYPES.LOGGED_IN
+    )
+    integration = data_fixture.create_local_baserow_integration(
+        application=published, user=owner
+    )
+    service = data_fixture.create_local_baserow_upsert_row_service(
+        integration=integration, table=table
+    )
+    service.field_mappings.create(field=fields[0], value="'row 1'")
+    workflow_action = data_fixture.create_local_baserow_create_row_workflow_action(
+        page=page, element=element, event=EventTypes.CLICK, service=service
+    )
+    return published, workflow_action, table
+
+
+@pytest.mark.django_db
+def test_preview_grant_is_for_draft_builders(api_client, data_fixture):
+    published, _, _ = create_published_app_with_action(data_fixture)
+    _, other_token = data_fixture.create_user_and_token()
+
+    response = api_client.post(
+        preview_grant_url(published.id),
+        {"path": "/"},
+        format="json",
+        HTTP_AUTHORIZATION=f"JWT {other_token}",
+    )
+
+    assert response.status_code == HTTP_404_NOT_FOUND
+    assert response.json()["error"] == "ERROR_BUILDER_DOES_NOT_EXIST"
+
+
+@pytest.mark.django_db
+def test_preview_session_dispatches_actions_of_draft_builders_only(
+    api_client, data_fixture
+):
+    published, workflow_action, table = create_published_app_with_action(data_fixture)
+    other_user = data_fixture.create_user()
+    handler = BuilderPreviewGrantHandler()
+    _, session_token = handler.exchange_token(
+        handler.create_grant(published, other_user)
+    )
+    api_client.cookies[get_builder_preview_cookie_name()] = session_token
+
+    response = api_client.post(
+        reverse(
+            "api:builder:preview:dispatch_workflow_action",
+            kwargs={
+                "builder_id": published.id,
+                "workflow_action_id": workflow_action.id,
+            },
+        ),
+        {},
+        format="json",
+    )
+
+    assert response.status_code != HTTP_200_OK
+    assert table.get_model().objects.count() == 0
+
+
+@pytest.mark.django_db
+def test_preview_session_of_published_builder_returns_visitor_records(
+    api_client, data_fixture
+):
+    published, workflow_action, _ = create_published_app_with_action(data_fixture)
+    page = workflow_action.page
+    data_source = data_fixture.create_builder_local_baserow_list_rows_data_source(
+        page=page, integration=workflow_action.service.integration
+    )
+    handler = BuilderPreviewGrantHandler()
+    token = handler.create_grant(published, data_fixture.create_user())
+    _, session_token = handler.exchange_token(token)
+    api_client.cookies[get_builder_preview_cookie_name()] = session_token
+
+    def preview_url(name, **kwargs):
+        return reverse(
+            f"api:builder:preview:{name}", kwargs={"builder_id": published.id, **kwargs}
+        )
+
+    # The records of a published page are the ones every visitor gets.
+    for name in ("list_elements", "list_data_sources", "list_workflow_actions"):
+        response = api_client.get(preview_url(name, page_id=page.id))
+        visitor_response = APIClient().get(
+            reverse(f"api:builder:domains:{name}", kwargs={"page_id": page.id})
+        )
+        assert response.json() == visitor_response.json()
+        if name != "list_data_sources":
+            # The button is for logged-in users of the application.
+            assert response.json() == []
+
+    assert api_client.get(preview_url("current")).status_code != HTTP_200_OK
+    response = api_client.post(
+        preview_url("dispatch_data_source", data_source_id=data_source.id),
+        {},
+        format="json",
+    )
+    assert response.status_code != HTTP_200_OK
+    response = api_client.post(
+        preview_url("dispatch_data_sources", page_id=page.id), {}, format="json"
+    )
+    assert response.status_code != HTTP_200_OK or all(
+        "_error" in result for result in response.json().values()
+    )
