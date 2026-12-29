@@ -419,27 +419,14 @@ def specific_queryset(
     """
 
     clone = queryset._clone()
+    base_iterable_class = clone._iterable_class
 
-    class SpecificIterable(clone._iterable_class):
+    class SpecificIterable(base_iterable_class):
         def __iter__(self):
-            queryset = self.queryset
-
-            select_related = queryset.query.select_related
-
-            if isinstance(select_related, bool):
-                select_related_keys = []
-            else:
-                select_related_keys = select_related.keys()
-
-            model = queryset.model
-            rows = list(super().__iter__())
-            for specific_row in specific_iterator(
-                queryset_or_list=rows,
-                per_content_type_queryset_hook=per_content_type_queryset_hook,
-                base_model=model,
-                select_related=select_related_keys,
-            ):
-                yield specific_row
+            # Django runs the prefetches on the specific objects afterwards.
+            base_queryset = self.queryset.prefetch_related(None)
+            base_queryset._iterable_class = base_iterable_class
+            yield from specific_iterator(base_queryset, per_content_type_queryset_hook)
 
     clone._iterable_class = SpecificIterable
 

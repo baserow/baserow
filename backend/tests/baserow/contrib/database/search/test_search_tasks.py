@@ -288,14 +288,24 @@ def test_update_task_finishes_while_the_same_cells_are_queued_again(
 
 
 @pytest.mark.django_db(transaction=True)
-def test_update_task_finishes_while_a_field_type_is_changed(data_fixture, settings):
+@pytest.mark.parametrize("linked", [False, True])
+def test_update_task_finishes_while_a_field_type_is_changed(
+    data_fixture, settings, linked
+):
     settings.PG_FULLTEXT_SEARCH_ENABLED = True
     user = data_fixture.create_user()
     table = data_fixture.create_database_table(user=user)
     field = data_fixture.create_text_field(table=table, primary=True)
+    updated_field = field
+    if linked:
+        # The primary field of a linked table is read along with the link row field.
+        table = data_fixture.create_database_table(user=user, database=table.database)
+        updated_field = data_fixture.create_link_row_field(
+            table=table, link_row_table=field.table, primary=False
+        )
     update_search_data(table.id)
     updater_type = search_data_updater_registry.get(FullTextSearchDataUpdaterType.type)
-    updater_type.queue(table, [field.id], None)
+    updater_type.queue(table, [updated_field.id], None)
     invalidate_table_in_model_cache(table.id)
     text_field_type = field_type_registry.get("text")
     enhance_field_queryset = text_field_type.enhance_field_queryset
@@ -318,4 +328,6 @@ def test_update_task_finishes_while_a_field_type_is_changed(data_fixture, settin
         update_search_data(table.id)
 
     assert changed
-    assert not PendingSearchValueUpdate.objects.filter(field_id=field.id).exists()
+    assert not PendingSearchValueUpdate.objects.filter(
+        field_id=updated_field.id
+    ).exists()

@@ -894,6 +894,41 @@ def test_specific_iterator_stops_when_the_type_changes_on_every_read(data_fixtur
 
 
 @pytest.mark.django_db
+def test_specific_queryset_when_type_changes_between_queries(data_fixture):
+    user = data_fixture.create_user()
+    table = data_fixture.create_database_table(user=user)
+    field = data_fixture.create_text_field(table=table)
+    hook_models = []
+
+    def change_type_after_base_query(model, queryset):
+        if not hook_models:
+            FieldHandler().update_field(user, field, new_type_name="long_text")
+        hook_models.append(model)
+        return queryset
+
+    queryset = specific_queryset(
+        Field.objects.all(),
+        per_content_type_queryset_hook=change_type_after_base_query,
+    ).filter(id=field.id)
+
+    assert [type(specific_field) for specific_field in queryset] == [LongTextField]
+
+
+@pytest.mark.django_db
+def test_specific_queryset_runs_prefetches_once(
+    data_fixture, django_assert_num_queries
+):
+    field = data_fixture.create_text_field()
+    queryset = specific_queryset(
+        Field.objects.filter(id=field.id).prefetch_related("select_options")
+    )
+
+    # The base field, the text field and its select options.
+    with django_assert_num_queries(3):
+        assert list(queryset[0].select_options.all()) == []
+
+
+@pytest.mark.django_db
 def test_specific_iterator_when_object_is_deleted_between_queries(data_fixture):
     table = data_fixture.create_database_table()
     field_1 = data_fixture.create_text_field(table=table)
