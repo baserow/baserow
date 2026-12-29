@@ -1,4 +1,4 @@
-"""The setup of an Agent as Kuma's agent tools take it."""
+"""The setup of an Agent as the Agent tools take it."""
 
 from typing import Annotated, Any, Literal
 
@@ -172,16 +172,16 @@ class AgentSetup(BaseModel):
     )
     run_as_identity_id: int | None = Field(
         default=None,
-        description="An existing identity the Agent acts as, from list_agent_tools.",
+        description="An existing identity the Agent acts as, from list_agent_options.",
     )
     new_identity: NewIdentity | None = Field(
         default=None,
         description="Create an identity for the Agent to act as. Only when "
-        "list_agent_tools says the user can create one.",
+        "list_agent_options says the user can create one.",
     )
     grant_tools: list[str] = Field(
         default_factory=list,
-        description="Tools to allow, from list_agent_tools. The Agent's other "
+        description="Tools to allow, from list_agent_options. The Agent's other "
         "tools stay as they are. A tool that changes data asks first.",
     )
     revoke_tools: list[str] = Field(
@@ -189,7 +189,7 @@ class AgentSetup(BaseModel):
     )
     provider_type: str | None = Field(
         default=None,
-        description="With model_identifier, a model from list_agent_tools. Unset "
+        description="With model_identifier, a model from list_agent_options. Unset "
         "on a new Agent picks the first enabled model.",
     )
     model_identifier: str | None = None

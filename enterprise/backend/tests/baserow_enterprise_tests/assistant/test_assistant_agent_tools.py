@@ -4,17 +4,17 @@ import pytest
 
 from baserow.contrib.agent.handler import AgentHandler
 from baserow.contrib.agent.models import AgentApplication, AgentMessage
+from baserow.contrib.agent.tools.types import AgentSetup
 from baserow_enterprise.assistant.tools.agent.tools import (
     apply_agent_setup,
     get_agent,
-    get_agent_test_result,
-    list_agent_tools,
+    get_agent_conversation,
+    list_agent_options,
     list_agents,
 )
 from baserow_enterprise.assistant.tools.agent.tools import (
     test_agent as start_agent_test,
 )
-from baserow_enterprise.assistant.tools.agent.types import AgentSetup
 from baserow_enterprise.assistant.tools.shared import ToolInputError
 from baserow_enterprise.assistant.types import AgentNavigationType
 
@@ -436,7 +436,7 @@ def test_kuma_only_sets_a_model_that_is_enabled_for_agents(data_fixture, mocker)
     agent.refresh_from_db()
     assert not agent.provider_type and not agent.model_identifier
 
-    assert list_agent_tools(ctx, thought="t")["models"] == [
+    assert list_agent_options(ctx, thought="t")["models"] == [
         {"provider_type": "openai", "model_identifier": "gpt-5"}
     ]
 
@@ -557,7 +557,7 @@ def test_waiting_for_a_test_reply_stops_when_kuma_is_cancelled(data_fixture, moc
     )
 
     with pytest.raises(asyncio.CancelledError):
-        get_agent_test_result(ctx, agent.id, conversation.uuid, thought="t")
+        get_agent_conversation(ctx, agent.id, conversation.uuid, thought="t")
     assert clock[0] == 1
 
 
@@ -820,7 +820,7 @@ def test_the_setup_refuses_what_the_agent_api_refuses():
 
 
 @pytest.mark.django_db
-def test_list_agent_tools_says_which_identities_the_user_can_use(
+def test_list_agent_options_says_which_identities_the_user_can_use(
     enable_enterprise, synced_roles, data_fixture
 ):
     admin = data_fixture.create_user()
@@ -830,7 +830,7 @@ def test_list_agent_tools_says_which_identities_the_user_can_use(
     identity = data_fixture.create_identity(workspace=workspace, name="Bot")
 
     def identities(user):
-        return list_agent_tools(_ctx(user, workspace), thought="t")["identities"]
+        return list_agent_options(_ctx(user, workspace), thought="t")["identities"]
 
     assert identities(admin)["can_create"] is True
     assert identities(builder)["can_create"] is False
@@ -1012,7 +1012,7 @@ def test_a_test_result_says_what_to_tell_the_user(data_fixture, status, pending,
             agent_tools.TEST_RESULT_WAIT_SECONDS,
         )
     try:
-        result = get_agent_test_result(ctx, agent.id, conversation.uuid, thought="t")
+        result = get_agent_conversation(ctx, agent.id, conversation.uuid, thought="t")
     finally:
         if status == "running":
             agent_tools.TEST_RESULT_WAIT_SECONDS = wait
@@ -1081,7 +1081,7 @@ def test_a_second_agent_isnt_built_under_a_name_that_exists(data_fixture):
 
 def test_every_agent_tool_says_which_role_it_needs():
     from baserow.contrib.agent.registries import agent_tool_type_registry
-    from baserow_enterprise.assistant.tools.agent.tools import ROLE_FOR_NEEDS
+    from baserow.contrib.agent.tools.setup import ROLE_FOR_NEEDS
 
     for tool_type in agent_tool_type_registry.get_all():
         assert tool_type.needs in ROLE_FOR_NEEDS, tool_type.type
@@ -1212,7 +1212,7 @@ def test_a_test_result_names_the_tool_of_each_step_and_its_error(data_fixture):
         ],
     )
 
-    result = get_agent_test_result(
+    result = get_agent_conversation(
         _ctx(user, workspace), agent.id, conversation.uuid, thought="t"
     )
 
@@ -1236,9 +1236,9 @@ def test_a_test_result_names_the_tool_of_each_step_and_its_error(data_fixture):
     ],
 )
 def test_a_test_title_says_test_once(prompt, title):
-    from baserow_enterprise.assistant.tools.agent.tools import _test_title
+    from baserow.contrib.agent.tools.testing import get_test_title
 
-    assert _test_title(prompt) == title
+    assert get_test_title(prompt) == title
 
 
 @pytest.mark.django_db

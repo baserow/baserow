@@ -85,6 +85,7 @@ from baserow.core.utils import (
 )
 
 from .action_tools.tools import BoundActionTool
+from .ask_person import ask_person_tool
 from .constants import (
     AGENT_MESSAGE_USAGE_REFERENCE,
     AGENT_USAGE_FEATURE,
@@ -119,7 +120,6 @@ from .constants import (
 from .models import AgentMessage, AgentToolApproval
 from .previews import arguments_preview
 from .registries import AgentToolType, agent_tool_type_registry, input_shower
-from .tools import ask_person_tool
 from .types import (
     AgentConversationUser,
     AgentPausedRun,

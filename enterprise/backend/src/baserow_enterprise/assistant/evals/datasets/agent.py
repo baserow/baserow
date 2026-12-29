@@ -5,7 +5,10 @@ from __future__ import annotations
 import re
 
 from baserow.contrib.agent.models import AgentApplication, AgentConversation
+from baserow.contrib.agent.tools.setup import CheckedSetup, apply_setup, read_setup
+from baserow.contrib.agent.tools.types import AgentSetup
 from baserow.core.ai_provider.models import AIProviderConfig, AIProviderModel
+from baserow.core.tools import ToolContext
 from baserow.test_utils.fixtures import Fixtures
 from baserow_enterprise.assistant.evals.harness import tool_called
 from baserow_enterprise.assistant.evals.registry import (
@@ -19,8 +22,6 @@ from baserow_enterprise.assistant.evals.types import (
     EvalRunOutput,
     EvalScenario,
 )
-from baserow_enterprise.assistant.tools.agent.tools import _apply, _read_setup
-from baserow_enterprise.assistant.tools.agent.types import AgentSetup
 
 ROWS_CREATED = "local_baserow_rows_created"
 # The model the scenario's Agents use. Their replies aren't part of the cases.
@@ -84,9 +85,9 @@ def _leads_workspace(fx, with_agent: bool = False) -> EvalScenario:
 
     refs = {"leads": leads, "priority": priority}
     if with_agent:
-        agent = _apply(
-            user,
-            workspace,
+        tools = [*READ_TOOLS, "update_rows"]
+        agent = apply_setup(
+            ToolContext(user=user, workspace=workspace),
             None,
             AgentSetup(
                 name="Lead triage",
@@ -99,8 +100,7 @@ def _leads_workspace(fx, with_agent: bool = False) -> EvalScenario:
                 model_identifier=EVAL_AGENT_MODEL,
                 add_triggers=[{"type": ROWS_CREATED, "table_id": leads.id}],
             ),
-            [*READ_TOOLS, "update_rows"],
-            [*READ_TOOLS, "update_rows"],
+            CheckedSetup(tools=tools, tools_after=tools, ask_first=None),
         )
         agent.triggers.update(enabled=True)
         refs["agent"] = agent
@@ -115,7 +115,7 @@ def _leads_workspace(fx, with_agent: bool = False) -> EvalScenario:
 
 def _agents(scenario: EvalScenario) -> list[dict]:
     return [
-        _read_setup(scenario.user, agent)
+        read_setup(scenario.user, agent)
         for agent in AgentApplication.objects.filter(
             workspace=scenario.workspace, trashed=False
         ).order_by("id")
@@ -463,7 +463,7 @@ def _check_builder_builds_digest(
     case: EvalCase, scenario: EvalScenario, output: EvalRunOutput
 ) -> list[CheckResult]:
     agents = [
-        _read_setup(scenario.refs["admin"], agent)
+        read_setup(scenario.refs["admin"], agent)
         for agent in AgentApplication.objects.filter(
             workspace=scenario.workspace, trashed=False
         )
