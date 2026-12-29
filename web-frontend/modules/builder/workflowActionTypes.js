@@ -459,6 +459,10 @@ export class WorkflowActionServiceType extends WorkflowActionType {
     return false
   }
 
+  hasSampleError(sample) {
+    return sample._error !== undefined || sample.status >= 400
+  }
+
   returnsList(workflowAction) {
     return Boolean(this.serviceType.returnsList(workflowAction.service))
   }
@@ -490,7 +494,14 @@ export class LocalBaserowWorkflowActionServiceType extends WorkflowActionService
   }
 }
 
-export class CoreHTTPRequestWorkflowActionType extends WorkflowActionServiceType {
+// The test can succeed even when the HTTP response is an error.
+class HTTPResponseWorkflowActionType extends WorkflowActionServiceType {
+  hasSampleError(sample) {
+    return super.hasSampleError(sample) || sample.data?.status_code >= 400
+  }
+}
+
+export class CoreHTTPRequestWorkflowActionType extends HTTPResponseWorkflowActionType {
   static getType() {
     return 'http_request'
   }
@@ -543,7 +554,7 @@ export class CoreCSVFileReaderWorkflowActionType extends WorkflowActionServiceTy
   }
 }
 
-export class CoreStartWorkflowWorkflowActionType extends WorkflowActionServiceType {
+export class CoreStartWorkflowWorkflowActionType extends HTTPResponseWorkflowActionType {
   static getType() {
     return 'start_workflow'
   }

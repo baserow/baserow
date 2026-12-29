@@ -192,17 +192,31 @@ describe('Builder data provider types', () => {
       data: { results: [{ Email: 'Failed' }] },
     })
     expect(failed('0', 'Email')).toBeUndefined()
-    const http = actionPreview(
-      { data: { status_code: 403, body: 'Forbidden' } },
-      'http_request'
+  })
+
+  test.each(['http_request', 'start_workflow'])(
+    'only previews successful HTTP responses for %s',
+    (type) => {
+      const failed = actionPreview(
+        { data: { status_code: 403, body: 'Forbidden' } },
+        type
+      )
+      expect(failed('body')).toBeUndefined()
+      const success = actionPreview(
+        { data: { status_code: 200, body: null } },
+        type
+      )
+      expect(success('body')).toBeNull()
+      expect(success('missing')).toBeUndefined()
+    }
+  )
+
+  test('keeps a user-defined status_code in a Code action result', () => {
+    const preview = actionPreview(
+      { data: { status_code: 500, body: 'Order pending' } },
+      'code'
     )
-    expect(http('body')).toBeUndefined()
-    const success = actionPreview(
-      { data: { status_code: 200, body: null } },
-      'http_request'
-    )
-    expect(success('body')).toBeNull()
-    expect(success('missing')).toBeUndefined()
+    expect(preview('body')).toBe('Order pending')
   })
 
   test('uses the action test total and distinguishes empty lists from untested actions', () => {

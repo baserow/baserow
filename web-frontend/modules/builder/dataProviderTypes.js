@@ -1117,18 +1117,13 @@ export class PreviousActionDataProviderType extends DataProviderType {
     if (!action?.service) {
       return undefined
     }
-    const { serviceType } = this.app.$registry.get(
-      'workflowAction',
-      action.type
-    )
+    const actionType = this.app.$registry.get('workflowAction', action.type)
+    const { serviceType } = actionType
     const isList = serviceType.returnsList(action.service)
     const sample = serviceType.getSampleData(action.service)
     if (
       sample?.data == null ||
-      sample._error !== undefined ||
-      sample.status >= 400 ||
-      (['http_request', 'start_workflow'].includes(action.type) &&
-        sample.data.status_code >= 400) ||
+      actionType.hasSampleError(sample) ||
       (isList && !Array.isArray(sample.data.results))
     ) {
       return undefined
