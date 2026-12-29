@@ -14,8 +14,8 @@ from baserow.contrib.agent.service import AgentService
 from baserow.core.action.registries import action_type_registry
 from baserow.core.tools import ToolContext, tool_execution
 
-from .agents import get_visible_agent
 from .errors import readable_errors
+from .lookup import get_visible_agent
 
 
 def get_test_title(prompt: str) -> str:

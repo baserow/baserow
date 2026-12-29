@@ -27,6 +27,12 @@ class LocalBaserowTableServiceSortSerializer(serializers.ModelSerializer):
     class Meta:
         model = LocalBaserowTableServiceSort
         fields = ("id", "field", "order", "trashed", "order_by")
+        extra_kwargs = {
+            "field": {
+                "help_text": "The ID of the field to sort on, one of the fields of "
+                "the service's table."
+            }
+        }
 
 
 class LocalBaserowTableServiceSortSerializerMixin(serializers.Serializer):
@@ -35,6 +41,15 @@ class LocalBaserowTableServiceSortSerializerMixin(serializers.Serializer):
     It ensures that when serialize the service, *all* sortings (including those pointing
     to trashed fields) are serialized.
     """
+
+    rows_outside_fields = {
+        "sortings": LocalBaserowTableServiceSortSerializer(
+            many=True,
+            required=False,
+            help_text="The fields to sort the rows on, the most important first. The "
+            "list you send replaces the saved one.",
+        )
+    }
 
     def to_representation(self, instance):
         if isinstance(instance, dict):
@@ -90,7 +105,10 @@ class LocalBaserowTableServiceFilterGroupSerializer(serializers.ModelSerializer)
 
 class LocalBaserowTableServiceFilterSerializer(serializers.ModelSerializer):
     value = FormulaSerializerField(
-        help_text="A formula for the filter's value.",
+        help_text="A formula for the filter's value, which `type` reads as text, a "
+        "number, the ID of a select option, `1` or `0` for a boolean, or "
+        "`{timezone}?{value}?{operator}` for a date, like "
+        "`Europe/Rome?2024-05-01?exact_date` or `UTC??today`.",
     )
     trashed = serializers.BooleanField(
         source="field.trashed",
@@ -119,6 +137,17 @@ class LocalBaserowTableServiceFilterSerializer(serializers.ModelSerializer):
             "trashed",
             "group",
         )
+        extra_kwargs = {
+            "field": {
+                "help_text": "The ID of the field to filter on, one of the fields of "
+                "the service's table."
+            },
+            "type": {
+                "help_text": "How the field's value is compared to `value`: the type "
+                "of a view filter that is compatible with the field, such as `equal`, "
+                "`contains` or `single_select_equal`."
+            },
+        }
 
 
 class LocalBaserowTableServiceFilterSerializerMixin(serializers.Serializer):
@@ -127,6 +156,22 @@ class LocalBaserowTableServiceFilterSerializerMixin(serializers.Serializer):
     It ensures that when serialize the service, *all* filters (including those pointing
     to trashed fields) are serialized.
     """
+
+    rows_outside_fields = {
+        "filters": LocalBaserowTableServiceFilterSerializer(
+            many=True,
+            required=False,
+            help_text="The conditions a row must meet to be used. The list you send "
+            "replaces the saved one.",
+        ),
+        "filter_groups": LocalBaserowTableServiceFilterGroupSerializer(
+            many=True,
+            required=False,
+            help_text="Groups that filters can be put in, to combine AND and OR. The "
+            "list you send replaces the saved one, and a group you leave out is "
+            "deleted with its filters.",
+        ),
+    }
 
     def to_representation(self, instance):
         if isinstance(instance, dict):

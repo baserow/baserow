@@ -450,7 +450,7 @@ class LocalBaserowTableServiceType(LocalBaserowServiceType):
         "table_id": serializers.IntegerField(
             required=False,
             allow_null=True,
-            help_text="The id of the Baserow table we want the data for.",
+            help_text="The ID of the database table to read, change or watch.",
         ),
         "integration_id": serializers.IntegerField(
             required=False,

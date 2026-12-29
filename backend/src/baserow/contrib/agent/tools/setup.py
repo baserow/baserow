@@ -1,40 +1,44 @@
 """
-Read, check, apply and revert the setup of an Agent. No change makes an Agent run
-by itself: triggers are added turned off and only a person turns one on, a tool
-that changes data asks first until a person says otherwise in the Agent's
-Configuration, and a new identity gets the lowest role that covers the Agent's
-tools.
+Read, check and apply the setup of an Agent. No change makes an Agent run by itself:
+triggers and actions are added turned off and only a person turns one on, a tool that
+changes data asks first until a person says otherwise in the Agent's Configuration,
+and a new identity gets the lowest role that covers the Agent's tools.
 """
 
 import json
+from collections.abc import Iterable, Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass
+from dataclasses import field as dataclass_field
 from typing import Any
 
-from django.conf import settings
 from django.contrib.auth.models import AbstractUser
 
+from baserow.api.utils import validate_data
 from baserow.contrib.agent.action_tools.actions import (
     CreateAgentActionActionType,
     DeleteAgentActionActionType,
+    UpdateAgentActionActionType,
 )
 from baserow.contrib.agent.action_tools.service import AgentActionService
 from baserow.contrib.agent.actions import UpdateAgentConfigurationActionType
+from baserow.contrib.agent.api.serializers import AgentConfigurationUpdateSerializer
 from baserow.contrib.agent.application_types import AgentApplicationType
-from baserow.contrib.agent.exceptions import AgentToolRequirementsMissing
+from baserow.contrib.agent.constants import AgentRunAsState
+from baserow.contrib.agent.exceptions import (
+    AgentRunAsSubjectDoesNotExist,
+    AgentToolRequirementsMissing,
+)
 from baserow.contrib.agent.handler import AgentHandler
 from baserow.contrib.agent.models import AgentApplication
 from baserow.contrib.agent.registries import AgentToolNeeds, agent_tool_type_registry
 from baserow.contrib.agent.service import AgentService
 from baserow.contrib.agent.triggers.actions import (
-    CreateAgentTriggerActionType,
     DeleteAgentTriggerActionType,
     UpdateAgentTriggerActionType,
 )
 from baserow.contrib.agent.triggers.service import AgentTriggerService
-from baserow.contrib.integrations.mcp.models import MCPServerTool
 from baserow.core.action.registries import action_type_registry
-from baserow.core.datetime import get_timezones
-from baserow.core.formula.literals import wrap_static_string
 from baserow.core.identities.actions import CreateIdentityActionType
 from baserow.core.identities.handler import IdentityHandler
 from baserow.core.identities.registries import identity_extension_type_registry
@@ -48,9 +52,19 @@ from baserow.core.tools.applications import (
 )
 from baserow.core.tools.errors import ToolInputError
 
+from .errors import readable_errors
 from .options import enabled_models, identity_options
-from .types import SCHEDULE_TRIGGER, WEEKDAYS, AgentSetup, Schedule
+from .triggers import add_trigger, change_trigger, get_trigger_changes, read_trigger
+from .types import AgentSetup
 
+# What is read, sent and saved under the same name.
+CONFIGURATION_FIELDS = (
+    "instructions",
+    "provider_type",
+    "model_identifier",
+    "web_search_enabled",
+    "web_fetch_enabled",
+)
 ROLES_BY_REACH = ("VIEWER", "COMMENTER", "EDITOR", "BUILDER", "ADMIN")
 # The lowest workspace role that covers what a tool says it needs.
 ROLE_FOR_NEEDS = {
@@ -59,13 +73,18 @@ ROLE_FOR_NEEDS = {
     AgentToolNeeds.CHANGE_ROWS: "EDITOR",
     AgentToolNeeds.BUILD: "BUILDER",
 }
+# The Baserow actions that turn an item off and delete it, by kind.
+_ACTION_TYPES_TO_REMOVE = {
+    "trigger": (UpdateAgentTriggerActionType, DeleteAgentTriggerActionType),
+    "action": (UpdateAgentActionActionType, DeleteAgentActionActionType),
+}
 # Where roles need a licence the workspace lacks, members are builders.
 ROLE_WITHOUT_ROLES = "MEMBER"
 
 
 @dataclass(frozen=True)
 class CheckedSetup:
-    """The Agent's tools after a change that may be made."""
+    """What a change that may be made comes down to."""
 
     tools: list[str] | None
     """Every allowed tool to save, or None to leave them as they are."""
@@ -74,25 +93,53 @@ class CheckedSetup:
     ask_first: list[str] | None
     """The tools that ask first, or None for the handler's rule: a kept tool keeps
     its setting and a new one that changes data asks first."""
+    trigger_changes: dict[int, dict[str, Any]] = dataclass_field(default_factory=dict)
+    """The values that really change, by trigger_id. Changing one turns it off."""
 
 
-def schedule_values(service: Any) -> dict[str, Any] | None:
+def quote_name(item: dict[str, Any]) -> str:
     """
-    :param service: The specific service of a trigger.
-    :return: The schedule in the form Schedule takes, or None without one.
+    :param item: A trigger or action as it is read.
+    :return: Its name in quotes, or its type when it has no name.
     """
 
-    if getattr(service, "interval", None) is None:
-        return None
-    values = {
-        field: getattr(service, field)
-        for field in ("interval", "hour", "minute", "timezone")
+    return f'"{item["name"] or item["type"]}"'
+
+
+@contextmanager
+def errors_name(kind: str, item: dict[str, Any]) -> Iterator[None]:
+    """
+    Start an error with the item it is about: one call can change several.
+
+    :param kind: The kind of item, such as `trigger`.
+    :param item: The item as it is read before the change.
+    :raises ToolInputError: For each refusal of the change.
+    """
+
+    try:
+        with readable_errors():
+            yield
+    except ToolInputError as exc:
+        raise ToolInputError(
+            f"The {kind} {quote_name(item)}: {exc}", hint=exc.hint
+        ) from exc
+
+
+def read_run_as(identity_id: int, name: str | None, role: str | None) -> dict[str, Any]:
+    """
+    :param identity_id: The identity an Agent acts as.
+    :param name: Its name, or None when it can't be told.
+    :param role: Its role, or None when the Agent can't act as it: it's trashed,
+        deactivated or gone.
+    :return: The identity as a client reads it.
+    """
+
+    return {
+        "identity_id": identity_id,
+        "name": name,
+        "role": role,
+        "available": role is not None,
     }
-    # A day is saved for every schedule, and only these two run by it.
-    weekly, monthly = service.interval == "WEEK", service.interval == "MONTH"
-    values["day_of_week"] = WEEKDAYS[service.day_of_week] if weekly else None
-    values["day_of_month"] = service.day_of_month if monthly else None
-    return values
 
 
 def read_setup(user: AbstractUser, agent: AgentApplication) -> dict[str, Any]:
@@ -104,14 +151,7 @@ def read_setup(user: AbstractUser, agent: AgentApplication) -> dict[str, Any]:
 
     configuration = AgentService().get_configuration(user, agent.id)
     run_as = configuration.run_as
-    identity = (
-        IdentityHandler()
-        .get_queryset(agent.workspace)
-        .filter(id=run_as.subject_id)
-        .first()
-        if run_as.subject_id
-        else None
-    )
+    can_act = run_as.status == AgentRunAsState.ACTIVE
     triggers = AgentTriggerService().list_triggers(user, agent.id)
     actions = AgentActionService().list_actions(user, agent.id)
     return {
@@ -124,30 +164,18 @@ def read_setup(user: AbstractUser, agent: AgentApplication) -> dict[str, Any]:
         "instructions": configuration.instructions,
         "provider_type": configuration.provider_type,
         "model_identifier": configuration.model_identifier,
-        "run_as": {
-            "identity_id": run_as.subject_id,
-            "name": run_as.name,
-            "role": IdentityHandler.get_role_uid(identity) if identity else None,
-            # False when it's trashed or gone, which refuses the Agent's tools.
-            "available": identity is not None,
-        }
+        "run_as": read_run_as(
+            run_as.subject_id,
+            run_as.name,
+            IdentityHandler.get_role_uid(run_as.subject) if can_act else None,
+        )
         if run_as.subject_id
         else None,
         "allowed_tools": configuration.allowed_tools,
         "ask_first_tools": configuration.ask_first_tools,
         "web_search_enabled": configuration.web_search_enabled,
         "web_fetch_enabled": configuration.web_fetch_enabled,
-        "triggers": [
-            {
-                "trigger_id": trigger.id,
-                "type": trigger.service.get_type().type,
-                "name": trigger.name,
-                "enabled": trigger.enabled,
-                "table_id": getattr(trigger.service.specific, "table_id", None),
-                "schedule": schedule_values(trigger.service.specific),
-            }
-            for trigger in triggers
-        ],
+        "triggers": [read_trigger(trigger) for trigger in triggers],
         "actions": [
             {
                 "action_id": action.id,
@@ -225,6 +253,7 @@ def check_identity(
     :param setup: The proposed change.
     :raises ToolInputError: When the user's role doesn't let them give the Agent
         the identity the change asks for, saying what they can do instead.
+    :raises AgentRunAsSubjectDoesNotExist: When the Agent can't act as it.
     """
 
     current_id = ((current or {}).get("run_as") or {}).get("identity_id")
@@ -259,6 +288,10 @@ def check_identity(
             "Not applied. The user may not choose the identity an Agent acts as.",
             hint="Tell the user they need the Builder role in the workspace.",
         )
+    if not setup.new_identity and not AgentHandler().get_usable_run_as_subject(
+        UserSubjectType.type, setup.run_as_identity_id, workspace
+    ):
+        raise AgentRunAsSubjectDoesNotExist
 
 
 def lowest_role(workspace: Workspace, tools: list[str]) -> str:
@@ -299,106 +332,9 @@ def role_warning(run_as: dict[str, Any] | None, needed: str) -> str | None:
         return None
     return (
         f'The identity "{run_as["name"]}" has the {role} role, but the Agent\'s '
-        f"tools need {needed}: its calls will be refused until an admin raises the "
-        "role or the Agent acts as another identity."
+        f"tools need {needed}: its calls will be refused until an admin "
+        "raises the role or the Agent acts as another identity."
     )
-
-
-def runs_by_itself(current: dict[str, Any], setup: AgentSetup) -> bool:
-    """
-    :param current: The Agent's setup now.
-    :param setup: The proposed change.
-    :return: Whether a trigger still starts the Agent after the change.
-    """
-
-    off = {
-        *setup.turn_off_triggers,
-        *setup.remove_triggers,
-        *(change.trigger_id for change in setup.change_schedules),
-    }
-    return any(
-        trigger["enabled"] and trigger["trigger_id"] not in off
-        for trigger in current["triggers"]
-    )
-
-
-def acts_without_asking(
-    current: dict[str, Any], setup: AgentSetup, tools_after: list[str]
-) -> bool:
-    """
-    :param current: The Agent's setup now.
-    :param setup: The proposed change.
-    :param tools_after: Every tool the Agent is allowed after the change.
-    :return: Whether, after the change, the Agent can open web pages or has a
-        tool, action or MCP tool that changes data without asking first.
-    """
-
-    if current["web_fetch_enabled"] and setup.web_fetch_enabled is not False:
-        return True
-
-    # A newly allowed tool asks first, so only the ones the user freed count.
-    asking = set(current["ask_first_tools"])
-    if any(
-        changes_data(name) and name not in asking
-        for name in tools_after
-        if name in current["allowed_tools"]
-    ):
-        return True
-    # Actions are added turned off, so only the Agent's current ones count.
-    if any(a["enabled"] and not a["ask_first"] for a in current["actions"]):
-        return True
-    return MCPServerTool.objects.filter(
-        integration__application_id=current["agent_id"],
-        integration__trashed=False,
-        enabled=True,
-        removed=False,
-        changes_data=True,
-        ask_first=False,
-    ).exists()
-
-
-def unattended_changes(
-    current: dict[str, Any] | None, setup: AgentSetup, tools_after: list[str]
-) -> list[str]:
-    """
-    Nobody watches an Agent a trigger starts, so this refuses a change to who it
-    acts as, or to what steers the web pages it opens and its unasked changes to
-    data: its instructions and what it reads on the web.
-
-    :param current: The Agent's setup now, or None for a new Agent.
-    :param setup: The proposed change.
-    :param tools_after: Every tool the Agent is allowed after the change.
-    :return: In plain words, each part of the change that isn't made while a
-        trigger starts the Agent. Empty when the whole change can be made.
-    """
-
-    if current is None or not runs_by_itself(current, setup):
-        return []
-    changes = []
-    current_identity = (current["run_as"] or {}).get("identity_id")
-    if setup.new_identity:
-        changes.append(f'run it as a new identity "{setup.new_identity.name}"')
-    elif setup.run_as_identity_id and setup.run_as_identity_id != current_identity:
-        changes.append("run it as another identity")
-    if (
-        setup.web_search_enabled
-        and not current["web_search_enabled"]
-        and acts_without_asking(current, setup, tools_after)
-    ):
-        changes.append(
-            "let it search the web, as it opens web pages or changes data without "
-            "asking first"
-        )
-    if (
-        setup.instructions is not None
-        and setup.instructions != current["instructions"]
-        and acts_without_asking(current, setup, tools_after)
-    ):
-        changes.append(
-            "change its instructions, as it opens web pages or changes data "
-            "without asking first"
-        )
-    return changes
 
 
 def get_tools_after(current: dict[str, Any] | None, setup: AgentSetup) -> list[str]:
@@ -422,82 +358,48 @@ def get_tools_after(current: dict[str, Any] | None, setup: AgentSetup) -> list[s
     return kept + [name for name in setup.grant_tools if name not in kept]
 
 
-def check_schedule(schedule: Schedule) -> None:
+def check_known_ids(
+    kind: str, items: list[dict[str, Any]], item_ids: Iterable[int]
+) -> None:
     """
-    :param schedule: A periodic trigger's schedule, with its timezone.
-    :raises ToolInputError: When the periodic trigger would refuse it.
+    :param kind: What the IDs are of, such as `trigger`.
+    :param items: The Agent's items of that kind, as they are read.
+    :param item_ids: The IDs a change names.
+    :raises ToolInputError: When the Agent has no item with one of them.
     """
 
-    minimum = settings.INTEGRATIONS_PERIODIC_MINUTE_MIN
-    if schedule.interval == "MINUTE" and schedule.minute < minimum:
+    known = {item[f"{kind}_id"] for item in items}
+    unknown = [str(item_id) for item_id in item_ids if item_id not in known]
+    if unknown:
         raise ToolInputError(
-            f"For a MINUTE schedule, minute must be {minimum} or more.",
-            hint="For MINUTE, minute is every how many minutes the Agent runs.",
-        )
-    if schedule.timezone not in get_timezones():
-        raise ToolInputError(
-            f"{schedule.timezone!r} is not a timezone.",
-            hint="Use an IANA timezone name, such as Europe/Amsterdam or "
-            "America/Los_Angeles.",
+            f"Not applied. This Agent has no {kind} {', '.join(unknown)}.",
+            hint=f"Read the Agent's {kind}s with get_agent.",
         )
 
 
-def with_schedule_timezones(setup: AgentSetup, timezone: str) -> AgentSetup:
-    """
-    Give each new periodic trigger a schedule in the user's timezone unless it
-    names one, so the saved trigger runs at the time the user meant.
-
-    :param setup: The proposed change.
-    :param timezone: The user's timezone.
-    :return: The change, with a schedule and timezone on every periodic trigger.
-    :raises ToolInputError: When a schedule can't be saved.
-    """
-
-    triggers = []
-    for spec in setup.add_triggers:
-        if spec.type == SCHEDULE_TRIGGER:
-            schedule: Schedule = spec.schedule
-            if not schedule.timezone:
-                schedule = schedule.model_copy(update={"timezone": timezone})
-            check_schedule(schedule)
-            spec = spec.model_copy(update={"schedule": schedule})
-        triggers.append(spec)
-    changes = []
-    for change in setup.change_schedules:
-        schedule = change.schedule
-        if not schedule.timezone:
-            schedule = schedule.model_copy(update={"timezone": timezone})
-        check_schedule(schedule)
-        changes.append(change.model_copy(update={"schedule": schedule}))
-    return setup.model_copy(
-        update={"add_triggers": triggers, "change_schedules": changes}
-    )
-
-
-def check_schedule_changes(current: dict[str, Any] | None, setup: AgentSetup) -> None:
+def check_trigger_changes(
+    current: dict[str, Any] | None, setup: AgentSetup
+) -> dict[int, dict[str, Any]]:
     """
     :param current: The Agent's setup now, or None for a new Agent.
     :param setup: The proposed change.
-    :raises ToolInputError: When a schedule is changed on something that isn't a
-        periodic trigger of the Agent.
+    :raises ToolInputError: When the change names a trigger the Agent doesn't have, or
+        a value of one can't be saved.
+    :return: The values that really change, by trigger_id.
     """
 
-    periodic = {
-        trigger["trigger_id"]
-        for trigger in (current or {}).get("triggers", [])
-        if trigger["type"] == SCHEDULE_TRIGGER
-    }
-    unknown = [
-        str(change.trigger_id)
-        for change in setup.change_schedules
-        if change.trigger_id not in periodic
-    ]
-    if unknown:
-        raise ToolInputError(
-            f"Not applied. {', '.join(unknown)} is not a periodic trigger of this "
-            "Agent.",
-            hint="Read the Agent's triggers with get_agent.",
-        )
+    triggers = {t["trigger_id"]: t for t in (current or {}).get("triggers", [])}
+    sent = {change.trigger_id: change for change in setup.update_triggers}
+    check_known_ids(
+        "trigger",
+        list(triggers.values()),
+        [*sent, *setup.turn_off_triggers, *setup.remove_triggers],
+    )
+    changes = {}
+    for trigger_id, change in sent.items():
+        with errors_name("trigger", triggers[trigger_id]):
+            changes[trigger_id] = get_trigger_changes(triggers[trigger_id], change)
+    return {trigger_id: values for trigger_id, values in changes.items() if values}
 
 
 def check_setup(
@@ -513,7 +415,7 @@ def check_setup(
     :param agent: The Agent to change, or None to create one.
     :param current: The Agent's setup now, or None for a new Agent.
     :param setup: The proposed change.
-    :return: The Agent's tools after the change.
+    :return: What the change comes down to.
     :raises ToolInputError: For each refusal, saying what to do instead.
     """
 
@@ -541,7 +443,8 @@ def check_setup(
             hint="Leave web_fetch_enabled out and tell the user to turn web fetch "
             "on in the Agent's Configuration.",
         )
-    check_schedule_changes(current, setup)
+    trigger_changes = check_trigger_changes(current, setup)
+    check_known_ids("action", (current or {}).get("actions", []), setup.remove_actions)
     tools_after = get_tools_after(current, setup)
     tools = tools_after if setup.grant_tools or setup.revoke_tools else None
     ask_first = None
@@ -576,22 +479,18 @@ def check_setup(
             "list_agent_options says which the user can use.",
         )
     check_identity(user, workspace, current, setup)
-    refused = unattended_changes(current, setup, tools_after)
-    if refused:
-        raise ToolInputError(
-            "Not applied. A trigger starts this Agent by itself, so this tool doesn't "
-            + "; ".join(refused)
-            + ".",
-            hint="Ask the user whether to turn its triggers off in the same call "
-            "with turn_off_triggers, which they turn back on in the Agent's "
-            "Configuration, or to make the change there themselves.",
-        )
-    return CheckedSetup(tools=tools, tools_after=tools_after, ask_first=ask_first)
+    return CheckedSetup(
+        tools=tools,
+        tools_after=tools_after,
+        ask_first=ask_first,
+        trigger_changes=trigger_changes,
+    )
 
 
 def apply_setup(
     ctx: ToolContext,
     agent: AgentApplication | None,
+    current: dict[str, Any] | None,
     setup: AgentSetup,
     checked: CheckedSetup,
 ) -> AgentApplication:
@@ -600,12 +499,15 @@ def apply_setup(
 
     :param ctx: The user and workspace the tool acts for.
     :param agent: The Agent to change, or None to create one.
+    :param current: The Agent's setup now, or None for a new Agent.
     :param setup: The change.
-    :param checked: The Agent's tools after the change, from check_setup.
+    :param checked: What the change comes down to, from check_setup.
+    :raises RequestBodyValidationException: When a value is invalid.
     :return: The Agent.
     """
 
     user, workspace = ctx.user, ctx.workspace
+    triggers = {t["trigger_id"]: t for t in (current or {}).get("triggers", [])}
     run_as_id = setup.run_as_identity_id
     if setup.new_identity:
         identity = action_type_registry.get_by_type(CreateIdentityActionType).do(
@@ -616,13 +518,7 @@ def apply_setup(
         )
         run_as_id = identity.id
     values: dict[str, Any] = {}
-    for field in (
-        "instructions",
-        "provider_type",
-        "model_identifier",
-        "web_search_enabled",
-        "web_fetch_enabled",
-    ):
+    for field in CONFIGURATION_FIELDS:
         value = getattr(setup, field)
         if value is not None:
             values[field] = value
@@ -647,39 +543,26 @@ def apply_setup(
         quiet_ctx = ToolContext(user=user, workspace=workspace)
         update_application(quiet_ctx, agent, name=setup.name)
     if values:
+        values = validate_data(
+            AgentConfigurationUpdateSerializer,
+            values,
+            partial=True,
+            return_validated=True,
+        )
         action_type_registry.get_by_type(UpdateAgentConfigurationActionType).do(
             user, agent.id, **values
         )
-    for trigger_id in setup.remove_triggers:
-        action_type_registry.get_by_type(DeleteAgentTriggerActionType).do(
-            user, agent.id, trigger_id
-        )
-    for spec in setup.add_triggers:
-        action_type_registry.get_by_type(CreateAgentTriggerActionType).do(
-            user,
-            agent.id,
-            spec.type,
-            message=wrap_static_string(spec.message) if spec.message else "",
-            enabled=False,
-            service=spec.service_values(),
-        )
+    _remove_items(ctx, agent.id, current, setup)
+    for trigger in setup.add_triggers:
+        add_trigger(ctx, agent.id, trigger)
     for trigger_id in setup.turn_off_triggers:
         if trigger_id not in setup.remove_triggers:
             action_type_registry.get_by_type(UpdateAgentTriggerActionType).do(
                 user, agent.id, trigger_id, enabled=False
             )
-    for change in setup.change_schedules:
-        action_type_registry.get_by_type(UpdateAgentTriggerActionType).do(
-            user,
-            agent.id,
-            change.trigger_id,
-            enabled=False,
-            service=change.schedule.service_values(),
-        )
-    for action_id in setup.remove_actions:
-        action_type_registry.get_by_type(DeleteAgentActionActionType).do(
-            user, agent.id, action_id
-        )
+    for trigger_id, changes in checked.trigger_changes.items():
+        with errors_name("trigger", triggers[trigger_id]):
+            change_trigger(ctx, agent.id, trigger_id, changes)
     for spec in setup.add_actions:
         action_type_registry.get_by_type(CreateAgentActionActionType).do(
             user,
@@ -692,105 +575,29 @@ def apply_setup(
     return agent
 
 
-def get_revert(
-    previous: dict[str, Any] | None, after: dict[str, Any], setup: AgentSetup
-) -> dict[str, Any]:
+def _remove_items(
+    ctx: ToolContext,
+    agent_id: int,
+    current: dict[str, Any] | None,
+    setup: AgentSetup,
+) -> None:
     """
-    :param previous: The Agent's setup before the change, or None for a new Agent.
-    :param after: The Agent's setup after the change.
-    :param setup: The change that was applied.
-    :return: The change that puts back what can be put back, in the form
-        apply_agent_setup takes, and in plain words what stays.
+    Delete triggers and actions, turned off first: one that is restored from the trash
+    would otherwise be live with what the Agent got since.
+
+    :param ctx: The user and workspace the tool acts for.
+    :param agent_id: The Agent.
+    :param current: The Agent's setup now, or None for a new Agent.
+    :param setup: The change.
     """
 
-    stays = []
-    if setup.new_identity:
-        stays.append(f'the identity "{setup.new_identity.name}" stays in the workspace')
-    if previous is None:
-        stays.append(
-            f'the Agent "{after["name"]}" itself: the user can delete it from the '
-            "sidebar"
-        )
-        return {"setup": {}, "cannot_undo": stays}
-
-    change: dict[str, Any] = {}
-    for field in (
-        "name",
-        "instructions",
-        "provider_type",
-        "model_identifier",
-        "web_search_enabled",
-        "web_fetch_enabled",
-    ):
-        if previous[field] == after[field]:
-            continue
-        if field == "web_fetch_enabled" and previous[field]:
-            stays.append(
-                "web fetch stays off: the user turns it on in the Agent's Configuration"
+    for kind, (update_type, delete_type) in _ACTION_TYPES_TO_REMOVE.items():
+        items = {i[f"{kind}_id"]: i for i in (current or {}).get(f"{kind}s", [])}
+        for item_id in getattr(setup, f"remove_{kind}s"):
+            if items[item_id]["enabled"]:
+                action_type_registry.get_by_type(update_type).do(
+                    ctx.user, agent_id, item_id, enabled=False
+                )
+            action_type_registry.get_by_type(delete_type).do(
+                ctx.user, agent_id, item_id
             )
-            continue
-        if field in ("provider_type", "model_identifier") and not previous[field]:
-            # Taking an Agent's model away would stop it from replying.
-            if field == "provider_type":
-                stays.append("the Agent keeps its model")
-            continue
-        change[field] = "" if previous[field] is None else previous[field]
-    granted = [n for n in after["allowed_tools"] if n not in previous["allowed_tools"]]
-    revoked = [n for n in previous["allowed_tools"] if n not in after["allowed_tools"]]
-    if granted:
-        change["revoke_tools"] = granted
-    if revoked:
-        change["grant_tools"] = revoked
-        stays += [
-            f"{name} asks first now: the user turns that off in the Agent's "
-            "Configuration"
-            for name in revoked
-            if changes_data(name) and name not in previous["ask_first_tools"]
-        ]
-    if previous["run_as"] != after["run_as"]:
-        if previous["run_as"]:
-            change["run_as_identity_id"] = previous["run_as"]["identity_id"]
-        else:
-            stays.append(f'the Agent keeps running as "{after["run_as"]["name"]}"')
-    enabled_before = {t["trigger_id"]: t["enabled"] for t in previous["triggers"]}
-    kept = {t["trigger_id"] for t in after["triggers"]}
-    stays += [
-        f'the trigger "{trigger["name"]}" stays deleted: the user restores it from '
-        "the trash"
-        for trigger in previous["triggers"]
-        if trigger["trigger_id"] not in kept
-    ]
-    schedules_before = {t["trigger_id"]: t["schedule"] for t in previous["triggers"]}
-    for trigger in after["triggers"]:
-        before = enabled_before.get(trigger["trigger_id"])
-        if before is None:
-            change.setdefault("remove_triggers", []).append(trigger["trigger_id"])
-            continue
-        if trigger["schedule"] != schedules_before[trigger["trigger_id"]]:
-            change.setdefault("change_schedules", []).append(
-                {
-                    "trigger_id": trigger["trigger_id"],
-                    "schedule": schedules_before[trigger["trigger_id"]],
-                }
-            )
-        if before and not trigger["enabled"]:
-            stays.append(
-                f'the trigger "{trigger["name"]}" stays turned off: the user turns '
-                "it on in the Agent's Configuration"
-            )
-    action_ids = {action["action_id"] for action in previous["actions"]}
-    kept_actions = {action["action_id"] for action in after["actions"]}
-    stays += [
-        f'the action "{action["name"]}" stays deleted: the user restores it from '
-        "the trash"
-        for action in previous["actions"]
-        if action["action_id"] not in kept_actions
-    ]
-    added_actions = [
-        action["action_id"]
-        for action in after["actions"]
-        if action["action_id"] not in action_ids
-    ]
-    if added_actions:
-        change["remove_actions"] = added_actions
-    return {"setup": change, "cannot_undo": stays}

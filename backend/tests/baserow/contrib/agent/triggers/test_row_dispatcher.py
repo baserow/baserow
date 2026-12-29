@@ -42,24 +42,6 @@ def queued_runs_stay_queued(mocker) -> None:
     mocker.patch.object(ChatRunHandler, "_enqueue")
 
 
-@pytest.fixture
-def orders(data_fixture, configured_agent) -> SimpleNamespace:
-    """A ready agent acting as a member identity, and an Orders table it reads."""
-
-    user = data_fixture.create_user()
-    agent = configured_agent(user=user)
-    identity = data_fixture.create_identity(workspace=agent.workspace, name="Reader")
-    AgentApplication.objects.filter(id=agent.id).update(
-        run_as_subject_type="auth.User", run_as_subject_id=identity.id
-    )
-    database = data_fixture.create_database_application(workspace=agent.workspace)
-    table = data_fixture.create_database_table(database=database, name="Orders")
-    name = data_fixture.create_text_field(table=table, name="Name", primary=True)
-    return SimpleNamespace(
-        user=user, agent=agent, identity=identity, table=table, name=name
-    )
-
-
 def row_trigger(
     data_fixture, orders: SimpleNamespace, kind: str = "created", **kwargs
 ) -> AgentTrigger:

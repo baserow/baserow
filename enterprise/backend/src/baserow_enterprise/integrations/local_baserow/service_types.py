@@ -702,6 +702,14 @@ class LocalBaserowRowCommentPostedTriggerServiceType(
         "only_when_mentioned",
     ]
 
+    serializer_field_extra_kwargs = {
+        "only_when_mentioned": {
+            "help_text": "When true, only a comment that mentions the user or identity "
+            "the trigger acts as starts it. When false, any comment a person posts in "
+            "the table does."
+        }
+    }
+
     class SerializedDict(LocalBaserowTableSignalTriggerServiceType.SerializedDict):
         only_when_mentioned: bool
 

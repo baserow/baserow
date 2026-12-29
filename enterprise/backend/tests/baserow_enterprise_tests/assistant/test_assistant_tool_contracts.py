@@ -528,7 +528,8 @@ def _check_list_agents(result: Any) -> None:
 
 
 def _check_list_agent_options(result: Any) -> None:
-    assert result["trigger_types"][-1] == "periodic"
+    assert {"type": "periodic", "available": True} in result["trigger_types"]
+    assert [item["type"] for item in result["described"]] == ["periodic"]
     assert {"can_create", "can_select", "selectable"} <= set(result["identities"])
     assert all(not tool["deactivated"] for tool in result["tools"])
     json.dumps(result)
@@ -733,7 +734,9 @@ READ_TOOL_CASES: list[ReadToolCase] = [
     ),
     ReadToolCase(
         "list_agent_options",
-        lambda ctx, s: list_agent_options(ctx, thought="contract"),
+        lambda ctx, s: list_agent_options(
+            ctx, thought="contract", describe=["periodic"]
+        ),
         lambda result, s: _check_list_agent_options(result),
     ),
     ReadToolCase(

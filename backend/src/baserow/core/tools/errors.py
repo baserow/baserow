@@ -11,7 +11,7 @@ from django.core.exceptions import ObjectDoesNotExist
 from django.core.exceptions import ValidationError as DjangoValidationError
 
 from loguru import logger
-from pydantic import ValidationError
+from pydantic import BaseModel, ValidationError
 from rest_framework.exceptions import APIException
 from rest_framework.exceptions import PermissionDenied as DRFPermissionDenied
 from rest_framework.exceptions import ValidationError as DRFValidationError
@@ -29,6 +29,7 @@ from baserow.core.services.exceptions import (
 PERMISSION_DENIED_MESSAGE = "You don't have permission to do this in this workspace."
 NOT_FOUND_MESSAGE = "Not found in this workspace."
 INTERNAL_ERROR_MESSAGE = "Internal error."
+MAX_REPORTED_PROBLEMS = 10
 LICENCE_REQUIRED_MESSAGE = (
     "This needs a licence that this user doesn't have: a premium, advanced or "
     "enterprise plan, depending on the feature."
@@ -135,11 +136,58 @@ def _is_does_not_exist(exc: Exception) -> bool:
     )
 
 
-def format_validation_error(exc: ValidationError) -> str:
+def _get_accepted_keys(
+    schema: dict[str, Any], path: tuple[str | int, ...]
+) -> list[str]:
+    """
+    :param schema: The JSON schema of the model that refused the arguments.
+    :param path: Where the refused object is in them.
+    :return: The keys the object takes, or none when the path goes through a union
+        of several objects.
+    """
+
+    node = schema
+    for part in path:
+        node = (
+            node.get("items", {})
+            if isinstance(part, int)
+            else node.get("properties", {}).get(part, {})
+        )
+        branches = [n for n in node.get("anyOf", [node]) if n.get("type") != "null"]
+        node = branches[0] if len(branches) == 1 else {}
+        if "$ref" in node:
+            node = schema["$defs"][node["$ref"].rsplit("/", 1)[-1]]
+    return list(node.get("properties", {}))
+
+
+def format_validation_error(
+    exc: ValidationError, model: type[BaseModel] | None = None
+) -> str:
+    """
+    :param exc: Why the arguments of a tool were refused.
+    :param model: The model that refused them, to name the keys an object takes when
+        it has an unknown one.
+    :return: What is wrong with the first arguments, and how many more problems
+        there are. The keys of one kind of object are named once.
+    """
+
+    errors = exc.errors(include_url=False, include_context=False)
+    shown = errors[:MAX_REPORTED_PROBLEMS]
+    unknown_key = any(error["type"] == "extra_forbidden" for error in shown)
+    schema = model.model_json_schema() if model and unknown_key else {}
+    already_named = []
     problems = []
-    for error in exc.errors(include_url=False, include_context=False):
+    for error in shown:
         name = ".".join(str(part) for part in error["loc"])
-        problems.append(f"{name}: {error['msg']}" if name else error["msg"])
+        problem = f"{name}: {error['msg']}" if name else error["msg"]
+        if error["type"] == "extra_forbidden":
+            accepted = _get_accepted_keys(schema, error["loc"][:-1])
+            if accepted and accepted not in already_named:
+                already_named.append(accepted)
+                problem += f". The keys here are: {', '.join(accepted)}"
+        problems.append(problem)
+    if len(errors) > len(shown):
+        problems.append(f"and {len(errors) - len(shown)} more.")
     return "Invalid arguments. " + "; ".join(problems)
 
 

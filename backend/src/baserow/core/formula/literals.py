@@ -125,12 +125,35 @@ def get_direct_reference_path(value: str) -> list[str] | None:
         argument = _unwrap(call.expr(0))
         if not isinstance(argument, BaserowFormula.StringLiteralContext):
             return None
-        quoted = argument.getText()[1:-1]
-        quote = "'" if argument.SINGLEQ_STRING_LITERAL() is not None else '"'
-        return to_path(re.sub(rf"\\([{quote}\\])", r"\1", quoted))
+        return to_path(_literal_text(argument))
     # A stored formula can make the parser raise anything.
     except Exception:
         return None
+
+
+def read_string_literal(value: str) -> str | None:
+    """
+    The text of a formula that is nothing but one string literal, also in brackets
+    or with spaces around it. The opposite of `quote_string`.
+
+    :param value: The formula.
+    :return: The text, or None when the formula is anything else.
+    """
+
+    try:
+        literal = _unwrap(get_parse_tree_for_formula(value).expr())
+    # A stored formula can make the parser raise anything.
+    except Exception:
+        return None
+    if not isinstance(literal, BaserowFormula.StringLiteralContext):
+        return None
+    return _literal_text(literal)
+
+
+def _literal_text(literal: BaserowFormula.StringLiteralContext) -> str:
+    quoted = literal.getText()[1:-1]
+    quote = "'" if literal.SINGLEQ_STRING_LITERAL() is not None else '"'
+    return re.sub(rf"\\([{quote}\\])", r"\1", quoted)
 
 
 def _unwrap(expr: BaserowFormula.ExprContext) -> BaserowFormula.ExprContext:
@@ -149,11 +172,21 @@ def _unwrap(expr: BaserowFormula.ExprContext) -> BaserowFormula.ExprContext:
 def wrap_static_string(value: str) -> str:
     """
     A literal as a formula string literal. A value that already is one (``'Submit'``)
-    is kept, so it isn't quoted twice. Anything else is escaped the way the
-    frontend does it, so apostrophes and backslashes still give a valid formula.
+    is kept, so it isn't quoted twice. Anything else is quoted by `quote_string`.
     """
 
-    if is_string_literal(value):
-        return value
+    return value if is_string_literal(value) else quote_string(value)
+
+
+def quote_string(value: str) -> str:
+    """
+    A text as a formula string literal, escaped the way the frontend does it, so
+    apostrophes and backslashes still give a valid formula. A text that looks
+    quoted is quoted again, so the formula always resolves to exactly the text.
+
+    :param value: The text.
+    :return: The string literal.
+    """
+
     escaped = value.replace("\\", "\\\\").replace("'", "\\'")
     return f"'{escaped}'"

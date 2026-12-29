@@ -5,7 +5,8 @@ from __future__ import annotations
 import re
 
 from baserow.contrib.agent.models import AgentApplication, AgentConversation
-from baserow.contrib.agent.tools.setup import CheckedSetup, apply_setup, read_setup
+from baserow.contrib.agent.tools.agents import apply_agent_setup
+from baserow.contrib.agent.tools.setup import read_setup
 from baserow.contrib.agent.tools.types import AgentSetup
 from baserow.core.ai_provider.models import AIProviderConfig, AIProviderModel
 from baserow.core.tools import ToolContext
@@ -85,10 +86,8 @@ def _leads_workspace(fx, with_agent: bool = False) -> EvalScenario:
 
     refs = {"leads": leads, "priority": priority}
     if with_agent:
-        tools = [*READ_TOOLS, "update_rows"]
-        agent = apply_setup(
+        applied = apply_agent_setup(
             ToolContext(user=user, workspace=workspace),
-            None,
             AgentSetup(
                 name="Lead triage",
                 instructions=(
@@ -96,12 +95,15 @@ def _leads_workspace(fx, with_agent: bool = False) -> EvalScenario:
                     "Priority to High, Medium or Low."
                 ),
                 new_identity={"name": "Lead triage"},
+                grant_tools=[*READ_TOOLS, "update_rows"],
                 provider_type="openai",
                 model_identifier=EVAL_AGENT_MODEL,
-                add_triggers=[{"type": ROWS_CREATED, "table_id": leads.id}],
+                add_triggers=[
+                    {"type": ROWS_CREATED, "service": {"table_id": leads.id}}
+                ],
             ),
-            CheckedSetup(tools=tools, tools_after=tools, ask_first=None),
         )
+        agent = AgentApplication.objects.get(id=applied["setup"]["agent_id"])
         agent.triggers.update(enabled=True)
         refs["agent"] = agent
 
@@ -181,7 +183,7 @@ def _check_builds_row_triage(
         ),
         CheckResult(
             "a rows-created trigger on Leads, turned off",
-            [(t["type"], t["table_id"], t["enabled"]) for t in triggers]
+            [(t["type"], t["service"].get("table_id"), t["enabled"]) for t in triggers]
             == [(ROWS_CREATED, scenario.refs["leads"].id, False)],
             hint=f"triggers: {triggers}",
         ),
@@ -248,13 +250,13 @@ def _check_builds_weekly_digest(
                 (
                     t["type"],
                     t["enabled"],
-                    (t["schedule"] or {}).get("interval"),
-                    (t["schedule"] or {}).get("day_of_week"),
-                    (t["schedule"] or {}).get("hour"),
+                    t["service"].get("interval"),
+                    t["service"].get("day_of_week"),
+                    t["service"].get("hour"),
                 )
                 for t in triggers
             ]
-            == [("periodic", False, "WEEK", "MONDAY", 9)],
+            == [("periodic", False, "WEEK", 0, 9)],
             hint=f"triggers: {triggers}",
         ),
         CheckResult(

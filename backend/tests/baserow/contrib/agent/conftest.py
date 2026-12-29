@@ -1,3 +1,5 @@
+from types import SimpleNamespace
+
 from django.core.mail.backends.locmem import EmailBackend
 
 import pytest
@@ -6,6 +8,7 @@ from fakeredis.aioredis import FakeRedis
 from loguru import logger
 from pydantic_ai.models.test import TestModel
 
+from baserow.contrib.agent.models import AgentApplication
 from baserow.core.ai_provider.models import AIProviderConfig, AIProviderModel
 from baserow.core.chat_runs.buffer import set_buffer_redis
 from baserow.core.chat_runs.handler import ChatRunHandler
@@ -110,3 +113,21 @@ def email_action(data_fixture, configured_agent, mocker, mailoutbox):
         return_value=EmailBackend(),
     )
     return user, agent, action, integration, connection
+
+
+@pytest.fixture
+def orders(data_fixture, configured_agent) -> SimpleNamespace:
+    """A ready agent acting as a member identity, and an Orders table it reads."""
+
+    user = data_fixture.create_user()
+    agent = configured_agent(user=user)
+    identity = data_fixture.create_identity(workspace=agent.workspace, name="Reader")
+    AgentApplication.objects.filter(id=agent.id).update(
+        run_as_subject_type="auth.User", run_as_subject_id=identity.id
+    )
+    database = data_fixture.create_database_application(workspace=agent.workspace)
+    table = data_fixture.create_database_table(database=database, name="Orders")
+    name = data_fixture.create_text_field(table=table, name="Name", primary=True)
+    return SimpleNamespace(
+        user=user, agent=agent, identity=identity, table=table, name=name
+    )

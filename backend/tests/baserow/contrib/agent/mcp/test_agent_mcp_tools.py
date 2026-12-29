@@ -4,6 +4,7 @@ import json
 
 import pytest
 
+from baserow.contrib.agent.models import AgentApplication
 from tests.baserow.core.mcp.client import call_tool, mcp_session, tool_json
 
 READ_TOOLS = [
@@ -48,6 +49,43 @@ def test_an_mcp_client_builds_reads_and_reverts_an_agent(data_fixture):
 
     read = _call(endpoint, "get_agent", agent_id=agent_id)
     assert (read["name"], read["instructions"]) == ("Digest", "Summarize tickets.")
+
+
+@pytest.mark.django_db
+def test_undo_skips_a_configuration_change_and_takes_the_agent_away(data_fixture):
+    endpoint = data_fixture.create_mcp_endpoint(allowed_tools=[*ALL_TOOLS, "undo"])
+    agent_id = _call(endpoint, "apply_agent_setup", setup={"name": "Digest"})["setup"][
+        "agent_id"
+    ]
+    _call(
+        endpoint,
+        "apply_agent_setup",
+        agent_id=agent_id,
+        setup={"instructions": "Count tickets."},
+    )
+
+    _call(endpoint, "undo")
+
+    agent = AgentApplication.objects_and_trash.get(id=agent_id)
+    assert (agent.trashed, agent.instructions) == (True, "Count tickets.")
+    tools = mcp_session(endpoint, lambda client: client.list_tools()).tools
+    [description] = [t.description for t in tools if t.name == "apply_agent_setup"]
+    # Some clients cut what comes after this.
+    assert "Never use undo for this" in description[:300]
+    assert len(description) <= 2048
+
+
+@pytest.mark.django_db
+def test_an_unknown_key_is_refused_with_the_ones_there_are(data_fixture):
+    endpoint = data_fixture.create_mcp_endpoint(allowed_tools=ALL_TOOLS)
+    setup = {"update_triggers": [{"trigger_id": 1, "hour": 9}]}
+
+    result = call_tool(endpoint, "apply_agent_setup", {"setup": setup})
+
+    assert result.isError is True
+    refused, _, keys = result.content[0].text.partition("The keys here are:")
+    assert "setup.update_triggers.0.hour" in refused
+    assert "service" in keys
 
 
 @pytest.mark.django_db

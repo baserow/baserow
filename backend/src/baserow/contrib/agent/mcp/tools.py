@@ -45,9 +45,11 @@ class ApplyAgentSetupMcpTool(FunctionMCPTool):
     function = agents.apply_agent_setup
 
     def get_description(self) -> str:
+        # Some clients cut a long description, so this comes near its start.
+        summary, rest = super().get_description().split("\n\n", 1)
         return (
-            f"{super().get_description().strip()} The undo tool doesn't cover an "
-            "Agent's configuration."
+            f"{summary} Never use undo for this: it skips the change and takes back an "
+            f"older one, such as creating the Agent.\n\n{rest}"
         )
 
 

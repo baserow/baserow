@@ -26,6 +26,11 @@ UNSETTLED_STATUSES = (AgentReplyStatus.QUEUED, AgentReplyStatus.RUNNING)
 # Replies run on Kuma's own queue: a longer wait could hold the worker they need.
 TEST_RESULT_WAIT_SECONDS = 10
 TEST_RESULT_POLL_SECONDS = 1
+# Whoever knows the address of such a trigger can start the Agent, so no tool reads it.
+ADDRESS_BY_TRIGGER_TYPE = {
+    "http_trigger": "the webhook's URL",
+    "email_trigger": "the email address to write to",
+}
 
 
 def _what_runs(after: dict[str, Any]) -> str:
@@ -67,6 +72,37 @@ def _what_runs(after: dict[str, Any]) -> str:
     return " ".join(steps)
 
 
+def _what_changed_about_triggers(result: dict[str, Any]) -> list[str]:
+    """
+    :param result: What the shared apply_agent_setup returned.
+    :return: What Kuma tells the user about the triggers this change turned off,
+        and where to copy the address of the ones it added.
+    """
+
+    steps = []
+    if turned_off := result["triggers_turned_off"]:
+        names = ", ".join(t["name"] or t["type"] for t in turned_off)
+        steps.append(
+            f"This change turned a trigger off ({names}): say so, and that the user "
+            "turns it back on in the Agent's Configuration."
+        )
+    before = {
+        t["trigger_id"] for t in (result["previous_setup"] or {}).get("triggers", [])
+    }
+    added = {
+        t["type"] for t in result["setup"]["triggers"] if t["trigger_id"] not in before
+    }
+    addresses = [
+        address for name, address in ADDRESS_BY_TRIGGER_TYPE.items() if name in added
+    ]
+    if addresses:
+        steps.append(
+            f"Tell the user to copy {' and '.join(addresses)} from the trigger in the "
+            "Agent's Configuration: you can't see it."
+        )
+    return steps
+
+
 def _next_steps(workspace: Workspace, result: dict[str, Any]) -> str:
     """
     :param workspace: The chat's workspace.
@@ -75,7 +111,11 @@ def _next_steps(workspace: Workspace, result: dict[str, Any]) -> str:
     """
 
     after = result["setup"]
-    steps = ["Tell the user what the Agent does now.", _what_runs(after)]
+    steps = [
+        "Tell the user what the Agent does now.",
+        *_what_changed_about_triggers(result),
+        _what_runs(after),
+    ]
     if result["tools_turned_on"]:
         steps.append(
             "The Agent now acts as an identity, which turned on the tools it was set "
@@ -130,7 +170,7 @@ def get_agent(
     """\
     Read one Agent's full setup: instructions, model, identity, tools, triggers and actions.
 
-    WHEN to use: Before editing an Agent. The result shows what is saved; apply_agent_setup takes changes to it: grant_tools and revoke_tools for allowed_tools, run_as_identity_id for run_as, add_triggers, turn_off_triggers, change_schedules and remove_triggers for triggers, add_actions and remove_actions for actions.
+    WHEN to use: Before editing an Agent. The result shows what is saved; apply_agent_setup takes changes to it: grant_tools and revoke_tools for allowed_tools, run_as_identity_id for run_as, add_triggers, update_triggers, turn_off_triggers and remove_triggers for triggers, add_actions and remove_actions for actions.
     """
 
     tool_context = ctx.deps.tool_context()
@@ -146,16 +186,18 @@ def list_agent_options(
     thought: Annotated[
         str, Field(description="Brief reasoning for calling this tool.")
     ],
+    describe: shared_options.DescribedTypes = [],
 ) -> dict[str, Any]:
     """\
     List what an Agent in this workspace can be given: the tools, the models it can reply with, the trigger and action types, and the identities it can act as.
 
     WHEN to use: Before building or changing an Agent. Give an Agent the smallest set of tools that does the job. An Agent needs one of the listed models to reply; when none is listed, no model is enabled for Agents in the workspace.
+    TYPES: A type whose available is false needs another license, or isn't set up on this instance. Pass the trigger types you are about to add or change in describe: described then holds the fields of each.
     IDENTITIES: identities.selectable are the ones the user may pick with run_as_identity_id. Only when identities.can_create is true can new_identity be used; its role is set for you, the lowest that covers the Agent's tools. When it is false, identities.cannot_create_because says why: tell the user that, in those words.
     """
 
     ctx.deps.tool_helpers.update_status(_("Listing what an agent can use..."))
-    return shared_options.list_agent_options(ctx.deps.tool_context())
+    return shared_options.list_agent_options(ctx.deps.tool_context(), describe)
 
 
 def apply_agent_setup(
@@ -174,10 +216,10 @@ def apply_agent_setup(
 
     WHEN to use: The user asks to build, change or revert an Agent. Put every part of the request in one call.
     ASK: Only when you can't tell which table a new Agent works on, ask the user that one question with ask_user. Otherwise build straight away: how the Agent reads its event or decides goes in its instructions, not in a question. For an Agent that exists, never ask what its setup already says: read it with get_agent.
-    HOW: Read list_agent_options first; for an edit find the Agent with list_agents and read it with get_agent. Grant the read tools the Agent needs to find its data, such as list_tables and list_table_rows, next to any tool that changes it, and every tool a granted tool lists in requires. Default to read-only tools. An Agent with tools needs an identity: run_as_identity_id, or new_identity when the user can create one. Never ask for API keys, passwords, SMTP credentials, recipients or URLs: actions are added turned off for the user to configure.
+    HOW: Read list_agent_options first, with the trigger types you add in describe; for an edit find the Agent with list_agents and read it with get_agent. Grant the read tools the Agent needs to find its data, such as list_tables and list_table_rows, next to any tool that changes it, and every tool a granted tool lists in requires. Default to read-only tools. An Agent with tools needs an identity: run_as_identity_id, or new_identity when the user can create one. Never ask for API keys, passwords, SMTP credentials, recipients or URLs: actions are added turned off for the user to configure.
     LIMITS: You can't make an Agent run by itself. A trigger is added turned off and you can't turn one on: tell the user to turn it on in the Agent's Configuration once they've checked the Agent. A tool you grant that changes data asks first, every time it is called, and only the user turns that off or turns web fetch on, both in the Configuration. While a trigger is on, a change to the Agent's identity or, when it opens web pages or changes data without asking, its instructions is refused: ask the user whether to turn the triggers off in the same call with turn_off_triggers, or to make the change in the Configuration. When the user asks you to turn a trigger on, stop a tool asking first or turn on web fetch, don't ask a question about it: say you can't and that they do it in the Agent's Configuration.
     REVERT: To undo a change, call this tool with the revert.setup of that change's result, and tell the user what its revert.cannot_undo lists: a created Agent or identity stays, and what was deleted or turned off is the user's to bring back. A revert deletes the triggers and actions the change added: say so.
-    SCHEDULE: To change when a periodic trigger runs, use change_schedules with its trigger_id: the trigger keeps its name and message.
+    TRIGGERS: To change a trigger, such as when a periodic one runs, send only what changes in update_triggers with its trigger_id: the rest stays. A trigger that really changes is turned off.
     RETURNS: The Agent's setup before and after the change, and how to revert it.
     """
 
