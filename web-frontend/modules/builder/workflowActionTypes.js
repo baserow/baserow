@@ -454,6 +454,11 @@ export class WorkflowActionServiceType extends WorkflowActionType {
     return this.serviceType.prepareValuePath(workflowAction.service, path)
   }
 
+  // Some actions can only describe their output after a successful test.
+  get requiresTestForSchema() {
+    return false
+  }
+
   returnsList(workflowAction) {
     return Boolean(this.serviceType.returnsList(workflowAction.service))
   }
