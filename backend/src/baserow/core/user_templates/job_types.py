@@ -35,6 +35,7 @@ from baserow.core.exceptions import (
     WorkspaceDoesNotExist,
 )
 from baserow.core.handler import CoreHandler
+from baserow.core.import_export.exceptions import ImportExportSigningKeyUnreadable
 from baserow.core.jobs.constants import JOB_CANCELLED, JOB_FAILED
 from baserow.core.jobs.exceptions import JobCancelled
 from baserow.core.jobs.handler import JobHandler
@@ -566,6 +567,7 @@ class DownloadUserTemplateJobType(JobType):
         TemplateUniqueValuesCollide: "The template can't be downloaded: field "
         '"{e.field_name}" must hold unique values, but some of its cells become the '
         "same once mentions are replaced.",
+        ImportExportSigningKeyUnreadable: ImportExportSigningKeyUnreadable.message,
     }
 
     request_serializer_field_names = ["slug", "revision_id"]

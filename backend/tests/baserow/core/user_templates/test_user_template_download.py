@@ -7,15 +7,17 @@ import pytest
 from baserow.api.jobs.serializers import JobSerializer
 from baserow.core.context import private_link_token
 from baserow.core.exceptions import TemplateDoesNotExist
+from baserow.core.import_export.exceptions import ImportExportSigningKeyUnreadable
 from baserow.core.jobs.constants import JOB_FAILED, JOB_FINISHED
 from baserow.core.jobs.registries import job_type_registry
-from baserow.core.models import Template
+from baserow.core.models import ImportExportTrustedSource, Template
 from baserow.core.user_templates.archive import (
     clear_template_archive_stamp,
 )
 from baserow.core.user_templates.exceptions import TemplateUpdated
 from baserow.core.user_templates.handler import UserTemplateHandler
 from baserow.core.user_templates.models import DownloadUserTemplateJob
+from baserow.test_utils.helpers import unreadable_secret
 from tests.baserow.core.user_templates.utils import (
     add_unique_rich_text,
     cache_settings,
@@ -124,6 +126,20 @@ def test_download_names_a_unique_field_its_mentions_make_equal(data_fixture):
         'The template can\'t be downloaded: field "Question" must hold unique '
         "values, but some of its cells become the same once mentions are replaced."
     )
+
+
+@install_marks
+def test_download_says_that_the_signing_key_is_unreadable(data_fixture):
+    owner = data_fixture.create_user()
+    template = create_template(data_fixture, owner)
+    ImportExportTrustedSource.objects.create(
+        private_key=unreadable_secret(), public_key="public"
+    )
+
+    job = download(owner, template)
+
+    assert job.state == JOB_FAILED
+    assert job.human_readable_error == ImportExportSigningKeyUnreadable.message
 
 
 def lose_access(data_fixture, change, template, user):
