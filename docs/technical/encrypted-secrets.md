@@ -30,9 +30,14 @@ named like a secret.
 4. Code that uses it first checks [that it could be
    decrypted](#a-secret-that-cant-be-decrypted).
 
-Webhook header values are an exception for now. The API returns them, because the
-webhook form edits them in place. Until the next release they're also passed in Celery
-arguments, because workers of older releases only send the headers they're given.
+The webhook form still reads header values through the API.
+
+With `BASEROW_ENCRYPT_ALL_SECRETS` off, new calls use the plain arguments that 3.0.2
+workers understand. With it on, Baserow encrypts the method, URL and headers together
+in the Celery `delivery` argument. The event body travels separately and remains
+readable. Workers accept both encrypted and legacy calls. Retries and later pages keep
+the original URL, method, headers and message format, even if the webhook has changed
+since. Workers skip a call if its settings cannot be decrypted.
 
 For an integration, list the field in its type's `secret_fields` to keep it out of the
 API, in `sensitive_fields` to keep it out of exports and the action log, and in

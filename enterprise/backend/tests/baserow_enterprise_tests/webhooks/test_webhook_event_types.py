@@ -444,7 +444,7 @@ def test_rows_enter_view_event_type_paginate_data(
     assert mock_make_request.call_count == 2
     first_call_args = mock_make_request.call_args_list[0][0]
     event_id = first_call_args[1]
-    first_page_payload = first_call_args[3]
+    first_page_payload = first_call_args[6]
 
     # first batch
     expected_first_page_payload["event_id"] = event_id
@@ -452,7 +452,7 @@ def test_rows_enter_view_event_type_paginate_data(
 
     # second batch
     second_call_args = mock_make_request.call_args_list[1][0]
-    second_page_payload = second_call_args[3]
+    second_page_payload = second_call_args[6]
     assert second_page_payload == {
         "event_id": event_id,
         "table_id": table.id,

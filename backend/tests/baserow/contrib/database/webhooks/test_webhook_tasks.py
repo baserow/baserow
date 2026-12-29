@@ -26,7 +26,6 @@ from baserow.contrib.database.webhooks.tasks import (
 from baserow.core.models import WorkspaceUser
 from baserow.core.notifications.models import Notification
 from baserow.core.redis import WebhookRedisQueue
-from baserow.test_utils.helpers import unreadable_secret
 from tests.baserow.core.test_http_client import local_server, trickle
 
 
@@ -96,87 +95,27 @@ def test_call_webhook_webhook_url_cannot_be_reached(data_fixture):
 
 @pytest.mark.django_db(transaction=True)
 @responses.activate
-@override_settings(
-    BASEROW_WEBHOOKS_MAX_RETRIES_PER_CALL=1,
-    BASEROW_WEBHOOKS_MAX_CONSECUTIVE_TRIGGER_FAILURES=1,
-)
 @patch("baserow.contrib.database.webhooks.tasks.RedisQueue", WebhookRedisQueue)
 @patch("baserow.contrib.database.webhooks.tasks.cache", MagicMock())
-def test_call_webhook_with_a_header_that_cant_be_read(data_fixture):
-    responses.add(responses.POST, "http://localhost/", json={}, status=200)
+def test_legacy_call_uses_the_scheduled_headers(data_fixture):
     webhook = data_fixture.create_table_webhook(
-        url="http://localhost/",
-        failed_triggers=1,
-        headers={"Authorization": unreadable_secret()},
+        url="http://localhost/", headers={"Authorization": "Bearer new"}
     )
-    call = {
-        "webhook_id": webhook.id,
-        "event_id": "00000000-0000-0000-0000-000000000000",
-        "event_type": "rows.created",
-        "method": "POST",
-        "url": "http://localhost/",
-        "headers": {"Authorization": "", "X-Baserow-Event": "rows.created"},
-        "payload": {"type": "rows.created"},
-    }
-
-    call_webhook.run(**call)
-
-    assert len(responses.calls) == 0
-    failed_call = TableWebhookCall.objects.get()
-    assert failed_call.request is None
-    assert "header Authorization can't be decrypted" in failed_call.error
-    webhook.refresh_from_db()
-    assert webhook.active is True
-    assert webhook.failed_triggers == 1
-
-    webhook.headers.update(value="Bearer secret")
-    call_webhook.run(**call)
-
-    assert responses.calls[0].request.headers["Authorization"] == "Bearer secret"
-    logged_call = TableWebhookCall.objects.get()
-    assert logged_call.response_status == 200
-    assert "Authorization: [hidden]" in logged_call.request
-    assert "X-Baserow-Event: rows.created" in logged_call.request
-    assert "Bearer secret" not in logged_call.request
-
-
-@pytest.mark.django_db(transaction=True)
-@responses.activate
-@pytest.mark.parametrize(
-    "scheduled_headers",
-    [{"Authorization": "Bearer old", "X-Deleted": "gone"}, None],
-    ids=["stale values", "no values"],
-)
-@patch("baserow.contrib.database.webhooks.tasks.RedisQueue", WebhookRedisQueue)
-@patch("baserow.contrib.database.webhooks.tasks.cache", MagicMock())
-def test_call_webhook_uses_the_settings_stored_when_it_runs(
-    data_fixture, scheduled_headers
-):
-    responses.add(responses.PATCH, "http://new.localhost/", json={}, status=200)
-    webhook = data_fixture.create_table_webhook(
-        url="http://new.localhost/",
-        request_method="PATCH",
-        headers={"Authorization": "Bearer new"},
-    )
-
+    responses.add(responses.POST, webhook.url, json={})
     call_webhook.run(
-        webhook_id=webhook.id,
-        event_id="00000000-0000-0000-0000-000000000000",
-        event_type="rows.created",
-        method="POST",
-        url="http://old.localhost/",
-        headers=scheduled_headers,
-        payload={"type": "rows.created"},
+        webhook.id,
+        "00000000-0000-0000-0000-000000000000",
+        "rows.created",
+        "POST",
+        webhook.url,
+        {"Authorization": "Bearer old"},
+        {"type": "rows.created"},
     )
 
-    assert len(responses.calls) == 1
-    sent = responses.calls[0].request
-    assert sent.method == "PATCH"
-    assert sent.url == "http://new.localhost/"
-    assert sent.headers["Authorization"] == "Bearer new"
-    assert "X-Deleted" not in sent.headers
-    assert sent.headers["X-Baserow-Event"] == "rows.created"
-    assert TableWebhookCall.objects.get().called_url == "http://new.localhost/"
+    assert responses.calls[0].request.headers["Authorization"] == "Bearer old"
+    logged = TableWebhookCall.objects.get()
+    assert "Authorization: [hidden]" in logged.request
+    assert "Bearer old" not in logged.request
 
 
 @pytest.mark.django_db(transaction=True)

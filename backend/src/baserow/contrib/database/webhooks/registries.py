@@ -1,5 +1,7 @@
+import json
 import uuid
 
+from django.conf import settings
 from django.core.exceptions import ImproperlyConfigured
 from django.db import transaction
 from django.db.models import Q
@@ -7,10 +9,12 @@ from django.dispatch.dispatcher import Signal
 
 from baserow.contrib.database.table.models import Table
 from baserow.contrib.database.webhooks.models import TableWebhook, TableWebhookEvent
+from baserow.core.encryption import encrypt
+from baserow.core.fields import is_unreadable_secret
 from baserow.core.registry import Instance, ModelRegistryMixin, Registry
 
 from .exceptions import SkipWebhookCall, WebhookPayloadTooLarge
-from .tasks import call_webhook
+from .tasks import call_webhook, delivery_context, log_webhook_call
 
 
 class WebhookEventType(Instance):
@@ -198,17 +202,41 @@ class WebhookEventType(Instance):
         for webhook in webhooks:
             try:
                 payload = self.get_payload(event_id, webhook, **kwargs)
-                # TODO ZDM: pass None in the next release, older workers only send these.
                 headers = webhook.header_dict
-                headers.update(**webhook_handler.get_headers(self.type, event_id))
+                if any(is_unreadable_secret(value) for value in headers.values()):
+                    log_webhook_call(
+                        webhook,
+                        str(event_id),
+                        self.type,
+                        payload,
+                        "A webhook header can't be decrypted. Check the encryption keys.",
+                        skipped=True,
+                    )
+                    continue
+
+                headers.update(webhook_handler.get_headers(self.type, event_id))
+                destination = {
+                    "method": webhook.request_method,
+                    "url": webhook.url,
+                    "headers": headers,
+                }
+                # TODO ZDM: always encrypt once all workers can read the delivery.
+                if settings.BASEROW_ENCRYPT_ALL_SECRETS:
+                    destination = {
+                        "method": None,
+                        "url": None,
+                        "headers": None,
+                        "delivery": encrypt(
+                            json.dumps(destination),
+                            delivery_context(webhook.id, str(event_id), self.type),
+                        ),
+                    }
                 call_webhook.delay(
                     webhook_id=webhook.id,
                     event_id=str(event_id),
                     event_type=self.type,
-                    method=webhook.request_method,
-                    url=webhook.url,
-                    headers=headers,
                     payload=payload,
+                    **destination,
                 )
             # Raised if the webhook should be skipped for whatever reason. In that case
             # we don't want to fail, but rather don't do anything.

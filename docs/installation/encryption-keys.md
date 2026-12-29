@@ -99,7 +99,10 @@ new containers) before moving on.
    what [isn't encrypted yet](#encrypting-every-stored-secret). If the old key shows
    up again, a process still runs with the old key as `BASEROW_ENCRYPTION_KEY`: restart
    it and go back to step 3.
-5. Remove the old key from `BASEROW_ENCRYPTION_KEY_FALLBACKS` and restart everything.
+5. Wait for webhook calls queued with the old key to finish, including retries.
+   `reencrypt_secrets` only checks and updates the database. A worker skips a call
+   if it no longer has the key for its queued settings.
+6. Remove the old key from `BASEROW_ENCRYPTION_KEY_FALLBACKS` and restart everything.
    Keep the old key for your older backups.
 
 ### Setting a dedicated key for the first time
@@ -157,8 +160,10 @@ the key now.
 While the setting is on, Baserow also encrypts any plain text it still finds every hour,
 for example what was saved before the last service restarted.
 
-Turning the setting off again is safe: encrypted secrets are still read, and only those
-saved from then on are stored as plain text.
+Turning the setting off leaves existing encrypted values and queued webhook calls
+readable by this release. Before returning to 3.0.2, let encrypted calls and their
+retries finish and decrypt the migrated columns. Older workers cannot read encrypted
+calls.
 
 ## Upgrading
 

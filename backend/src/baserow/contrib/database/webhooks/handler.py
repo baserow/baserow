@@ -1,7 +1,7 @@
 import json
 import time
 import uuid
-from typing import TYPE_CHECKING, Dict, Iterable, List, Optional
+from typing import TYPE_CHECKING, Iterable, List, Optional
 
 from django.conf import settings
 from django.contrib.auth.models import User as DjangoUser
@@ -13,7 +13,6 @@ from requests import PreparedRequest, RequestException, Response
 from baserow.contrib.database.fields.models import Field
 from baserow.contrib.database.table.models import Table
 from baserow.contrib.database.views.models import View
-from baserow.core.fields import is_unreadable_secret
 from baserow.core.handler import CoreHandler
 from baserow.core.http_client import stream_http_request
 from baserow.core.utils import extract_allowed, set_allowed_attrs
@@ -22,7 +21,6 @@ from .exceptions import (
     TableWebhookDoesNotExist,
     TableWebhookEventConfigFieldNotInTable,
     TableWebhookEventConfigViewNotInTable,
-    TableWebhookHeaderUnreadable,
     TableWebhookMaxAllowedCountExceeded,
 )
 from .models import (
@@ -479,19 +477,6 @@ class WebhookHandler:
             "X-Baserow-Event": event_type,
             "X-Baserow-Delivery": str(event_id),
         }
-
-    def get_stored_headers(self, webhook: TableWebhook) -> Dict[str, str]:
-        """
-        :param webhook: The webhook whose own headers must be sent.
-        :return: The headers that the user added to the webhook.
-        :raises TableWebhookHeaderUnreadable: If a value can't be decrypted.
-        """
-
-        headers = webhook.header_dict
-        for name, value in headers.items():
-            if is_unreadable_secret(value):
-                raise TableWebhookHeaderUnreadable(name)
-        return headers
 
     def trigger_test_call(
         self,
