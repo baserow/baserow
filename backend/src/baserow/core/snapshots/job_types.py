@@ -14,6 +14,7 @@ from baserow.core.jobs.constants import JOB_CANCELLED
 from baserow.core.jobs.exceptions import JobCancelled
 from baserow.core.jobs.handler import JobHandler
 from baserow.core.jobs.registries import JobType
+from baserow.core.models import Snapshot
 from baserow.core.psycopg import errors
 from baserow.core.registries import application_type_registry
 from baserow.core.service import CoreService
@@ -94,7 +95,8 @@ class CreateSnapshotJobType(JobType):
         # Delete the dangling snapshot if it didn't finish correctly but the snapshot is
         # still there.
         if not job.finished and job.snapshot_id is not None:
-            job.snapshot.delete()
+            # The snapshot can already be deleted, because the job was loaded earlier.
+            Snapshot.objects.filter(id=job.snapshot_id).delete()
 
 
 class RestoreSnapshotJobType(JobType):
