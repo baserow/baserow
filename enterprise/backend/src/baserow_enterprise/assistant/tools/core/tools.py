@@ -435,7 +435,10 @@ def switch_mode(
         )
     target = AgentMode(mode)
     if ctx.deps.mode == target:
-        return f"Already in {target.value} mode."
+        return (
+            f"Already in {target.value} mode: its tools are loaded, so call them by "
+            "name instead of searching for them."
+        )
 
     ctx.deps.mode = target
     if target == AgentMode.EXPLAIN:

@@ -14,11 +14,13 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Any, Callable
 from unittest.mock import patch
+from uuid import uuid4
 
 from django.contrib.auth.models import AbstractUser
 
 import pytest
 
+from baserow.contrib.agent.models import AgentApplication, AgentConversation
 from baserow.contrib.automation.models import Automation
 from baserow.contrib.automation.workflows.models import AutomationWorkflow
 from baserow.contrib.builder.data_sources.models import DataSource
@@ -34,6 +36,7 @@ from baserow.core.models import Workspace
 from baserow.core.prosemirror.utils import prosemirror_doc_from_plain_text
 from baserow.core.tools import ToolContext
 from baserow_enterprise.assistant.tools.agent.tools import (
+    list_agent_conversations,
     list_agent_options,
     list_agents,
 )
@@ -535,6 +538,35 @@ def _check_list_agent_options(result: Any) -> None:
     json.dumps(result)
 
 
+def _with_an_agent_conversation(
+    seed: SeededWorkspace, read: Callable[[int], Any]
+) -> Any:
+    agent = AgentApplication.objects.create(
+        workspace=seed.workspace, name="Bot", order=99
+    )
+    conversation = AgentConversation.objects.create(
+        uuid=uuid4(), agent=agent, owner_user=seed.user, title="Hi"
+    )
+    conversation.participants.add(seed.user)
+    return read(agent.id)
+
+
+def _check_list_agent_conversations(result: Any) -> None:
+    assert_items(
+        result["conversations"],
+        {
+            "conversation_uuid": str,
+            "title": str,
+            "origin": str,
+            "is_test": bool,
+            "updated_on": str,
+            "waiting_for_approval": bool,
+        },
+        "list_agent_conversations",
+    )
+    assert result["has_more"] is False
+
+
 def _check_list_widgets(result: Any, seed: SeededWorkspace) -> None:
     assert_items(
         result["widgets"],
@@ -740,6 +772,16 @@ READ_TOOL_CASES: list[ReadToolCase] = [
         lambda result, s: _check_list_agent_options(result),
     ),
     ReadToolCase(
+        "list_agent_conversations",
+        lambda ctx, s: _with_an_agent_conversation(
+            s,
+            lambda agent_id: list_agent_conversations(
+                ctx, agent_id, thought="contract"
+            ),
+        ),
+        lambda result, s: _check_list_agent_conversations(result),
+    ),
+    ReadToolCase(
         "list_widgets",
         lambda ctx, s: list_widgets(
             ctx, dashboard_id=s.dashboard.id, thought="contract"
@@ -835,6 +877,7 @@ EXEMPT_TOOLS: dict[str, str] = {
     "apply_agent_setup": _AGENT,
     "test_agent": _AGENT,
     "get_agent_conversation": _AGENT,
+    "preview_agent_action": _AGENT,
     "navigate": _CONTROL,
     "ask_user": _CONTROL,
     "load_row_tools": _CONTROL,
