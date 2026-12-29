@@ -2898,7 +2898,25 @@ class LocalBaserowUpsertRowServiceType(
         except CannotReadLinkedTable as exc:
             raise linked_table_not_readable_dispatch_exception(exc) from exc
 
-        for field, (field_type, resolved_value) in validated_values.items():
+        # Look up the values of all the fields together. The row is written with the
+        # result, so that writing it doesn't have to look them up again.
+        values_by_field_id = {
+            field.id: {0: value} for field, (_, value) in validated_values.items()
+        }
+        RowHandler().resolve_values_of_fields(
+            {
+                field.id: {
+                    "field": field.specific,
+                    "type": field_type,
+                    "name": field.db_column,
+                }
+                for field, (field_type, _) in validated_values.items()
+            },
+            values_by_field_id,
+        )
+
+        for field, (field_type, _value) in validated_values.items():
+            resolved_value = values_by_field_id[field.id][0]
             # Then transform and validate the resolved value for prepare value for db.
             try:
                 field_type.prepare_value_for_db(field.specific, resolved_value)

@@ -300,7 +300,7 @@ class RowHandler:
             for field_id, field in fields.items()
             if field_id in values or field["name"] in values
         }
-        self._resolve_values_of_fields(fields, values_by_field_id)
+        self.resolve_values_of_fields(fields, values_by_field_id)
 
         return {
             fields[field_id]["name"]: fields[field_id]["type"].prepare_value_for_db(
@@ -309,7 +309,7 @@ class RowHandler:
             for field_id, value in values_by_field_id.items()
         }
 
-    def _resolve_values_of_fields(
+    def resolve_values_of_fields(
         self,
         field_objects: Dict[int, FieldObject],
         values_by_field_id: Dict[int, Dict[int, Any]],
@@ -399,7 +399,7 @@ class RowHandler:
                 if field_name in row_value:
                     prepared_values_by_field[field_name][index] = row_value[field_name]
 
-        self._resolve_values_of_fields(
+        self.resolve_values_of_fields(
             field_objects,
             {
                 field_ids[field_name]: batch_values

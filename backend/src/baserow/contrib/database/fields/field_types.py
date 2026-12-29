@@ -5336,10 +5336,10 @@ class SelectOptionBaseFieldType(FieldType):
         all the fields instead of one per field.
         """
 
-        def unwrap(value):
+        def unwrap(value: Any) -> Any:
             return value.get("id", value) if isinstance(value, dict) else value
 
-        def has_expected_shape(value):
+        def has_expected_shape(value: Any) -> bool:
             # Preparing any other value raises the right error.
             return isinstance(value, list) == self.is_many_to_many_field
 
@@ -5367,7 +5367,7 @@ class SelectOptionBaseFieldType(FieldType):
             # The first option wins if a field has several with the same name.
             options.setdefault((option.field_id, option.value), option)
 
-        def resolve(field, value):
+        def resolve(field: Field, value: Any) -> Any:
             item = unwrap(value)
             if isinstance(item, (int, str)):
                 return options.get((field.id, item), value)
