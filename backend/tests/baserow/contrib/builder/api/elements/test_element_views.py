@@ -1209,6 +1209,29 @@ def test_duplicate_element(api_client, data_fixture):
 
 
 @pytest.mark.django_db
+def test_duplicate_element_ignores_workflow_actions_of_another_page(
+    api_client, data_fixture
+):
+    user, token = data_fixture.create_user_and_token()
+    page = data_fixture.create_builder_page(user=user)
+    element = data_fixture.create_builder_button_element(page=page)
+    data_fixture.create_notification_workflow_action(page=page, element=element)
+    data_fixture.create_core_http_request_workflow_action(
+        page=data_fixture.create_builder_page(), element=element
+    )
+
+    response = api_client.post(
+        reverse("api:builder:element:duplicate", kwargs={"element_id": element.id}),
+        HTTP_AUTHORIZATION=f"JWT {token}",
+    )
+
+    assert response.status_code == HTTP_200_OK
+    actions = response.json()["workflow_actions"]
+    assert [action["type"] for action in actions] == ["notification"]
+    assert page.builderworkflowaction_set.count() == 2
+
+
+@pytest.mark.django_db
 def test_duplicate_container_preserves_child_order(api_client, data_fixture):
     user, token = data_fixture.create_user_and_token()
     page = data_fixture.create_builder_page(user=user)

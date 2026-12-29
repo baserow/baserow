@@ -144,7 +144,8 @@ def element_moved(
         # leaving them stranded (which makes them appear disassociated).
         moved_workflow_actions = specific_iterator(
             BuilderWorkflowAction.objects.filter(
-                element_id__in=[e.id for e in moved_elements]
+                element_id__in=[e.id for e in moved_elements],
+                page_id=target_page.id,
             )
         )
         payload["source_page_id"] = source_page.id

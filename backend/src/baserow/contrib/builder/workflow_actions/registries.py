@@ -70,7 +70,10 @@ class BuilderWorkflowActionType(
             )
 
         if "element_id" in values:
-            values["element"] = ElementHandler().get_element(values["element_id"])
+            # A workflow action is always on the same page as its element.
+            values["element"] = ElementHandler().get_element(
+                values["element_id"], base_queryset=Element.objects.filter(page=page)
+            )
 
         if "event" in values:
             element = values.get("element", instance.element if instance else None)
