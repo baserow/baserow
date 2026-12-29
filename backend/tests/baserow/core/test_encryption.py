@@ -1,3 +1,4 @@
+import json
 from datetime import timedelta
 from io import StringIO
 from unittest.mock import MagicMock, patch
@@ -16,6 +17,7 @@ from django.test import override_settings
 from django.utils import timezone
 
 import pytest
+from sentry_sdk.utils import event_from_exception
 
 from baserow.contrib.integrations.mcp.exceptions import MCPServerCredentialUnavailable
 from baserow.contrib.integrations.mcp.handler import MCPServerHandler
@@ -224,6 +226,36 @@ def test_a_missing_or_short_key_is_reported_when_django_starts(key):
         with pytest.raises(ImproperlyConfigured):
             get_key_ring()
         assert [error.id for error in check_encryption_keys(None)] == ["baserow.E002"]
+
+
+@pytest.mark.parametrize("key", ["", "too-short"])
+def test_an_error_report_about_the_keys_does_not_contain_them(key: str):
+    keys = {
+        "BASEROW_ENCRYPTION_KEY": key,
+        "BASEROW_ENCRYPTION_KEY_FALLBACKS": ["old-encryption-key"],
+        "SECRET_KEY": "current-secret-key",
+        "SECRET_KEY_FALLBACKS": ["old-secret-key"],
+    }
+    with override_settings(**keys), pytest.raises(ImproperlyConfigured) as error:
+        get_key_ring()
+
+    event, _ = event_from_exception(error.value)
+    reported = json.dumps(
+        [
+            frame["vars"]
+            for exception in event["exception"]["values"]
+            for frame in exception["stacktrace"]["frames"]
+            if frame["module"] == encryption.__name__
+        ],
+        default=str,
+    )
+    for secret in [
+        "too-short",
+        "old-encryption-key",
+        "current-secret-key",
+        "old-secret-key",
+    ]:
+        assert secret not in reported
 
 
 def test_a_tampered_secret_cant_be_read():

@@ -101,8 +101,7 @@ def _build_key_ring(
         if len(fallback) >= MIN_KEY_LENGTH:
             add(_derive(fallback, _KEY_INFO))
         add(_derive(fallback, _SECRET_KEY_INFO))
-    # Values that earlier releases encrypted with a key derived from SECRET_KEY,
-    # or from a SECRET_KEY that has since changed, stay readable.
+    # Older releases encrypted with a key derived from SECRET_KEY.
     for old in (secret_key, *secret_key_fallbacks):
         if old:
             add(_derive(old, _SECRET_KEY_INFO))
@@ -118,12 +117,16 @@ def get_key_ring() -> KeyRing:
         too short.
     """
 
-    return _build_key_ring(
-        settings.BASEROW_ENCRYPTION_KEY,
-        tuple(settings.BASEROW_ENCRYPTION_KEY_FALLBACKS),
-        settings.SECRET_KEY,
-        tuple(getattr(settings, "SECRET_KEY_FALLBACKS", ())),
-    )
+    try:
+        return _build_key_ring(
+            settings.BASEROW_ENCRYPTION_KEY,
+            tuple(settings.BASEROW_ENCRYPTION_KEY_FALLBACKS),
+            settings.SECRET_KEY,
+            tuple(getattr(settings, "SECRET_KEY_FALLBACKS", ())),
+        )
+    except ImproperlyConfigured as error:
+        # Error reports include the local variables of a traceback, here the keys.
+        raise ImproperlyConfigured(str(error)) from None
 
 
 def _associated_data(key_id: str, context: str) -> bytes:
