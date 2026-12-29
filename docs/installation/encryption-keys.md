@@ -118,6 +118,10 @@ new containers) before moving on.
 6. Remove the old key from `BASEROW_ENCRYPTION_KEY_FALLBACKS` and restart everything.
    Keep the old key for your older backups.
 
+To undo a change part way through, set the old key back as `BASEROW_ENCRYPTION_KEY`
+and keep the new key in the fallbacks until every secret has moved back to the old key,
+which takes up to an hour too.
+
 ### Changing `SECRET_KEY`
 
 Secrets encrypted with `BASEROW_ENCRYPTION_KEY` don't depend on it. Those that an older
@@ -125,10 +129,6 @@ release encrypted with a key derived from it move to `BASEROW_ENCRYPTION_KEY` wi
 hour after the upgrade. Until then they can only be read with the same `SECRET_KEY`, or
 while its old value is in `SECRET_KEY_FALLBACKS`. Before you change it, run
 `reencrypt_secrets --check`: it must only show the main key.
-
-To undo a change part way through, set the old key back as `BASEROW_ENCRYPTION_KEY`
-and keep the new key in the fallbacks until `reencrypt_secrets` has moved every secret
-back to the old key.
 
 ## Upgrading from an older release
 
