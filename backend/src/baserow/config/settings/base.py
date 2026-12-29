@@ -708,9 +708,7 @@ SIMPLE_JWT = {
     "USER_AUTHENTICATION_RULE": lambda user: user is not None,
 }
 
-# Encrypts the secrets Baserow stores to send to other services. Required, and
-# independent from SECRET_KEY. Old keys stay in the fallbacks until no secret uses
-# them.
+# Independent from SECRET_KEY, see docs/installation/encryption-keys.md.
 BASEROW_ENCRYPTION_KEY = (os.getenv("BASEROW_ENCRYPTION_KEY") or "").strip()
 BASEROW_ENCRYPTION_KEY_FALLBACKS = _read_keys("BASEROW_ENCRYPTION_KEY_FALLBACKS")
 
