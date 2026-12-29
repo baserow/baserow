@@ -44,7 +44,7 @@ stringData:
   REDIS_USER: "TODO"
   REDIS_PASSWORD: "TODO"
   REDIS_PROTOCOL: "TODO rediss or redis"
-  REDIS_SSL_CERT_REQS: "TODO required or optional or none" \
+  REDIS_SSL_CERT_REQS: "TODO required or optional or none"
   REDIS_SSL_CA_CERTS: "TODO"
   BASEROW_AMOUNT_OF_GUNICORN_WORKERS: "5"
   # S3 Compatible storage is recommended with K8S to get the exports and file storage working
@@ -395,9 +395,16 @@ spec:
             initialDelaySeconds: 5
             periodSeconds: 5
             successThreshold: 1
-          envFrom:
-            - secretRef:
-                name: YOUR_ENV_SECRET_REF
+          env:
+            - name: PRIVATE_BACKEND_URL
+              valueFrom:
+                secretKeyRef: { name: YOUR_ENV_SECRET_REF, key: PRIVATE_BACKEND_URL }
+            - name: PUBLIC_BACKEND_URL
+              valueFrom:
+                secretKeyRef: { name: YOUR_ENV_SECRET_REF, key: PUBLIC_BACKEND_URL }
+            - name: PUBLIC_WEB_FRONTEND_URL
+              valueFrom:
+                secretKeyRef: { name: YOUR_ENV_SECRET_REF, key: PUBLIC_WEB_FRONTEND_URL }
       imagePullSecrets:
         - name: YOUR_PULL_SECRETS
 ```

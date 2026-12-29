@@ -34,10 +34,15 @@ Use a random string of at least 32 characters:
 openssl rand -base64 32
 ```
 
-Set the same value on every Baserow service: backend, Celery workers, Celery beat and
-any container you use to run management commands. With the `baserow/baserow` image you
-can also set `BASEROW_ENCRYPTION_KEY_FILE`. The image doesn't generate this key for you,
-because containers that don't share a volume would each generate a different one.
+Set the same key on the backend, Celery workers, Celery beat and any container that
+runs management commands. Keep keys, fallbacks and key files out of the frontend.
+Use separate containers if the frontend must be isolated from the backend. The
+all-in-one image removes keys from the frontend environment but shares a filesystem
+and operating system user.
+
+With the `baserow/baserow` image you can also set `BASEROW_ENCRYPTION_KEY_FILE`.
+The image doesn't generate this key for you, because containers that don't share
+a volume would each generate a different one.
 
 With docker compose, take the compose file of the release you run. Older ones don't pass
 the settings on this page to the containers, so a value set in `.env` is ignored.

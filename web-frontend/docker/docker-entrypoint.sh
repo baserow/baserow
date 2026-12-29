@@ -52,6 +52,7 @@ if [[ -z "${1:-}" ]]; then
 fi
 
 source /baserow/plugins/utils.sh
+clear_backend_keys
 
 shopt -s nullglob
 

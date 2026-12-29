@@ -237,6 +237,7 @@ fi
 # Install the web-frontend plugin
 PLUGIN_WEBFRONTEND_FOLDER="$folder/web-frontend"
 if [[ -d "/baserow/web-frontend" && -d "$PLUGIN_WEBFRONTEND_FOLDER" ]]; then
+    clear_backend_keys
     log "Found a web-frontend module for ${plugin_name}."
     WEBFRONTEND_BUILT_MARKER=/baserow/container_markers/$plugin_name.web-frontend-built
     if [[ ! -f "$WEBFRONTEND_BUILT_MARKER" || "$overwrite" == "true" ]]; then

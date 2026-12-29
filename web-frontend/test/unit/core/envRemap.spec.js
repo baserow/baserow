@@ -68,3 +68,34 @@ describe('deprecated assistant model environment remapping', () => {
     expect(remappedModel(overrides)).toBe(expected)
   })
 })
+
+test('the production entrypoint keeps backend keys out of Nuxt', () => {
+  const output = execFileSync(
+    'bash',
+    [
+      './docker/docker-entrypoint-prod.sh',
+      process.execPath,
+      '--import',
+      './env-remap.mjs',
+      '--eval',
+      'console.log(JSON.stringify(process.env))',
+    ],
+    {
+      encoding: 'utf8',
+      env: {
+        PATH: process.env.PATH,
+        PUBLIC_BACKEND_URL: 'https://api.example.org',
+        BASEROW_ENCRYPTION_KEY: 'test-secret',
+        BASEROW_ENCRYPTION_KEY_FILE: '/test-secret',
+        BASEROW_ENCRYPTION_KEY_FALLBACKS: '["test-secret"]',
+        SECRET_KEY: 'test-secret',
+        SECRET_KEY_FILE: '/test-secret',
+        SECRET_KEY_FALLBACKS: '["test-secret"]',
+      },
+    }
+  )
+  expect(JSON.parse(output).NUXT_PUBLIC_PUBLIC_BACKEND_URL).toBe(
+    'https://api.example.org'
+  )
+  expect(output).not.toContain('test-secret')
+})
