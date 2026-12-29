@@ -14,6 +14,7 @@ services:
       - DATABASE_URL=postgresql://baserow:baserow@db:5432/baserow
       - HEROKU_APP_NAME=test
       - REDIS_URL=redis://:baserow@redis:6379
+      - BASEROW_ENCRYPTION_KEY=dev_hardcoded_encryption_key_0123456789
       - MAILGUN_DOMAIN=mailhog
       - MAILGUN_SMTP_SERVER=mailhog
       - MAILGUN_SMTP_LOGIN=mailhog

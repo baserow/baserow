@@ -577,6 +577,19 @@ _dc_help:
     @echo "  just dc-cache-clear                  # Clear build cache if builds fail"
     @echo "  just dc-fix-network                  # Fix 'network not found' errors"
 
+# Create .env.docker-dev, or add the encryption key to one made before it was required
+[private]
+_ensure-docker-dev-env:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    if [ ! -f .env.docker-dev ]; then
+        echo "Creating .env.docker-dev from .env.docker-dev.example..."
+        cp .env.docker-dev.example .env.docker-dev
+    elif ! grep -q '^BASEROW_ENCRYPTION_KEY=.' .env.docker-dev; then
+        echo "Adding BASEROW_ENCRYPTION_KEY to .env.docker-dev..."
+        printf '\n%s\n' "$(grep '^BASEROW_ENCRYPTION_KEY=' .env.docker-dev.example)" >> .env.docker-dev
+    fi
+
 # Dev compose (includes docker-compose.dev.yml overlay)
 [group('2 - docker-dev')]
 [doc("Docker compose (dev): just dc-dev <build|up|down|logs|exec|ps|wipe>")]
@@ -585,10 +598,7 @@ dc-dev *ARGS:
     if [ -z "{{ ARGS }}" ]; then
         just _dc_help
     else
-        if [ ! -f .env.docker-dev ] && [ -f .env.docker-dev.example ]; then
-            echo "Creating .env.docker-dev from .env.docker-dev.example..."
-            cp .env.docker-dev.example .env.docker-dev
-        fi
+        just _ensure-docker-dev-env
         # Export UID/GID for docker-compose user: directive
         if [[ -z "$UID" ]]; then
             UID=$(id -u)

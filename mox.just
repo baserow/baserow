@@ -88,9 +88,7 @@ up *FLAGS:
     done
     just --justfile mox.just _ensure-env
     {{ _load_env }}
-    if [ ! -f .env.docker-dev ] && [ -f .env.docker-dev.example ]; then
-        cp .env.docker-dev.example .env.docker-dev
-    fi
+    just _ensure-docker-dev-env
     # Build args for the dev image, as `just dc-dev` sets them.
     if [[ -z "${UID:-}" ]]; then UID=$(id -u); fi; export UID
     if [[ -z "${GID:-}" ]]; then GID=$(id -g); fi; export GID
