@@ -28,6 +28,7 @@ from django.db.models import (
 )
 from django.db.models.expressions import OrderBy
 from django.db.models.query import QuerySet
+from django.utils.hashable import make_hashable
 
 from celery.exceptions import SoftTimeLimitExceeded
 from loguru import logger
@@ -4635,26 +4636,94 @@ class ViewHandler:
             depth += 1
         return depth
 
-    def get_group_by_path_row_offset(
+    def get_group_by_path_row_offsets(
         self,
         base_queryset: QuerySet,
         view_group_bys: Iterable[ViewGroupBy],
-        path: Dict[str, Any],
-    ) -> int:
+        paths: List[Dict[str, Any]],
+    ) -> List[int]:
         """
-        Public wrapper computing the absolute row offset of a group path.
+        Computes the absolute row offsets of several group paths.
 
-        Used by the per-level descent to resolve a requested parent's absolute offset
-        when the client did not thread it in.
+        Used to resolve the requested parents' absolute offsets when the client did
+        not thread them in. All paths are resolved together with one query per
+        group-by level, instead of one query per level for every path.
 
         :param base_queryset: The filtered/searched rows queryset to group.
         :param view_group_bys: The view group-by configuration rows.
-        :param path: The group path mapping field db columns to values.
-        :return: The absolute row offset of the group.
+        :param paths: The group paths mapping field db columns to values.
+        :return: The absolute row offset of each path, in the order of ``paths``.
         """
 
         group_by_levels = self._resolve_view_group_bys(base_queryset, view_group_bys)
-        return self._get_group_by_path_row_offset(group_by_levels, base_queryset, path)
+        if len(paths) == 1:
+            return [
+                self._get_group_by_path_row_offset(
+                    group_by_levels, base_queryset, paths[0]
+                )
+            ]
+
+        fields = self._get_fields_from_group_by_levels(group_by_levels)
+
+        def path_key(path: Dict[str, Any], depth: int) -> Tuple[Any, ...]:
+            return tuple(
+                make_hashable(path[field.db_column]) for field in fields[:depth]
+            )
+
+        depths = [self._get_group_by_path_depth(fields, path) for path in paths]
+        offset_by_key: Dict[Tuple[Any, ...], int] = {(): 0}
+
+        for level in range(max(depths, default=0)):
+            level_field_name = fields[level].db_column
+            parents = {}
+            values = {}
+            for path, depth in zip(paths, depths):
+                if depth > level:
+                    parents[path_key(path, level)] = {
+                        field.db_column: path[field.db_column]
+                        for field in fields[:level]
+                    }
+                    value = path[level_field_name]
+                    values[make_hashable(value)] = value
+
+            conditions = [
+                self._get_group_by_data_value_condition(level_field_name, value)
+                for value in values.values()
+            ]
+            entries = self._execute_group_by_data_level_windowed_query(
+                self._get_group_by_data_level_queryset(
+                    group_by_levels,
+                    base_queryset,
+                    level,
+                    {},
+                    parent_paths=list(parents.values()),
+                ),
+                fields,
+                level,
+                where_sql=sql.SQL(" OR ").join(
+                    condition_sql for condition_sql, _ in conditions
+                ),
+                where_params=tuple(
+                    param for _, params in conditions for param in params
+                ),
+            )
+            for entry in entries:
+                parent_offset = offset_by_key.get(path_key(entry, level))
+                if parent_offset is not None:
+                    offset_by_key.setdefault(
+                        path_key(entry, level + 1), parent_offset + entry["row_offset"]
+                    )
+
+        # A path can be missing because it's stale, or because its value is written
+        # differently than the stored one. The single lookup decides what to return.
+        return [
+            offset_by_key[key]
+            if (key := path_key(path, depth)) in offset_by_key
+            else self._get_group_by_path_row_offset(
+                group_by_levels, base_queryset, path
+            )
+            for path, depth in zip(paths, depths)
+        ]
 
     def _get_group_by_path_row_offset(
         self,
@@ -4720,14 +4789,9 @@ class ViewHandler:
         :return: The matching grouped entry, if it exists.
         """
 
-        field_identifier = sql.Identifier("windowed_grouped_data", field_name)
-        if value is None:
-            where_sql = sql.SQL("{} IS NULL").format(field_identifier)
-            where_params = ()
-        else:
-            where_sql = sql.SQL("{} = %s").format(field_identifier)
-            where_params = (value,)
-
+        where_sql, where_params = self._get_group_by_data_value_condition(
+            field_name, value
+        )
         rows = self._execute_group_by_data_windowed_query(
             queryset,
             parent_row_offset,
@@ -4736,6 +4800,22 @@ class ViewHandler:
             limit=1,
         )
         return rows[0] if rows else None
+
+    def _get_group_by_data_value_condition(
+        self, field_name: str, value: Any
+    ) -> Tuple[sql.Composable, Tuple[Any, ...]]:
+        """
+        Builds the predicate matching a grouped value in the windowed rows.
+
+        :param field_name: The grouped field name to match.
+        :param value: The grouped field value to match.
+        :return: The SQL predicate and its parameters.
+        """
+
+        field_identifier = sql.Identifier("windowed_grouped_data", field_name)
+        if value is None:
+            return sql.SQL("{} IS NULL").format(field_identifier), ()
+        return sql.SQL("{} = %s").format(field_identifier), (value,)
 
     def _get_group_by_data_window_order_sql(
         self, queryset: QuerySet
@@ -5057,8 +5137,10 @@ class ViewHandler:
         queryset: QuerySet,
         fields: List[Field],
         depth: int,
-        offset: int,
-        per_parent_limit: int,
+        offset: int = 0,
+        per_parent_limit: Optional[int] = None,
+        where_sql: Optional[sql.Composable] = None,
+        where_params: Tuple[Any, ...] = (),
     ) -> List[Dict[str, Any]]:
         """
         Executes the grouped queryset wrapped with per-parent sibling metadata.
@@ -5073,7 +5155,10 @@ class ViewHandler:
         :param fields: The ordered group-by fields.
         :param depth: The zero-based group-by depth being grouped.
         :param offset: The sibling offset within each parent.
-        :param per_parent_limit: The maximum number of children to return per parent.
+        :param per_parent_limit: The maximum number of children to return per parent, or
+            ``None`` for all of them.
+        :param where_sql: An optional SQL predicate applied after window metadata.
+        :param where_params: The parameters for the optional SQL predicate.
         :return: Grouped rows with per-parent sibling metadata.
         """
 
@@ -5103,6 +5188,15 @@ class ViewHandler:
             partition_window_sql = window_order_sql
             sibling_count_sql = sql.SQL("COUNT(*) OVER ()")
 
+        conditions = [sql.SQL("sibling_index >= %s")]
+        condition_params = [offset]
+        if per_parent_limit is not None:
+            conditions.append(sql.SQL("sibling_index < %s"))
+            condition_params.append(offset + per_parent_limit)
+        if where_sql is not None:
+            conditions.append(sql.SQL("({})").format(where_sql))
+            condition_params.extend(where_params)
+
         row_count_identifier = sql.Identifier("grouped_data", "row_count")
         outer_sql = sql.SQL(
             """
@@ -5123,7 +5217,7 @@ class ViewHandler:
                     {sibling_count} AS total_sibling_count
                 FROM ({query}) AS grouped_data
             ) AS windowed_grouped_data
-            WHERE sibling_index >= %s AND sibling_index < %s
+            WHERE {conditions}
             ORDER BY sibling_index
             """
         ).format(
@@ -5131,14 +5225,14 @@ class ViewHandler:
             partition_window=partition_window_sql,
             row_count=row_count_identifier,
             sibling_count=sibling_count_sql,
+            conditions=sql.SQL(" AND ").join(conditions),
         )
 
         params = (
             *order_by_params,
             *order_by_params,
             *query_params,
-            offset,
-            offset + per_parent_limit,
+            *condition_params,
         )
 
         return self._fetch_group_by_data_rows(outer_sql, params)

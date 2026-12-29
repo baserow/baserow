@@ -2154,6 +2154,80 @@ def test_group_by_data_threaded_parent_row_offset_is_a_pure_speedup(
 
 
 @pytest.mark.django_db
+@pytest.mark.parametrize("include_descendants", [False, True])
+def test_group_by_data_query_count_does_not_grow_with_parents(
+    api_client, data_fixture, include_descendants
+):
+    user, token = data_fixture.create_user_and_token()
+    table = data_fixture.create_database_table(user=user)
+    fields = [
+        data_fixture.create_single_select_field(table=table),
+        data_fixture.create_text_field(table=table),
+        data_fixture.create_number_field(table=table, number_decimal_places=2),
+        data_fixture.create_text_field(table=table),
+    ]
+    options = [
+        data_fixture.create_select_option(field=fields[0], value=value, order=order)
+        for order, value in enumerate(["Zeta", "Alpha"])
+    ]
+    grid = data_fixture.create_grid_view(table=table)
+    for field in fields:
+        data_fixture.create_view_group_by(view=grid, field=field)
+
+    model = table.get_model()
+    parents = []
+    for option_id in [options[0].id, None, options[1].id]:
+        for text in ["b", None, "a"]:
+            for number in ["2.50", None]:
+                values = [option_id, text, number]
+                for leaf in ["x", "y", "y"]:
+                    model.objects.create(
+                        **{
+                            f"{fields[0].db_column}_id": option_id,
+                            fields[1].db_column: text,
+                            fields[2].db_column: number,
+                            fields[3].db_column: leaf,
+                        }
+                    )
+                path = {f.db_column: v for f, v in zip(fields, values)}
+                parents.append({"parent": path, "offset": 0, "limit": 200})
+    # A group that doesn't exist, and one parent that isn't as deep as the others.
+    stale = {**parents[0]["parent"], fields[2].db_column: "9.00"}
+    parents.append({"parent": stale, "offset": 0, "limit": 200})
+    shallow = {fields[0].db_column: options[0].id}
+    parents.append({"parent": shallow, "offset": 1, "limit": 1})
+
+    url = reverse("api:database:views:grid:group-by-data", kwargs={"view_id": grid.id})
+
+    def fetch(requested_parents):
+        params = {"parents": json.dumps(requested_parents), "descendant_limit": 200}
+        if include_descendants:
+            params["include_descendants"] = "true"
+        with CaptureQueriesContext(connection) as captured:
+            response = api_client.get(url, params, HTTP_AUTHORIZATION=f"JWT {token}")
+        assert response.status_code == HTTP_200_OK, response.json()
+        grouped_queries = [
+            query for query in captured if "grouped_data" in query["sql"]
+        ]
+        return response.json()["pages"], len(grouped_queries)
+
+    one_by_one = [fetch([parent])[0][0] for parent in parents]
+    pages, _ = fetch(parents)
+    if not include_descendants:
+        assert pages == one_by_one
+    pages_by_parent = {json.dumps(page["parent"]): page for page in pages}
+    for expected in one_by_one:
+        assert pages_by_parent[json.dumps(expected["parent"])] == expected
+    # The offsets aren't all zero, so a wrong one is noticed.
+    offsets = [page["groups"][0]["row_offset"] for page in one_by_one[:18]]
+    assert sorted(offsets) == list(range(0, 54, 3))
+
+    # One query for each of the three ancestor levels, and one for the pages.
+    assert fetch(parents[:2])[1] == 4
+    assert fetch(parents[:18])[1] == 4
+
+
+@pytest.mark.django_db
 def test_group_by_data_includes_multiple_collaborators_display_values(
     api_client, data_fixture
 ):

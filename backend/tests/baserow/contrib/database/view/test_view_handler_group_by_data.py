@@ -516,6 +516,57 @@ def test_get_group_by_data_for_parents_matches_per_parent_queries(data_fixture):
         )
 
 
+@pytest.mark.django_db
+def test_get_group_by_path_row_offsets_matches_single_lookups(data_fixture):
+    """
+    Resolving the offsets of several paths together must return, for every groupable
+    field, exactly what resolving each path on its own returns.
+    """
+
+    table, user, _, _, context = setup_interesting_test_table(data_fixture)
+    view_handler = ViewHandler()
+    nested = data_fixture.create_text_field(table=table, name="Nested")
+    model = table.get_model()
+
+    checked = 0
+    for field in context["fields"].values():
+        field = field.specific
+        field_type = field_type_registry.get_by_model(field)
+        if not field_type.check_can_group_by(field, DEFAULT_SORT_TYPE_KEY):
+            continue
+        grid = data_fixture.create_grid_view(user=user, table=table)
+        data_fixture.create_view_group_by(view=grid, field=field)
+        data_fixture.create_view_group_by(view=grid, field=nested)
+        base_queryset = view_handler.get_queryset(
+            user, grid, model=model, apply_sorts=False
+        )
+        view_group_bys = list(grid.viewgroupby_set.all())
+        paths = [
+            group["path"]
+            for depth in range(2)
+            for group in view_handler.get_group_by_data_for_depth(
+                base_queryset, view_group_bys, depth
+            )["groups"]
+        ]
+        single = [
+            view_handler.get_group_by_path_row_offsets(
+                base_queryset, view_group_bys, [path]
+            )[0]
+            for path in paths
+        ]
+
+        assert len(paths) > 1, field.name
+        assert (
+            view_handler.get_group_by_path_row_offsets(
+                base_queryset, view_group_bys, paths
+            )
+            == single
+        ), field.name
+        checked += 1
+
+    assert checked > 0
+
+
 def _ghost_row_slots(view_handler, user, grid, model, db_column):
     base_queryset = view_handler.get_queryset(
         user, grid, model=model, apply_sorts=False
