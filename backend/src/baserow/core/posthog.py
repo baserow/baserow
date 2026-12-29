@@ -28,7 +28,10 @@ def get_posthog_client():
     global _posthog
     if _posthog is None:
         _posthog = Posthog(
-            settings.POSTHOG_PROJECT_API_KEY,
+            # The client logs an error about an empty key, even when it's disabled.
+            settings.POSTHOG_PROJECT_API_KEY
+            if settings.POSTHOG_ENABLED
+            else "disabled",
             host=settings.POSTHOG_HOST,
             disabled=not settings.POSTHOG_ENABLED,
             # Events are sent from our servers, so a location would be theirs,
