@@ -1,0 +1,9 @@
+{
+    "type": "bug",
+    "message": "Workflow actions can only be added to an element of their own page, and only read previous results of their own application",
+    "issue_origin": "github",
+    "issue_number": null,
+    "domain": "builder",
+    "bullet_points": [],
+    "created_at": "2026-12-28"
+}

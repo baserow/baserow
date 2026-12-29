@@ -827,6 +827,14 @@ class PreviousActionProviderType(BuilderDataProviderType):
             previous_action_id
         )
 
+        # Only results of actions in the same application are available.
+        page = dispatch_context.page
+        if (
+            workflow_action.page_id != page.id
+            and workflow_action.page.builder_id != page.builder_id
+        ):
+            raise WorkflowActionDoesNotExist()
+
         if getattr(workflow_action.get_type(), "is_server_workflow", False):
             # If the previous action was a server action we get the previous result
             # from the cache instead

@@ -5,6 +5,7 @@ from unittest.mock import MagicMock, Mock, patch
 
 from django.conf import settings
 from django.contrib.auth.models import AnonymousUser
+from django.core.cache import cache
 from django.http import HttpRequest
 from django.shortcuts import reverse
 
@@ -50,6 +51,7 @@ from baserow.core.services.types import DispatchResult
 from baserow.core.user_sources.constants import DEFAULT_USER_ROLE_PREFIX
 from baserow.core.user_sources.user_source_user import UserSourceUser
 from baserow.core.utils import MirrorDict
+from baserow.core.workflow_actions.exceptions import WorkflowActionDoesNotExist
 
 
 def get_dispatch_context(data_fixture, api_request_factory, builder, page, data=None):
@@ -1209,9 +1211,7 @@ def test_previous_action_data_provider_get_data_chunk(data_fixture):
             {"previous_action": {str(workflow_action.id): {"path": {"to": 100}}}}
         )
     }
-    dispatch_context = BuilderDispatchContext(
-        fake_request, Mock(builder=Mock(get_workspace=Mock(return_value=Mock(id=-1))))
-    )
+    dispatch_context = BuilderDispatchContext(fake_request, page)
 
     with pytest.raises(InvalidFormulaContext):
         previous_action_data_provider.get_data_chunk(
@@ -1228,9 +1228,7 @@ def test_previous_action_data_provider_get_data_chunk(data_fixture):
             }
         )
     }
-    dispatch_context = BuilderDispatchContext(
-        fake_request, Mock(builder=Mock(get_workspace=Mock(return_value=Mock(id=-1))))
-    )
+    dispatch_context = BuilderDispatchContext(fake_request, page)
 
     assert (
         previous_action_data_provider.get_data_chunk(
@@ -1273,9 +1271,7 @@ def test_previous_action_data_provider_get_data_chunk_returns_cached_result(
             }
         )
     }
-    dispatch_context = BuilderDispatchContext(
-        fake_request, Mock(builder=Mock(get_workspace=Mock(return_value=Mock(id=-1))))
-    )
+    dispatch_context = BuilderDispatchContext(fake_request, page)
 
     previous_action_data_provider.get_dispatch_action_cache_key = MagicMock(
         return_value="bar"
@@ -1317,9 +1313,7 @@ def test_previous_action_data_provider_get_data_chunk_returns_cached_list_result
             }
         )
     }
-    dispatch_context = BuilderDispatchContext(
-        fake_request, Mock(builder=Mock(get_workspace=Mock(return_value=Mock(id=-1))))
-    )
+    dispatch_context = BuilderDispatchContext(fake_request, page)
 
     previous_action_data_provider.get_dispatch_action_cache_key = MagicMock(
         return_value="bar"
@@ -1340,6 +1334,47 @@ def test_previous_action_data_provider_get_data_chunk_returns_cached_list_result
         )
 
     assert result == ["a@example.com", "b@example.com"]
+
+
+@pytest.mark.django_db
+def test_previous_action_data_provider_only_reads_results_of_the_same_builder(
+    data_fixture,
+):
+    provider = PreviousActionProviderType()
+    page = data_fixture.create_builder_page()
+    own, other_page, foreign = (
+        data_fixture.create_local_baserow_create_row_workflow_action(page=action_page)
+        for action_page in (
+            page,
+            data_fixture.create_builder_page(builder=page.builder),
+            data_fixture.create_builder_page(),
+        )
+    )
+    actions = (own, other_page, foreign)
+    for action in actions:
+        cache.set(
+            provider.get_dispatch_action_cache_key("dispatch", action.id), {"id": 100}
+        )
+
+    fake_request = HttpRequest()
+    fake_request.data = {
+        "metadata": json.dumps(
+            {
+                "previous_action": {
+                    "current_dispatch_id": "dispatch",
+                    **{str(action.id): {} for action in actions},
+                }
+            }
+        )
+    }
+    dispatch_context = BuilderDispatchContext(fake_request, page)
+
+    for action in (own, other_page):
+        path = [str(action.id), "id"]
+        assert provider.get_data_chunk(dispatch_context, path) == 100
+
+    with pytest.raises(WorkflowActionDoesNotExist):
+        provider.get_data_chunk(dispatch_context, [str(foreign.id), "id"])
 
 
 def test_previous_action_data_provider_post_dispatch_caches_result():

@@ -344,7 +344,8 @@ class ElementType(
         :param place_in_container: The target place in container.
         """
         # Captured before the move, while element.page still points at the source.
-        moved_to_new_page = element.page_id != target_page.id
+        source_page_id = element.page_id
+        moved_to_new_page = source_page_id != target_page.id
 
         yield
 
@@ -355,13 +356,13 @@ class ElementType(
             # along with the element. This runs for every element in a moved subtree
             # because each one passes through its type's wrap_move (which chains here).
             # Trashed actions move too, so an undo restores them on the element's
-            # page.
+            # page. Only actions on the element's source page move with it.
             from baserow.contrib.builder.workflow_actions.models import (
                 BuilderWorkflowAction,
             )
 
             BuilderWorkflowAction.objects_including_trashed_elements.filter(
-                element=element
+                element=element, page_id=source_page_id
             ).update(page_id=target_page.id)
 
     def import_context_addition(self, instance: ElementSubClass) -> Dict[str, Any]:

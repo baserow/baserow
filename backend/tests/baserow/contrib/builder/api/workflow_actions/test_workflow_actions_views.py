@@ -299,6 +299,30 @@ def test_create_workflow_action_page_does_not_exist(api_client, data_fixture):
     assert response.status_code == HTTP_404_NOT_FOUND
 
 
+@pytest.mark.django_db
+def test_create_workflow_action_for_element_of_another_page(api_client, data_fixture):
+    user, token = data_fixture.create_user_and_token()
+    page = data_fixture.create_builder_page(user=user)
+    other_pages = (
+        data_fixture.create_builder_page(builder=page.builder),
+        page.builder.shared_page,
+        data_fixture.create_builder_page(),
+    )
+
+    for other_page in other_pages:
+        element = data_fixture.create_builder_button_element(page=other_page)
+        response = api_client.post(
+            reverse("api:builder:workflow_action:list", kwargs={"page_id": page.id}),
+            {"type": "http_request", "event": "click", "element_id": element.id},
+            format="json",
+            HTTP_AUTHORIZATION=f"JWT {token}",
+        )
+
+        assert response.status_code == HTTP_404_NOT_FOUND
+        assert response.json()["error"] == "ERROR_ELEMENT_DOES_NOT_EXIST"
+        assert not element.builderworkflowaction_set.exists()
+
+
 @pytest.mark.django_db(transaction=True)
 def test_create_workflow_action_element_does_not_exist(api_client, data_fixture):
     user, token = data_fixture.create_user_and_token()

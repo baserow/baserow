@@ -558,12 +558,16 @@ class ElementHandler:
         self, element: Element
     ) -> Iterable[BuilderWorkflowAction]:
         """
-        Get all the workflow actions that belong to an element
+        Get all the workflow actions that belong to an element. Only actions on the
+        page of the element are included.
+
         :param element: The element associated with the workflow actions
         :return: All the workflow actions associated
         """
 
-        return specific_iterator(element.builderworkflowaction_set.all())
+        return specific_iterator(
+            element.builderworkflowaction_set.filter(page_id=element.page_id)
+        )
 
     def duplicate_element(self, element: Element) -> ElementsAndWorkflowActions:
         """
