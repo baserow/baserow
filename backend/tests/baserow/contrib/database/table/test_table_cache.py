@@ -1,13 +1,22 @@
+import pickle
+from collections import Counter
+
 from django.db import connection
 from django.test.utils import CaptureQueriesContext, override_settings
 
 import pytest
+from django_redis.cache import RedisCache
+from fakeredis import FakeConnection, FakeServer
 
+from baserow.config.settings.base import CACHES, GENERATED_MODEL_CACHE_NAME
 from baserow.contrib.database.fields.handler import FieldHandler
+from baserow.contrib.database.rows.handler import RowHandler
 from baserow.contrib.database.table.cache import (
     generated_models_cache,
     get_cached_model_field_attrs,
+    set_cached_model_field_attrs,
 )
+from baserow.contrib.database.table.models import Table
 from baserow.core.cache import local_cache
 from baserow.core.trash.handler import TrashHandler
 
@@ -315,9 +324,12 @@ def test_every_model_in_a_request_reads_its_linked_tables_at_once(data_fixture, 
         for table in tables:
             table.get_model()
 
-    # One read for each model itself and one for all the tables it links to.
-    assert cache_get.call_count == len(tables)
-    assert read_many.call_count == len(tables)
+    # Every model links to all the other tables, but each entry is read once.
+    read_keys = [call.args[0] for call in cache_get.call_args_list]
+    for call in read_many.call_args_list:
+        read_keys.extend(call.args[0])
+    assert max(Counter(read_keys).values()) == 1
+    assert (cache_get.call_count, read_many.call_count) == (1, 1)
     cache_set.assert_not_called()
 
 
@@ -346,3 +358,147 @@ def test_models_of_the_same_linked_table_do_not_share_fields(data_fixture):
     text_from_c = b_from_c._meta.get_field(text_field.db_column)
     assert text_from_a is not text_from_c
     assert text_from_a.model is b_from_a
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("chain", [False, True])
+def test_updating_a_row_does_not_read_more_for_every_dependant_table(
+    data_fixture, mocker, chain
+):
+    user = data_fixture.create_user()
+    table = data_fixture.create_database_table(user=user)
+    data_fixture.create_text_field(table=table, primary=True)
+    number_field = data_fixture.create_number_field(table=table)
+    linked_tables = []
+    # Every dependant table links to this one too, so its model is needed for each.
+    shared_table = data_fixture.create_database_table(
+        user=user, database=table.database
+    )
+    data_fixture.create_text_field(table=shared_table, primary=True)
+    row = RowHandler().create_row(user, table, {})
+
+    def create_dependant_table():
+        dependant_table = data_fixture.create_database_table(
+            user=user, database=table.database
+        )
+        data_fixture.create_text_field(table=dependant_table, primary=True)
+        link_field, _ = [
+            FieldHandler().create_field(
+                user,
+                dependant_table,
+                "link_row",
+                link_row_table=linked,
+                name=name,
+                has_related_field=not chain,
+            )
+            for linked, name in [(table, "Link"), (shared_table, "Shared")]
+        ]
+        if chain and linked_tables:
+            FieldHandler().create_field(
+                user,
+                linked_tables[-1],
+                "link_row",
+                name="Next",
+                link_row_table=dependant_table,
+                has_related_field=False,
+            )
+        linked_tables.append(dependant_table)
+        sum_field = FieldHandler().create_field(
+            user,
+            dependant_table,
+            "formula",
+            name="Sum",
+            formula=f"sum(lookup('Link', '{number_field.name}'))",
+        )
+        dependant_row = RowHandler().create_row(
+            user, dependant_table, {link_field.db_column: [row.id]}
+        )
+        return dependant_table, sum_field, dependant_row
+
+    def update_row(value):
+        with local_cache.context():
+            RowHandler().update_rows(
+                user,
+                Table.objects.get(id=table.id),
+                [{"id": row.id, number_field.db_column: value}],
+            )
+
+    # The in-memory cache of the tests does a batched read as many single ones.
+    read_one = generated_models_cache.get
+    read_many = mocker.patch.object(
+        generated_models_cache,
+        "get_many",
+        side_effect=lambda keys: {key: read_one(key) for key in keys},
+    )
+    cache_get = mocker.spy(generated_models_cache, "get")
+
+    def count_reads(value):
+        update_row(value)  # Fills the model caches.
+        cache_get.reset_mock()
+        read_many.reset_mock()
+        with CaptureQueriesContext(connection) as queries:
+            update_row(value + 1)
+        parent_queries = [
+            query["sql"]
+            for query in queries
+            if 'FROM "database_database"' in query["sql"]
+            or 'FROM "core_workspace"' in query["sql"]
+        ]
+        return cache_get.call_count, read_many.call_count, len(parent_queries)
+
+    dependants = [create_dependant_table() for _ in range(2)]
+    reads_with_two = count_reads(10)
+    dependants += [create_dependant_table() for _ in range(3)]
+    reads_with_five = count_reads(20)
+
+    assert reads_with_five == reads_with_two
+    for dependant_table, sum_field, dependant_row in dependants:
+        with local_cache.context():
+            dependant_row = dependant_table.get_model().objects.get(id=dependant_row.id)
+        assert getattr(dependant_row, sum_field.db_column) == 21
+
+
+@pytest.mark.django_db
+def test_repeated_reads_return_separate_and_current_field_attrs(data_fixture, mocker):
+    table = data_fixture.create_database_table()
+    field = data_fixture.create_text_field(table=table)
+    with local_cache.context():
+        table.get_model()
+    table.refresh_from_db()
+    cache_get = mocker.spy(generated_models_cache, "get")
+
+    with local_cache.context():
+        reads = [get_cached_model_field_attrs(table) for _ in range(4)]
+        assert cache_get.call_count == 1
+        assert len({id(attrs[field.db_column]) for attrs in reads}) == 4
+
+        # Changes to what a read returned are not seen by the next one.
+        reads[-1].clear()
+        assert field.db_column in get_cached_model_field_attrs(table)
+
+        set_cached_model_field_attrs(table, {"replaced": True})
+        assert get_cached_model_field_attrs(table) == {"replaced": True}
+
+
+def test_model_cache_can_be_shared_with_versions_that_pickle_in_redis():
+    # During a rolling deploy, both use the same Redis. The test settings replace the
+    # Redis cache, so the serializer is taken from the settings they are based on.
+    serializer = CACHES[GENERATED_MODEL_CACHE_NAME]["OPTIONS"]["SERIALIZER"]
+    server = FakeServer()
+    options = {
+        "CONNECTION_POOL_KWARGS": {"connection_class": FakeConnection, "server": server}
+    }
+    old, new = [
+        RedisCache("redis://localhost:6379/1", {"OPTIONS": {**options, **extra}})
+        for extra in ({}, {"SERIALIZER": serializer})
+    ]
+    entry = {"field_attrs": {"field_1": "a"}, "version": "1"}
+
+    old.set("old", entry)
+    new.set("new", pickle.dumps(entry, pickle.HIGHEST_PROTOCOL))
+
+    pickled_by_old = pickle.dumps(entry, pickle.DEFAULT_PROTOCOL)
+    assert new.get("old") == pickled_by_old
+    assert new.get_many(["old"]) == {"old": pickled_by_old}
+    assert old.get("new") == entry
+    assert new.get("missing") is None

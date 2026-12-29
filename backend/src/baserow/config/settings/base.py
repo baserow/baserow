@@ -436,7 +436,10 @@ CACHES = {
     GENERATED_MODEL_CACHE_NAME: {
         "BACKEND": "django_redis.cache.RedisCache",
         "LOCATION": REDIS_URL,
-        "OPTIONS": _django_redis_cache_options(),
+        "OPTIONS": {
+            **_django_redis_cache_options(),
+            "SERIALIZER": "baserow.core.redis.BytesSerializer",
+        },
         "KEY_PREFIX": f"baserow-{GENERATED_MODEL_CACHE_NAME}-cache",
         "VERSION": None,
     },
