@@ -58,7 +58,7 @@ def test_not_capture_event_if_not_enabled(data_fixture):
 
 
 @pytest.mark.django_db
-@override_settings(POSTHOG_ENABLED=True)
+@override_settings(POSTHOG_ENABLED=True, POSTHOG_PROJECT_API_KEY="test")
 def test_capture_event_if_enabled(data_fixture):
     posthog = get_posthog_client()
 
@@ -203,7 +203,7 @@ def test_capture_event_action_done_sends_an_identity_without_a_person_profile(
 
 
 @pytest.mark.django_db
-@override_settings(POSTHOG_ENABLED=True)
+@override_settings(POSTHOG_ENABLED=True, POSTHOG_PROJECT_API_KEY="test")
 def test_capture_event_without_a_person_profile_leaves_out_the_email(data_fixture):
     posthog = get_posthog_client()
     posthog.capture = MagicMock()
@@ -409,60 +409,32 @@ def test_capture_application_event_keeps_an_unpublished_copy_without_workspace(
     assert events.one("test").properties["application_id"] == orphan.id
 
 
-def _send_and_flush(properties):
-    """Send one event through the real client, with only the HTTP request mocked."""
+@override_settings(POSTHOG_ENABLED=False, POSTHOG_PROJECT_API_KEY="")
+def test_disabled_client_does_not_log_an_error_about_the_missing_key(caplog):
+    assert get_posthog_client().disabled is True
+    assert caplog.records == []
+
+
+@override_settings(POSTHOG_ENABLED=True, POSTHOG_PROJECT_API_KEY="test")
+def test_flush_is_not_stuck_on_an_event_the_client_drops_for_its_size():
+    """Kuma flushes at the end of every run, so a stuck flush would hang the run."""
 
     with patch("posthog.consumer.batch_post") as mock_post:
         client = get_posthog_client()
-        client.capture(distinct_id="1", event="test", properties=properties)
-        # In a thread, because a dropped event makes `flush` wait forever.
+        client.capture(
+            distinct_id="1", event="oversized", properties={"text": "a" * 1_000_000}
+        )
+        client.capture(distinct_id="1", event="small", properties={})
+        # In a thread, and with less patience than the client's own timeout, so that
+        # an event that is never marked as done fails the test.
         flush = Thread(target=client.flush, daemon=True)
         flush.start()
-        flush.join(timeout=10)
-        assert not flush.is_alive(), "flush() is stuck on a dropped event"
+        flush.join(timeout=5)
+        assert not flush.is_alive(), "flush() is stuck on the dropped event"
 
-    (event,) = mock_post.call_args.kwargs["batch"]
-    return event["properties"]
-
-
-@override_settings(POSTHOG_ENABLED=True, POSTHOG_PROJECT_API_KEY="test")
-def test_event_within_the_size_limit_is_sent_unchanged():
-    text = "a" * 500_000
-
-    sent = _send_and_flush({"text": text})
-
-    assert sent["text"] == text
-    assert "event_truncated" not in sent
-
-
-@override_settings(POSTHOG_ENABLED=True, POSTHOG_PROJECT_API_KEY="test")
-@pytest.mark.parametrize(
-    # The limit is on the JSON, where one "é" takes six bytes.
-    "text",
-    ["a" * 1_000_000, "é" * 200_000],
-    ids=["ascii", "non-ascii"],
-)
-def test_oversized_event_is_sent_with_its_long_texts_cut(text):
-    messages = [
-        {"role": "user", "content": [{"type": "text", "text": "Hi"}]},
-        {"role": "user", "content": [{"type": "tool_result", "content": text}]},
+    sent = [
+        event["event"]
+        for call in mock_post.call_args_list
+        for event in call.kwargs["batch"]
     ]
-
-    sent = _send_and_flush({"$ai_input_tokens": 333188, "$ai_input": messages})
-
-    assert sent["event_truncated"] is True
-    assert sent["$ai_input_tokens"] == 333188
-    assert sent["$ai_input"][0] == messages[0]
-    cut = sent["$ai_input"][1]["content"][0]["content"]
-    assert cut == f"{text[:32_768]}... [{len(text) - 32_768} characters cut]"
-    # The caller's own data is left alone.
-    assert messages[1]["content"][0]["content"] == text
-
-
-@override_settings(POSTHOG_ENABLED=True, POSTHOG_PROJECT_API_KEY="test")
-def test_oversized_event_without_long_texts_loses_its_largest_property():
-    sent = _send_and_flush({"ids": list(range(200_000)), "small": [1, 2]})
-
-    assert "ids" not in sent
-    assert sent["small"] == [1, 2]
-    assert sent["event_truncated"] is True
+    assert sent == ["small"]

@@ -1,6 +1,5 @@
-import json
 from copy import deepcopy
-from typing import Any, Optional
+from typing import Optional
 from uuid import uuid4
 
 from django.conf import settings
@@ -17,64 +16,6 @@ from baserow.core.utils import exception_capturer
 
 _posthog = None
 
-# The longest text an oversized event may hold, tried in order until it fits.
-_TEXT_LIMITS = (32_768, 8_192, 2_048, 512, 128)
-
-
-def _shorten_texts(value: Any, max_chars: int) -> Any:
-    """
-    Copy a JSON value with every longer text in it cut.
-
-    :param value: The value, as cleaned by the Posthog client.
-    :param max_chars: How many characters to keep of each text.
-    :return: The shortened copy.
-    """
-
-    if isinstance(value, str) and len(value) > max_chars:
-        return f"{value[:max_chars]}... [{len(value) - max_chars} characters cut]"
-    if isinstance(value, dict):
-        return {key: _shorten_texts(item, max_chars) for key, item in value.items()}
-    if isinstance(value, list):
-        return [_shorten_texts(item, max_chars) for item in value]
-    return value
-
-
-def fit_event_to_size_limit(event: dict[str, Any]) -> dict[str, Any]:
-    """
-    Shrink an event that is larger than the Posthog client accepts.
-
-    The client drops such an event without marking it as done in its queue, so
-    every later `flush()` in the process would wait for it forever. Long texts are
-    cut first. If that isn't enough, the largest properties are left out.
-
-    :param event: The complete event, right before the client queues it.
-    :return: The event itself if it fits, otherwise a smaller copy that has the
-        `event_truncated` property.
-    """
-
-    from posthog.consumer import MAX_MSG_SIZE
-    from posthog.request import DatetimeSerializer
-
-    def get_size(value: Any) -> int:
-        # Must match how the client's consumer measures an event.
-        return len(json.dumps(value, cls=DatetimeSerializer).encode())
-
-    if get_size(event) <= MAX_MSG_SIZE:
-        return event
-
-    original = {**event["properties"], "event_truncated": True}
-    for max_chars in _TEXT_LIMITS:
-        properties = _shorten_texts(original, max_chars)
-        fitted = {**event, "properties": properties}
-        if get_size(fitted) <= MAX_MSG_SIZE:
-            return fitted
-
-    for key in sorted(properties, key=lambda k: get_size(properties[k]), reverse=True):
-        del properties[key]
-        if get_size(fitted) <= MAX_MSG_SIZE:
-            break
-    return fitted
-
 
 def get_posthog_client():
     """
@@ -87,14 +28,16 @@ def get_posthog_client():
     global _posthog
     if _posthog is None:
         _posthog = Posthog(
-            settings.POSTHOG_PROJECT_API_KEY,
+            # The client logs an error about an empty key, even when it's disabled.
+            settings.POSTHOG_PROJECT_API_KEY
+            if settings.POSTHOG_ENABLED
+            else "disabled",
             host=settings.POSTHOG_HOST,
             disabled=not settings.POSTHOG_ENABLED,
             # Events are sent from our servers, so a location would be theirs,
             # never the user's. Already the client's default, stated so that a
             # new default can't turn it on.
             disable_geoip=True,
-            before_send=fit_event_to_size_limit,
         )
     return _posthog
 
