@@ -1,6 +1,6 @@
 {
     "type": "bug",
-    "message": "Rows no longer show under the wrong group in a grid view grouped by several fields after scrolling to a group with multiple values.",
+    "message": "Rows no longer show under the wrong group, and groups no longer show twice or without all their subgroups, in a grid view grouped by several fields.",
     "issue_origin": "github",
     "issue_number": null,
     "domain": "database",

@@ -384,21 +384,24 @@ function groupByNodeToSortRow(node, fields, registry) {
     if (!(fieldKey in node.path)) {
       continue
     }
-    row[fieldKey] = getGroupBySortRowValue(field, node.path[fieldKey], registry)
+    // Lists such as linked rows sort by the names in the display value, which the path
+    // doesn't have.
+    const display = node.display?.[fieldKey]
+    row[fieldKey] = Array.isArray(display)
+      ? display
+      : getGroupBySortRowValue(field, node.path[fieldKey], registry)
   }
 
   return row
 }
 
 /**
- * The group-bys that apply at a given depth, with order/type defaults filled in.
+ * The group-by siblings at a given depth sort by, with order/type defaults filled in.
+ * The levels above are left out because siblings share their parents.
  */
 function getGroupBysForNodeDepth(groupBys, fields, depth) {
-  const groupedFieldIds = new Set(
-    fields.slice(0, depth + 1).map((field) => field.id)
-  )
   return (groupBys || [])
-    .filter((groupBy) => groupedFieldIds.has(groupBy.field))
+    .filter((groupBy) => groupBy.field === fields[depth]?.id)
     .map((groupBy) => ({
       ...groupBy,
       order: groupBy.order || 'ASC',
@@ -649,7 +652,10 @@ export function getOrderedGroupByDataPageNodes(nodes) {
 }
 
 /**
- * Applies a row-count change to a single group-by data page.
+ * Applies a row-count change to a single group-by data page. A group that isn't in the
+ * page is only added when it sorts between two loaded siblings. Otherwise the server may
+ * already have it in the part that isn't loaded yet, so only the row offsets are updated
+ * and the group appears when that part is fetched.
  */
 export function updateGroupByDataPageForPath({
   page,
@@ -723,7 +729,12 @@ export function updateGroupByDataPageForPath({
     }
   }
 
-  if (delta <= 0) {
+  // Without the names of a list value the position of the missing group is unknown.
+  if (
+    delta <= 0 &&
+    !nodeDisplay &&
+    Array.isArray(targetPath[`field_${fields[depth].id}`])
+  ) {
     return page
   }
 
@@ -756,6 +767,31 @@ export function updateGroupByDataPageForPath({
       ? (firstAfter.node.sibling_index ?? firstAfter.index)
       : totalSiblingCount
   const lastLoaded = ordered[ordered.length - 1]?.node
+  const previous =
+    firstAfter !== undefined
+      ? ordered[ordered.indexOf(firstAfter) - 1]
+      : ordered[ordered.length - 1]
+  const previousSiblingIndex =
+    previous !== undefined
+      ? (previous.node.sibling_index ?? previous.index)
+      : -1
+  if (insertionSiblingIndex - previousSiblingIndex > 1) {
+    return {
+      ...page,
+      nodes: Object.fromEntries(
+        indexedNodes.map(({ index, node }) => [
+          index,
+          (node.sibling_index ?? index) >= insertionSiblingIndex &&
+          node.row_offset !== undefined
+            ? { ...node, row_offset: node.row_offset + delta }
+            : node,
+        ])
+      ),
+    }
+  }
+  if (delta <= 0) {
+    return page
+  }
   newNode.sibling_index = insertionSiblingIndex
   newNode.row_offset =
     firstAfter?.node.row_offset ??
@@ -831,7 +867,9 @@ export function getGroupByParentRowOffset(pages, parentPath, fields) {
 
 /**
  * Applies a row-count change across every data page a path touches. Used by the
- * store (with the tree update) for optimistic row changes.
+ * store (with the tree update) for optimistic row changes. Stops at the first group
+ * whose own page or child page isn't loaded, because a page created for it would look
+ * complete and its other groups would never be fetched.
  */
 export function updateGroupByDataPagesForPath(
   pages,
@@ -862,6 +900,13 @@ export function updateGroupByDataPagesForPath(
               fields,
               depth - 1
             )
+      // Only a group that was empty or just added has no other child groups.
+      if (
+        depth > 0 &&
+        (!parentNode || getGroupByNodeRowCount(parentNode) !== delta)
+      ) {
+        break
+      }
       page = {
         parentPath,
         nodes: {},
@@ -1363,6 +1408,10 @@ export function getGroupByRowsRequestKey({
 /**
  * Merges a fetched group-by page into `target` (the live `state.groupBy` or an off-store
  * snapshot for refreshActiveGroupBys). One implementation keeps both paths in sync.
+ * A group that moved to another position is only kept where the server returned it. When
+ * the number of groups changed, emptied groups before the fetched ones are removed and the
+ * groups after them are dropped, because they moved. The other groups before them stay,
+ * because placeholders have another height and would make the grid jump while scrolling.
  */
 export function mergeGroupByDataPageInto(target, { data, parentPath, fields }) {
   const pageKey = pathKey(parentPath || {}, fields)
@@ -1372,8 +1421,28 @@ export function mergeGroupByDataPageInto(target, { data, parentPath, fields }) {
     nodes: {},
     totalSiblingCount: 0,
   }
-  const nodes = { ...existing.nodes }
   const groups = data.groups || []
+  const groupCount = data.group_count ?? 0
+  const firstIndex = groups[0]?.sibling_index ?? data.offset ?? 0
+  const countChanged = existing.totalSiblingCount !== groupCount
+  const fetchedKeys = new Set(
+    groups.map((group) => pathKey(group.path, fields))
+  )
+  const nodes = {}
+  let removed = 0
+  for (const { index, node } of getOrderedGroupByDataPageNodes(
+    existing.nodes
+  )) {
+    if (countChanged && index >= firstIndex) {
+      break
+    }
+    if (countChanged && getGroupByNodeRowCount(node) === 0) {
+      removed += 1
+    } else if (!fetchedKeys.has(pathKey(node.path, fields))) {
+      nodes[index - removed] =
+        removed > 0 ? { ...node, sibling_index: index - removed } : node
+    }
+  }
   for (const [index, group] of groups.entries()) {
     const siblingIndex = group.sibling_index ?? data.offset + index
     nodes[siblingIndex] = group
@@ -1383,7 +1452,7 @@ export function mergeGroupByDataPageInto(target, { data, parentPath, fields }) {
     [pageKey]: {
       parentPath: parentPath || {},
       nodes,
-      totalSiblingCount: data.group_count ?? 0,
+      totalSiblingCount: groupCount,
     },
   }
   target.treeNodes = Object.values(
