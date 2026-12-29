@@ -1,7 +1,7 @@
 import json
 from datetime import timedelta
 from io import StringIO
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 from django.core import serializers
 from django.core.exceptions import (
@@ -36,7 +36,10 @@ from baserow.core.fields import _warn_about_unreadable_secret, is_unreadable_sec
 from baserow.core.integrations.exceptions import IntegrationCredentialRequired
 from baserow.core.integrations.service import IntegrationService
 from baserow.core.stored_secrets import plain_text_encryption, stored_rows
-from baserow.core.tasks import encrypt_plain_text_secrets
+from baserow.core.tasks import (
+    encrypt_plain_text_secrets,
+    setup_periodic_secret_encryption_tasks,
+)
 from baserow.test_utils.helpers import unreadable_secret
 
 KEY_A = "a" * 40
@@ -264,9 +267,6 @@ def test_an_unreadable_secret_doesnt_break_loading_the_row(data_fixture):
 
 
 @pytest.mark.django_db
-def test_an_unreadable_secret_can_be_replaced(data_fixture):
-    integration = data_fixture.create_mcp_server_integration()
-@pytest.mark.django_db
 def test_an_unreadable_secret_is_only_logged_once(data_fixture):
     server = data_fixture.create_mcp_server_integration(
         oauth_access_token=unreadable_secret()
@@ -280,6 +280,9 @@ def test_an_unreadable_secret_is_only_logged_once(data_fixture):
     logger.warning.assert_called_once()
 
 
+@pytest.mark.django_db
+def test_an_unreadable_secret_can_be_replaced(data_fixture):
+    integration = data_fixture.create_mcp_server_integration()
     with override_settings(BASEROW_ENCRYPTION_KEY=KEY_A):
         write_stored(integration, encrypt("access-1", TOKEN_CONTEXT))
 
@@ -594,6 +597,24 @@ def test_reencrypting_only_encrypts_plain_text_with_the_setting(data_fixture):
 
 
 @pytest.mark.django_db
+def test_checking_changes_nothing(data_fixture):
+    plain = data_fixture.create_integration(SlackBotIntegration, token="xoxb-1")
+    with override_settings(BASEROW_ENCRYPTION_KEY=KEY_A):
+        on_the_old_key = encrypt("xoxb-2", SLACK_CONTEXT)
+    old = data_fixture.create_integration(SlackBotIntegration)
+    write_stored(old, on_the_old_key, "token")
+
+    with override_settings(
+        BASEROW_ENCRYPT_ALL_SECRETS=True,
+        BASEROW_ENCRYPTION_KEY=KEY_B,
+        BASEROW_ENCRYPTION_KEY_FALLBACKS=[KEY_A],
+    ):
+        assert "re-encrypted" not in reencrypt("--check")
+
+    assert [stored(plain, "token"), stored(old, "token")] == ["xoxb-1", on_the_old_key]
+
+
+@pytest.mark.django_db
 def test_changing_the_key_never_turns_a_secret_back_into_plain_text(data_fixture):
     bot = data_fixture.create_integration(SlackBotIntegration)
     with override_settings(BASEROW_ENCRYPTION_KEY=KEY_A):
@@ -646,6 +667,32 @@ def test_the_hourly_task_only_encrypts_leftover_plain_text(data_fixture):
             encrypt_plain_text_secrets()
         assert decrypt(stored(plain, "token"), SLACK_CONTEXT) == "xoxb-1"
         assert [stored(unreadable, "token"), stored(old, "token")] == left_alone
+
+
+@pytest.mark.django_db
+def test_the_hourly_task_never_encrypts_a_secret_twice(data_fixture):
+    unreadable = unreadable_secret()
+    settings = {"openai": {"api_key": unreadable}, "groq": {"api_key": "sk-2"}}
+    ai = data_fixture.create_integration(AIIntegration, ai_settings=settings)
+    assert json.loads(stored(ai, "ai_settings"))["groq"]["api_key"] == "sk-2"
+
+    with override_settings(BASEROW_ENCRYPT_ALL_SECRETS=True):
+        encrypt_plain_text_secrets()
+
+    converted = json.loads(stored(ai, "ai_settings"))
+    assert converted["openai"]["api_key"] == unreadable.stored
+    assert is_encrypted(converted["groq"]["api_key"])
+    assert reload(ai).ai_settings["groq"]["api_key"] == "sk-2"
+
+
+def test_the_task_that_encrypts_plain_text_runs_every_hour():
+    sender = MagicMock()
+
+    setup_periodic_secret_encryption_tasks(sender)
+
+    sender.add_periodic_task.assert_called_once_with(
+        timedelta(hours=1), encrypt_plain_text_secrets.s()
+    )
 
 
 @pytest.mark.django_db

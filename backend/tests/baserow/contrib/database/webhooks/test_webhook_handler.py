@@ -357,13 +357,14 @@ def test_a_null_header_value_is_kept_and_an_empty_one_is_stored(data_fixture):
         assert kept["Authorization"].stored == secret.stored
         assert kept["X-Other"] == "1"
 
-    with pytest.raises(TableWebhookHeaderDoesNotExist):
-        update(headers={"X-Renamed": None})
-
     empty = {"Authorization": "", "X-Other": ""}
     stored = update(headers=empty)
     assert stored == empty
     assert not any(is_unreadable_secret(value) for value in stored.values())
+
+    # Last, because the handler deletes the missing headers before it raises.
+    with pytest.raises(TableWebhookHeaderDoesNotExist):
+        update(headers={"X-Renamed": None})
 
 
 @pytest.mark.django_db()

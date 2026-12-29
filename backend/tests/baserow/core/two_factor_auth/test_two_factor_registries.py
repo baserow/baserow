@@ -336,13 +336,14 @@ def test_verify_with_backup_code(data_fixture):
 
 
 @pytest.mark.django_db
-def test_an_unreadable_secret_accepts_no_code_but_recovery_codes_still_work(
-    data_fixture,
+@pytest.mark.parametrize("secret", ["", unreadable_secret()])
+def test_an_unusable_secret_accepts_no_code_but_recovery_codes_still_work(
+    data_fixture, secret
 ):
     provider_type = TOTPAuthProviderType()
     user = data_fixture.create_user()
     provider = data_fixture.configure_base_totp(user)
-    provider.secret = unreadable_secret()
+    provider.secret = secret
     provider.save()
     code_of_an_empty_secret = pyotp.TOTP("").now()
 
