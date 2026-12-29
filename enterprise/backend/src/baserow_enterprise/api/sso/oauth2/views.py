@@ -187,10 +187,7 @@ class OAuth2CallbackView(APIView):
 
         provider = get_oauth2_auth_provider_by_id(provider_id)
 
-        logger.debug(
-            "OAuth2 callback request GET query params: {0}", dict(request.query_params)
-        )
-        logger.debug("OAuth2 callback session data: {0}", request.session._session)
+        logger.debug("OAuth2 callback has the params {0}", list(request.query_params))
 
         provider.get_type().consume_oauth_state_or_raise(
             provider, request.session, request.query_params.get("state", None)
@@ -200,7 +197,9 @@ class OAuth2CallbackView(APIView):
         user_info, original_url = provider.get_type().get_user_info(
             provider, code, request.session
         )
-        logger.debug("OAuth2 extracted user info: {0}", user_info)
+        logger.debug(
+            "OAuth2 extracted user info: {0} {1}", user_info.email, user_info.name
+        )
 
         (
             user,

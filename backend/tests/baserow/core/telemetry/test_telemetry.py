@@ -1,5 +1,5 @@
 import os
-from io import BytesIO
+from io import BytesIO, StringIO
 from types import SimpleNamespace
 from unittest.mock import ANY, MagicMock, patch
 
@@ -9,6 +9,7 @@ from django.http import HttpResponse
 from django.test import override_settings
 
 import pytest
+from loguru import logger
 from opentelemetry import baggage, context
 from opentelemetry.instrumentation.django.middleware.otel_middleware import (
     _DjangoMiddleware,
@@ -40,6 +41,7 @@ from baserow.core.telemetry.telemetry import (
     _setup_log_exporting,
     setup_baserow_signal_instrumentation,
     setup_django_lifecycle_instrumentation,
+    setup_logging,
 )
 from baserow.core.telemetry.utils import (
     baserow_trace,
@@ -378,7 +380,27 @@ def test_setup_log_exporting_has_a_separate_log_level():
         handler.return_value,
         format="{message}",
         level="WARNING",
+        diagnose=False,
     )
+
+
+def test_a_logged_error_doesnt_show_local_variables(monkeypatch):
+    stream = StringIO()
+    try:
+        with monkeypatch.context() as patched:
+            patched.setattr("sys.stderr", stream)
+            setup_logging()
+            # Built from parts, because a traceback also shows the source lines.
+            secret = "-".join(["local", "secret"])
+            try:
+                raise ValueError(len(secret))
+            except ValueError:
+                logger.exception("Failed.")
+    finally:
+        setup_logging()
+
+    assert "raise ValueError(len(secret))" in stream.getvalue()
+    assert secret not in stream.getvalue()
 
 
 def test_setup_django_process_instrumentation_registers_request_hooks():

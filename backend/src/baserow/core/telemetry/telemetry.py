@@ -80,7 +80,11 @@ def setup_logging():
     logger.remove()
     # Replace it with our format, loguru recommends sending application logs to stderr.
     logger.add(
-        sys.stderr, format=loguru_format, level=settings.BASEROW_BACKEND_LOG_LEVEL
+        sys.stderr,
+        format=loguru_format,
+        level=settings.BASEROW_BACKEND_LOG_LEVEL,
+        # Adds the values of the local variables to a traceback, also of secrets.
+        diagnose=settings.DEBUG,
     )
     logger.info("Logger setup.")
     if otel_is_enabled():
@@ -150,7 +154,12 @@ def _setup_log_exporting(logger):
         logger_provider=logger_provider,
     )
     logger_provider.add_log_record_processor(BatchLogRecordProcessor(exporter))
-    logger.add(handler, format="{message}", level=settings.BASEROW_OTEL_LOG_LEVEL)
+    logger.add(
+        handler,
+        format="{message}",
+        level=settings.BASEROW_OTEL_LOG_LEVEL,
+        diagnose=settings.DEBUG,
+    )
     logger.info("Logger open telemetry exporting setup.")
 
 
