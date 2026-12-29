@@ -30,10 +30,13 @@ named like a secret.
 4. Code that uses it first checks [that it could be
    decrypted](#a-secret-that-cant-be-decrypted).
 
-The webhook form still reads header values through the API. A value that can't be
-decrypted is returned as `null`, and its name is listed in `unreadable_secrets`. Sending
-`null` back keeps the stored value, so saving the form doesn't lose it. An empty value is
-stored as an empty value.
+The API still returns three secrets: webhook header values, SSO client secrets and the
+iCal URL. A webhook keeps its headers when its URL changes, because whoever can edit it
+can also read them.
+
+A webhook header value that can't be decrypted is returned as `null`, and its name is
+listed in `unreadable_secrets`. Sending `null` back keeps the stored value, so saving the
+form doesn't lose it. An empty value is stored as an empty value.
 
 With `BASEROW_ENCRYPT_ALL_SECRETS` off, new calls use the plain arguments that 3.0.2
 workers understand. With it on, Baserow encrypts the method, URL and headers together
