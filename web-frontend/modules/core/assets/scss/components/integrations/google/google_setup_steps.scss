@@ -1,0 +1,116 @@
+.google-setup-steps__heading {
+  margin: 0 0 4px;
+  font-size: 14px;
+  font-weight: 600;
+  color: $palette-neutral-1200;
+}
+
+.google-setup-steps__intro {
+  margin: 0 0 20px;
+  font-size: 13px;
+  color: $palette-neutral-900;
+}
+
+.google-setup-steps__list {
+  margin: 0 0 20px;
+  padding: 0;
+  list-style: none;
+}
+
+.google-setup-steps__step {
+  position: relative;
+  display: flex;
+  gap: 14px;
+  padding-bottom: 24px;
+
+  &:last-child {
+    padding-bottom: 0;
+  }
+
+  // The line that joins a step to the one below it.
+  &:not(:last-child)::before {
+    content: '';
+    position: absolute;
+    top: 24px;
+    bottom: 0;
+    left: 12px;
+    width: 1px;
+    background-color: $palette-neutral-400;
+  }
+}
+
+.google-setup-steps__marker {
+  display: flex;
+  flex: 0 0 24px;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 100%;
+  background-color: $palette-neutral-1200;
+  color: $white;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.google-setup-steps__body {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.google-setup-steps__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+
+// Below this width the link drops under the text instead of squeezing it.
+.google-setup-steps__text {
+  flex: 1 1 240px;
+  min-width: 0;
+}
+
+.google-setup-steps__title {
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 24px;
+  color: $palette-neutral-1200;
+}
+
+.google-setup-steps__description {
+  font-size: 13px;
+  line-height: 20px;
+  color: $palette-neutral-900;
+}
+
+.google-setup-steps__note {
+  margin-top: 6px;
+  font-size: 12px;
+  line-height: 18px;
+  color: $palette-neutral-900;
+}
+
+.google-setup-steps__link {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+.google-setup-steps__info {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 6px;
+  background-color: $palette-neutral-100;
+  font-size: 13px;
+  line-height: 20px;
+  color: $palette-neutral-1200;
+}
+
+.google-setup-steps__info-icon {
+  flex: 0 0 auto;
+  font-size: 16px;
+  line-height: 20px;
+}
