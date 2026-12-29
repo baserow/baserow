@@ -21,7 +21,7 @@ ACTION_TYPES = (
 
 
 @pytest.fixture
-def add_agent(agent_setup, configured_agent, data_fixture):
+def add_agent(agent_setup, configured_agent, data_fixture, channel_type):
     """Adds an Agent that has something of everything list_agents returns."""
 
     workspace = agent_setup.ctx.workspace
@@ -38,6 +38,7 @@ def add_agent(agent_setup, configured_agent, data_fixture):
             data_fixture.create_agent_trigger(agent=agent, enabled=enabled)
         for action_type in ACTION_TYPES:
             data_fixture.create_agent_action(agent=agent, action_type=action_type)
+        data_fixture.create_agent_channel(agent=agent)
         return agent
 
     return add
@@ -50,10 +51,12 @@ def test_an_agent_is_listed_with_what_tells_it_apart(
     agent = add_agent()
     data_fixture.create_agent_trigger(agent=agent, trashed=True)
     data_fixture.create_agent_action(agent=agent, trashed=True)
+    data_fixture.create_agent_channel(agent=agent, trashed=True)
 
     listed = {a["agent_id"]: a for a in list_agents(agent_setup.ctx)["agents"]}
 
     assert listed.keys() == {agent_setup.agent.id, agent.id}
+    [channel] = agent.channels.all()
     assert listed[agent.id] == {
         "agent_id": agent.id,
         "name": agent.name,
@@ -70,6 +73,7 @@ def test_an_agent_is_listed_with_what_tells_it_apart(
             for trigger in agent.triggers.all()
         ],
         "actions": [action.name for action in agent.actions.all()],
+        "channels": [{"channel_id": channel.id, "type": "base", "enabled": True}],
     }
     assert len(listed[agent.id]["actions"]) == len(ACTION_TYPES)
 

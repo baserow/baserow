@@ -4,6 +4,7 @@ import pytest
 
 from baserow.contrib.agent.tools.options import (
     get_action_fields,
+    get_channel_fields,
     get_trigger_fields,
     list_agent_options,
 )
@@ -36,7 +37,7 @@ def test_options_list_types_and_describe_the_asked_ones(ctx):
 def test_every_offered_type_is_described_with_what_to_send(ctx):
     options = list_agent_options(ctx)
     assert options["described"] == []
-    kinds = ("trigger_types", "action_types")
+    kinds = ("trigger_types", "action_types", "channel_types")
     names = [item["type"] for kind in kinds for item in options[kind]]
 
     described = list_agent_options(ctx, describe=names)["described"]
@@ -90,7 +91,7 @@ def test_a_type_that_doesnt_exist_is_refused_with_the_ones_that_do(ctx):
     with pytest.raises(ToolInputError, match="named nope") as refused:
         list_agent_options(ctx, describe=["periodic", "nope"])
 
-    for name in ("periodic", "http_request"):
+    for name in ("periodic", "http_request", "channel types"):
         assert name in refused.value.hint
 
 
@@ -99,6 +100,7 @@ def test_a_type_that_doesnt_exist_is_refused_with_the_ones_that_do(ctx):
     [
         (get_trigger_fields, "http_request"),
         (get_action_fields, "http_trigger"),
+        (get_channel_fields, "periodic"),
     ],
 )
 def test_the_fields_of_another_kind_of_type_are_refused(get_fields, type_name):

@@ -8,6 +8,7 @@ from pydantic import Field
 
 from baserow.contrib.agent.action_tools.registries import agent_action_type_registry
 from baserow.contrib.agent.application_types import AgentApplicationType
+from baserow.contrib.agent.channels.registries import agent_channel_type_registry
 from baserow.contrib.agent.constants import (
     AGENT_TRIGGER_TYPES_ENABLED,
     REASONING_EFFORT_CHOICES,
@@ -39,9 +40,9 @@ DescribedTypes = Annotated[
     list[str],
     Field(
         description="The types whose fields to read, by name, for example "
-        '["periodic", "http_request"]. Pass each trigger and action type you are '
-        "about to add or change, and no others. Leave it out to only see which types "
-        "there are."
+        '["periodic", "http_request"]. Pass each trigger, action and channel type you '
+        "are about to add or change, and no others. Leave it out to only see which "
+        "types there are."
     ),
 ]
 IntegrationsOfAgent = Annotated[
@@ -147,9 +148,22 @@ def get_action_fields(type_name: str) -> Fields:
     )
 
 
+def get_channel_fields(type_name: str) -> Fields:
+    """
+    :param type_name: A channel type.
+    :raises ToolInputError: When an Agent has no such channel type.
+    :return: The fields of the type a client may read and change, by name.
+    """
+
+    if type_name not in agent_channel_type_registry.get_types():
+        raise _unknown_type("channel", type_name)
+    return get_editable_fields(agent_channel_type_registry.get(type_name), ("enabled",))
+
+
 _FIELDS_BY_KIND = {
     "trigger": get_trigger_fields,
     "action": get_action_fields,
+    "channel": get_channel_fields,
 }
 
 
@@ -161,6 +175,7 @@ def _get_type_names() -> dict[str, list[str]]:
     return {
         "trigger": AgentTriggerHandler().available_trigger_types(),
         "action": agent_action_type_registry.get_types(),
+        "channel": agent_channel_type_registry.get_types(),
     }
 
 
@@ -173,7 +188,7 @@ def _unknown_type(kind: str, type_name: str) -> ToolInputError:
 
 def _is_available(kind: str, type_name: str, workspace: Workspace) -> bool:
     """
-    :param kind: `trigger` or `action`.
+    :param kind: `trigger`, `action` or `channel`.
     :param type_name: A type `_get_type_names` lists.
     :param workspace: The workspace of the Agent.
     :return: Whether the workspace's licence lets an Agent use the type.
@@ -181,12 +196,15 @@ def _is_available(kind: str, type_name: str, workspace: Workspace) -> bool:
 
     if kind == "action":
         return agent_action_type_registry.get(type_name).is_usable(workspace)
-    return not service_type_registry.get(type_name).is_deactivated(workspace)
+    registry = (
+        service_type_registry if kind == "trigger" else agent_channel_type_registry
+    )
+    return not registry.get(type_name).is_deactivated(workspace)
 
 
 def _describe_types(describe: list[str]) -> list[dict[str, Any]]:
     """
-    :param describe: The names of trigger and action types.
+    :param describe: The names of trigger, action and channel types.
     :raises ToolInputError: When a name is none of them.
     :return: Each type with its fields, in the order asked.
     """
@@ -199,7 +217,7 @@ def _describe_types(describe: list[str]) -> list[dict[str, Any]]:
     ]
     if unknown:
         raise ToolInputError(
-            f"There is no trigger or action type named {', '.join(unknown)}.",
+            f"There is no trigger, action or channel type named {', '.join(unknown)}.",
             hint=" ".join(
                 f"The {kind} types are: {', '.join(names) or 'none'}."
                 for kind, names in names_by_kind.items()
@@ -215,7 +233,7 @@ def _describe_types(describe: list[str]) -> list[dict[str, Any]]:
 
 def _describe_type(kind: str, type_name: str) -> dict[str, Any]:
     """
-    :param kind: `trigger` or `action`.
+    :param kind: `trigger`, `action` or `channel`.
     :param type_name: A type of that kind `_get_type_names` lists.
     :return: The fields of the type, with what a new action starts with, or what a
         trigger needs and what its message can read.
@@ -229,7 +247,7 @@ def _describe_type(kind: str, type_name: str) -> dict[str, Any]:
     }
     if kind == "action":
         description["starter"] = _get_starter(type_name, fields)
-    else:
+    elif kind == "trigger":
         trigger_type = agent_trigger_type_registry.get_for_service_type(type_name)
         for field in description["fields"]:
             if field["name"] in trigger_type.needed_service_fields:
@@ -314,8 +332,8 @@ def list_agent_options(
 ) -> dict[str, Any]:
     """
     List what an Agent in this workspace can be given: the tools, the models it can
-    reply with and how much they can reason, the trigger and action types, the
-    identities it can act as, and the integrations its actions can use.
+    reply with and how much they can reason, the trigger, action and channel types,
+    the identities it can act as, and the integrations its actions can use.
 
     Read it before building or changing an Agent, and give the Agent the smallest
     set of tools that does the job. An Agent needs one of the listed models to reply;

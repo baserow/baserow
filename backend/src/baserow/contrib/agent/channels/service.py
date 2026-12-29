@@ -78,7 +78,7 @@ class AgentChannelService:
         """
 
         agent = self.agent_service.get_authorized_agent(
-            user, agent_id, *WRITE_OPERATIONS
+            user, agent_id, *WRITE_OPERATIONS, for_update=True
         )
         channel_type = agent_channel_type_registry.get(type_name)
         if channel_type.is_deactivated(agent.workspace):
@@ -134,10 +134,10 @@ class AgentChannelService:
     def _get_authorized_channel(
         self, user: AbstractUser, agent_id: int, channel_id: int
     ) -> AgentChannel:
-        """The channel, locked, for a user allowed to change it."""
+        """The channel, locked with its Agent, for a user allowed to change it."""
 
         agent = self.agent_service.get_authorized_agent(
-            user, agent_id, *WRITE_OPERATIONS
+            user, agent_id, *WRITE_OPERATIONS, for_update=True
         )
         return self.handler.get_channel(
             channel_id,

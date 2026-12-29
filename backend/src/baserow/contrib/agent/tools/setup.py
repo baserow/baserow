@@ -1,8 +1,9 @@
 """
 Read, check and apply the setup of an Agent. No change makes an Agent run by itself:
-triggers are added turned off and only a person turns one on, a tool or action that
-changes data asks first until a person says otherwise in the Agent's Configuration,
-and a new identity gets the lowest role that covers the Agent's tools and actions.
+triggers and channels are added turned off and only a person turns one on, a tool or
+action that changes data asks first until a person says otherwise in the Agent's
+Configuration, and a new identity gets the lowest role that covers the Agent's tools
+and actions.
 """
 
 import json
@@ -25,6 +26,11 @@ from baserow.contrib.agent.action_tools.service import AgentActionService
 from baserow.contrib.agent.actions import UpdateAgentConfigurationActionType
 from baserow.contrib.agent.api.serializers import AgentConfigurationUpdateSerializer
 from baserow.contrib.agent.application_types import AgentApplicationType
+from baserow.contrib.agent.channels.actions import (
+    DeleteAgentChannelActionType,
+    UpdateAgentChannelActionType,
+)
+from baserow.contrib.agent.channels.service import AgentChannelService
 from baserow.contrib.agent.constants import AgentRunAsState
 from baserow.contrib.agent.exceptions import (
     AgentRunAsSubjectDoesNotExist,
@@ -54,6 +60,12 @@ from baserow.core.tools.applications import (
 from baserow.core.tools.errors import ToolInputError
 
 from .actions import add_action, change_action, get_action_changes, read_action
+from .channels import add_channel, change_channel, get_channel_changes, read_channel
+from .connected_apps import (
+    change_connected_tools,
+    get_tool_changes,
+    read_connected_apps,
+)
 from .errors import readable_errors
 from .options import enabled_models, get_action_fields, identity_options
 from .triggers import add_trigger, change_trigger, get_trigger_changes, read_trigger
@@ -81,6 +93,7 @@ ROLE_FOR_NEEDS = {
 _ACTION_TYPES_TO_REMOVE = {
     "trigger": (UpdateAgentTriggerActionType, DeleteAgentTriggerActionType),
     "action": (UpdateAgentActionActionType, DeleteAgentActionActionType),
+    "channel": (UpdateAgentChannelActionType, DeleteAgentChannelActionType),
 }
 # Where roles need a licence the workspace lacks, members are builders.
 ROLE_WITHOUT_ROLES = "MEMBER"
@@ -102,15 +115,30 @@ class CheckedSetup:
     action_changes: dict[int, dict[str, Any]] = dataclass_field(default_factory=dict)
     """The values that really change, by action_id. One that changes data asks first
     again after any of them."""
+    channel_changes: dict[int, dict[str, Any]] = dataclass_field(default_factory=dict)
+    """The values that really change, by channel_id. Changing one turns it off."""
+    tool_changes: dict[int, list[dict[str, Any]]] = dataclass_field(
+        default_factory=dict
+    )
+    """The settings of the connected tools that really switch, by server_id."""
+
+
+def get_item_name(item: dict[str, Any]) -> str:
+    """
+    :param item: A trigger, action or channel as it is read.
+    :return: The name the user knows it by, or an empty text. A channel has a title.
+    """
+
+    return item["name"] if "name" in item else item["values"].get("title", "")
 
 
 def quote_name(item: dict[str, Any]) -> str:
     """
-    :param item: A trigger or action as it is read.
+    :param item: A trigger, action or channel as it is read.
     :return: Its name in quotes, or its type when it has no name.
     """
 
-    return f'"{item["name"] or item["type"]}"'
+    return f'"{get_item_name(item) or item["type"]}"'
 
 
 @contextmanager
@@ -118,7 +146,7 @@ def errors_name(kind: str, item: dict[str, Any]) -> Iterator[None]:
     """
     Start an error with the item it is about: one call can change several.
 
-    :param kind: The kind of item: trigger or action.
+    :param kind: The kind of item: trigger, action or channel.
     :param item: The item as it is read before the change.
     :raises ToolInputError: For each refusal of the change.
     """
@@ -187,6 +215,11 @@ def read_setup(user: AbstractUser, agent: AgentApplication) -> dict[str, Any]:
         "web_fetch_enabled": configuration.web_fetch_enabled,
         "triggers": [read_trigger(trigger) for trigger in triggers],
         "actions": [read_action(action, missing[action.id]) for action in actions],
+        "channels": [
+            read_channel(channel, agent.workspace)
+            for channel in AgentChannelService().list_channels(user, agent.id)
+        ],
+        "connected_apps": read_connected_apps(agent),
     }
 
 
@@ -390,7 +423,7 @@ def check_item_changes(
     get_changes: Callable[[dict[str, Any], Any], dict[str, Any]],
 ) -> dict[int, dict[str, Any]]:
     """
-    :param kind: What the items are: `trigger` or `action`.
+    :param kind: What the items are: `trigger`, `action` or `channel`.
     :param current: The Agent's setup now, or None for a new Agent.
     :param setup: The proposed change.
     :param get_changes: Given an item as it is read and its change, gives the values
@@ -464,6 +497,10 @@ def check_setup(
         get_action_fields(action.type)
     trigger_changes = check_item_changes("trigger", current, setup, get_trigger_changes)
     action_changes = check_item_changes("action", current, setup, get_action_changes)
+    channel_changes = check_item_changes("channel", current, setup, get_channel_changes)
+    tool_changes = get_tool_changes(
+        (current or {}).get("connected_apps", []), setup.connected_tools
+    )
     tools_after = get_tools_after(current, setup)
     tools = tools_after if setup.grant_tools or setup.revoke_tools else None
     ask_first = None
@@ -504,6 +541,8 @@ def check_setup(
         ask_first=ask_first,
         trigger_changes=trigger_changes,
         action_changes=action_changes,
+        channel_changes=channel_changes,
+        tool_changes=tool_changes,
     )
 
 
@@ -601,6 +640,9 @@ def apply_setup(
             change_action(ctx, agent.id, actions[action_id], changes)
     for action in setup.add_actions:
         add_action(ctx, agent.id, action)
+    _apply_channels(ctx, agent.id, current, setup, checked)
+    for server_id, settings in checked.tool_changes.items():
+        change_connected_tools(ctx, server_id, settings)
     return agent
 
 
@@ -611,8 +653,8 @@ def _remove_items(
     setup: AgentSetup,
 ) -> None:
     """
-    Delete triggers and actions, turned off first: one that is restored from the trash
-    would otherwise be live with what the Agent got since.
+    Delete triggers, actions and channels, turned off first: one that is restored from
+    the trash would otherwise be live with what the Agent got since.
 
     :param ctx: The user and workspace the tool acts for.
     :param agent_id: The Agent.
@@ -630,3 +672,33 @@ def _remove_items(
             action_type_registry.get_by_type(delete_type).do(
                 ctx.user, agent_id, item_id
             )
+
+
+def _apply_channels(
+    ctx: ToolContext,
+    agent_id: int,
+    current: dict[str, Any] | None,
+    setup: AgentSetup,
+    checked: CheckedSetup,
+) -> None:
+    """
+    Add channels, turned off, turn channels off and save their changes.
+
+    :param ctx: The user and workspace the tool acts for.
+    :param agent_id: The Agent.
+    :param current: The Agent's setup now, or None for a new Agent.
+    :param setup: The change.
+    :param checked: What the change comes down to, from check_setup.
+    """
+
+    for channel in setup.add_channels:
+        add_channel(ctx, agent_id, channel)
+    for channel_id in setup.turn_off_channels:
+        if channel_id not in setup.remove_channels:
+            action_type_registry.get_by_type(UpdateAgentChannelActionType).do(
+                ctx.user, agent_id, channel_id, enabled=False
+            )
+    channels = {c["channel_id"]: c for c in (current or {}).get("channels", [])}
+    for channel_id, changes in checked.channel_changes.items():
+        with errors_name("channel", channels[channel_id]):
+            change_channel(ctx, agent_id, channels[channel_id], changes)

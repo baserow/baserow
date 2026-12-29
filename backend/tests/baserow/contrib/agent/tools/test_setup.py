@@ -25,10 +25,10 @@ def _as_setup(read: dict[str, Any]) -> dict[str, Any]:
     """What get_agent returned, in the form apply_agent_setup takes."""
 
     only_read = ("agent_id", "readiness", "readiness_errors", "run_as")
-    by_name = ("allowed_tools", "ask_first_tools", "triggers", "actions")
+    by_name = ("allowed_tools", "ask_first_tools", "triggers", "actions", "channels")
     told = ("type", "ask_first", "missing", "warnings")
     return {
-        **_without(read, *only_read, *by_name),
+        **_without(read, *only_read, *by_name, "connected_apps"),
         "update_triggers": [_without(t, "type", "enabled") for t in read["triggers"]],
         "update_actions": [_without(action, *told) for action in read["actions"]],
     }
@@ -251,6 +251,8 @@ def test_a_trigger_that_cant_be_saved_is_refused(agent_setup, trigger, message):
         ({"turn_off_triggers": [0]}, "trigger"),
         ({"remove_triggers": [0]}, "trigger"),
         ({"update_actions": [{"action_id": 0}]}, "action"),
+        ({"update_channels": [{"channel_id": 0, "values": {}}]}, "channel"),
+        ({"connected_tools": [{"server_id": 0}]}, "connected app"),
     ],
 )
 def test_an_item_the_agent_doesnt_have_is_refused(agent_setup, setup, item):
@@ -286,10 +288,22 @@ def test_the_addresses_of_a_trigger_never_pass_through_a_tool(
     [
         {"update_triggers": [{"trigger_id": 1}], "remove_triggers": [1]},
         {"update_actions": [{"action_id": 1}], "remove_actions": [1]},
+        {
+            "update_channels": [{"channel_id": 1, "values": {}}],
+            "remove_channels": [1],
+        },
+        {"connected_tools": [{"server_id": 1}, {"server_id": 1}]},
+        {
+            "connected_tools": [
+                {"server_id": 5, "turn_on": ["search"], "turn_off": ["search"]}
+            ]
+        },
     ],
 )
 def test_an_item_is_changed_once_and_not_also_removed(setup):
-    with pytest.raises(ValidationError, match="(trigger|action) 1"):
+    with pytest.raises(
+        ValidationError, match="(trigger|action|channel|app) 1|search is in"
+    ):
         AgentSetup(**setup)
 
 
@@ -300,6 +314,8 @@ def test_an_item_is_changed_once_and_not_also_removed(setup):
         ({"update_triggers": [{"trigger_id": 1, "enabled": True}]}, "a trigger on"),
         ({"add_actions": [{"type": "x", "ask_first": False}]}, "changes ask_first"),
         ({"update_actions": [{"action_id": 1, "ask_first": False}]}, "ask_first"),
+        ({"add_channels": [{"type": "x", "enabled": True}]}, "turns a channel on"),
+        ({"update_channels": [{"channel_id": 1, "enabled": True}]}, "a channel on"),
     ],
 )
 def test_what_only_a_person_sets_is_refused_saying_so(setup, who):

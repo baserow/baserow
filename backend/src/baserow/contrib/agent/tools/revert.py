@@ -5,6 +5,7 @@ from typing import Any
 
 from baserow.contrib.agent.constants import HIDDEN_VALUE
 
+from .connected_apps import get_tools_revert
 from .options import get_action_fields
 from .setup import CONFIGURATION_FIELDS, CheckedSetup, changes_data, quote_name
 from .triggers import can_be_null
@@ -14,8 +15,16 @@ _CAN_BE_NULL = {
     "trigger": can_be_null,
     "action": lambda type_name, field: get_action_fields(type_name)[field].allow_null,
 }
+# What the fields of an item's type are read under: a channel has values.
+_TYPE_VALUES = ("service", "values")
 # What an item is read with and a change to it doesn't send back.
-_ONLY_READ = ("enabled", "ask_first", "missing")
+_ONLY_READ = (
+    "enabled",
+    "ask_first",
+    "missing",
+    "available",
+    "has_password",
+)
 
 
 def get_turned_off(
@@ -43,18 +52,21 @@ def _get_changed_from(
         its type. Its switches aren't in it, nor what only tells about it.
     """
 
-    left_out = (id_field, *_ONLY_READ, "service")
+    left_out = (id_field, *_ONLY_READ, *_TYPE_VALUES)
     changed = {
         name: value
         for name, value in old.items()
         if name not in left_out and value != new[name]
     }
-    service = {
-        name: value
-        for name, value in old.get("service", {}).items()
-        if value != new["service"][name]
-    }
-    return {**changed, "service": service} if service else changed
+    for part in _TYPE_VALUES:
+        values = {
+            name: value
+            for name, value in old.get(part, {}).items()
+            if value != new[part][name]
+        }
+        if values:
+            changed[part] = values
+    return changed
 
 
 def _get_lost_values(
@@ -71,7 +83,7 @@ def _get_lost_values(
     lost = {
         name: "it was empty"
         for name, value in changed.items()
-        if name != "service" and value is None
+        if name not in _TYPE_VALUES and value is None
     }
     can_be_null = _CAN_BE_NULL.get(kind)
     for name, value in old.get("service", {}).items():
@@ -94,8 +106,12 @@ def _without(changed: dict[str, Any], names: Iterable[str]) -> dict[str, Any]:
     """
 
     kept = {name: value for name, value in changed.items() if name not in names}
-    service = {n: v for n, v in kept.pop("service", {}).items() if n not in names}
-    return {**kept, "service": service} if service else kept
+    for part in _TYPE_VALUES:
+        if part in kept:
+            kept[part] = {n: v for n, v in kept[part].items() if n not in names}
+            if not kept[part]:
+                del kept[part]
+    return kept
 
 
 def get_items_revert(
@@ -133,7 +149,7 @@ def get_items_revert(
         sent = changes.get(item[id_field], {}).get("service", {})
         lost = _get_lost_values(kind, old, sent, values)
         values = _without(values, lost)
-        # A tool turns actions back on, and never a trigger.
+        # A tool turns actions back on, and never a trigger or a channel.
         if kind == "action" and old["enabled"] != item["enabled"]:
             values["enabled"] = old["enabled"]
         stays += [
@@ -216,6 +232,7 @@ def get_revert(
     for kind, changes in (
         ("trigger", checked.trigger_changes),
         ("action", checked.action_changes),
+        ("channel", checked.channel_changes),
     ):
         items, items_stay = get_items_revert(
             kind, previous[f"{kind}s"], after[f"{kind}s"], changes
@@ -228,4 +245,10 @@ def get_revert(
         change["update_actions"].sort(
             key=lambda action: order.get(action["action_id"], -1), reverse=True
         )
+    tools, tools_stay = get_tools_revert(
+        previous["connected_apps"], after["connected_apps"]
+    )
+    if tools:
+        change["connected_tools"] = tools
+    stays += tools_stay
     return {"setup": change, "cannot_undo": stays}

@@ -1,3 +1,4 @@
+from collections.abc import Iterator
 from types import SimpleNamespace
 
 from django.core.mail.backends.locmem import EmailBackend
@@ -8,11 +9,20 @@ from fakeredis.aioredis import FakeRedis
 from loguru import logger
 from pydantic_ai.models.test import TestModel
 
-from baserow.contrib.agent.models import AgentApplication
+from baserow.contrib.agent.channels.registries import (
+    AgentChannelType,
+    agent_channel_type_registry,
+)
+from baserow.contrib.agent.models import AgentApplication, AgentChannel
 from baserow.core.ai_provider.models import AIProviderConfig, AIProviderModel
 from baserow.core.chat_runs.buffer import set_buffer_redis
 from baserow.core.chat_runs.handler import ChatRunHandler
 from baserow.core.chat_runs.journal import ChatRunJournal
+
+
+class BaseAgentChannelType(AgentChannelType):
+    type = "base"
+    model_class = AgentChannel
 
 
 @pytest.fixture(autouse=True)
@@ -131,3 +141,13 @@ def orders(data_fixture, configured_agent) -> SimpleNamespace:
     return SimpleNamespace(
         user=user, agent=agent, identity=identity, table=table, name=name
     )
+
+
+@pytest.fixture
+def channel_type() -> Iterator[AgentChannelType]:
+    channel_type = BaseAgentChannelType()
+    agent_channel_type_registry.register(channel_type)
+    agent_channel_type_registry.get_for_class.cache_clear()
+    yield channel_type
+    agent_channel_type_registry.unregister(channel_type)
+    agent_channel_type_registry.get_for_class.cache_clear()

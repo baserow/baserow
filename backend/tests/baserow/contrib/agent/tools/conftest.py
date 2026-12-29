@@ -6,6 +6,7 @@ import pytest
 from baserow.contrib.agent.models import (
     AgentAction,
     AgentApplication,
+    AgentChannel,
     AgentTrigger,
 )
 from baserow.contrib.agent.tools.agents import apply_agent_setup, get_agent
@@ -39,6 +40,11 @@ class SetupTools:
         AgentTrigger.objects.filter(id=trigger.id).update(enabled=True)
         trigger.refresh_from_db()
         return trigger
+
+    def add_live_channel(self) -> AgentChannel:
+        """A channel a person turned on. Core tests need the `channel_type` fixture."""
+
+        return self.data_fixture.create_agent_channel(agent=self.agent)
 
     def add_action(self, type: str = "smtp_email", **values: Any) -> dict[str, Any]:
         """Add an action as a tool does, and return it as it is read then."""
@@ -77,6 +83,11 @@ class SetupTools:
                 **values,
             )
         return server
+
+    def switch_tools(
+        self, server: MCPServerIntegration, **switches: list[str]
+    ) -> dict[str, Any]:
+        return self.apply(connected_tools=[{"server_id": server.id, **switches}])
 
     def http_headers(self) -> list[HTTPHeader]:
         return list(HTTPHeader.objects.order_by("id"))

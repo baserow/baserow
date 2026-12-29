@@ -24,6 +24,10 @@ ACTION_MAX_INPUTS = 100
 INPUT_DESCRIPTION_MAX_LENGTH = 2000
 # How an Agent without a reasoning effort of its own is read and sent.
 DEFAULT_REASONING_EFFORT = "default"
+ONLY_A_PERSON_TURNS_A_CHANNEL_ON = (
+    "Only a person turns a channel on, in the Agent's Configuration in Baserow. To "
+    "turn one off, use turn_off_channels."
+)
 ONLY_A_PERSON_TURNS_A_TRIGGER_ON = (
     "Only a person turns a trigger on, in the Agent's Configuration in Baserow. To "
     "turn one off, use turn_off_triggers."
@@ -246,6 +250,57 @@ class ActionChange(ActionSettings):
     )
 
 
+class ChannelValues(RefusesWhatAPersonSets):
+    """What a channel to add and a change to one share."""
+
+    set_by_a_person = {"enabled": ONLY_A_PERSON_TURNS_A_CHANNEL_ON}
+
+
+class NewChannel(ChannelValues):
+    """A channel to add. It is added turned off."""
+
+    type: str = Field(
+        description="A channel type from list_agent_options, such as public_chat."
+    )
+    values: dict[str, Any] = Field(
+        default_factory=dict,
+        description="The values of the type's own fields, by name, such as "
+        '{"title": "Help"}. Read the fields with describe in list_agent_options. A '
+        "password is only set by the user.",
+    )
+
+
+class ChannelChange(ChannelValues):
+    """A change to a channel. What is left out, or has its current value, stays."""
+
+    channel_id: int = Field(description="The channel to change, from get_agent.")
+    values: dict[str, Any] = Field(
+        description="Only the values to change, by name, as get_agent shows them. "
+        "The channel's address and password stay."
+    )
+
+
+class ConnectedToolChange(BaseModel):
+    """The tools of one connected app to turn on or off. The others stay."""
+
+    server_id: int = Field(description="The connected app, from get_agent.")
+    turn_on: list[str] = Field(
+        default_factory=list,
+        description="Names of tools to turn on. Each asks first at every call. One "
+        "whose changed_since_review is true has to be reviewed by the user.",
+    )
+    turn_off: list[str] = Field(
+        default_factory=list, description="Names of tools to turn off."
+    )
+
+    @model_validator(mode="after")
+    def _is_consistent(self) -> "ConnectedToolChange":
+        both = sorted(set(self.turn_on) & set(self.turn_off))
+        if both:
+            raise ValueError(f"{', '.join(both)} is in turn_on and turn_off.")
+        return self
+
+
 def _check_changed_once(kind: str, changed: list[int], removed: list[int]) -> None:
     """
     :param kind: What the IDs are of, such as `trigger`.
@@ -361,6 +416,32 @@ class AgentSetup(BaseModel):
         default_factory=list,
         description="The action_id, from get_agent, of each action to delete.",
     )
+    add_channels: list[NewChannel] = Field(
+        default_factory=list,
+        description="Channels to add, where people outside the workspace talk to the "
+        "Agent. Each is added turned off: the user turns it on in the Agent's "
+        "Configuration.",
+    )
+    update_channels: list[ChannelChange] = Field(
+        default_factory=list,
+        description="Changes to the Agent's channels. A channel whose values really "
+        "change is turned off: the user turns it back on in the Agent's "
+        "Configuration.",
+    )
+    turn_off_channels: list[int] = Field(
+        default_factory=list,
+        description="The channel_id, from get_agent, of each channel to turn off.",
+    )
+    remove_channels: list[int] = Field(
+        default_factory=list,
+        description="The channel_id, from get_agent, of each channel to delete.",
+    )
+    connected_tools: list[ConnectedToolChange] = Field(
+        default_factory=list,
+        description="Tools of the Agent's connected apps to turn on or off. Only the "
+        "user connects or removes an app, in the Agent's Configuration, as that "
+        "needs its credentials.",
+    )
 
     @model_validator(mode="after")
     def _is_consistent(self) -> "AgentSetup":
@@ -381,5 +462,13 @@ class AgentSetup(BaseModel):
             "action",
             [change.action_id for change in self.update_actions],
             self.remove_actions,
+        )
+        _check_changed_once(
+            "channel",
+            [change.channel_id for change in self.update_channels],
+            self.remove_channels,
+        )
+        _check_changed_once(
+            "connected app", [change.server_id for change in self.connected_tools], []
         )
         return self
