@@ -1096,6 +1096,134 @@ def test_returns_group_by_data_for_multiple_parent_pages(api_client, data_fixtur
 
 
 @pytest.mark.django_db
+@pytest.mark.parametrize("include_descendants", [False, True])
+def test_group_by_data_query_count_does_not_grow_with_parents(
+    api_client, data_fixture, include_descendants
+):
+    """
+    Requesting the children of several parents without ``parent_row_offset`` must not
+    run queries per parent, and must return what one request per parent returns.
+    """
+
+    user, token = data_fixture.create_user_and_token()
+    table = data_fixture.create_database_table(user=user)
+    color = data_fixture.create_text_field(table=table, name="Color")
+    size = data_fixture.create_text_field(table=table, name="Size")
+    status = data_fixture.create_text_field(table=table, name="Status")
+    grid = data_fixture.create_grid_view(table=table)
+    for field in (color, size, status):
+        data_fixture.create_view_group_by(view=grid, field=field)
+
+    model = table.get_model()
+    for color_value in ("Blue", "Green"):
+        for size_value in ("L", "M", "S"):
+            for status_value in ("Done", "Todo", "Todo"):
+                model.objects.create(
+                    **{
+                        color.db_column: color_value,
+                        size.db_column: size_value,
+                        status.db_column: status_value,
+                    }
+                )
+
+    url = reverse("api:database:views:grid:group-by-data", kwargs={"view_id": grid.id})
+    # Neither the same first level for all parents nor the row order.
+    parents = [
+        {color.db_column: color_value, size.db_column: size_value}
+        for color_value, size_value in (
+            ("Green", "S"),
+            ("Blue", "M"),
+            ("Green", "L"),
+            ("Blue", "S"),
+            ("Green", "M"),
+        )
+    ]
+
+    def fetch(requested_parents):
+        params = {
+            "parents": json.dumps(
+                [{"parent": p, "offset": 0, "limit": 200} for p in requested_parents]
+            )
+        }
+        if include_descendants:
+            params["include_descendants"] = "true"
+        with CaptureQueriesContext(connection) as captured:
+            response = api_client.get(url, params, HTTP_AUTHORIZATION=f"JWT {token}")
+        assert response.status_code == HTTP_200_OK
+        grouped = [q for q in captured.captured_queries if "grouped_data" in q["sql"]]
+        return response.json()["pages"], len(grouped)
+
+    fetch(parents[:1])  # Warm up the caches.
+    one_by_one = [fetch([parent])[0][0] for parent in parents]
+    pages, query_count = fetch(parents)
+
+    # One offset lookup per parent level, and one query for all the pages.
+    assert query_count == 3
+    assert {json.dumps(page["parent"]): page for page in pages} == {
+        json.dumps(page["parent"]): page for page in one_by_one
+    }
+    if not include_descendants:
+        assert [page["parent"] for page in pages] == parents
+    row_offsets = {
+        tuple(page["parent"].values()): [g["row_offset"] for g in page["groups"]]
+        for page in pages
+    }
+    assert row_offsets == {
+        ("Blue", "M"): [3, 4],
+        ("Blue", "S"): [6, 7],
+        ("Green", "L"): [9, 10],
+        ("Green", "M"): [12, 13],
+        ("Green", "S"): [15, 16],
+    }
+
+
+@pytest.mark.django_db
+def test_group_by_data_multiple_parents_reports_empty_pages_in_order(
+    api_client, data_fixture
+):
+    user, token = data_fixture.create_user_and_token()
+    table = data_fixture.create_database_table(user=user)
+    color = data_fixture.create_text_field(table=table, name="Color")
+    size = data_fixture.create_text_field(table=table, name="Size")
+    grid = data_fixture.create_grid_view(table=table)
+    data_fixture.create_view_group_by(view=grid, field=color)
+    data_fixture.create_view_group_by(view=grid, field=size)
+
+    model = table.get_model()
+    for color_value, size_value in (
+        ("Blue", "S"),
+        ("Green", "L"),
+        ("Green", "M"),
+        ("Green", "S"),
+    ):
+        model.objects.create(
+            **{color.db_column: color_value, size.db_column: size_value}
+        )
+
+    url = reverse("api:database:views:grid:group-by-data", kwargs={"view_id": grid.id})
+    # "Gone" does not exist, and "Blue" has nothing at the requested offset.
+    parents = [
+        {"parent": {color.db_column: value}, "offset": 1, "limit": 1}
+        for value in ("Gone", "Blue", "Green")
+    ]
+    response = api_client.get(
+        url,
+        {"parents": json.dumps(parents)},
+        HTTP_AUTHORIZATION=f"JWT {token}",
+    )
+
+    assert response.status_code == HTTP_200_OK
+    assert [
+        (
+            page["parent"][color.db_column],
+            [group["row_offset"] for group in page["groups"]],
+            page["group_count"],
+        )
+        for page in response.json()["pages"]
+    ] == [("Gone", [], 0), ("Blue", [], 1), ("Green", [2], 3)]
+
+
+@pytest.mark.django_db
 def test_group_by_data_can_include_bounded_descendant_pages(api_client, data_fixture):
     user, token = data_fixture.create_user_and_token()
     table = data_fixture.create_database_table(user=user)
@@ -1317,13 +1445,13 @@ def test_group_by_data_reuses_parent_offsets_for_descendant_pages(
     )
 
     looked_up_paths = []
-    original_lookup = ViewHandler._get_group_by_path_row_offset
+    original_lookup = ViewHandler._get_group_by_path_row_offsets
 
-    def spy_lookup(self, group_by_levels, base_queryset, path):
-        looked_up_paths.append(path.copy())
-        return original_lookup(self, group_by_levels, base_queryset, path)
+    def spy_lookup(self, group_by_levels, base_queryset, paths):
+        looked_up_paths.extend(path.copy() for path in paths)
+        return original_lookup(self, group_by_levels, base_queryset, paths)
 
-    monkeypatch.setattr(ViewHandler, "_get_group_by_path_row_offset", spy_lookup)
+    monkeypatch.setattr(ViewHandler, "_get_group_by_path_row_offsets", spy_lookup)
 
     url = reverse("api:database:views:grid:group-by-data", kwargs={"view_id": grid.id})
     response = api_client.get(
@@ -2100,13 +2228,13 @@ def test_group_by_data_threaded_parent_row_offset_is_a_pure_speedup(
     assert blue["row_offset"] == 1  # the single "Aaa" row precedes Blue
 
     looked_up_paths = []
-    original_lookup = ViewHandler._get_group_by_path_row_offset
+    original_lookup = ViewHandler._get_group_by_path_row_offsets
 
-    def spy_lookup(self, group_by_levels, base_queryset, path):
-        looked_up_paths.append(path.copy())
-        return original_lookup(self, group_by_levels, base_queryset, path)
+    def spy_lookup(self, group_by_levels, base_queryset, paths):
+        looked_up_paths.extend(path.copy() for path in paths)
+        return original_lookup(self, group_by_levels, base_queryset, paths)
 
-    monkeypatch.setattr(ViewHandler, "_get_group_by_path_row_offset", spy_lookup)
+    monkeypatch.setattr(ViewHandler, "_get_group_by_path_row_offsets", spy_lookup)
 
     # Recursive path: only the parent path is supplied, so the server recomputes the
     # parent's absolute offset.

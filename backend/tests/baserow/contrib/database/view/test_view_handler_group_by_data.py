@@ -516,6 +516,72 @@ def test_get_group_by_data_for_parents_matches_per_parent_queries(data_fixture):
         )
 
 
+@pytest.mark.django_db
+def test_get_group_by_path_row_offsets_resolves_paths_together(
+    data_fixture, django_assert_num_queries
+):
+    user = data_fixture.create_user()
+    database = data_fixture.create_database_application(user=user)
+    table = data_fixture.create_database_table(user=user, database=database)
+    collaborator_a = data_fixture.create_user(
+        workspace=database.workspace, first_name="Aaa"
+    )
+    collaborator_b = data_fixture.create_user(
+        workspace=database.workspace, first_name="Bbb"
+    )
+    people = data_fixture.create_multiple_collaborators_field(
+        table=table, name="People"
+    )
+    amount = data_fixture.create_number_field(table=table, name="Amount")
+    grid = data_fixture.create_grid_view(table=table)
+    data_fixture.create_view_group_by(view=grid, field=people)
+    data_fixture.create_view_group_by(view=grid, field=amount)
+
+    model = table.get_model()
+    for collaborators, value in (
+        ([], None),
+        ([], 1),
+        ([collaborator_a.id], 1),
+        ([collaborator_a.id], 1),
+        ([collaborator_a.id], 2),
+        ([collaborator_b.id], None),
+        ([collaborator_b.id], 2),
+    ):
+        row = model.objects.create(**{amount.db_column: value})
+        getattr(row, people.db_column).set(collaborators)
+
+    view_handler = ViewHandler()
+    base_queryset = view_handler.get_queryset(
+        user, grid, model=model, apply_sorts=False
+    )
+    view_group_bys = list(grid.viewgroupby_set.all())
+
+    # The offsets of the tree in depth-first order follow from the row counts.
+    expected = []
+    row_offset = 0
+    for group in view_handler.get_group_by_data(base_queryset, view_group_bys)[
+        "groups"
+    ]:
+        expected.append((group["path"], row_offset))
+        for child in view_handler.get_group_by_data(
+            base_queryset, view_group_bys, parent_path=group["path"]
+        )["groups"]:
+            expected.append((child["path"], row_offset))
+            row_offset += child["row_count"]
+    assert row_offset == 7
+    assert len(expected) == 9
+
+    paths = [path for path, _ in expected]
+    # The root and a path that no longer exists both resolve to the first row.
+    paths += [{}, {people.db_column: [collaborator_b.id], amount.db_column: 99}]
+    with django_assert_num_queries(2):
+        row_offsets = view_handler.get_group_by_path_row_offsets(
+            base_queryset, view_group_bys, paths
+        )
+
+    assert row_offsets == [offset for _, offset in expected] + [0, 0]
+
+
 def _ghost_row_slots(view_handler, user, grid, model, db_column):
     base_queryset = view_handler.get_queryset(
         user, grid, model=model, apply_sorts=False
