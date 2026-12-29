@@ -288,7 +288,11 @@ describe('ApplicationBuilderFormulaInput', () => {
     expect(passwordReads).toBe(0)
   })
 
-  test('offers an untested CSV action as a hint without a selectable path or preview', async () => {
+  test.each([
+    ['csv_file_reader', 'serviceType.coreCSVFileReader'],
+    ['xls_file_reader', 'serviceType.coreXLSFileReader'],
+    ['code', 'serviceType.coreCode'],
+  ])('untested %s only shows a testing hint', async (type, label) => {
     const action = {
       id: 2,
       element_id: 3,
@@ -301,9 +305,9 @@ describe('ApplicationBuilderFormulaInput', () => {
       ...action,
       id: 1,
       order: 1,
-      type: 'csv_file_reader',
+      type,
       service: {
-        type: 'csv_file_reader',
+        type,
         schema: null,
         get sample_data() {
           reads++
@@ -325,7 +329,7 @@ describe('ApplicationBuilderFormulaInput', () => {
     await flushPromises()
     const hint = testApp.body.get('.node-explorer-content__hint')
     expect(hint.text()).toBe('dataProviderType.requiresTesting')
-    expect(testApp.body.text()).toContain('serviceType.coreCSVFileReader')
+    expect(testApp.body.text()).toContain(label)
     expect(
       testApp.body.find('[data-node-path="previous_action.1"]').exists()
     ).toBe(false)

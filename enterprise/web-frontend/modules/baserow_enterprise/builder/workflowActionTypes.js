@@ -6,6 +6,10 @@ import {
 import { MicrosoftTeamsWriteMessageServiceType } from '@baserow_enterprise/integrations/microsoftTeams/serviceTypes'
 
 export class CoreCodeWorkflowActionType extends WorkflowActionServiceType {
+  get requiresTestForSchema() {
+    return true
+  }
+
   static getType() {
     return 'code'
   }
@@ -27,6 +31,10 @@ export class CoreCodeWorkflowActionType extends WorkflowActionServiceType {
 }
 
 export class CoreXLSFileReaderWorkflowActionType extends WorkflowActionServiceType {
+  get requiresTestForSchema() {
+    return true
+  }
+
   static getType() {
     return 'xls_file_reader'
   }
