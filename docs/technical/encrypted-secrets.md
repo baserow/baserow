@@ -246,8 +246,8 @@ refreshing a token, and keeps the stored value.
 | Value copied to another column or edited        | Secret can't be used, a warning says it can't be decrypted                | Enter the secret again               |
 | Key lost and no backup                          | Every secret encrypted with it can't be used                              | Enter the secrets again              |
 | `reencrypt_secrets` meets a value it can't read | Moves the rest, then exits with an error and the count                    | Add the missing key and run it again |
-| Key too short, or two keys with the same id     | System check `baserow.E002` stops Baserow at startup                      | Use another key                      |
-| No key configured                               | System check `baserow.E002` stops Baserow at startup                      | Set `BASEROW_ENCRYPTION_KEY`         |
+| Key too short, or two keys with the same id     | Web servers, Celery workers and commands such as `migrate` don't start    | Use another key                      |
+| No key configured                               | Web servers, Celery workers and commands such as `migrate` don't start    | Set `BASEROW_ENCRYPTION_KEY`         |
 
 ## Tests every adopter keeps
 

@@ -10,6 +10,7 @@ https://docs.djangoproject.com/en/2.2/howto/deployment/wsgi/
 from django.core.wsgi import get_wsgi_application
 
 from baserow.config.helpers import check_lazy_loaded_libraries, log_env_warnings
+from baserow.core.encryption import get_key_ring
 from baserow.core.telemetry.telemetry import (
     setup_django_lifecycle_instrumentation,
     setup_telemetry,
@@ -20,6 +21,9 @@ setup_telemetry(add_django_instrumentation=True)
 
 application = get_wsgi_application()
 setup_django_lifecycle_instrumentation()
+
+# Only management commands stop on a failing system check, so stop the server here.
+get_key_ring()
 
 # Check that libraries meant to be lazy-loaded haven't been imported at startup.
 # This runs after Django is fully loaded, so it catches imports from all apps.

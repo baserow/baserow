@@ -5,6 +5,7 @@ import threading
 import time
 from typing import Any, Callable
 
+from django.core.exceptions import ImproperlyConfigured
 from django.db import OperationalError, connections
 
 from celery import Celery, signals
@@ -17,6 +18,7 @@ from opentelemetry import metrics
 from opentelemetry.metrics import CallbackOptions, Observation
 
 from baserow.config.helpers import check_lazy_loaded_libraries
+from baserow.core.encryption import get_key_ring
 from baserow.core.psycopg import is_query_canceled_error, is_savepoint_sql
 from baserow.core.task_limits import _bind_checkpoint
 from baserow.core.telemetry.tasks import BaserowTelemetryTask
@@ -352,6 +354,21 @@ class ThreadsPool(thread.TaskPool):
 
 _worker = None
 _prefork_busy = False
+
+
+@signals.worker_init.connect
+def stop_worker_without_encryption_key(**kwargs: Any) -> None:
+    """
+    Celery logs an exception of a signal handler and carries on, so only exiting
+    stops the worker.
+
+    :raises SystemExit: When the encryption key is missing or not valid.
+    """
+
+    try:
+        get_key_ring()
+    except ImproperlyConfigured as exc:
+        raise SystemExit(str(exc)) from exc
 
 
 @signals.worker_init.connect
