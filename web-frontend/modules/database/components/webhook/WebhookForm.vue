@@ -261,9 +261,7 @@
               class="webhook__header-value"
               :error="headerHasError(index, 'value')"
               :placeholder="$t('webhookForm.inputLabels.value')"
-              @update:model-value="
-                lastHeader(index) && addHeader(header.name, header.value)
-              "
+              @update:model-value="updateHeaderValue(header, index)"
               @blur="!lastHeader(index) && v$.headers.$touch()"
             />
             <ButtonIcon
@@ -392,7 +390,7 @@ export default {
           },
           value: {
             // The API returns an unreadable value as null, and keeps it when sent back.
-            required: (value) => value === null || helpers.req(value),
+            required: (value) => value === null || required.$validator(value),
           },
         }),
       },
@@ -581,6 +579,18 @@ export default {
       return (
         this.v$.headers.$each.$response?.$data[index]?.[key].$error ?? false
       )
+    },
+    updateHeaderValue(header, index) {
+      // Clearing the input keeps a stored value that can't be read.
+      if (
+        header.value === '' &&
+        this.defaultValues.headers?.[header.name] === null
+      ) {
+        header.value = null
+      }
+      if (this.lastHeader(index)) {
+        this.addHeader(header.name, header.value)
+      }
     },
     addHeader(name, value) {
       this.headers.push({ name, value })

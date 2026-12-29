@@ -68,6 +68,27 @@ describe('Webhook form Input Tests', () => {
     await wrapper.get('form').trigger('submit')
     const [, [entered]] = wrapper.emitted('submitted')
     expect(entered.headers.Authorization).toBe('Bearer 2')
+
+    await value.setValue('')
+    expect(warning().text()).toBe('webhookForm.unreadableHeaders')
+    expect(name.element.disabled).toBe(true)
+
+    await wrapper.get('form').trigger('submit')
+    const [, , [cleared]] = wrapper.emitted('submitted')
+    expect(cleared.headers.Authorization).toBe(null)
+  })
+
+  test.each(['', '   '])('the header value "%s" is refused', async (blank) => {
+    const wrapper = await mountWebhookForm({
+      name: 'Webhook',
+      url: 'https://example.com',
+      headers: { Accept: 'text/plain' },
+    })
+
+    await wrapper.get('.webhook__header-value input').setValue(blank)
+    await wrapper.get('form').trigger('submit')
+
+    expect(wrapper.emitted('submitted')).toBeUndefined()
   })
 
   async function changeURL(wrapper, urlValue) {
