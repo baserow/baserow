@@ -330,7 +330,12 @@ class JobHandler:
         limit_date = now - timedelta(
             minutes=(settings.BASEROW_JOB_EXPIRATION_TIME_LIMIT)
         )
-        expired_jobs = Job.objects.filter(created_on__lte=limit_date).is_ended()
+        expired_jobs = (
+            Job.objects.filter(created_on__lte=limit_date)
+            .is_ended()
+            .only("id", "content_type_id")
+            .iterator(chunk_size=DELETE_JOBS_BATCH_SIZE)
+        )
         for jobs in batched(expired_jobs, DELETE_JOBS_BATCH_SIZE):
             self.delete_jobs(
                 specific_iterator(
