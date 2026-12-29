@@ -33,6 +33,7 @@ HIDE_HEADER_VALUES = """
     ) AS masked
     WHERE logged.id = masked.id AND masked.headers <> masked.logged_headers
 """
+INVALID_VALUE_ERROR = "The call wasn't made because the value of a header is invalid."
 
 
 def hide_header_values(apps, schema_editor):
@@ -63,6 +64,16 @@ def hide_header_values(apps, schema_editor):
         last_id = ids[-1]
 
 
+def hide_invalid_header_values(apps, schema_editor):
+    """
+    The error of a call that wasn't made because of an invalid header quotes its value.
+    """
+
+    apps.get_model("database", "TableWebhookCall").objects.using(
+        schema_editor.connection.alias
+    ).filter(error__contains="in header value: ").update(error=INVALID_VALUE_ERROR)
+
+
 class Migration(migrations.Migration):
     atomic = False
 
@@ -72,4 +83,5 @@ class Migration(migrations.Migration):
 
     operations = [
         migrations.RunPython(hide_header_values, migrations.RunPython.noop),
+        migrations.RunPython(hide_invalid_header_values, migrations.RunPython.noop),
     ]

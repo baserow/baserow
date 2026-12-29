@@ -26,6 +26,11 @@ HIDDEN_REQUEST = (
     "\r\n"
     '{"note": "Authorization: kept"}'
 )
+INVALID_HEADER_ERROR = (
+    "Invalid leading whitespace, reserved character(s), or return character(s) in "
+    "header value: ' Bearer secret'"
+)
+HIDDEN_ERROR = "The call wasn't made because the value of a header is invalid."
 
 
 @pytest.mark.once_per_day_in_ci
@@ -63,8 +68,13 @@ def test_old_webhook_call_logs_hide_header_values(migrator, monkeypatch):
             event_type="rows.created",
             called_url="https://example.com/hook",
             request=request,
+            error=error,
         )
-        for request in [OLD_REQUEST, HIDDEN_REQUEST, None]
+        for request, error in [
+            (OLD_REQUEST, "Connection refused"),
+            (HIDDEN_REQUEST, None),
+            (None, INVALID_HEADER_ERROR),
+        ]
     ]
     unchanged_version = row_version(calls[1].id)
 
@@ -77,6 +87,11 @@ def test_old_webhook_call_logs_hide_header_values(migrator, monkeypatch):
         HIDDEN_REQUEST,
         HIDDEN_REQUEST,
         None,
+    ]
+    assert [TableWebhookCall.objects.get(id=call.id).error for call in calls] == [
+        "Connection refused",
+        None,
+        HIDDEN_ERROR,
     ]
     assert row_version(calls[1].id) == unchanged_version
 
