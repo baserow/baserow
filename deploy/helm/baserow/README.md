@@ -31,7 +31,12 @@ global:
     domain: "your-baserow-domain.com"
     backendDomain: "api.your-baserow-domain.com"
     objectsDomain: "objects.your-baserow-domain.com"
+backendSecrets:
+  BASEROW_ENCRYPTION_KEY: "output of: openssl rand -base64 32"
 ```
+
+Baserow doesn't start without the encryption key. Back it up apart from the database, see
+[encryption keys](/docs/installation/encryption-keys.md).
 
 ## Using existing Postgres and Redis
 

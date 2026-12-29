@@ -632,7 +632,9 @@ Upgrading an ECS/Fargate deployment of Baserow can be done by.
 1. Back up/snapshot your RDS Postgres database
 2. Stop all existing containers running the old version first to prevent
    users from getting errors whilst accessing old containers during the upgrade.
-3. Update your task definitions to have the new image.
+3. Update your task definitions to have the new image, and to set
+   `BASEROW_ENCRYPTION_KEY` if they don't yet, see
+   [encryption keys](https://baserow.io/docs/installation%2Fencryption-keys#choosing-a-key).
 4. The first new `baserow/baserow` or `baserow/backend-wsgi/asgi` container to startup
    will
    automatically apply any required database migrations and upgrades.

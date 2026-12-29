@@ -193,6 +193,7 @@ just build all-in-one-lite
 docker run -d \
   -e DATABASE_URL=postgres://user:pass@host:5432/baserow \
   -e REDIS_URL=redis://host:6379 \
+  -e BASEROW_ENCRYPTION_KEY=your-encryption-key-of-32-characters-or-more \
   -e BASEROW_PUBLIC_URL=https://baserow.example.com \
   -p 80:80 \
   baserow/baserow:lite-latest
@@ -234,6 +235,7 @@ Key variables for production:
 |----------|-------------|---------|
 | `BASEROW_PUBLIC_URL` | Public URL for Baserow | `https://baserow.example.com` |
 | `SECRET_KEY` | Django secret key | (generate a secure random string) |
+| `BASEROW_ENCRYPTION_KEY` | Encrypts the stored credentials | (output of `openssl rand -base64 32`) |
 | `DATABASE_URL` | PostgreSQL connection | `postgres://user:pass@host:5432/db` |
 | `REDIS_URL` | Redis connection | `redis://host:6379` |
 | `EMAIL_SMTP` | Enable SMTP | `yes` |

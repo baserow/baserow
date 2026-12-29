@@ -131,30 +131,34 @@ Releases before 3.0.4 stored most of these credentials as plain text, and derive
 from `SECRET_KEY` when `BASEROW_ENCRYPTION_KEY` wasn't set. 3.0.4 encrypts all of them
 and doesn't start without the key.
 
-1. Set the key, unless it's set already or [generated](#choosing-a-key) for you. If
-   every old process stops before the first new one starts, set it with the upgrade.
-   Otherwise, [set it on the older release](#setting-the-key-before-upgrading) first.
-2. If old and new Baserow processes run side by side while you upgrade, as in a rolling
-   update on Kubernetes, upgrade to 3.0.3 first: 3.0.2 and older send an encrypted value
-   as the credential. If every old process stops before the first new one starts, as
-   with Docker Compose or the `baserow/baserow` image, you can upgrade from any release.
-3. Baserow encrypts what's left as plain text within an hour. To do it at once, run
-   `reencrypt_secrets`, then `reencrypt_secrets --check`: it must not show any
-   `plain text`.
+If every old process stops before the first new one starts, as with Docker Compose or the
+`baserow/baserow` image, you can upgrade from any release. Set the key with the upgrade,
+unless it's set already or [generated](#choosing-a-key) for you.
+
+If old and new processes run side by side while you upgrade, as in a rolling update on
+Kubernetes or a deploy on Render:
+
+1. Upgrade to 3.0.3 first. 3.0.2 and older send an encrypted value as the credential.
+2. [Set the key on 3.0.3](#setting-the-key-before-upgrading), unless it's set already.
+3. Upgrade to 3.0.4 or later.
+
+Either way, Baserow then encrypts what's left as plain text within an hour. To do it at
+once, run `reencrypt_secrets`, then `reencrypt_secrets --check`: it must not show any
+`plain text`.
 
 ### Setting the key before upgrading
 
-Older releases use a key derived from `SECRET_KEY` while `BASEROW_ENCRYPTION_KEY` isn't
-set. Set it on such a release before upgrading. Values derived from the current
-`SECRET_KEY` stay readable, so there is no old key to remove, but every process still has
-to read the new key before any process writes with it.
+3.0.3 uses a key derived from `SECRET_KEY` while `BASEROW_ENCRYPTION_KEY` isn't set.
+Values encrypted with it stay readable, so there is no old key to remove, but every
+process still has to read the new key before any process writes with it.
 
 1. Add the new key to `BASEROW_ENCRYPTION_KEY_FALLBACKS`, leaving
    `BASEROW_ENCRYPTION_KEY` unset. Restart everything.
 2. Set the new key as `BASEROW_ENCRYPTION_KEY`. Keep `SECRET_KEY` as it is. Restart
    everything.
 3. Run `reencrypt_secrets`, then `reencrypt_secrets --check`, as in steps 3 and 4 of
-   [changing the key](#changing-the-key).
+   [changing the key](#changing-the-key). On 3.0.3 it still shows `plain text`, which
+   3.0.4 encrypts. Only another key is a problem.
 4. Remove the new key from `BASEROW_ENCRYPTION_KEY_FALLBACKS` (it's the main key now)
    and restart everything.
 

@@ -92,7 +92,9 @@ docker stop baserow
 ```
 
 3. Bump the image version in the `docker run` command you usually use to run your
-   Baserow and start up a brand-new container:
+   Baserow and start up a brand-new container. If you use an external database and your
+   command doesn't set `BASEROW_ENCRYPTION_KEY` yet, add it, see
+   [encryption keys](https://baserow.io/docs/installation%2Fencryption-keys#choosing-a-key):
 
 ```bash
 # We haven't yet deleted the old Baserow container so you need to start this new one
@@ -391,6 +393,7 @@ docker run \
   -e DATABASE_NAME=YOUR_DATABASE_NAME \
   -e DATABASE_USER=YOUR_DATABASE_USERNAME \
   -e DATABASE_PASSWORD=REPLACE_WITH_YOUR_DATABASE_PASSWORD \
+  -e BASEROW_ENCRYPTION_KEY=REPLACE_WITH_YOUR_ENCRYPTION_KEY \
   --restart unless-stopped \
   -v baserow_data:/baserow/data \
   -p 80:80 \

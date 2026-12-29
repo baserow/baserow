@@ -169,6 +169,8 @@ to:
 2. `git pull`
 3. Copy `.env.example` to `.env` and edit `.env` filling in the missing variables below:
     - `SECRET_KEY` to a secure value, existing logins sessions will be invalidated.
+    - `BASEROW_ENCRYPTION_KEY` to another secure value, see
+      [encryption keys](https://baserow.io/docs/installation%2Fencryption-keys#choosing-a-key).
     - `DATABASE_PASSWORD` to a secure password (this defaulted to 'baserow' before, in
       step 3 we are going to change the database users password to the value you set)
     - `REDIS_PASSWORD` to a secure password.

@@ -78,6 +78,9 @@ service type. Every worker needs around 512MB ram.
 
 ## Updating to the latest version of Baserow
 
+If your web-service doesn't have a `BASEROW_ENCRYPTION_KEY` environment variable yet,
+first follow [upgrading from an older release](https://baserow.io/docs/installation%2Fencryption-keys#upgrading-from-an-older-release).
+
 When a new version of Baserow has been released, you probably want to update. To do so
 on your render Baserow web-service you can click the "Manual Deploy" button and select "
 Deploy latest commit".

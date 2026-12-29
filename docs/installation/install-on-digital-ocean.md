@@ -124,6 +124,9 @@ environment.
 
 ## Update version
 
+If your app doesn't have a `BASEROW_ENCRYPTION_KEY` environment variable yet, first follow
+[upgrading from an older release](https://baserow.io/docs/installation%2Fencryption-keys#upgrading-from-an-older-release).
+
 In order to update the Baserow version, you simply need to replace the image tag.
 Navigate to the `Settings` tag of your created app, click on the `baserow-baserow`
 component, then click on the `Edit` button next to source, change the `Image tag` into

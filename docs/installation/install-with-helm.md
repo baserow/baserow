@@ -125,6 +125,11 @@ To see available chart versions:
 helm search repo baserow-chart/baserow --versions
 ```
 
+#### Check the encryption key
+
+If your `config.yaml` doesn't set `BASEROW_ENCRYPTION_KEY` yet, first follow
+[upgrading from an older release](https://baserow.io/docs/installation%2Fencryption-keys#upgrading-from-an-older-release).
+
 #### Upgrade to latest version
 
 To upgrade to the latest Baserow version using the latest chart:
