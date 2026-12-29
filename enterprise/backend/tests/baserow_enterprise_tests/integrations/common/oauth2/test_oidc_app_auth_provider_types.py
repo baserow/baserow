@@ -154,7 +154,7 @@ def update_oidc_provider(data_fixture, api_client):
 
 @pytest.mark.django_db(transaction=True)
 @patch("baserow.core.user_sources.ws.signals.broadcast_to_permitted_users")
-def test_oidc_secret_is_write_only(mock_broadcast, update_oidc_provider):
+def test_oidc_secret_is_write_only(mock_broadcast, synced_roles, update_oidc_provider):
     _, update = update_oidc_provider
 
     response = update(name="renamed", secret="NEWSECRET")
