@@ -637,16 +637,15 @@ def test_reencrypting_encrypts_plain_text(data_fixture):
 
 @pytest.mark.django_db
 def test_checking_changes_nothing(data_fixture):
-    plain = data_fixture.create_integration(SlackBotIntegration, token="xoxb-1")
+    plain = data_fixture.create_integration(SlackBotIntegration)
+    write_stored(plain, "xoxb-1", "token")
     with override_settings(BASEROW_ENCRYPTION_KEY=KEY_A):
         on_the_old_key = encrypt("xoxb-2", SLACK_CONTEXT)
     old = data_fixture.create_integration(SlackBotIntegration)
     write_stored(old, on_the_old_key, "token")
 
     with override_settings(
-        BASEROW_ENCRYPT_ALL_SECRETS=True,
-        BASEROW_ENCRYPTION_KEY=KEY_B,
-        BASEROW_ENCRYPTION_KEY_FALLBACKS=[KEY_A],
+        BASEROW_ENCRYPTION_KEY=KEY_B, BASEROW_ENCRYPTION_KEY_FALLBACKS=[KEY_A]
     ):
         assert "re-encrypted" not in reencrypt("--check")
 
