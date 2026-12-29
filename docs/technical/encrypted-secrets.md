@@ -44,12 +44,11 @@ A webhook header value that can't be decrypted is returned as `null`, and its na
 listed in `unreadable_secrets`. Sending `null` back keeps the stored value, so saving the
 form doesn't lose it. An empty value is stored as an empty value.
 
-With `BASEROW_ENCRYPT_ALL_SECRETS` off, new calls use the plain arguments that 3.0.2
-workers understand. With it on, Baserow encrypts the method, URL and headers together
-in the Celery `delivery` argument. The event body travels separately and remains
-readable. Workers accept both encrypted and legacy calls. Retries and later pages keep
-the original URL, method, headers and message format, even if the webhook has changed
-since. Workers skip a call if its settings cannot be decrypted.
+Baserow encrypts the method, URL and headers of a webhook call together in the Celery
+`delivery` argument. The event body travels separately and remains readable. Workers also
+accept the plain arguments that 3.0.3 sends with `BASEROW_ENCRYPT_ALL_SECRETS` off.
+Retries and later pages keep the original URL, method and headers, even if the webhook has
+changed since. Workers skip a call if its settings cannot be decrypted.
 
 For an integration, list the field in its type's `secret_fields` to keep it out of the
 API, in `sensitive_fields` to keep it out of exports and the action log, and in

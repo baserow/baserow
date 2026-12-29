@@ -29,6 +29,20 @@ from baserow.core.redis import WebhookRedisQueue
 from tests.baserow.core.test_http_client import local_server, trickle
 
 
+def paginated_call(webhook_id: int, event_id: str, batch_id: int) -> dict:
+    return {
+        "webhook_id": webhook_id,
+        "event_id": event_id,
+        "event_type": "test.paginated",
+        "method": "POST",
+        "url": "http://localhost/",
+        "headers": {},
+        "payload": {"batch_id": batch_id, "data": f"part {batch_id}"},
+        "retries": 0,
+        "delivery": None,
+    }
+
+
 @pytest.mark.django_db(transaction=True)
 @responses.activate
 @override_settings(
@@ -506,15 +520,7 @@ def test_webhook_with_paginated_payload(
     webhook = data_fixture.create_table_webhook(url="http://localhost/")
     responses.add(responses.POST, "http://localhost/", json={}, status=200)
     event_id = "00000000-0000-0000-0000-000000000002"
-    expected_payload = (
-        webhook.id,
-        event_id,
-        "test.paginated",
-        "POST",
-        "http://localhost/",
-        {},
-        {"batch_id": 2, "data": "part 2"},
-    )
+    expected_kwargs = paginated_call(webhook.id, event_id, 2)
 
     # The first page of the payload is sent and contains the batch_id 1.
     with (
@@ -535,7 +541,7 @@ def test_webhook_with_paginated_payload(
             payload={},
         )
 
-        assert mock_enqueue.call_args[0][2] == expected_payload
+        assert mock_enqueue.call_args[0][2:] == ((), expected_kwargs)
         mock_schedule.assert_called_with(webhook.id)
 
     assert TableWebhookCall.objects.all().count() == 1
@@ -543,20 +549,15 @@ def test_webhook_with_paginated_payload(
 
     # we mocked this function to ensure the enqueued payload is correct, now if we call
     # the function again, we should see the next batch_id being sent.
-    enqueue_webhook_task(webhook.id, event_id, expected_payload, {})
+    enqueue_webhook_task(webhook.id, event_id, (), expected_kwargs)
 
     with patch(
         "baserow.contrib.database.webhooks.tasks.enqueue_webhook_task"
     ) as mock_enqueue:
         schedule_next_task_in_queue(webhook.id)
-        assert mock_enqueue.call_args[0][2] == (
-            webhook.id,
-            event_id,
-            "test.paginated",
-            "POST",
-            "http://localhost/",
-            {},
-            {"batch_id": 3, "data": "part 3"},
+        assert mock_enqueue.call_args[0][2:] == (
+            (),
+            paginated_call(webhook.id, event_id, 3),
         )
     assert TableWebhookCall.objects.all().count() == 2
     # Same event_id, but different batch_id.
@@ -600,15 +601,7 @@ def test_call_webhook_payload_too_large_send_notification(
     )
     responses.add(responses.POST, "http://localhost/", json={}, status=200)
     event_id = "00000000-0000-0000-0000-000000000002"
-    expected_payload = (
-        webhook.id,
-        event_id,
-        "test.paginated",
-        "POST",
-        "http://localhost/",
-        {},
-        {"batch_id": 2, "data": "part 2"},
-    )
+    expected_kwargs = paginated_call(webhook.id, event_id, 2)
 
     # The first page of the payload is sent and contains the batch_id 1.
     with (
@@ -629,7 +622,7 @@ def test_call_webhook_payload_too_large_send_notification(
             payload={},
         )
 
-        assert mock_enqueue.call_args[0][2] == expected_payload
+        assert mock_enqueue.call_args[0][2:] == ((), expected_kwargs)
         mock_schedule.assert_called_with(webhook.id)
 
     assert TableWebhookCall.objects.all().count() == 1
@@ -637,7 +630,7 @@ def test_call_webhook_payload_too_large_send_notification(
 
     # The second part of the payload exceeds the batch limit of 1. Therefore, it should
     # not send the data but should trigger a notification.
-    enqueue_webhook_task(webhook.id, event_id, expected_payload, {})
+    enqueue_webhook_task(webhook.id, event_id, (), expected_kwargs)
     schedule_next_task_in_queue(webhook.id)
 
     # No new call should be made.

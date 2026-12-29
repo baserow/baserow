@@ -1,7 +1,6 @@
 import json
 import uuid
 
-from django.conf import settings
 from django.core.exceptions import ImproperlyConfigured
 from django.db import transaction
 from django.db.models import Q
@@ -221,23 +220,19 @@ class WebhookEventType(Instance):
                     "url": webhook.url,
                     "headers": headers,
                 }
-                # TODO ZDM: always encrypt once all workers can read the delivery.
-                if settings.BASEROW_ENCRYPT_ALL_SECRETS:
-                    destination = {
-                        "method": None,
-                        "url": None,
-                        "headers": None,
-                        "delivery": encrypt(
-                            json.dumps(destination),
-                            delivery_context(webhook.id, str(event_id), self.type),
-                        ),
-                    }
                 call_webhook.delay(
                     webhook_id=webhook.id,
                     event_id=str(event_id),
                     event_type=self.type,
+                    # TODO ZDM: remove in the next release, 3.0.3 workers require them.
+                    method=None,
+                    url=None,
+                    headers=None,
                     payload=payload,
-                    **destination,
+                    delivery=encrypt(
+                        json.dumps(destination),
+                        delivery_context(webhook.id, str(event_id), self.type),
+                    ),
                 )
             # Raised if the webhook should be skipped for whatever reason. In that case
             # we don't want to fail, but rather don't do anything.

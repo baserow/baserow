@@ -24,7 +24,6 @@ TOKEN = "Bearer secret-token"
 @pytest.fixture(autouse=True)
 def webhook_settings(settings):
     settings.BASEROW_ENCRYPTION_KEY = KEY
-    settings.BASEROW_ENCRYPT_ALL_SECRETS = True
     settings.BASEROW_WEBHOOKS_ALLOW_PRIVATE_ADDRESS = True
 
 
@@ -47,11 +46,10 @@ def scheduled(data_fixture):
 
 
 @responses.activate
-def test_encrypted_call_survives_rotation_and_a_worker_with_the_switch_off(scheduled):
+def test_encrypted_call_survives_rotation(scheduled):
     webhook, call = scheduled
     responses.add(responses.POST, URL, json={})
     with override_settings(
-        BASEROW_ENCRYPT_ALL_SECRETS=False,
         BASEROW_ENCRYPTION_KEY=NEW_KEY,
         BASEROW_ENCRYPTION_KEY_FALLBACKS=[KEY],
     ):
@@ -170,13 +168,22 @@ def test_next_page_preserves_encrypted_delivery(scheduled):
     ):
         call_webhook.run(**call)
     args, kwargs = enqueue.call_args.args[2:]
-    assert args[3:6] == (None, None, None)
-    assert args[6] == remaining
-    assert kwargs == {"delivery": call["delivery"], "retries": 0}
+    assert args == ()
+    assert kwargs == {**call, "payload": remaining, "retries": 0}
     webhook.url = "https://new.example.com/"
     webhook.save()
-    call_webhook.run(*args, **kwargs)
+    call_webhook.run(**kwargs)
     assert [c.request.url for c in responses.calls] == [URL, URL]
+
+
+@responses.activate
+def test_next_release_can_leave_out_the_legacy_arguments(scheduled):
+    _, call = scheduled
+    responses.add(responses.POST, URL, json={})
+    for name in ("method", "url", "headers"):
+        del call[name]
+    call_webhook.run(**call)
+    assert responses.calls[0].request.headers["Authorization"] == TOKEN
 
 
 def test_unreadable_headers_are_never_serialized(data_fixture):
