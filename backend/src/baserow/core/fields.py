@@ -1,7 +1,7 @@
 import decimal
 import math
 from collections.abc import Callable, Iterable
-from functools import cached_property
+from functools import cached_property, lru_cache
 from typing import Any
 
 from django import forms
@@ -374,6 +374,12 @@ def is_unreadable_secret(value) -> bool:
     return isinstance(value, UndecryptableSecret)
 
 
+# Cached, so loading the same rows again doesn't fill the logs.
+@lru_cache(maxsize=1024)
+def _warn_about_unreadable_secret(reason: str) -> None:
+    logger.warning("{} It can't be used until the key is configured.", reason)
+
+
 class EncryptedFieldMixin:
     """
     Encrypts the secrets of a column at rest, for secrets Baserow sends to other
@@ -494,7 +500,7 @@ class EncryptedFieldMixin:
         try:
             return decrypt(stored, self.context)
         except DecryptionError as exc:
-            logger.warning("{} It can't be used until the key is configured.", exc)
+            _warn_about_unreadable_secret(str(exc))
             return UndecryptableSecret(stored)
 
     def get_prep_value(self, value):

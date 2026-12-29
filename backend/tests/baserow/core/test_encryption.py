@@ -32,7 +32,7 @@ from baserow.core.encryption import (
     get_key_ring,
     is_encrypted,
 )
-from baserow.core.fields import is_unreadable_secret
+from baserow.core.fields import _warn_about_unreadable_secret, is_unreadable_secret
 from baserow.core.integrations.exceptions import IntegrationCredentialRequired
 from baserow.core.integrations.service import IntegrationService
 from baserow.core.stored_secrets import plain_text_encryption, stored_rows
@@ -266,6 +266,20 @@ def test_an_unreadable_secret_doesnt_break_loading_the_row(data_fixture):
 @pytest.mark.django_db
 def test_an_unreadable_secret_can_be_replaced(data_fixture):
     integration = data_fixture.create_mcp_server_integration()
+@pytest.mark.django_db
+def test_an_unreadable_secret_is_only_logged_once(data_fixture):
+    server = data_fixture.create_mcp_server_integration(
+        oauth_access_token=unreadable_secret()
+    )
+    _warn_about_unreadable_secret.cache_clear()
+
+    with patch("baserow.core.fields.logger") as logger:
+        reload(server)
+        reload(server)
+
+    logger.warning.assert_called_once()
+
+
     with override_settings(BASEROW_ENCRYPTION_KEY=KEY_A):
         write_stored(integration, encrypt("access-1", TOKEN_CONTEXT))
 
