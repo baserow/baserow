@@ -1,5 +1,6 @@
 import json
 from collections import defaultdict
+from types import SimpleNamespace
 from unittest.mock import MagicMock, Mock, patch
 
 from django.conf import settings
@@ -134,16 +135,17 @@ def test_form_data_provider_validate_data_chunk(mock_handler):
     mock_handler().get_element.return_value = mock_element
 
     form_data_provider = FormDataProviderType()
+    context = SimpleNamespace(page=SimpleNamespace(id=1, builder_id=1))
 
     mock_element_type.is_valid.return_value = "something"
-    assert form_data_provider.validate_data_chunk("1", "horse", {}) == "something"
+    assert form_data_provider.validate_data_chunk("1", "horse", context) == "something"
 
     def raise_exc(x, y, z):
         raise ValueError("Error")
 
     mock_element_type.is_valid.side_effect = raise_exc
     with pytest.raises(InvalidFormulaContextContent) as exc:
-        assert form_data_provider.validate_data_chunk("1", 42, {})
+        assert form_data_provider.validate_data_chunk("1", 42, context)
 
     assert exc.value.args[0] == "Error"
 
@@ -152,7 +154,7 @@ def test_form_data_provider_validate_data_chunk(mock_handler):
 
     mock_element_type.is_valid.side_effect = raise_element_exc
     with pytest.raises(InvalidRuntimeFormula) as exc:
-        assert form_data_provider.validate_data_chunk("1", 42, {})
+        assert form_data_provider.validate_data_chunk("1", 42, context)
 
     assert (
         exc.value.args[0]
@@ -221,6 +223,44 @@ def test_form_data_provider_get_data_chunk_with_choices_reading_each_other(
     assert (
         form_data_provider.get_data_chunk(dispatch_context, [str(text_input.id)]) == "a"
     )
+
+
+@pytest.mark.django_db
+def test_form_data_provider_only_reads_elements_available_to_the_page(data_fixture):
+    user = data_fixture.create_user()
+    page = data_fixture.create_builder_page(user=user)
+    other_page = data_fixture.create_builder_page(builder=page.builder)
+    foreign_page = data_fixture.create_builder_page()
+    own, shared, other, foreign, foreign_shared, trashed = (
+        data_fixture.create_builder_input_text_element(page=element_page)
+        for element_page in (
+            page,
+            page.builder.shared_page,
+            other_page,
+            foreign_page,
+            foreign_page.builder.shared_page,
+            page,
+        )
+    )
+    trashed.trashed = True
+    trashed.save()
+    elements = (own, shared, other, foreign, foreign_shared, trashed)
+
+    fake_request = HttpRequest()
+    fake_request.data = {
+        "metadata": json.dumps({"form_data": {str(e.id): "a" for e in elements}})
+    }
+    dispatch_context = BuilderDispatchContext(
+        fake_request, page, only_expose_public_allowed_properties=False
+    )
+    provider = FormDataProviderType()
+
+    for element in (own, shared):
+        assert provider.get_data_chunk(dispatch_context, [str(element.id)]) == "a"
+
+    for element in (other, foreign, foreign_shared, trashed):
+        with pytest.raises(InvalidRuntimeFormula):
+            provider.get_data_chunk(dispatch_context, [str(element.id)])
 
 
 @pytest.mark.django_db
