@@ -498,7 +498,6 @@ def test_export_prepared_values(data_fixture):
         "name": "test",
         "description": "",
         "allow_test_run_until": None,
-        "state": WorkflowState.DRAFT,
         "notification_recipients": [],
         "untrusted_content": False,
     }
@@ -807,6 +806,18 @@ def test_annotate_published_workflow_data_matches_get_published_workflow(data_fi
 
 
 @pytest.mark.django_db
+def test_update_workflow_state_is_not_stored_when_never_published(data_fixture):
+    workflow = data_fixture.create_automation_workflow()
+
+    updated = AutomationWorkflowHandler().update_workflow(
+        workflow, state=WorkflowState.PAUSED
+    )
+
+    assert "state" not in updated.original_values
+    assert "state" not in updated.new_values
+
+
+@pytest.mark.django_db
 def test_update_workflow_correctly_pauses_published_workflow(data_fixture):
     user = data_fixture.create_user()
     automation = data_fixture.create_automation_application(user=user)
@@ -829,7 +840,7 @@ def test_update_workflow_correctly_pauses_published_workflow(data_fixture):
         "name": "foo",
         "description": "",
         "allow_test_run_until": None,
-        "state": WorkflowState.DRAFT,
+        "state": WorkflowState.LIVE,
         "notification_recipients": [],
         "untrusted_content": False,
     }
@@ -837,14 +848,16 @@ def test_update_workflow_correctly_pauses_published_workflow(data_fixture):
         "name": "foo",
         "description": "",
         "allow_test_run_until": None,
-        # The original workflow should indeed be unaffected
-        "state": WorkflowState.DRAFT,
+        "state": WorkflowState.PAUSED,
         "notification_recipients": [],
         "untrusted_content": False,
     }
 
     published_workflow.refresh_from_db()
     assert published_workflow.state == WorkflowState.PAUSED
+    # The original workflow should indeed be unaffected
+    workflow.refresh_from_db()
+    assert workflow.state == WorkflowState.DRAFT
 
 
 @pytest.mark.django_db

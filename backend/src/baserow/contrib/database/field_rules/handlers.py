@@ -431,6 +431,10 @@ class FieldRuleHandler:
         """
 
         model = self._get_model()
+        # The state column is only added when the first rule is created. Without it,
+        # no row can have been marked as invalid.
+        if not self.table.field_rules_validity_column_added:
+            return model.objects.none()
         return model.objects.filter(**{self.STATE_COLUMN_NAME: False})
 
     def on_rows_create(self, rows_data: list[dict]) -> list[RowRuleChanges]:

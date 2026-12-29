@@ -8,6 +8,7 @@ from rest_framework.status import (
     HTTP_409_CONFLICT,
 )
 
+from baserow.contrib.database.field_rules.handlers import FieldRuleHandler
 from baserow.test_utils.helpers import AnyInt
 
 
@@ -254,3 +255,46 @@ def test_field_rule_delete(data_fixture, api_client, fake_field_rule_registry):
     )
     assert response.status_code == HTTP_204_NO_CONTENT
     assert table.field_rules.all().count() == 0
+
+
+@pytest.mark.django_db
+def test_get_invalid_rows_of_table_that_never_had_a_field_rule(
+    data_fixture, api_client
+):
+    user, token = data_fixture.create_user_and_token()
+    table = data_fixture.create_database_table(user)
+    table.get_model().objects.create()
+    assert table.field_rules_validity_column_added is False
+
+    response = api_client.get(
+        reverse("api:database:field_rules:invalid_rows", kwargs={"table_id": table.id}),
+        HTTP_AUTHORIZATION=f"JWT {token}",
+    )
+
+    assert response.status_code == HTTP_200_OK
+    assert response.json() == {
+        "count": 0,
+        "next": None,
+        "previous": None,
+        "results": [],
+    }
+
+
+@pytest.mark.django_db
+def test_get_invalid_rows_of_table_with_a_field_rule(
+    data_fixture, api_client, fake_field_rule_registry
+):
+    user, token = data_fixture.create_user_and_token()
+    table = data_fixture.create_database_table(user)
+    FieldRuleHandler(table, user).create_rule("dummy", {})
+    model = table.get_model()
+    model.objects.create()
+    invalid_row = model.objects.create(field_rules_are_valid=False)
+
+    response = api_client.get(
+        reverse("api:database:field_rules:invalid_rows", kwargs={"table_id": table.id}),
+        HTTP_AUTHORIZATION=f"JWT {token}",
+    )
+
+    assert response.status_code == HTTP_200_OK
+    assert [row["id"] for row in response.json()["results"]] == [invalid_row.id]

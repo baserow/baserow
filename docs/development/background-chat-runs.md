@@ -96,13 +96,24 @@ Stop is a separate HTTP request: `POST /api/chat-runs/<id>/cancel/` calls
 `ChatRunHandler.request_cancel`. A queued run ends immediately. A running run
 gets a cancellation flag, which the worker observes through `keep_alive`.
 
-At 15 minutes the runner asks the adapter to stop starting work. A user can also
-press Stop. From the first stop signal, tools have 60 seconds to finish. If that
-grace expires, the runner saves the original reason (stopped or timed out) and
-the chat accepts another message. The Celery task keeps its slot while Kuma
-drains tools it already started. Prefork can still kill the child at the task's
-17-minute hard limit. On threads a tool can keep running, so its blocking calls
-need their own timeouts.
+### How long a run can work
+
+Each run starts with 15 minutes. New answer text, a successful tool call or
+a completed batch gives the run up to five minutes from that point, capped
+at 30 minutes from the start. For example, a tool finishing at minute 14
+moves the deadline to minute 19. Without further progress, the runner asks
+the adapter to stop at minute 19.
+
+Call `journal.record_progress()` after useful work, including from tool
+threads. The deadline lives in memory and works even when live output is
+unavailable. Lease renewals, status messages, reasoning and failed retries
+do not extend it. Progress cannot undo Stop, lease loss or an expired deadline.
+
+After Stop or timeout, tools have 60 seconds to finish before the runner
+saves the outcome and releases the chat. The Celery limit is 32 minutes,
+allowing another minute to save after the longest run drains. A thread can
+still be blocked after the chat is released and a tool may finish a write
+later. Give each blocking call its own timeout.
 
 Some adapter hooks have more than one caller context. `on_run_not_started` can
 run in an HTTP request that cancels a queued run or fails to enqueue it, or in
@@ -130,9 +141,13 @@ class NotesChatRunType(ChatRunType):
     async def execute(self, run, journal):
         text = ""
         async for token in ask_model(run.context["prompt"]):
+            if journal.stop_reason == ChatRunStopReason.TIMEOUT:
+                return ChatRunOutcome(ChatRunStatus.FAILED, ChatRunErrorCode.TIMEOUT)
             if journal.stop_requested.is_set():
                 return ChatRunOutcome(ChatRunStatus.CANCELLED, result=text)
             text += token
+            if token.strip():
+                journal.record_progress()
             journal.emit_text(text)
         return ChatRunOutcome(ChatRunStatus.COMPLETED, result=text)
 

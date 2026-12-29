@@ -1,10 +1,12 @@
+import { encodePathSegment } from '@baserow/modules/core/utils/url'
+
 export default (client) => {
   return {
     fetchAll() {
       return client.get('/licenses/')
     },
     fetch(id) {
-      return client.get(`/licenses/${id}/`)
+      return client.get(`/licenses/${encodePathSegment(id)}/`)
     },
     disconnect(id) {
       return client.delete(`/licenses/${id}/`)

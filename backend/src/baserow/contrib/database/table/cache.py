@@ -74,8 +74,8 @@ def _is_cache_entry_available_locally(table_id: int) -> bool:
 
 def prefetch_model_caches(table_ids: list[int]) -> None:
     """
-    Reads the versions and cached field attrs of the tables in one query and one
-    cache call, for the request-local cache to serve while their models are built
+    Reads the versions and cached field attrs of the tables in at most one query and
+    one cache call, for the request-local cache to serve while their models are built
     one by one, for example as the related models of link row fields.
 
     :param table_ids: The tables whose models are about to be built.

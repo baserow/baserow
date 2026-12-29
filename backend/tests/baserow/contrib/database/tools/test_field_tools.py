@@ -231,8 +231,9 @@ def _fail_after_doing(action_type, should_fail):
 
 
 @pytest.mark.django_db
-def test_create_fields_keeps_the_other_fields_when_one_fails(table_ctx):
+def test_create_fields_keeps_the_other_fields_when_one_fails(table_ctx, mocker):
     ctx, table = table_ctx
+    ctx.record_progress = mocker.Mock()
 
     with _fail_after_doing(CreateFieldActionType, lambda a, k: k["name"] == "Two"):
         result = create_fields(
@@ -246,6 +247,7 @@ def test_create_fields_keeps_the_other_fields_when_one_fails(table_ctx):
         )
 
     assert [f["name"] for f in result["created_fields"]] == ["One", "Three"]
+    assert ctx.record_progress.call_count == 2
     (error,) = result["errors"]
     assert error["item"] == "Two"
     assert set(table.field_set.values_list("name", flat=True)) == {
@@ -256,8 +258,11 @@ def test_create_fields_keeps_the_other_fields_when_one_fails(table_ctx):
 
 
 @pytest.mark.django_db
-def test_update_fields_keeps_the_other_updates_when_one_fails(data_fixture, table_ctx):
+def test_update_fields_keeps_the_other_updates_when_one_fails(
+    data_fixture, table_ctx, mocker
+):
     ctx, table = table_ctx
+    ctx.record_progress = mocker.Mock()
     fields = [
         data_fixture.create_text_field(table=table, name=name)
         for name in ("One", "Two", "Three")
@@ -273,6 +278,7 @@ def test_update_fields_keeps_the_other_updates_when_one_fails(data_fixture, tabl
         fields[0].id,
         fields[2].id,
     ]
+    assert ctx.record_progress.call_count == 2
     (error,) = result["errors"]
     assert error["item"] == fields[1].id
     assert [Field.objects.get(id=f.id).name for f in fields] == [
@@ -283,8 +289,11 @@ def test_update_fields_keeps_the_other_updates_when_one_fails(data_fixture, tabl
 
 
 @pytest.mark.django_db
-def test_delete_fields_keeps_the_other_deletes_when_one_fails(data_fixture, table_ctx):
+def test_delete_fields_keeps_the_other_deletes_when_one_fails(
+    data_fixture, table_ctx, mocker
+):
     ctx, table = table_ctx
+    ctx.record_progress = mocker.Mock()
     fields = [
         data_fixture.create_text_field(table=table, name=name)
         for name in ("One", "Two", "Three")
@@ -294,6 +303,7 @@ def test_delete_fields_keeps_the_other_deletes_when_one_fails(data_fixture, tabl
         result = delete_fields(ctx, [f.id for f in fields])
 
     assert result["deleted_field_ids"] == [fields[0].id, fields[2].id]
+    assert ctx.record_progress.call_count == 2
     (error,) = result["errors"]
     assert error["item"] == fields[1].id
     assert [Field.objects_and_trash.get(id=f.id).trashed for f in fields] == [

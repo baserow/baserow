@@ -1,0 +1,9 @@
+{
+    "type": "bug",
+    "message": "Refreshing rows of a restricted grid view only returns the rows that match its filters",
+    "issue_origin": "github",
+    "issue_number": null,
+    "domain": "database",
+    "bullet_points": [],
+    "created_at": "2026-12-28"
+}

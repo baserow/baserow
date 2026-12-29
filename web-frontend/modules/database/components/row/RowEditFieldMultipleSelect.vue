@@ -1,5 +1,5 @@
 <template>
-  <div class="control__elements">
+  <RowFieldControl group :label="field.name" :error="visibleError">
     <ul
       class="field-multiple-select__items"
       :class="{
@@ -42,20 +42,18 @@
       @create-option="createOption($event)"
       @hide="touch()"
     ></FieldSelectOptionsDropdown>
-    <div v-show="touched && !valid" class="error">
-      {{ error }}
-    </div>
-  </div>
+  </RowFieldControl>
 </template>
 
 <script>
+import RowFieldControl from '@baserow/modules/database/components/row/RowFieldControl'
 import rowEditField from '@baserow/modules/database/mixins/rowEditField'
 import multipleSelectField from '@baserow/modules/database/mixins/multipleSelectField'
 import FieldSelectOptionsDropdown from '@baserow/modules/database/components/field/FieldSelectOptionsDropdown'
 
 export default {
   name: 'RowEditFieldMultipleSelect',
-  components: { FieldSelectOptionsDropdown },
+  components: { RowFieldControl, FieldSelectOptionsDropdown },
   mixins: [rowEditField, multipleSelectField],
   props: {
     allowCreateOptions: {

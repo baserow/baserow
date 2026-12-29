@@ -1,0 +1,9 @@
+{
+    "type": "bug",
+    "message": "Helm chart: the bundled MinIO bucket has its own policy, which only allows opening files by their link. Upgrading replaces custom rules of the bucket, and some installs must set the policy themselves. See \"Bundled MinIO bucket policy\" in the README of the chart",
+    "issue_origin": "github",
+    "issue_number": null,
+    "domain": "core",
+    "bullet_points": [],
+    "created_at": "2026-12-28"
+}

@@ -113,6 +113,7 @@ def create_pages_with_options(
                 errors.append(f"{page_create.name}: {options.item_error(exc)}")
                 continue
             created.append(PageItem.from_orm(page).model_dump())
+            ctx.record_progress()
 
     result: dict[str, Any] = {"created_pages": created}
     if errors:

@@ -52,6 +52,21 @@ def paused_run(journal: Mock | None = None) -> ChatRunSteps:
     return steps
 
 
+def test_only_new_successful_steps_extend_a_run():
+    journal = Mock()
+    steps = ChatRunSteps(journal, describe)
+    steps.on_event(call("failed"))
+    steps.on_event(result("failed", content={"error": {"message": "failed"}}))
+    steps.on_event(call("retry"))
+    steps.on_event(result("retry", outcome="retried"))
+    steps.on_event(call("success"))
+    journal.record_progress.assert_not_called()
+    steps.on_event(result("success"))
+    steps.on_event(result("success"))
+    ChatRunSteps(journal, describe, saved_steps=steps.finish()).start()
+    journal.record_progress.assert_called_once_with()
+
+
 def test_steps_keep_call_order_and_distinct_ids_when_provider_ids_are_reused():
     journal = Mock()
     steps = ChatRunSteps(journal, describe)

@@ -361,8 +361,9 @@ def test_labels_and_names_have_the_database_limits():
 
 
 @pytest.mark.django_db
-def test_a_workflow_that_fails_keeps_the_ones_saved_before(automation_ctx):
+def test_a_workflow_that_fails_keeps_the_ones_saved_before(automation_ctx, mocker):
     ctx, automation, table, _ = automation_ctx
+    ctx.record_progress = mocker.Mock()
     first = _workflow(table, _email(subject="$formula: the id"), name="First")
     second = _workflow(table, _email(), name="Second")
     do = CreateAutomationWorkflowActionType.do
@@ -378,6 +379,8 @@ def test_a_workflow_that_fails_keeps_the_ones_saved_before(automation_ctx):
         result = create_workflows(ctx, automation.id, [first, second])
 
     assert [w["name"] for w in result["created_workflows"]] == ["First"]
+    # Its trigger and its email node.
+    assert ctx.record_progress.call_count == 2
     assert result["errors"] == [
         "Workflow Second was not created: Invalid value. No more workflows."
     ]

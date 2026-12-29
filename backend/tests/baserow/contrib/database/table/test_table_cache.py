@@ -1,3 +1,5 @@
+from collections import Counter
+
 from django.db import connection
 from django.test.utils import CaptureQueriesContext, override_settings
 
@@ -282,6 +284,49 @@ def test_a_model_reads_the_caches_of_all_its_linked_tables_at_once(
     assert read_many.call_count == 1
     cache_set.assert_not_called()
     assert len(model._field_objects) == 3
+
+
+@pytest.mark.django_db
+def test_every_model_in_a_request_reads_its_linked_tables_at_once(data_fixture, mocker):
+    user = data_fixture.create_user()
+    tables = [data_fixture.create_database_table(user=user)]
+    for _ in range(3):
+        table = data_fixture.create_database_table(
+            user=user, database=tables[0].database
+        )
+        for linked_table in tables:
+            FieldHandler().create_field(
+                user,
+                table,
+                "link_row",
+                link_row_table=linked_table,
+                name=f"Link {linked_table.id}",
+                has_related_field=True,
+            )
+        tables.append(table)
+    with local_cache.context():
+        for table in tables:
+            table.get_model()
+    read_one = generated_models_cache.get
+    read_many = mocker.patch.object(
+        generated_models_cache,
+        "get_many",
+        side_effect=lambda keys: {key: read_one(key) for key in keys},
+    )
+    cache_get = mocker.spy(generated_models_cache, "get")
+    cache_set = mocker.spy(generated_models_cache, "set")
+
+    with local_cache.context():
+        for table in tables:
+            table.get_model()
+
+    # Every model links to all the other tables, but an entry is read at most twice.
+    read_keys = [call.args[0] for call in cache_get.call_args_list]
+    for call in read_many.call_args_list:
+        read_keys.extend(call.args[0])
+    assert max(Counter(read_keys).values()) <= 2
+    assert cache_get.call_count + read_many.call_count <= len(tables) + 1
+    cache_set.assert_not_called()
 
 
 @pytest.mark.django_db

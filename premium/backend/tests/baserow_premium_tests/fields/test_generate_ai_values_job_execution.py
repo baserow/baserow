@@ -460,7 +460,7 @@ def test_generator_raises_when_any_row_failed_because_of_baserow(
 
     now = datetime.now(tz=timezone.utc)
     for row, error in zip(rows, errors):
-        generator.in_process.add(row.id)
+        generator.in_process[row.id] = None
         generator.handle_result(AIValueUpdate(row, error, now, now))
 
     with pytest.raises(GenerativeAIPromptError) as exc_info:

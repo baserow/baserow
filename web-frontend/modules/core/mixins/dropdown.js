@@ -23,9 +23,6 @@ export default {
       },
     }
   },
-  inject: {
-    forInput: { from: 'forInput', default: null },
-  },
   props: {
     /**
      * The size of the dropdown.

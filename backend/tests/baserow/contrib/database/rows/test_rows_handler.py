@@ -25,7 +25,9 @@ from baserow.contrib.database.rows.constants import (
 from baserow.contrib.database.rows.exceptions import RowDoesNotExist
 from baserow.contrib.database.rows.handler import RowHandler
 from baserow.contrib.database.rows.operations import UpdateDatabaseRowOperationType
+from baserow.contrib.database.table.models import Table
 from baserow.contrib.database.views.handler import ViewHandler
+from baserow.core.cache import local_cache
 from baserow.core.exceptions import PermissionDenied, UserNotInWorkspace
 from baserow.core.trash.handler import TrashHandler
 from baserow.core.utils import Progress
@@ -2804,3 +2806,75 @@ def test_update_row_keeps_links_to_trashed_rows(
         second.id,
         third.id,
     ]
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("operation", ["create", "update", "delete", "delete_many"])
+def test_changing_rows_reads_the_dependant_tables_at_once(data_fixture, operation):
+    user = data_fixture.create_user()
+    table = data_fixture.create_database_table(user=user)
+    number_field = data_fixture.create_number_field(table=table)
+    handler = RowHandler()
+    row = handler.create_row(user, table, {number_field.db_column: 1})
+    dependants = []
+    for _ in range(3):
+        # Without a related field, the changed table's model doesn't know the
+        # dependant table, so it isn't read together with the linked tables.
+        dependant_table = data_fixture.create_database_table(
+            user=user, database=table.database
+        )
+        data_fixture.create_text_field(table=dependant_table, primary=True)
+        link_field = FieldHandler().create_field(
+            user,
+            dependant_table,
+            "link_row",
+            name="link",
+            link_row_table=table,
+            has_related_field=False,
+        )
+        sum_field = FieldHandler().create_field(
+            user,
+            dependant_table,
+            "formula",
+            name="sum",
+            formula=f"sum(lookup('link', '{number_field.name}'))",
+        )
+        dependant_row = handler.create_row(
+            user, dependant_table, {link_field.db_column: [row.id]}
+        )
+        dependants.append((dependant_row, sum_field))
+    for each_table in Table.objects.all():
+        with local_cache.context():
+            each_table.get_model()
+
+    with local_cache.context():
+        table = Table.objects.select_related("database__workspace").get(id=table.id)
+        model = table.get_model()
+        with CaptureQueriesContext(connection) as queries:
+            if operation == "create":
+                handler.create_rows(
+                    user, table, [{number_field.db_column: 5}], model=model
+                )
+            elif operation == "update":
+                handler.update_rows(
+                    user,
+                    table,
+                    [{"id": row.id, number_field.db_column: 5}],
+                    model=model,
+                )
+            elif operation == "delete":
+                handler.delete_row_by_id(user, table, row.id, model=model)
+            else:
+                handler.delete_rows(user, table, [row.id], model=model)
+
+    def count_queries_with(sql):
+        return sum(sql in query["sql"] for query in queries)
+
+    assert count_queries_with('"version" FROM "database_table"') == 1
+    assert count_queries_with('FROM "database_database" INNER JOIN') == 0
+    assert count_queries_with('FROM "core_workspace" WHERE') == 1
+
+    expected_sum = {"create": 1, "update": 5, "delete": 0, "delete_many": 0}[operation]
+    for dependant_row, sum_field in dependants:
+        dependant_row.refresh_from_db()
+        assert getattr(dependant_row, sum_field.db_column) == expected_sum

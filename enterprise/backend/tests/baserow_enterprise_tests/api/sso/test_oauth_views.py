@@ -53,6 +53,16 @@ def create_get_user_info_stub(provider):
     return get_user_info_stub
 
 
+def assert_redirects_with_token(response, original):
+    location = urlparse(response.headers["Location"])
+    query = dict(parse_qsl(location.query))
+    assert location._replace(query="").geturl() == (
+        f"{settings.PUBLIC_WEB_FRONTEND_URL}/all-workspaces"
+    )
+    assert query["token"]
+    assert query["original"] == original
+
+
 @pytest.mark.django_db
 def test_oauth2_login_feature_not_active(api_client, enterprise_data_fixture):
     provider = enterprise_data_fixture.create_oauth_provider(
@@ -181,11 +191,12 @@ def test_oauth2_callback_signup_success(api_client, enterprise_data_fixture):
 
         assert response.status_code == HTTP_302_FOUND
         assert response.headers["Location"].startswith(
-            f"{settings.PUBLIC_WEB_FRONTEND_URL}/templates?token="
+            f"{settings.PUBLIC_WEB_FRONTEND_URL}/all-workspaces?token="
         )
 
         parsed_url = urlparse(response.headers["Location"])
         params = dict(parse_qsl(parsed_url.query))
+        assert params["original"] == "/templates"
         user = get_user_from_token(params["token"], token_class=RefreshToken)
         assert user.email == "testuser@example.com"
         assert user.first_name == "Test User"
@@ -225,7 +236,7 @@ def test_oauth2_callback_signup_set_language(api_client, enterprise_data_fixture
 
         assert response.status_code == HTTP_302_FOUND
         assert response.headers["Location"].startswith(
-            f"{settings.PUBLIC_WEB_FRONTEND_URL}/templates?token="
+            f"{settings.PUBLIC_WEB_FRONTEND_URL}/all-workspaces?token="
         )
 
         parsed_url = urlparse(response.headers["Location"])
@@ -277,7 +288,7 @@ def test_oauth2_callback_signup_workspace_invitation(
 
         assert response.status_code == HTTP_302_FOUND
         assert response.headers["Location"].startswith(
-            f"{settings.PUBLIC_WEB_FRONTEND_URL}/templates?token="
+            f"{settings.PUBLIC_WEB_FRONTEND_URL}/all-workspaces?token="
         )
 
         parsed_url = urlparse(response.headers["Location"])
@@ -385,9 +396,7 @@ def test_oauth2_callback_signup_workspace_invitation_link(
     )
 
     assert response.status_code == HTTP_302_FOUND
-    assert response.headers["Location"].startswith(
-        f"{settings.PUBLIC_WEB_FRONTEND_URL}/templates?token="
-    )
+    assert_redirects_with_token(response, original="/templates")
     params = dict(parse_qsl(urlparse(response.headers["Location"]).query))
     user = get_user_from_token(params["token"], token_class=RefreshToken)
     assert user.email == "testuser@example.com"
@@ -415,9 +424,7 @@ def test_oauth2_callback_signin_with_workspace_invitation_link_does_not_join(
 
     # Existing users confirm joining on the link page they return to.
     assert response.status_code == HTTP_302_FOUND
-    assert response.headers["Location"].startswith(
-        f"{settings.PUBLIC_WEB_FRONTEND_URL}/templates?token="
-    )
+    assert_redirects_with_token(response, original="/templates")
     assert not WorkspaceUser.objects.filter(
         user=user, workspace=invitation_link.workspace
     ).exists()
@@ -443,9 +450,7 @@ def test_oauth2_callback_signup_password_protected_invitation_link(
     # The provider can't pass on the token of the link, but anyone can sign up,
     # so the user signs up and enters the password on the link page to join.
     assert response.status_code == HTTP_302_FOUND
-    assert response.headers["Location"].startswith(
-        f"{settings.PUBLIC_WEB_FRONTEND_URL}/templates?token="
-    )
+    assert_redirects_with_token(response, original="/templates")
     params = dict(parse_qsl(urlparse(response.headers["Location"]).query))
     user = get_user_from_token(params["token"], token_class=RefreshToken)
     assert not WorkspaceUser.objects.filter(user=user).exists()
@@ -645,7 +650,7 @@ def test_oauth2_callback_login_success(
 
         assert response.status_code == HTTP_302_FOUND
         assert response.headers["Location"].startswith(
-            f"{settings.PUBLIC_WEB_FRONTEND_URL}/templates?token="
+            f"{settings.PUBLIC_WEB_FRONTEND_URL}/all-workspaces?token="
         )
 
         parsed_url = urlparse(response.headers["Location"])
@@ -818,9 +823,50 @@ def test_oauth2_callback_returns_to_the_mcp_consent_page(
         )
 
     assert response.status_code == HTTP_302_FOUND
-    assert response.headers["Location"].startswith(
-        f"{settings.PUBLIC_WEB_FRONTEND_URL}{MCP_CONSENT_PATH}?token="
+    location = urlparse(response.headers["Location"])
+    assert location.path == "/all-workspaces"
+    assert dict(parse_qsl(location.query))["original"] == MCP_CONSENT_PATH
+
+
+@pytest.mark.django_db
+@override_settings(DEBUG=True)
+@pytest.mark.parametrize(
+    "original",
+    [
+        "/some/page/",
+        "/Some/Page/",
+        "/%73ome/page/",
+        "/x/../some/page/",
+        "some/page/",
+        "/form/slug",
+    ],
+)
+def test_oauth2_callback_always_redirects_to_the_landing_page(
+    api_client, enterprise_data_fixture, original
+):
+    enterprise_data_fixture.enable_enterprise()
+    provider = enterprise_data_fixture.create_oauth_provider(
+        type="google", client_id="g_client_id", secret="g_secret"
     )
+
+    with patch(GET_USER_INFO, create_get_user_info_stub(provider)):
+        session = api_client.session
+        provider.get_type().store_oauth_state(provider, session, OAUTH_STATE)
+        session["oauth_request_data"] = json.dumps({"original": original})
+        session.save()
+        api_client.cookies[settings.SESSION_COOKIE_NAME] = session.session_key
+
+        response = api_client.get(
+            reverse(
+                "api:enterprise_sso_oauth2:callback",
+                kwargs={"provider_id": provider.id},
+            )
+            + f"?code=validcode&state={OAUTH_STATE}",
+            format="json",
+        )
+
+    assert response.status_code == HTTP_302_FOUND
+    assert urlparse(response.headers["Location"]).path == "/all-workspaces"
 
 
 def get_callback_url(provider, **query_params):
@@ -931,9 +977,7 @@ def test_oauth2_callback_replay_from_the_same_browser_is_rejected(
         first_response = api_client.get(callback_url)
         replay_response = api_client.get(callback_url)
 
-    assert first_response.headers["Location"].startswith(
-        f"{settings.PUBLIC_WEB_FRONTEND_URL}/templates?token="
-    )
+    assert_redirects_with_token(first_response, original="/templates")
     assert replay_response.status_code == HTTP_302_FOUND
     assert replay_response.headers["Location"] == AUTH_FLOW_ERROR_URL
     assert mock_get_user_info.call_count == 1
@@ -1010,9 +1054,7 @@ def test_oauth2_flow_checks_state_for_every_provider_type(
     state = start_login()
     callback_url = get_callback_url(provider, code="validcode", state=state)
     response = api_client.get(callback_url)
-    assert response.headers["Location"].startswith(
-        f"{settings.PUBLIC_WEB_FRONTEND_URL}/templates?token="
-    )
+    assert_redirects_with_token(response, original="/templates")
     calls_after_success = len(responses.calls)
     assert calls_after_success > 0
 
@@ -1101,9 +1143,7 @@ def test_oauth2_callback_from_a_stale_tab_keeps_the_login_of_the_other_tab_worki
         )
 
     assert stale_response.headers["Location"] == AUTH_FLOW_ERROR_URL
-    assert valid_response.headers["Location"].startswith(
-        f"{settings.PUBLIC_WEB_FRONTEND_URL}/templates?token="
-    )
+    assert_redirects_with_token(valid_response, original="/templates")
 
 
 @pytest.mark.django_db
@@ -1126,9 +1166,7 @@ def test_oauth2_callback_with_a_wrong_state_keeps_the_stored_state(
         )
 
     assert forced_response.headers["Location"] == AUTH_FLOW_ERROR_URL
-    assert valid_response.headers["Location"].startswith(
-        f"{settings.PUBLIC_WEB_FRONTEND_URL}/templates?token="
-    )
+    assert_redirects_with_token(valid_response, original="/templates")
 
 
 @pytest.mark.django_db

@@ -1,5 +1,7 @@
 <template>
   <div
+    v-bind="getTriggerAttrs(open && showSearch)"
+    role="group"
     class="dropdown"
     :class="{
       'dropdown--floating': !showInput,
@@ -39,6 +41,7 @@
       <div v-if="showSearch" class="select__search">
         <i class="select__search-icon iconoir-search"></i>
         <input
+          v-bind="open ? searchAttrs : undefined"
           ref="search"
           v-model="query"
           type="text"
@@ -88,6 +91,10 @@
 </template>
 
 <script>
+import {
+  dropdownControlProps,
+  useDropdownControl,
+} from '@baserow/modules/core/composables/useDropdownControl'
 import inMemoryPaginatedDropdown from '@baserow/modules/core/mixins/inMemoryPaginatedDropdown'
 import FieldCollaboratorDropdownItem from '@baserow/modules/database/components/field/FieldCollaboratorDropdownItem'
 
@@ -96,6 +103,7 @@ export default {
   components: { FieldCollaboratorDropdownItem },
   mixins: [inMemoryPaginatedDropdown],
   props: {
+    ...dropdownControlProps,
     collaborators: {
       type: Array,
       required: true,
@@ -111,6 +119,7 @@ export default {
       default: 100, // override default pageSize of 20
     },
   },
+  setup: useDropdownControl,
   computed: {
     people() {
       return this.results.filter(

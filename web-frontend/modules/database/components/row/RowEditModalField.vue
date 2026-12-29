@@ -1,12 +1,15 @@
 <template>
   <div class="control">
-    <label class="control__label control__label--small">
+    <div class="control__label control__label--small">
       <a
         :class="{ 'row-modal__field-item-handle': sortable }"
         data-field-handle
       ></a>
       <i :class="field._.type.iconClass"></i>
-      {{ field.name }}
+      <label :id="labelId" :for="inputId">{{ field.name }}</label>
+      <span v-if="field.description" :id="descriptionId" hidden>{{
+        field.description
+      }}</span>
       <span v-if="field.description" class="margin-left-1">
         <HelpIcon
           :tooltip="field.description || ''"
@@ -25,7 +28,7 @@
         class="control__context baserow-icon-more-vertical"
         @click="$refs.context.toggle($refs.contextLink, 'bottom', 'left', 0)"
       ></i>
-    </label>
+    </div>
     <FieldContext
       ref="context"
       :database="database"
@@ -68,6 +71,7 @@
 </template>
 
 <script>
+import { provideRowField } from '@baserow/modules/database/composables/useRowField'
 import FieldContext from '@baserow/modules/database/components/field/FieldContext'
 
 export default {
@@ -140,6 +144,7 @@ export default {
     'toggle-field-visibility',
     'update',
   ],
+  setup: provideRowField,
   data() {
     return {
       localTouched: this.touched,

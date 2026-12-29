@@ -6,6 +6,7 @@ from django.test.utils import override_settings
 from django.urls import reverse
 
 import pytest
+from celery.exceptions import SoftTimeLimitExceeded
 from rest_framework.status import HTTP_400_BAD_REQUEST, HTTP_402_PAYMENT_REQUIRED
 
 from baserow.contrib.database.api.rows.serializers import serialize_rows_for_response
@@ -584,7 +585,11 @@ def test_two_way_sync_is_deactivated_by_the_periodic_check_when_license_is_gone(
 @override_settings(DEBUG=True)
 @pytest.mark.parametrize("push", ["rows_created", "rows_updated", "rows_deleted"])
 def test_two_way_sync_update_without_valid_license(
-    enterprise_data_fixture, create_postgresql_test_table, api_client, push
+    enterprise_data_fixture,
+    create_postgresql_test_table,
+    api_client,
+    push,
+    synced_roles,
 ):
     enterprise_data_fixture.enable_enterprise()
     default_database = settings.DATABASES["default"]
@@ -737,3 +742,40 @@ def test_two_way_sync_kept_row_can_be_deleted_and_updated_when_source_gone(
         ).count()
         == 0
     )
+
+
+@pytest.mark.django_db
+@override_settings(DEBUG=True)
+@pytest.mark.parametrize(
+    "method,source_method,extra_args,is_retried",
+    [
+        ("rows_created", "create_rows", [], False),
+        ("rows_updated", "update_rows", [[]], True),
+        ("rows_deleted", "delete_rows", [], True),
+    ],
+)
+def test_push_that_runs_out_of_time_is_retried_or_notified(
+    enterprise_data_fixture,
+    synced_roles,
+    method,
+    source_method,
+    extra_args,
+    is_retried,
+):
+    enterprise_data_fixture.enable_enterprise()
+    data_sync = enterprise_data_fixture.create_ical_data_sync(
+        user=enterprise_data_fixture.create_user(), two_way_sync=True
+    )
+    data_sync_type = data_sync_type_registry.get_by_model(data_sync)
+    strategy = two_way_sync_strategy_type_registry.get("realtime_push")
+    task_context = Mock()
+    task_context.request.retries = 0
+
+    with patch.object(
+        data_sync_type, source_method, side_effect=SoftTimeLimitExceeded()
+    ):
+        getattr(strategy, method)(task_context, [], data_sync, *extra_args)
+
+    # A create can't be retried, the source may have added the rows already.
+    assert task_context.retry.called is is_retried
+    assert Notification.objects.exists() is not is_retried

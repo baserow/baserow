@@ -96,7 +96,8 @@ def test_a_ref_from_an_earlier_call_fails_the_item(builder_ctx):
 
 
 @pytest.mark.django_db
-def test_a_ref_works_inside_one_call(builder_ctx):
+def test_a_ref_works_inside_one_call(builder_ctx, mocker):
+    builder_ctx["ctx"].record_progress = mocker.Mock()
     result = elements.create_elements(
         builder_ctx["ctx"],
         builder_ctx["page"].id,
@@ -109,6 +110,7 @@ def test_a_ref_works_inside_one_call(builder_ctx):
     ids = result["ref_to_id_map"]
     assert saved(ids["h"]).parent_element_id == ids["box"]
     assert "errors" not in result
+    assert builder_ctx["ctx"].record_progress.call_count == 2
 
 
 @pytest.mark.django_db

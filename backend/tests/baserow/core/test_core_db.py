@@ -1,3 +1,4 @@
+import time
 from unittest.mock import MagicMock, patch
 
 from django.contrib.contenttypes.models import ContentType
@@ -923,3 +924,31 @@ def test_jit_disabled_outside_a_transaction_only_affects_the_block():
     finally:
         with connection.cursor() as cursor:
             cursor.execute("RESET jit")
+
+
+@pytest.mark.django_db
+def test_transaction_retry_stops_during_backoff_at_task_limit():
+    from django.db import OperationalError
+
+    from celery.exceptions import SoftTimeLimitExceeded
+
+    from baserow.config.celery import _TaskRun
+    from baserow.core.db import atomic_with_retry_on_deadlock
+
+    attempts = []
+
+    @atomic_with_retry_on_deadlock(
+        max_retries=2, initial_backoff=30, should_retry=lambda exc: True
+    )
+    def attempt():
+        attempts.append(1)
+        raise OperationalError("retry")
+
+    run = _TaskRun("retry")
+    run.set_time_limits(5, 10, None)
+    with patch("baserow.core.db.time.sleep") as sleep:
+        sleep.side_effect = lambda _: run.check_time_limits(time.monotonic() + 6)
+        with pytest.raises(SoftTimeLimitExceeded):
+            run.call(attempt)
+    assert attempts == [1]
+    assert 0 < sleep.call_args.args[0] <= 5

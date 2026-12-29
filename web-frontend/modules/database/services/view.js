@@ -1,3 +1,4 @@
+import { encodePathSegment } from '@baserow/modules/core/utils/url'
 import { getUndoRedoActionRequestConfig } from '@baserow/modules/database/utils/action'
 import addPublicAuthTokenHeader from '@baserow/modules/database/utils/publicView'
 import RowService from '@baserow/modules/database/services/row'
@@ -156,7 +157,7 @@ export default (client) => {
       }
 
       return client.get(
-        `/database/views/${slug}/link-row-field-lookup/${fieldId}/`,
+        `/database/views/${encodePathSegment(slug)}/link-row-field-lookup/${fieldId}/`,
         config
       )
     },
@@ -165,7 +166,10 @@ export default (client) => {
       if (publicAuthToken) {
         addPublicAuthTokenHeader(config, publicAuthToken)
       }
-      return client.get(`/database/views/${viewSlug}/public/info/`, config)
+      return client.get(
+        `/database/views/${encodePathSegment(viewSlug)}/public/info/`,
+        config
+      )
     },
     fetchRow(
       tableId,
@@ -182,7 +186,10 @@ export default (client) => {
       if (publicAuthToken) {
         addPublicAuthTokenHeader(config, publicAuthToken)
       }
-      return client.get(`/database/views/${viewSlug}/row/${rowId}/`, config)
+      return client.get(
+        `/database/views/${encodePathSegment(viewSlug)}/row/${rowId}/`,
+        config
+      )
     },
     updateDefaultValues(viewId, items) {
       return client.patch(`/database/views/${viewId}/default-values/`, items)

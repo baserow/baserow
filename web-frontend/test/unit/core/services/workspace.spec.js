@@ -45,3 +45,13 @@ test('sends the token of a password protected invitation link', () => {
     { headers }
   )
 })
+
+test('encodes an invitation token', () => {
+  const client = { get: vi.fn() }
+
+  WorkspaceService(client).fetchInvitationByToken('a/b?c=')
+
+  expect(client.get).toHaveBeenCalledWith(
+    '/workspaces/invitations/token/a%2Fb%3Fc%3D/'
+  )
+})

@@ -310,20 +310,28 @@ def redirect_user_on_success(
     user: AbstractUser, requested_original_url: Optional[str] = None
 ) -> HttpResponse:
     """
-    Ensure that the requested original url is valid or take the frontend default
-    url. It adds the JWT token as query parameter to the url so that the user
-    can start a new session.
+    Redirects to the frontend default url, with the JWT token as query parameter so
+    that the user can start a new session. The frontend stores the session there, and
+    then redirects to the requested original url in the `original` query parameter.
 
     :param user: The user that sign in with an external provider and is going to
         start a new session in Baserow.
-    :param requested_original_url: The url to which the user should be
-        redirected after a successful login.
+    :param requested_original_url: The url the frontend should open after a successful
+        login.
     :return: The redirect HTTP response to the url with the token as a query
         parameter.
     """
 
-    valid_frontend_url = get_valid_frontend_url(requested_original_url)
-    redirect_url = urlencode_user_tokens(valid_frontend_url, user)
+    landing_url = get_frontend_default_redirect_url()
+    redirect_url = urlencode_user_tokens(landing_url, user)
+
+    original = urlparse(get_valid_frontend_url(requested_original_url))
+    relative_original = original._replace(scheme="", netloc="").geturl()
+    if relative_original != urlparse(landing_url).path:
+        redirect_url = urlencode_query_params(
+            redirect_url, {"original": relative_original}
+        )
+
     return redirect(redirect_url)
 
 

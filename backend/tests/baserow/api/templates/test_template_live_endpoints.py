@@ -102,7 +102,12 @@ def test_run_endpoints_refused_on_templates(
     response = run(api_client, apps, endpoint, headers)
 
     assert response.status_code == HTTP_401_UNAUTHORIZED
-    assert response.json()["error"] == "PERMISSION_DENIED"
+    if signed_in:
+        assert response.json()["error"] == "PERMISSION_DENIED"
+    else:
+        assert (
+            response.json()["detail"] == "Authentication credentials were not provided."
+        )
 
 
 @pytest.mark.django_db

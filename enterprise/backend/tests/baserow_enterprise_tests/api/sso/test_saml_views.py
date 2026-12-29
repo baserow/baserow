@@ -529,9 +529,9 @@ def test_saml_acs_removes_tabs_from_the_relay_state_before_validating_it(
         )
 
     assert response.status_code == HTTP_302_FOUND
-    assert response.headers["Location"].startswith(
-        "http://localhost:3000/dashboard?token="
-    )
+    location = response.headers["Location"]
+    assert location.startswith(f"{get_frontend_default_redirect_url()}?token=")
+    assert dict(parse_qsl(urlparse(location).query))["original"] == "/dashboard"
 
 
 @pytest.mark.django_db()
@@ -609,4 +609,8 @@ def test_saml_acs_returns_to_the_mcp_consent_page(api_client, enterprise_data_fi
         )
 
     assert response.status_code == HTTP_302_FOUND
-    assert response.headers["Location"].startswith(f"{consent_url}?token=")
+    location = response.headers["Location"]
+    assert location.startswith(f"{get_frontend_default_redirect_url()}?token=")
+    assert dict(parse_qsl(urlparse(location).query))["original"] == (
+        urlparse(consent_url).path
+    )

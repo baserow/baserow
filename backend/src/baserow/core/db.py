@@ -39,6 +39,7 @@ from loguru import logger
 
 from baserow.core.exceptions import DeadlockException
 from baserow.core.psycopg import is_deadlock_error, sql
+from baserow.core.task_limits import task_checkpoint, task_timeout
 
 from .utils import find_intermediate_order
 
@@ -1070,7 +1071,9 @@ def atomic_with_retry_on_deadlock(
                             "Deadlock detected while committing transaction",
                         )
                         raise DeadlockException() from exc
-                    time.sleep(backoff)
+                    if backoff > 0:
+                        time.sleep(task_timeout(backoff))
+                    task_checkpoint()
                     logger.debug(f"Retrying transaction after {exc!r}")
                     backoff *= 1.5 + random.uniform(0, jitter)  # nosec: B311
                 retries += 1

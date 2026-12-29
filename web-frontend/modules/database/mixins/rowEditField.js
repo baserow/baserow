@@ -39,6 +39,11 @@ export default {
       default: () => true,
     },
   },
+  computed: {
+    visibleError() {
+      return this.touched ? this.error : null
+    },
+  },
   methods: {
     /**
      * Extends the getValidationError and add the required error message if this

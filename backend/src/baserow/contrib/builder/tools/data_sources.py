@@ -97,6 +97,7 @@ def create_data_sources_with_options(
                     "type": ds_create.type,
                 }
             )
+            ctx.record_progress()
 
     formula_errors = apply_builder_formulas(ctx, page, pairs, "data_source")
 

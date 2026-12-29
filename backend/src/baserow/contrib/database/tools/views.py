@@ -1151,6 +1151,7 @@ def create_views(
                     f"input: {', '.join(skipped_fields)}"
                 )
             created_views.append(created)
+            ctx.record_progress()
 
     return finish_batch(
         {"created_views": created_views},
@@ -1238,6 +1239,8 @@ def create_view_filters(
             created_view_filters.append(
                 {"view_id": view_filter.view_id, "filters": created_filters}
             )
+            if created_filters:
+                ctx.record_progress()
 
     return finish_batch(
         {"created_view_filters": created_view_filters},

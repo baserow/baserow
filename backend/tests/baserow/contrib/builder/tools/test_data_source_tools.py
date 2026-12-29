@@ -263,7 +263,8 @@ def test_defer_creates_the_get_row_with_the_placeholder_and_reports_the_value(si
 
 
 @pytest.mark.django_db
-def test_create_keeps_the_items_around_a_bad_one(site):
+def test_create_keeps_the_items_around_a_bad_one(site, mocker):
+    site["ctx"].record_progress = mocker.Mock()
     result = data_sources.create_data_sources(
         site["ctx"],
         site["page"].id,
@@ -280,6 +281,7 @@ def test_create_keeps_the_items_around_a_bad_one(site):
 
     assert [ds["ref"] for ds in result["created_data_sources"]] == ["a", "c"]
     assert result["errors"] == ["bad: Table with id 999999 not found."]
+    assert site["ctx"].record_progress.call_count == 2
 
 
 @pytest.mark.django_db

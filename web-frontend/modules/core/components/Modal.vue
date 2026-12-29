@@ -107,6 +107,7 @@
 
 <script>
 import baseModal from '@baserow/modules/core/mixins/baseModal'
+import { isolateFormGroup } from '@baserow/modules/core/composables/useFormControl'
 
 export default {
   name: 'Modal',
@@ -197,6 +198,7 @@ export default {
       required: false,
     },
   },
+  setup: isolateFormGroup,
   data() {
     return {
       sidebarCollapsed: false,

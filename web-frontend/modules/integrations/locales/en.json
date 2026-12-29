@@ -287,6 +287,13 @@
     "urlBaseHelper": "The base URL comes from {name}. Enter a path, or a full URL that starts with the base URL. Leave it empty to call the base URL."
   },
   "httpKeyValueList": {
+    "headerName": "Header {number} name",
+    "headerValue": "Header {number} value",
+    "paramName": "Query parameter {number} name",
+    "paramValue": "Query parameter {number} value",
+    "formName": "Form field {number} name",
+    "formValue": "Form field {number} value",
+    "lockedName": "Authentication key name",
     "lockedRowTooltip": "Added by the HTTP authentication when the request is sent. The key is never shown."
   },
   "httpAuthorizationHeaderWarning": {

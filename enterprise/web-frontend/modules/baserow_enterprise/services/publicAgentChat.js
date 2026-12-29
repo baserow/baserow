@@ -1,3 +1,4 @@
+import { encodePathSegment } from '@baserow/modules/core/utils/url'
 import { createStreamAdapter } from '@baserow/modules/core/chatRuns/stream'
 
 export const PUBLIC_AGENT_CHAT_AUTHORIZATION_HEADER =
@@ -9,7 +10,7 @@ const withToken = (token) =>
     : {}
 
 // The slug comes from the page URL, so it is encoded to stay one path segment.
-const chatPath = (slug) => `/agent/public-chat/${encodeURIComponent(slug)}/`
+const chatPath = (slug) => `/agent/public-chat/${encodePathSegment(slug)}/`
 
 /**
  * The anonymous endpoints of a public chat, addressed by its slug. The token is
@@ -76,7 +77,7 @@ export default (client) => {
      */
     stream(slug, runId, cursor, token, onRecord, signal) {
       return client.get(
-        `/chat-runs/agent-public-chat/${encodeURIComponent(slug)}/stream/`,
+        `/chat-runs/agent-public-chat/${encodePathSegment(slug)}/stream/`,
         {
           ...withToken(token),
           params: { run_id: runId, cursor },

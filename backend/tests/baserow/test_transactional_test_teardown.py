@@ -54,3 +54,22 @@ def test_teardown_leaves_emptied_tables_without_pages():
     with connection.cursor() as cursor:
         cursor.execute("SELECT pg_relation_size(%s)", [Workspace._meta.db_table])
         assert cursor.fetchone()[0] == 0
+
+
+@pytest.mark.django_db(transaction=True)
+def test_teardown_leaves_no_pages_while_another_connection_holds_a_snapshot():
+    teardown_transactional_test()
+    Workspace.objects.bulk_create(Workspace(name=str(i)) for i in range(100))
+    other = connection.copy()
+    try:
+        with other.cursor() as cursor:
+            cursor.execute("BEGIN ISOLATION LEVEL REPEATABLE READ")
+            cursor.execute("SELECT 1")
+
+        teardown_transactional_test()
+    finally:
+        other.close()
+
+    with connection.cursor() as cursor:
+        cursor.execute("SELECT pg_relation_size(%s)", [Workspace._meta.db_table])
+        assert cursor.fetchone()[0] == 0

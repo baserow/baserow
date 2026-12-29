@@ -40,6 +40,8 @@ def _enable_enterprise():
 
 SPACE_NAME = "test-space-1"
 PRESENCE_KEY = f"presence:{SPACE_NAME}"
+# The 1 second default is too short on a busy CI runner.
+CONNECT_TIMEOUT = 10
 
 
 async def _connect(token):
@@ -49,8 +51,8 @@ async def _connect(token):
         f"ws/core/?jwt_token={token}&web_socket_id={ws_id}",
         headers=[(b"origin", b"http://localhost")],
     )
-    await communicator.connect()
-    await communicator.receive_json_from()  # auth message
+    await communicator.connect(timeout=CONNECT_TIMEOUT)
+    await communicator.receive_json_from(timeout=CONNECT_TIMEOUT)  # auth message
     return communicator, ws_id
 
 
@@ -61,8 +63,8 @@ async def _connect_anonymous():
         f"ws/core/?jwt_token={ANONYMOUS_USER_TOKEN}&web_socket_id={ws_id}",
         headers=[(b"origin", b"http://localhost")],
     )
-    await communicator.connect()
-    await communicator.receive_json_from()  # auth message
+    await communicator.connect(timeout=CONNECT_TIMEOUT)
+    await communicator.receive_json_from(timeout=CONNECT_TIMEOUT)  # auth message
     return communicator, ws_id
 
 

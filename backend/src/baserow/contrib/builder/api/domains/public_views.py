@@ -36,6 +36,7 @@ from baserow.contrib.builder.api.data_sources.errors import (
 )
 from baserow.contrib.builder.api.data_sources.serializers import (
     DispatchDataSourceRequestSerializer,
+    GetRecordIdsSerializer,
 )
 from baserow.contrib.builder.api.domains.serializers import (
     PublicDataSourceSerializer,
@@ -597,6 +598,43 @@ class PublicDispatchDataSourceView(APIView):
         )
 
         return Response(response)
+
+
+class PublicGetRecordNamesView(APIView):
+    permission_classes = (AllowAny,)
+    authentication_classes = BUILDER_PUBLIC_RENDER_AUTHENTICATION_CLASSES
+
+    @map_exceptions(
+        {
+            DataSourceDoesNotExist: ERROR_DATA_SOURCE_DOES_NOT_EXIST,
+            ServiceImproperlyConfiguredDispatchException: ERROR_SERVICE_IMPROPERLY_CONFIGURED,
+            DataSourceRefinementForbidden: ERROR_DATA_SOURCE_REFINEMENT_FORBIDDEN,
+        }
+    )
+    @require_request_data_type(dict)
+    def get(self, request, data_source_id: int, builder_id: int | None = None):
+        """
+        Returns the names of the given records of the data source, if this
+        visitor can see the data source's name property.
+        """
+
+        data_source = DataSourceHandler().get_data_source(data_source_id)
+
+        query = GetRecordIdsSerializer(data=request.query_params)
+        query.is_valid(raise_exception=True)
+
+        dispatch_context = BuilderDispatchContext(
+            request,
+            data_source.page,
+            only_expose_public_allowed_properties=True,
+        )
+        record_names = DataSourceService().get_record_names(
+            request.user,
+            data_source,
+            query.validated_data["record_ids"],
+            dispatch_context,
+        )
+        return Response(record_names)
 
 
 class PublicDispatchDataSourcesView(APIView):

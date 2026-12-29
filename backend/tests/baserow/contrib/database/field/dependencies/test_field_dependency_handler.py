@@ -497,6 +497,30 @@ def test_get_all_dependant_fields_with_type_via_field_num_queries(
 
 
 @pytest.mark.django_db
+def test_dependants_in_other_tables_fetch_their_workspace_once(
+    data_fixture, django_assert_num_queries
+):
+    table = data_fixture.create_database_table()
+    text_field = data_fixture.create_text_field(table=table)
+    for _ in range(3):
+        other_table = data_fixture.create_database_table(database=table.database)
+        dependant = data_fixture.create_text_field(table=other_table)
+        FieldDependency.objects.create(dependency=text_field, dependant=dependant)
+
+    [dependants] = FieldDependencyHandler.group_all_dependent_fields_by_level(
+        table.id,
+        field_ids=[text_field.id],
+        field_cache=FieldCache(),
+        associated_relations_changed=True,
+    )
+
+    with django_assert_num_queries(1):
+        workspaces = [field.table.get_root() for field, _, _ in dependants]
+
+    assert workspaces == [table.database.workspace] * 3
+
+
+@pytest.mark.django_db
 @pytest.mark.field_link_row
 def test_get_dependant_fields_with_type(data_fixture):
     table = data_fixture.create_database_table()

@@ -4,7 +4,7 @@
     type="secondary"
     :loading="loading"
     :disabled="loading || disabled"
-    tag="a"
+    button-type="button"
     @click="$emit('migrate', migrateToNewMultiStepDateFilter())"
     >{{ $t('ViewFilterTypeDateUpgradeToMultiStep.migrateButtonText') }}
   </Button>
@@ -16,6 +16,8 @@ import filterTypeDateInput from '@baserow/modules/database/mixins/filterTypeDate
 export default {
   name: 'ViewFilterTypeDateUpgradeToMultiStep',
   mixins: [filterTypeDateInput],
+  // The filter value label must not replace the migration action's text.
+  inheritAttrs: false,
   emits: ['migrate'],
   setup: filterTypeDateInput.setup,
   data() {
