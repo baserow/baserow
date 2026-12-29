@@ -17,7 +17,9 @@
   },
   "testWebhookModal": {
     "title": "Test webhook",
-    "unreachable": "Server unreachable"
+    "unreachable": "Server unreachable",
+    "unreadableHeaderTitle": "A header value is missing.",
+    "unreadableHeaderDescription": "Enter the value of each header that can't be read to send a test call."
   },
   "webhookForm": {
     "inputLabels": {
@@ -34,6 +36,7 @@
       "urlField": "Must be a valid url starting with 'https://' or 'http://'.",
       "invalidHeaders": "One of the headers is invalid."
     },
+    "unreadableHeaders": "The value of {names} was encrypted with a different key. Enter it again, or ask your administrator to restore the old key. | The values of {names} were encrypted with a different key. Enter them again, or ask your administrator to restore the old key.",
     "checkbox": {
       "sendUserFieldNames": "Use field name instead of id"
     },

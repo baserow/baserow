@@ -14,12 +14,14 @@ from advocate import AddrValidator
 from advocate.exceptions import UnacceptableAddressException
 from baserow.contrib.database.webhooks.exceptions import (
     TableWebhookDoesNotExist,
+    TableWebhookHeaderDoesNotExist,
     TableWebhookMaxAllowedCountExceeded,
 )
 from baserow.contrib.database.webhooks.handler import WebhookHandler
 from baserow.contrib.database.webhooks.models import TableWebhook, TableWebhookCall
 from baserow.contrib.database.webhooks.registries import webhook_event_type_registry
 from baserow.core.exceptions import UserNotInWorkspace
+from baserow.core.fields import is_unreadable_secret
 from baserow.test_utils.helpers import unreadable_secret
 from tests.baserow.core.test_http_client import (
     answer,
@@ -335,7 +337,7 @@ def test_update_webhook(data_fixture):
 
 
 @pytest.mark.django_db
-def test_an_empty_value_keeps_the_stored_header(data_fixture):
+def test_a_null_header_value_is_kept_and_an_empty_one_is_stored(data_fixture):
     user = data_fixture.create_user()
     table = data_fixture.create_database_table(user=user)
     secret = unreadable_secret()
@@ -343,15 +345,25 @@ def test_an_empty_value_keeps_the_stored_header(data_fixture):
         table=table, headers={"Authorization": secret, "X-Other": "1"}
     )
 
-    def update(**headers):
-        WebhookHandler().update_table_webhook(user, webhook, headers=headers)
+    def update(**values):
+        WebhookHandler().update_table_webhook(user, webhook, **values)
         return TableWebhook.objects.get(id=webhook.id).header_dict
 
-    kept = update(**{"Authorization": "", "X-Other": ""})
-    assert kept["Authorization"].stored == secret.stored
-    assert kept["X-Other"] == "1"
+    for values in (
+        {"url": "https://new.example.com/"},
+        {"headers": {"Authorization": None, "X-Other": None}},
+    ):
+        kept = update(**values)
+        assert kept["Authorization"].stored == secret.stored
+        assert kept["X-Other"] == "1"
 
-    assert update(Authorization="Bearer 2") == {"Authorization": "Bearer 2"}
+    with pytest.raises(TableWebhookHeaderDoesNotExist):
+        update(headers={"X-Renamed": None})
+
+    empty = {"Authorization": "", "X-Other": ""}
+    stored = update(headers=empty)
+    assert stored == empty
+    assert not any(is_unreadable_secret(value) for value in stored.values())
 
 
 @pytest.mark.django_db()

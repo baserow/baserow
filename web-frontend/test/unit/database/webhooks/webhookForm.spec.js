@@ -12,13 +12,14 @@ describe('Webhook form Input Tests', () => {
     testApp.afterEach()
   })
 
-  function mountWebhookForm() {
+  function mountWebhookForm(defaultValues = {}) {
     return testApp.mount(WebhookForm, {
       propsData: {
         table: { id: 1 },
         database: { id: 2, workspace: { id: 3 } },
         fields: [{ id: 1, name: 'Name', type: 'text' }],
         views: [],
+        defaultValues,
       },
     })
   }
@@ -41,6 +42,32 @@ describe('Webhook form Input Tests', () => {
     await value.setValue('text/plain')
     expect(value.attributes('aria-invalid')).toBeUndefined()
     expect(value.attributes('aria-describedby')).toBeUndefined()
+  })
+
+  test('an unreadable header is explained and kept until a value is entered', async () => {
+    const wrapper = await mountWebhookForm({
+      name: 'Webhook',
+      url: 'https://example.com',
+      headers: { Authorization: null, Accept: 'text/plain' },
+    })
+    const [name, value] = wrapper.findAll('.webhook__header input')
+    const warning = () => wrapper.find('.control__messages--warning')
+
+    expect(warning().text()).toBe('webhookForm.unreadableHeaders')
+    expect(wrapper.vm.unreadableHeaderNames).toEqual(['Authorization'])
+    expect(name.element.disabled).toBe(true)
+
+    await wrapper.get('form').trigger('submit')
+    const [[kept]] = wrapper.emitted('submitted')
+    expect(kept.headers).toEqual({ Authorization: null, Accept: 'text/plain' })
+
+    await value.setValue('Bearer 2')
+    expect(warning().exists()).toBe(false)
+    expect(name.element.disabled).toBe(false)
+
+    await wrapper.get('form').trigger('submit')
+    const [, [entered]] = wrapper.emitted('submitted')
+    expect(entered.headers.Authorization).toBe('Bearer 2')
   })
 
   async function changeURL(wrapper, urlValue) {

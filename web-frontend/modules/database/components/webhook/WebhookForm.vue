@@ -220,6 +220,15 @@
         required
         class="margin-bottom-2"
       >
+        <template v-if="unreadableHeaderNames.length > 0" #warning>
+          {{
+            $t(
+              'webhookForm.unreadableHeaders',
+              { names: unreadableHeaderNames.join(', ') },
+              unreadableHeaderNames.length
+            )
+          }}
+        </template>
         <div
           v-for="(header, index) in headers.concat({
             name: '',
@@ -236,6 +245,7 @@
                 $t('httpKeyValueList.headerName', { number: index + 1 })
               "
               :error="headerHasError(index, 'name')"
+              :disabled="header.value === null"
               class="webhook__header-key"
               :placeholder="$t('webhookForm.inputLabels.name')"
               @update:model-value="
@@ -381,7 +391,8 @@ export default {
             },
           },
           value: {
-            required,
+            // The API returns an unreadable value as null, and keeps it when sent back.
+            required: (value) => value === null || helpers.req(value),
           },
         }),
       },
@@ -420,6 +431,11 @@ export default {
       return this.views.filter(
         (view) => this.$registry.get('view', view.type).canFilter
       )
+    },
+    unreadableHeaderNames() {
+      return this.headers
+        .filter((header) => header.value === null)
+        .map((header) => header.name)
     },
     /**
      * Generates an example payload of the webhook event based on the chosen webhook

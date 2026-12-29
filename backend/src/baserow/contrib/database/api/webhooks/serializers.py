@@ -5,12 +5,14 @@ from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
 from baserow.contrib.database.api.webhooks.validators import (
+    http_header_update_validation,
     http_header_validation,
     url_validation,
 )
 from baserow.contrib.database.webhooks.handler import WebhookHandler
 from baserow.contrib.database.webhooks.models import TableWebhook, TableWebhookCall
 from baserow.contrib.database.webhooks.registries import webhook_event_type_registry
+from baserow.core.fields import is_unreadable_secret
 from baserow.core.utils import truncate_middle
 
 
@@ -88,9 +90,10 @@ class TableWebhookUpdateRequestSerializer(serializers.ModelSerializer):
     )
     headers = serializers.DictField(
         required=False,
-        validators=[http_header_validation],
+        validators=[http_header_update_validation],
         help_text="The additional headers as an object where the key is the name and "
-        "the value the value. An empty value keeps the value of an existing header.",
+        "the value the value. A `null` value keeps the stored one, and a header that's "
+        "left out is deleted.",
     )
     url = serializers.CharField(
         required=False,
@@ -162,7 +165,12 @@ class TableWebhookSerializer(serializers.ModelSerializer):
     )
     headers = serializers.SerializerMethodField(
         help_text="The additional headers as an object where the key is the name and "
-        "the value the value."
+        "the value the value. The value is `null` when it can't be decrypted."
+    )
+    unreadable_secrets = serializers.SerializerMethodField(
+        help_text="The names of the headers whose stored value can't be decrypted "
+        "with the configured encryption keys. Enter those values again, or restore "
+        "the key.",
     )
     calls = TableWebhookCallSerializer(
         many=True, help_text="All the calls that this webhook made."
@@ -175,6 +183,7 @@ class TableWebhookSerializer(serializers.ModelSerializer):
             "events",
             "event_config",
             "headers",
+            "unreadable_secrets",
             "calls",
             "created_on",
             "updated_on",
@@ -206,7 +215,18 @@ class TableWebhookSerializer(serializers.ModelSerializer):
 
     @extend_schema_field(OpenApiTypes.OBJECT)
     def get_headers(self, instance):
-        return {header.name: header.value for header in instance.headers.all()}
+        return {
+            header.name: None if is_unreadable_secret(header.value) else header.value
+            for header in instance.headers.all()
+        }
+
+    @extend_schema_field(serializers.ListField(child=serializers.CharField()))
+    def get_unreadable_secrets(self, instance):
+        return [
+            header.name
+            for header in instance.headers.all()
+            if is_unreadable_secret(header.value)
+        ]
 
 
 class TableWebhookTestCallRequestSerializer(serializers.ModelSerializer):

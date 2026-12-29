@@ -21,6 +21,7 @@ from .exceptions import (
     TableWebhookDoesNotExist,
     TableWebhookEventConfigFieldNotInTable,
     TableWebhookEventConfigViewNotInTable,
+    TableWebhookHeaderDoesNotExist,
     TableWebhookMaxAllowedCountExceeded,
 )
 from .models import (
@@ -279,7 +280,7 @@ class WebhookHandler:
         webhook: TableWebhook,
         events: Optional[List[str]] = None,
         event_config: Optional[List[EventConfigItem]] = None,
-        headers: Optional[List[dict]] = None,
+        headers: Optional[dict[str, Optional[str]]] = None,
         **kwargs: dict,
     ) -> TableWebhook:
         """
@@ -293,7 +294,9 @@ class WebhookHandler:
             used to select the related fields, for example.
         :param headers: An object containing the additional headers that must be sent
             when the webhook triggers. The key is the name and the value the value.
+            `None` keeps the stored value, and a header that's left out is deleted.
         :param kwargs: Additional arguments passed along to the webhook object.
+        :raises TableWebhookHeaderDoesNotExist: When the value to keep doesn't exist.
         :return: The updated webhook object.
         """
 
@@ -370,22 +373,24 @@ class WebhookHandler:
 
             headers_to_create = []
             for name, value in headers.items():
-                try:
-                    header = next(
-                        existing_header
-                        for existing_header in existing_headers
-                        if existing_header.name == name
-                    )
-                    # The API returns an unreadable value as an empty one, and the
-                    # key may be back by the time it's sent again.
-                    if value == "":
-                        continue
-                    header.value = value
-                    header.save()
-                except StopIteration:
+                header = next(
+                    (
+                        existing
+                        for existing in existing_headers
+                        if existing.name == name
+                    ),
+                    None,
+                )
+                if value is None:
+                    if header is None:
+                        raise TableWebhookHeaderDoesNotExist(name)
+                elif header is None:
                     headers_to_create.append(
                         TableWebhookHeader(webhook=webhook, name=name, value=value)
                     )
+                else:
+                    header.value = value
+                    header.save()
 
             if len(headers_to_create) > 0:
                 TableWebhookHeader.objects.bulk_create(headers_to_create)
