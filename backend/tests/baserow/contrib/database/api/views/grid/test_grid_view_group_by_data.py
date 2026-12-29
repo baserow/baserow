@@ -629,19 +629,22 @@ def test_group_by_data_parents_chain_aggregations_only_with_totals(
     url = reverse("api:database:views:grid:group-by-data", kwargs={"view_id": grid.id})
     # Mirror the frontend targeted refetch for a row changed in Blue > 1: the root page
     # (the Blue group) plus the Blue parent page (the size groups under Blue).
+    # Green is a second parent at that depth, so the two could be loaded together.
     parents = [
         {"parent": {}, "offset": 0, "limit": 40},
         {"parent": {f"field_{color.id}": "Blue"}, "offset": 0, "limit": 40},
+        {"parent": {f"field_{color.id}": "Green"}, "offset": 0, "limit": 40},
     ]
-    response = api_client.get(
-        url,
-        {
-            "parents": json.dumps(parents),
-            "aggregations_only": "true",
-            "include_totals": "true",
-        },
-        HTTP_AUTHORIZATION=f"JWT {token}",
-    )
+    with CaptureQueriesContext(connection) as captured:
+        response = api_client.get(
+            url,
+            {
+                "parents": json.dumps(parents),
+                "aggregations_only": "true",
+                "include_totals": "true",
+            },
+            HTTP_AUTHORIZATION=f"JWT {token}",
+        )
 
     assert response.status_code == HTTP_200_OK
     body = response.json()
@@ -653,8 +656,13 @@ def test_group_by_data_parents_chain_aggregations_only_with_totals(
     )
     assert blue_group["row_count"] == 2
     assert blue_group["aggregations"] == {f"field_{amount.id}": 30}
-    # Lean mode omits the window-function layout.
-    assert "row_offset" not in blue_group
+    # Lean mode omits the window-function layout, and doesn't look up any position.
+    assert len(body["pages"]) == 3
+    for page in body["pages"]:
+        for group in page["groups"]:
+            assert "sibling_index" not in group
+            assert "row_offset" not in group
+    assert not [q for q in captured if "windowed_grouped_data" in q["sql"]]
     blue_page = _get_page_by_parent(body, {f"field_{color.id}": "Blue"})
     assert blue_page["groups"][0]["path"] == {
         f"field_{color.id}": "Blue",
@@ -1222,6 +1230,23 @@ def test_group_by_data_parents_mix_loaded_empty_and_threaded_pages(
     ]
     assert [page["group_count"] for page in pages] == [2, 0, 3, 2, 2, 2]
 
+    # Every page uses the offset of its own request, batched (limit 1) or not.
+    blue, green = {color.db_column: "Blue"}, {color.db_column: "Green"}
+    pages = fetch(
+        [
+            {"parent": blue, "offset": 0, "limit": 1, "parent_row_offset": 10},
+            {"parent": green, "offset": 0, "limit": 1, "parent_row_offset": 20},
+            {"parent": blue, "offset": 0, "limit": 2, "parent_row_offset": 30},
+            {"parent": blue, "offset": 1, "limit": 2, "parent_row_offset": 40},
+        ]
+    )
+    assert [[group["row_offset"] for group in page["groups"]] for page in pages] == [
+        [10],
+        [20],
+        [30, 31],
+        [41],
+    ]
+
 
 @pytest.mark.django_db
 def test_group_by_data_can_include_bounded_descendant_pages(api_client, data_fixture):
@@ -1445,13 +1470,13 @@ def test_group_by_data_reuses_parent_offsets_for_descendant_pages(
     )
 
     looked_up_paths = []
-    original_lookup = ViewHandler._get_group_by_path_row_offset
+    original_lookup = ViewHandler.get_group_by_path_row_offsets
 
-    def spy_lookup(self, group_by_levels, base_queryset, path):
-        looked_up_paths.append(path.copy())
-        return original_lookup(self, group_by_levels, base_queryset, path)
+    def spy_lookup(self, base_queryset, view_group_bys, paths):
+        looked_up_paths.extend(path.copy() for path in paths)
+        return original_lookup(self, base_queryset, view_group_bys, paths)
 
-    monkeypatch.setattr(ViewHandler, "_get_group_by_path_row_offset", spy_lookup)
+    monkeypatch.setattr(ViewHandler, "get_group_by_path_row_offsets", spy_lookup)
 
     url = reverse("api:database:views:grid:group-by-data", kwargs={"view_id": grid.id})
     response = api_client.get(
@@ -2228,13 +2253,13 @@ def test_group_by_data_threaded_parent_row_offset_is_a_pure_speedup(
     assert blue["row_offset"] == 1  # the single "Aaa" row precedes Blue
 
     looked_up_paths = []
-    original_lookup = ViewHandler._get_group_by_path_row_offset
+    original_lookup = ViewHandler.get_group_by_path_row_offsets
 
-    def spy_lookup(self, group_by_levels, base_queryset, path):
-        looked_up_paths.append(path.copy())
-        return original_lookup(self, group_by_levels, base_queryset, path)
+    def spy_lookup(self, base_queryset, view_group_bys, paths):
+        looked_up_paths.extend(path.copy() for path in paths)
+        return original_lookup(self, base_queryset, view_group_bys, paths)
 
-    monkeypatch.setattr(ViewHandler, "_get_group_by_path_row_offset", spy_lookup)
+    monkeypatch.setattr(ViewHandler, "get_group_by_path_row_offsets", spy_lookup)
 
     # Recursive path: only the parent path is supplied, so the server recomputes the
     # parent's absolute offset.

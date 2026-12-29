@@ -470,12 +470,7 @@ def resolve_group_by_data_parent_row_offsets(
         for key, parent in missing_parents.items()
         if key not in offset_by_key
     }
-    if len(missing_parents) == 1:
-        [(parent_key, parent)] = missing_parents.items()
-        offset_by_key[parent_key] = view_handler.get_group_by_path_row_offset(
-            base_queryset, view_group_bys, parent
-        )
-    elif missing_parents:
+    if missing_parents:
         row_offsets = view_handler.get_group_by_path_row_offsets(
             base_queryset, view_group_bys, list(missing_parents.values())
         )
@@ -545,27 +540,32 @@ def get_batched_group_by_data_parent_pages(
         have no groups, are left out, and must be fetched individually.
     """
 
-    parents_by_slice = defaultdict(dict)
+    requests_by_slice = defaultdict(dict)
     for request in parent_requests:
         parent_key = group_by_data_page_key(request["parent"], group_by_fields)
         page_slice = (len(parent_key), request["offset"], request["limit"])
-        parents_by_slice[page_slice][parent_key] = request["parent"]
+        requests_by_slice[page_slice].setdefault(parent_key, request)
 
     pages = {}
-    for (depth, offset, limit), parents in parents_by_slice.items():
-        if len(parents) == 1:
+    for (depth, offset, limit), requests in requests_by_slice.items():
+        if len(requests) == 1:
             continue
+        # An offset sent with a request wins over the one resolved for its parent.
+        page_offset_by_key = {
+            parent_key: request.get("parent_row_offset", offset_by_key[parent_key])
+            for parent_key, request in requests.items()
+        }
         groups = view_handler.get_group_by_data_for_parents(
             base_queryset,
             view_group_bys,
-            list(parents.values()),
+            [request["parent"] for request in requests.values()],
             depth,
             offset=offset,
             per_parent_limit=limit,
             aggregations=aggregations,
         )
         page_by_key = split_group_by_level_groups_by_parent(
-            groups, group_by_fields, offset, limit, offset_by_key
+            groups, group_by_fields, offset, limit, page_offset_by_key
         )
         for parent_key, page in page_by_key.items():
             pages[(parent_key, offset, limit)] = page
@@ -664,8 +664,8 @@ def get_group_by_data_pages(
                     parent_path=parent,
                     offset=request["offset"],
                     limit=request["limit"],
-                    parent_row_offset=offset_by_key.get(
-                        request_key[0], request.get("parent_row_offset")
+                    parent_row_offset=request.get(
+                        "parent_row_offset", offset_by_key.get(request_key[0])
                     ),
                     aggregations=aggregations,
                     aggregations_only=aggregations_only,
