@@ -87,7 +87,7 @@ def test_send_smtp_email_basic(data_fixture):
     with mock_django_email() as (mock_email, mock_connection):
         result = service_type.dispatch(service, dispatch_context)
         mock_connection.assert_called_once_with(
-            backend="django.core.mail.backends.smtp.EmailBackend",
+            backend="baserow.contrib.integrations.core.smtp.IntegrationEmailBackend",
             host="smtp.example.com",
             port=587,
             username="user@example.com",
@@ -131,7 +131,7 @@ def test_send_smtp_email_with_implicit_ssl(data_fixture):
     with mock_django_email() as (mock_email, mock_connection):
         service.get_type().dispatch(service, FakeDispatchContext())
         mock_connection.assert_called_once_with(
-            backend="django.core.mail.backends.smtp.EmailBackend",
+            backend="baserow.contrib.integrations.core.smtp.IntegrationEmailBackend",
             host="smtp.example.com",
             port=465,
             username="user@example.com",
@@ -210,7 +210,7 @@ def test_send_smtp_email_with_integration_ignores_global_celery_email_backend(
     with mock_django_email() as (mock_email, mock_connection):
         result = service_type.dispatch(service, dispatch_context)
         mock_connection.assert_called_once_with(
-            backend="django.core.mail.backends.smtp.EmailBackend",
+            backend="baserow.contrib.integrations.core.smtp.IntegrationEmailBackend",
             host="smtp.example.com",
             port=587,
             username="user@example.com",

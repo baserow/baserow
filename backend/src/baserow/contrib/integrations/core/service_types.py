@@ -96,6 +96,7 @@ from baserow.contrib.integrations.core.models import (
     SMTPIntegration,
     generate_inbound_email_token,
 )
+from baserow.contrib.integrations.core.smtp import SMTPAddressNotAllowed
 from baserow.contrib.integrations.core.utils import (
     calculate_next_periodic_run,
     is_text_media_type,
@@ -1965,13 +1966,18 @@ class CoreSMTPEmailServiceType(CoreServiceType):
                 )
 
             smtp_integration = service.integration.specific
+            # Django substitutes the instance's mail host for an empty host.
+            if not smtp_integration.host:
+                raise ServiceImproperlyConfiguredDispatchException(
+                    "Choose a server for this SMTP integration."
+                )
             from_email = (
                 f"{resolved_values['from_name']} <{resolved_values['from_email']}>"
                 if resolved_values["from_name"]
                 else resolved_values["from_email"]
             )
             connection = get_connection(
-                backend="django.core.mail.backends.smtp.EmailBackend",
+                backend="baserow.contrib.integrations.core.smtp.IntegrationEmailBackend",
                 host=smtp_integration.host,
                 port=smtp_integration.port,
                 # Django's backend replaces a None username or password with the
@@ -2009,6 +2015,10 @@ class CoreSMTPEmailServiceType(CoreServiceType):
                     "success": result,
                 }
             }
+        except SMTPAddressNotAllowed as e:
+            raise ServiceImproperlyConfiguredDispatchException(
+                "Check that the SMTP server name resolves to a public address."
+            ) from e
         except SMTPNotSupportedError as e:
             # The server was reached and answered, so the click is charged for
             # it even though the fix is in the configuration.

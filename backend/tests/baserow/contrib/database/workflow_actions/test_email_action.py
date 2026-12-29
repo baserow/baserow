@@ -610,8 +610,8 @@ def test_a_click_through_a_non_public_smtp_host_runs_nothing(
     data_fixture, settings, host
 ):
     """
-    The HTTP request action refuses these through advocate. An SMTP
-    connection has no such guard, so the button checks the host itself.
+    The button checks the server before running even the first action,
+    in addition to the check made when connecting to the mail server.
     """
 
     _instance_turned_off(settings)
