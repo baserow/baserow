@@ -149,6 +149,36 @@ def test_changing_the_address_of_a_provider_requires_its_key_again(stored_key):
 
 
 @pytest.mark.django_db
+def test_an_address_stored_with_spaces_around_it_is_not_a_changed_one():
+    provider = AIProviderConfig.objects.create(
+        provider_type="openai",
+        api_key="sk-a",
+        extra_settings={"base_url": " https://a.example/v1 "},
+    )
+
+    provider = AIProviderHandler.update_provider(
+        provider, extra_settings=provider.extra_settings
+    )
+
+    assert provider.extra_settings["base_url"] == "https://a.example/v1"
+
+
+@pytest.mark.django_db
+def test_a_provider_type_without_api_key_can_change_its_address():
+    provider = AIProviderConfig.objects.create(
+        provider_type="ollama",
+        api_key="never-sent",
+        extra_settings={"host": "http://a.example"},
+    )
+
+    provider = AIProviderHandler.update_provider(
+        provider, extra_settings={"host": "http://b.example"}
+    )
+
+    assert provider.extra_settings["host"] == "http://b.example"
+
+
+@pytest.mark.django_db
 @pytest.mark.parametrize("legacy_settings", ["openai", ["openai"], True, 7])
 def test_delete_replacement_provider_preserves_malformed_legacy_settings(
     data_fixture, legacy_settings

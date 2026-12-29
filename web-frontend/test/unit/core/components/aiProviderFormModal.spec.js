@@ -302,6 +302,13 @@ describe('AIProviderFormModal', () => {
 
     await wrapper
       .find('.form-input__input:not([type="password"])')
+      .setValue('https://api.openai.com/v1 ')
+    await flushPromises()
+
+    expect(wrapper.find('input[type="password"]').exists()).toBe(false)
+
+    await wrapper
+      .find('.form-input__input:not([type="password"])')
       .setValue('https://example.com/v1')
     await flushPromises()
 

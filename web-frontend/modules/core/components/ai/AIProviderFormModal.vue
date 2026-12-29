@@ -301,8 +301,8 @@ export default {
       return (this.selectedType.extra_fields || []).some(
         (field) =>
           field.is_address &&
-          (this.extraSettings[field.name] || '') !==
-            (this.provider.extra_settings?.[field.name] || '')
+          (this.extraSettings[field.name] || '').trim() !==
+            (this.provider.extra_settings?.[field.name] || '').trim()
       )
     },
     apiKeyInputShown() {

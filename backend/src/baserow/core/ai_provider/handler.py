@@ -470,8 +470,13 @@ class AIProviderHandler:
         :raises InvalidAIProviderSettings: When a stored key would go to a new address.
         """
 
+        if not AI_PROVIDER_TYPES[provider.provider_type]["uses_api_key"]:
+            return
+
+        # Addresses imported from environment variables can have spaces around them.
         if provider.api_key and any(
-            extra_settings.get(name) != provider.extra_settings.get(name)
+            (extra_settings.get(name) or "").strip()
+            != (provider.extra_settings.get(name) or "").strip()
             for name in AI_PROVIDER_ADDRESS_SETTINGS
         ):
             raise InvalidAIProviderSettings(
