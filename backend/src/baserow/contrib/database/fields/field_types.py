@@ -5339,9 +5339,15 @@ class SelectOptionBaseFieldType(FieldType):
         def unwrap(value):
             return value.get("id", value) if isinstance(value, dict) else value
 
+        def has_expected_shape(value):
+            # Preparing any other value raises the right error.
+            return isinstance(value, list) == self.is_many_to_many_field
+
         ids, names = set(), set()
         for _, values_by_row in values_by_field:
             for value in values_by_row.values():
+                if not has_expected_shape(value):
+                    continue
                 for item in value if isinstance(value, list) else [value]:
                     item = unwrap(item)
                     if isinstance(item, int):
@@ -5369,6 +5375,8 @@ class SelectOptionBaseFieldType(FieldType):
 
         for field, values_by_row in values_by_field:
             for row_index, value in values_by_row.items():
+                if not has_expected_shape(value):
+                    continue
                 values_by_row[row_index] = (
                     [resolve(field, item) for item in value]
                     if isinstance(value, list)
