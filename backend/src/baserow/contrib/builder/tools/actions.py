@@ -108,6 +108,7 @@ def create_actions_with_options(
                     "event": action_create.event,
                 }
             )
+            ctx.record_progress()
 
     formula_errors = apply_builder_formulas(ctx, page, pairs, "action")
 

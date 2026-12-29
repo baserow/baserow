@@ -66,8 +66,9 @@ def _call(endpoint, name, arguments):
 
 
 @pytest.mark.django_db
-def test_create_views_reports_names_already_used(data_fixture, table_ctx):
+def test_create_views_reports_names_already_used(data_fixture, table_ctx, mocker):
     ctx, table = table_ctx
+    ctx.record_progress = mocker.Mock()
     data_fixture.create_grid_view(table=table, name="Grid")
 
     result = create_views(
@@ -81,6 +82,7 @@ def test_create_views_reports_names_already_used(data_fixture, table_ctx):
     )
 
     assert [view["name"] for view in result["created_views"]] == ["Open"]
+    ctx.record_progress.assert_called_once_with()
     assert [(e["item"], e["code"]) for e in result["errors"]] == [
         ("Grid", "conflict"),
         ("Open", "conflict"),
@@ -102,8 +104,11 @@ def test_create_views_without_duplicates_lists_no_errors(table_ctx):
 
 
 @pytest.mark.django_db
-def test_create_view_filters_returns_the_failed_filters(data_fixture, table_ctx):
+def test_create_view_filters_returns_the_failed_filters(
+    data_fixture, table_ctx, mocker
+):
     ctx, table = table_ctx
+    ctx.record_progress = mocker.Mock()
     number = data_fixture.create_number_field(table=table, name="Amount")
     view = data_fixture.create_grid_view(table=table)
 
@@ -129,6 +134,7 @@ def test_create_view_filters_returns_the_failed_filters(data_fixture, table_ctx)
 
     (entry,) = result["created_view_filters"]
     assert [f["field_id"] for f in entry["filters"]] == [number.id]
+    ctx.record_progress.assert_called_once_with()
     (failed,) = result["errors"]
     assert failed["field_id"] == number.id
     assert failed["type"] == "text"

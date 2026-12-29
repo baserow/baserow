@@ -46,6 +46,7 @@ class ToolHelpers:
     model_profile: "ResolvedAssistantModelProfile"
     request_context: dict[str, Any] = field(default_factory=dict)
     _cancel_event: threading.Event = field(default_factory=threading.Event)
+    record_progress: Callable[[], None] = field(default=lambda: None)
 
     def raise_if_cancelled(self) -> None:
         """Check cancellation and raise if set. Thread-safe.
@@ -186,4 +187,5 @@ class AssistantDeps:
             update_status=update_status,
             timezone=self.user.profile.timezone,
             is_cancelled=lambda: tool_helpers.is_cancelled,
+            record_progress=tool_helpers.record_progress,
         )

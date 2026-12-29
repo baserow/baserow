@@ -269,12 +269,16 @@ class OpenAIFileHandler(FileHandler):
     ) -> None:
         from pydantic_ai import UploadedFile
 
+        from .http import get_upload_timeout
+
         with (
             ai_file.open() as file,
             self._get_upload_client(workspace, settings_override) as client,
         ):
             uploaded = client.files.create(
-                file=(ai_file.name, file), purpose="user_data"
+                file=(ai_file.name, file),
+                purpose="user_data",
+                timeout=get_upload_timeout(client.max_retries),
             )
         ai_file.provider_file_id = uploaded.id
         ai_file.content = UploadedFile(
@@ -344,11 +348,16 @@ class AnthropicFileHandler(FileHandler):
     ) -> None:
         from pydantic_ai import UploadedFile
 
+        from .http import get_upload_timeout
+
         with (
             ai_file.open() as file,
             self._get_sync_client(workspace, settings_override) as client,
         ):
-            uploaded = client.beta.files.upload(file=(ai_file.name, file))
+            uploaded = client.beta.files.upload(
+                file=(ai_file.name, file),
+                timeout=get_upload_timeout(client.max_retries),
+            )
         ai_file.provider_file_id = uploaded.id
         ai_file.content = UploadedFile(
             file_id=uploaded.id,

@@ -1,0 +1,67 @@
+services:
+  db:
+    image: pgvector/pgvector:pg15
+    command: postgres -c max_connections=12 -c max_locks_per_transaction=512
+    environment:
+      POSTGRES_USER: baserow
+      POSTGRES_PASSWORD: baserow
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "baserow"]
+      interval: 1s
+      retries: 30
+
+  broker:
+    image: redis:6
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 1s
+      retries: 30
+
+  limited-redis:
+    image: redis:6
+    command: redis-server --maxclients 2
+
+  checks:
+    image: baserow-celery-checks:local
+    pull_policy: never
+    build:
+      context: ../..
+      dockerfile: backend/Dockerfile
+      target: dev
+    depends_on:
+      db:
+        condition: service_healthy
+      broker:
+        condition: service_healthy
+      limited-redis:
+        condition: service_started
+    cpus: 1
+    mem_limit: 2g
+    init: true
+    healthcheck:
+      disable: true
+    working_dir: /checks
+    entrypoint: ["timeout", "-k", "10", "360", "python", "-m", "pytest", "-p", "no:cacheprovider", "--nomigrations", "-v"]
+    environment:
+      DJANGO_SETTINGS_MODULE: baserow.config.settings.base
+      SECRET_KEY: celery-checks-only
+      DATABASE_HOST: db
+      REDIS_URL: redis://broker:6379/0
+      BASEROW_INTEGRATIONS_ALLOW_PRIVATE_ADDRESS: "true"
+      BASEROW_WEBHOOKS_ALLOW_PRIVATE_ADDRESS: "true"
+      BASEROW_DISABLE_PLUGIN_INSTALL_ON_STARTUP: "true"
+      PYTHONDONTWRITEBYTECODE: "1"
+      PYTHONPATH: /checks:/baserow/backend/src:/baserow/premium/backend/src:/baserow/enterprise/backend/src
+    volumes:
+      - .:/checks:ro
+      - ../../backend/src:/baserow/backend/src:ro
+      - ../../backend/docker:/baserow/backend/docker:ro
+      - ../../premium/backend/src:/baserow/premium/backend/src:ro
+      - ../../enterprise/backend/src:/baserow/enterprise/backend/src:ro
+      - ../../deploy/plugins:/baserow/plugins:ro
+
+networks:
+  default:
+    internal: true

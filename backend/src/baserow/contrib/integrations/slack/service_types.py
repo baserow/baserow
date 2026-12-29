@@ -4,6 +4,7 @@ from typing import Any, Dict, List, Optional
 from django.conf import settings
 from django.utils.translation import gettext as _
 
+from celery.exceptions import SoftTimeLimitExceeded, TimeLimitExceeded
 from loguru import logger
 from requests import exceptions as request_exceptions
 from rest_framework import serializers
@@ -175,6 +176,8 @@ class SlackWriteMessageServiceType(ServiceType):
                 f"The request to {settings.INTEGRATIONS_SLACK_API_URL} failed: "
                 f"{type(e).__name__}."
             ) from e
+        except (SoftTimeLimitExceeded, TimeLimitExceeded):
+            raise
         except Exception as e:
             # Not `logger.exception`: loguru prints the frame locals, and this
             # frame holds the bot token.

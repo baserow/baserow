@@ -54,11 +54,13 @@ class ChatRunStopReason(StrEnum):
 FLUSH_INTERVAL_SECONDS = 0.25
 LEASE_RENEW_INTERVAL_SECONDS = 2.0
 LEASE_DURATION = timedelta(seconds=60)
-RUN_DEADLINE_SECONDS = 900
+RUN_INITIAL_SECONDS = 15 * 60
+RUN_PROGRESS_WINDOW_SECONDS = 5 * 60
+RUN_MAX_SECONDS = 30 * 60
 # Grace for started tools after the worker observes Stop or reaches its deadline.
 RUN_DRAIN_SECONDS = 60
 # Room to save the outcome after the drain.
-RUN_TIME_LIMIT_SECONDS = RUN_DEADLINE_SECONDS + RUN_DRAIN_SECONDS + 60
+RUN_TIME_LIMIT_SECONDS = RUN_MAX_SECONDS + RUN_DRAIN_SECONDS + 60
 
 # Bounds the channel layer send that tells followers a run changed.
 PUSH_TIMEOUT_SECONDS = 2.0
@@ -67,7 +69,8 @@ PUSH_TIMEOUT_SECONDS = 2.0
 SWEEP_INTERVAL = timedelta(seconds=30)
 SWEEP_BATCH_SIZE = 100
 WAITING_WARNING_AFTER = timedelta(minutes=5)
-NOT_STARTED_AFTER = timedelta(minutes=60)
+# Lets a one-slot worker finish three of the longest runs first.
+NOT_STARTED_AFTER = timedelta(seconds=3 * RUN_TIME_LIMIT_SECONDS)
 PRUNE_INTERVAL = timedelta(hours=1)
 RUN_RETENTION = timedelta(days=7)
 

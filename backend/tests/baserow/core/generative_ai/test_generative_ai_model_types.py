@@ -113,7 +113,7 @@ def test_openai_supports_files():
 
 def test_openai_file_clients_are_closed_after_upload_and_delete():
     handler = OpenAIGenerativeAIModelType().file_handler
-    client = MagicMock()
+    client = MagicMock(max_retries=2)
     client.__enter__.return_value = client
     client.files.create.return_value.id = "file-openai"
     ai_file = _make_ai_file("a.pdf", 3, "application/pdf", b"pdf")
@@ -325,7 +325,7 @@ def test_anthropic_supports_files():
 
 def test_anthropic_file_clients_are_closed_after_upload_and_delete():
     handler = AnthropicGenerativeAIModelType().file_handler
-    client = MagicMock()
+    client = MagicMock(max_retries=2)
     client.__enter__.return_value = client
     client.beta.files.upload.return_value.id = "file-anthropic"
     ai_file = _make_ai_file("a.pdf", 3, "application/pdf", b"pdf")
