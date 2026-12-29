@@ -1,4 +1,7 @@
-from unittest.mock import patch
+from datetime import time
+from unittest.mock import Mock, patch
+
+from django.conf import settings
 
 import pytest
 import responses
@@ -9,8 +12,13 @@ from baserow.contrib.database.data_sync.models import (
     ICalCalendarDataSync,
     PostgreSQLDataSync,
 )
-from baserow.contrib.database.data_sync.registries import data_sync_type_registry
+from baserow.contrib.database.data_sync.registries import (
+    data_sync_type_registry,
+    two_way_sync_strategy_type_registry,
+)
+from baserow.core.notifications.models import Notification
 from baserow.test_utils.helpers import unreadable_secret
+from baserow_enterprise.data_sync.handler import EnterpriseDataSyncHandler
 from baserow_enterprise.data_sync.models import (
     GitHubIssuesDataSync,
     GitLabIssuesDataSync,
@@ -76,3 +84,48 @@ def test_listing_properties_with_an_unreadable_secret_contacts_nothing(
         data_sync_type.get_properties(data_sync)
 
     assert postgresql.connect.call_count == 0
+
+
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.usefixtures("enable_enterprise", "synced_roles")
+def test_a_periodic_sync_with_an_unreadable_secret_isnt_a_failed_run(data_fixture):
+    user = data_fixture.create_user()
+    data_sync = data_fixture.create_ical_data_sync(
+        user=user, ical_url=unreadable_secret()
+    )
+    periodic = EnterpriseDataSyncHandler.update_periodic_data_sync_interval(
+        user=user, data_sync=data_sync, interval="DAILY", when=time(hour=12)
+    )
+
+    assert EnterpriseDataSyncHandler.sync_periodic_data_sync(periodic.id) is True
+
+    periodic.refresh_from_db()
+    assert periodic.consecutive_failed_count == 0
+    data_sync.refresh_from_db()
+    assert "can't be read" in data_sync.last_error
+
+
+@pytest.mark.django_db
+@pytest.mark.usefixtures("enable_enterprise", "synced_roles")
+def test_a_push_with_an_unreadable_secret_is_reported_but_isnt_a_failure(data_fixture):
+    user = data_fixture.create_user()
+    field = data_fixture.create_text_field(user=user)
+    data_sync = PostgreSQLDataSync.objects.create(
+        table=field.table,
+        two_way_sync=True,
+        postgresql_schema="public",
+        postgresql_table="users",
+        postgresql_password=unreadable_secret(),
+    )
+    data_sync.synced_properties.create(key="id", field=field, unique_primary=True)
+    strategy = two_way_sync_strategy_type_registry.get("realtime_push")
+    task = Mock()
+    task.request.retries = settings.BASEROW_TWO_WAY_SYNC_MAX_RETRIES
+
+    strategy.rows_deleted(task, [{"id": 1, field.db_column: "1"}], data_sync)
+
+    [notification] = Notification.objects.all()
+    assert "can't be read" in notification.data["error"]
+    data_sync.refresh_from_db()
+    assert data_sync.two_way_sync
+    assert data_sync.two_way_sync_consecutive_failures == 0

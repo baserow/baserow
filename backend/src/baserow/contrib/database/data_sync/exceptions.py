@@ -22,6 +22,13 @@ class SyncError(Exception):
     """
 
 
+class UnreadableDataSyncSecret(SyncError):
+    """
+    Raised when a stored secret of the data sync can't be decrypted. It works again
+    once the encryption key is back, so it doesn't count as a failure of the sync.
+    """
+
+
 class UnconfirmedWriteError(SyncError):
     """
     Raised when a write was sent to the data sync source, but the source never

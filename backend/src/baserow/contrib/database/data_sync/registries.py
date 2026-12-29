@@ -10,7 +10,10 @@ from loguru import logger
 from baserow.contrib.database.data_sync.constants import (
     BASE_DATA_SYNC_ALLOWED_FIELDS,
 )
-from baserow.contrib.database.data_sync.exceptions import SyncError
+from baserow.contrib.database.data_sync.exceptions import (
+    SyncError,
+    UnreadableDataSyncSecret,
+)
 from baserow.contrib.database.data_sync.export_serialized import (
     DataSyncExportSerializedStructure,
 )
@@ -313,12 +316,13 @@ class DataSyncType(
         can't be read. Empty secrets and settings that may stay empty aren't checked.
 
         :param instance: The data sync instance.
-        :raises SyncError: When a needed connection setting is empty or can't be read.
+        :raises UnreadableDataSyncSecret: When a secret can't be read.
+        :raises SyncError: When a needed connection setting is empty.
         """
 
         names = self.get_connection_fields()
         if any(is_unreadable_secret(getattr(instance, name)) for name in names):
-            raise SyncError(DATA_SYNC_UNREADABLE_SECRET_ERROR)
+            raise UnreadableDataSyncSecret(DATA_SYNC_UNREADABLE_SECRET_ERROR)
 
         for name in names:
             if name in self.sensitive_fields:
