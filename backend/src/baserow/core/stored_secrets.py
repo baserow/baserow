@@ -2,7 +2,6 @@
 
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
-from dataclasses import field as dataclass_field
 from functools import partial
 from itertools import batched
 from typing import Any
@@ -34,7 +33,7 @@ class Conversion:
 
     applies: Callable[[str], bool]
     convert: Callable[[str], str]
-    candidates: Q = dataclass_field(default_factory=Q)
+    candidates: Q
     """Narrows in SQL the rows to read, so a run with nothing to do reads none."""
 
 
@@ -48,33 +47,22 @@ def encrypted_columns() -> Iterator[tuple[type[Model], EncryptedFieldMixin]]:
 def reencryption(field: EncryptedFieldMixin) -> Conversion:
     """
     :param field: The encrypted field of the column.
-    :return: Encrypts with the current key what another key encrypted, and plain
-        text.
+    :return: Encrypts with the main key what another configured key encrypted, and
+        plain text. Leaves out the secrets whose key isn't configured.
     """
 
-    primary_id = get_key_ring().primary_id
+    ring = get_key_ring()
 
     def applies(stored: str) -> bool:
-        return get_key_id(stored) != primary_id
+        key_id = get_key_id(stored)
+        return key_id is None or (key_id != ring.primary_id and key_id in ring.keys)
 
     def convert(stored: str) -> str:
         secret = decrypt(stored, field.context) if is_encrypted(stored) else stored
         return _encrypt_and_verify(field, secret)
 
-    return Conversion(applies, convert)
-
-
-def plain_text_encryption(field: EncryptedFieldMixin) -> Conversion:
-    """
-    :param field: The encrypted field of the column.
-    :return: Only encrypts plain text.
-    """
-
-    return Conversion(
-        applies=lambda stored: not is_encrypted(stored),
-        convert=partial(_encrypt_and_verify, field),
-        candidates=field.may_hold_plain_text("stored"),
-    )
+    candidates = field.may_not_use_key("stored", ring.primary_id)
+    return Conversion(applies, convert, candidates)
 
 
 def stored_rows(model: type[Model], field: EncryptedFieldMixin) -> QuerySet:

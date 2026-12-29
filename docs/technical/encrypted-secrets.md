@@ -121,7 +121,7 @@ affect the others.
 Earlier releases stored some of these columns as plain text, and they carry
 `was_plain_text=True`. It changes nothing any more, and stays until the migrations that
 pass it are squashed. Plain text in them is still read, saved encrypted, and encrypted by
-the hourly task `encrypt_plain_text_secrets` within an hour. Never set it on a new column.
+the hourly task `reencrypt_stored_secrets`. Never set it on a new column.
 
 A value that already looks encrypted is always encrypted again. Stored as is, a
 ciphertext someone copied from a dump and pasted as their own secret would be decrypted
@@ -176,6 +176,10 @@ stage restarts every Baserow service and waits until no process runs the previou
 config. The [installation docs](../installation/encryption-keys.md) have the full steps
 for admins, including rolling back part way through.
 
+The hourly task `reencrypt_stored_secrets` moves every secret that a configured key can
+read to the main key. The command does the same at once, and reports the secrets that no
+configured key can read.
+
 ```mermaid
 sequenceDiagram
     participant Admin
@@ -186,7 +190,7 @@ sequenceDiagram
     Note over Baserow,DB: every process reads A and B,<br/>saves still use A
     Admin->>Baserow: 2. make B main, move A to the fallbacks, restart all
     Note over Baserow,DB: values on A still read through A,<br/>new saves use B
-    Admin->>Baserow: 3. reencrypt_secrets
+    Note over Baserow,DB: 3. within an hour, or at once with reencrypt_secrets
     Baserow->>DB: decrypt every value, save it with B
     Admin->>Baserow: 4. reencrypt_secrets --check
     Baserow-->>Admin: counts per key, error if any value can't be read

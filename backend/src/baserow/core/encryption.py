@@ -135,8 +135,6 @@ def _associated_data(key_id: str, context: str) -> bytes:
 
 # Recognizes an encrypted value by its prefix alone, so a damaged one is still
 # treated as encrypted: unusable and kept, never read as a plain secret.
-ENCRYPTED_PREFIX_PATTERN = rf"^{re.escape(PREFIX)}v[0-9]+:[0-9a-f]{{8}}:"
-"""What starts an encrypted value, as a regex PostgreSQL also understands."""
 _ENCRYPTED = re.compile(
     rf"^{re.escape(PREFIX)}(?P<version>v[0-9]+):(?P<key_id>[0-9a-f]{{8}}):"
     r"(?P<token>.*)$",
@@ -145,6 +143,12 @@ _ENCRYPTED = re.compile(
 _TOKEN = re.compile(r"^[A-Za-z0-9_-]+$")
 # A nonce and a GCM tag, for an empty secret.
 _MIN_SEALED_SIZE = NONCE_SIZE + 16
+
+
+def encrypted_prefix(key_id: str) -> str:
+    """:return: How every value encrypted with this key starts."""
+
+    return f"{PREFIX}{VERSION}:{key_id}:"
 
 
 def is_encrypted(value: str) -> bool:
@@ -185,7 +189,7 @@ def encrypt(plaintext: str, context: str) -> str:
         nonce, plaintext.encode(), _associated_data(key_id, context)
     )
     token = base64.urlsafe_b64encode(nonce + sealed).decode().rstrip("=")
-    return f"{PREFIX}{VERSION}:{key_id}:{token}"
+    return f"{encrypted_prefix(key_id)}{token}"
 
 
 def decrypt(value: str, context: str) -> str:

@@ -59,8 +59,8 @@ working, and an editor has to enter the credentials or sign in again.
 
 - When you restore, start Baserow with the `BASEROW_ENCRYPTION_KEY` and the
   `SECRET_KEY` that were in use when the backup was taken. Secrets that an older release
-  encrypted with a key derived from `SECRET_KEY` need it until `reencrypt_secrets` moves
-  them.
+  encrypted with a key derived from `SECRET_KEY` need it until Baserow has moved them to
+  the main key, within an hour.
 - The `baserow/baserow` image stores the keys it generates in `/baserow/data`:
   `SECRET_KEY` in `.secret` and `BASEROW_ENCRYPTION_KEY` in `.encryption_key`. Restoring
   only the database into a new data volume generates new ones, so copy the old files into
@@ -84,8 +84,11 @@ docker exec baserow ./baserow.sh backend-cmd manage reencrypt_secrets --check
 compare them. It then decrypts every stored secret and prints how many each key reads.
 It exits with an error and lists the rows when a secret needs a key that isn't
 configured or can't be decrypted. It changes nothing. Plain text that an older release
-stored is counted as `plain text`. It isn't an error, and Baserow encrypts it within an
-hour.
+stored is counted as `plain text`. It isn't an error.
+
+Every hour, Baserow encrypts plain text with the main key, and moves to it every secret
+that another configured key can read. Secrets whose key isn't configured stay as they
+are. `reencrypt_secrets` without `--check` does the same at once.
 
 `reencrypt_secrets` stops before changing anything when the database has Premium or
 Enterprise data but runs without those modules, for example with `BASEROW_OSS_ONLY`,
@@ -104,8 +107,8 @@ new containers) before moving on.
 2. Set the new key as `BASEROW_ENCRYPTION_KEY` and move the old key to
    `BASEROW_ENCRYPTION_KEY_FALLBACKS`. Restart everything. New secrets now use the new
    key.
-3. Run `reencrypt_secrets`. It moves every encrypted secret to the new key. It exits
-   with an error when a secret can't be decrypted.
+3. Baserow moves every secret to the new key within an hour. To do it at once, run
+   `reencrypt_secrets`, which exits with an error when a secret can't be decrypted.
 4. Run `reencrypt_secrets --check`. It must only show the new key. If the old key shows
    up again, a process still runs with the old key as `BASEROW_ENCRYPTION_KEY`: restart
    it and go back to step 3.
@@ -118,8 +121,10 @@ new containers) before moving on.
 ### Changing `SECRET_KEY`
 
 Secrets encrypted with `BASEROW_ENCRYPTION_KEY` don't depend on it. Those that an older
-release encrypted with a key derived from it can only be read while the old value is in
-`SECRET_KEY_FALLBACKS`, so run `reencrypt_secrets` before you change it.
+release encrypted with a key derived from it move to `BASEROW_ENCRYPTION_KEY` within an
+hour after the upgrade. Until then they can only be read with the same `SECRET_KEY`, or
+while its old value is in `SECRET_KEY_FALLBACKS`. Before you change it, run
+`reencrypt_secrets --check`: it must only show the main key.
 
 To undo a change part way through, set the old key back as `BASEROW_ENCRYPTION_KEY`
 and keep the new key in the fallbacks until `reencrypt_secrets` has moved every secret
@@ -142,9 +147,9 @@ Kubernetes or a deploy on Render:
 2. [Set the key on 3.0.3](#setting-the-key-before-upgrading), unless it's set already.
 3. Upgrade to 3.0.4 or later.
 
-Either way, Baserow then encrypts what's left as plain text within an hour. To do it at
-once, run `reencrypt_secrets`, then `reencrypt_secrets --check`: it must not show any
-`plain text`.
+Either way, `BASEROW_ENCRYPTION_KEY` encrypts every stored secret within an hour, also
+those that were plain text or used a key derived from `SECRET_KEY`. To do it at once, run
+`reencrypt_secrets`, then `reencrypt_secrets --check`: it must only show the main key.
 
 ### Setting the key before upgrading
 
