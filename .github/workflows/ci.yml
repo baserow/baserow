@@ -31,6 +31,7 @@ env:
 
 jobs:
   check-build-and-publish:
+    # Keep this condition in sync with ci-status so it can't pass when all jobs are skipped.
     if: &run-ci >-
       github.event_name != 'push' || github.ref != 'refs/heads/develop' ||
       github.repository == 'baserow/baserow' || vars.MIRROR_DEVELOP != 'true'
@@ -1302,6 +1303,7 @@ jobs:
   ci-status:
     name: CI Status
     runs-on: ubuntu-latest
+    # Keep the condition after always() in sync with &run-ci to avoid a false pass.
     if: >-
       always() && (github.event_name != 'push' || github.ref != 'refs/heads/develop' ||
       github.repository == 'baserow/baserow' || vars.MIRROR_DEVELOP != 'true')
