@@ -37,6 +37,7 @@ from baserow.contrib.integrations.ai.service_types import AIAgentServiceType
 from baserow.core.ai_provider.constants import AI_PROVIDER_FEATURE_AI_AGENT
 from baserow.core.ai_provider.handler import AIProviderHandler
 from baserow.core.ai_provider.models import AIProviderConfig, AIProviderModel
+from baserow.core.ai_provider.resolution import clear_ai_provider_state_cache
 from baserow.core.generative_ai.exceptions import GenerativeAIPromptError
 from baserow.core.generative_ai.registries import (
     GenerativeAIModelType,
@@ -54,7 +55,7 @@ from baserow.core.services.exceptions import (
 )
 from baserow.core.services.handler import ServiceHandler
 from baserow.core.trash.handler import TrashHandler
-from baserow.test_utils.helpers import AnyInt
+from baserow.test_utils.helpers import AnyInt, unreadable_secret
 from baserow.test_utils.pytest_conftest import FakeDispatchContext
 from baserow.test_utils.sentry import make_openai_error, sent_exception_types
 
@@ -753,6 +754,14 @@ def test_ai_agent_service_dispatch_ai_error(data_fixture, settings):
             service_type.dispatch(service, dispatch_context)
 
     assert "AI prompt execution failed" in str(exc_info.value)
+
+    # A key that can't be decrypted fails every attempt.
+    AIProviderConfig.objects.create(
+        provider_type="openai", api_key=unreadable_secret()
+    ).models.create(model_identifier="gpt-4")
+    clear_ai_provider_state_cache()
+    with pytest.raises(ServiceImproperlyConfiguredDispatchException, match="be read"):
+        service_type.dispatch(service, dispatch_context)
 
 
 @pytest.mark.django_db
