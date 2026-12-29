@@ -139,9 +139,11 @@ def deserialize_group_by_path_object(
 
     A parent path maps a prefix of the group-by fields (by ``db_column``) to the
     values identifying which parent group a page belongs to. Each value is run
-    through the field's group-by serializer so it matches the internal value used
-    by the view handler. Parsing stops at the first field missing from ``raw``,
-    which allows partial paths that target a shallower depth.
+    through the field's group-by serializer and converted to the value the grouped
+    query returns, so the same group always has the same path. For example, related
+    ids are sorted and a date-time loses its seconds. Parsing stops at the first
+    field missing from ``raw``, which allows partial paths that target a shallower
+    depth.
 
     :param raw: The raw path object, expected to be a ``dict`` keyed by
         ``db_column``.
@@ -161,6 +163,7 @@ def deserialize_group_by_path_object(
         ).get_group_by_serializer_field(field)
         for field in group_by_fields
     }
+    view_handler = ViewHandler()
     deserialized = {}
     for field in group_by_fields:
         db_column = field.db_column
@@ -169,7 +172,9 @@ def deserialize_group_by_path_object(
 
         raw_value = raw[db_column]
         if raw_value is None:
-            deserialized[db_column] = None
+            deserialized[db_column] = view_handler.get_group_by_data_grouped_value(
+                field, None
+            )
             continue
 
         serializer_field = serializer_fields.get(db_column)
@@ -178,9 +183,13 @@ def deserialize_group_by_path_object(
             continue
 
         try:
-            deserialized[db_column] = serializer_field.to_internal_value(raw_value)
+            value = serializer_field.to_internal_value(raw_value)
         except (ValidationError, DjangoValidationError, ValueError, TypeError):
             return None
+
+        deserialized[db_column] = view_handler.get_group_by_data_grouped_value(
+            field, value
+        )
 
     return deserialized
 

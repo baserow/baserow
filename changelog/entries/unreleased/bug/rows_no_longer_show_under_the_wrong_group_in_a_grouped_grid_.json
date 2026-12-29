@@ -1,0 +1,9 @@
+{
+    "type": "bug",
+    "message": "Rows no longer show under the wrong group in a grid view grouped by several fields after scrolling to a group with multiple values.",
+    "issue_origin": "github",
+    "issue_number": null,
+    "domain": "database",
+    "bullet_points": [],
+    "created_at": "2026-12-29"
+}

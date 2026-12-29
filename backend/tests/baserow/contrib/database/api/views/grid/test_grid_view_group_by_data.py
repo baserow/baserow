@@ -1581,6 +1581,89 @@ def test_group_by_data_includes_descendants_for_multiple_parent_pages(
 
 
 @pytest.mark.django_db
+@pytest.mark.parametrize("field_type", ["multiple_select", "empty", "date"])
+def test_group_by_data_parent_sent_in_another_form(
+    api_client, data_fixture, field_type
+):
+    """
+    A parent sent with its related ids in another order, with null for no related ids,
+    or with seconds in its date-time, is the same group. It must return the same pages,
+    and return them once.
+    """
+
+    user, token = data_fixture.create_user_and_token()
+    table = data_fixture.create_database_table(user=user)
+    if field_type != "date":
+        parent_field = data_fixture.create_multiple_select_field(table=table)
+        option_a, option_b = [
+            data_fixture.create_select_option(field=parent_field, value=value, order=i)
+            for i, value in enumerate("AB")
+        ]
+        first, second = [option_a.id], [option_a.id, option_b.id]
+        other_form = [option_b.id, option_a.id]
+        if field_type == "empty":
+            second, other_form = [], None
+    else:
+        parent_field = data_fixture.create_date_field(
+            table=table, date_include_time=True
+        )
+        first, second = "2026-01-01T09:00:00Z", "2026-01-01T10:00:00Z"
+        other_form = "2026-01-01T10:00:30Z"
+    size = data_fixture.create_text_field(table=table)
+    status = data_fixture.create_text_field(table=table)
+    grid = data_fixture.create_grid_view(table=table)
+    # The empty group comes last when descending.
+    order = "DESC" if field_type == "empty" else "ASC"
+    data_fixture.create_view_group_by(view=grid, field=parent_field, order=order)
+    for field in (size, status):
+        data_fixture.create_view_group_by(view=grid, field=field)
+
+    RowHandler().force_create_rows(
+        user=user,
+        table=table,
+        rows_values=[
+            {
+                parent_field.db_column: parent_value,
+                size.db_column: size_value,
+                status.db_column: status_value,
+            }
+            for parent_value in (first, second)
+            for size_value in ("Large", "Small")
+            for status_value in ("Done", "Todo")
+        ],
+    )
+
+    url = reverse("api:database:views:grid:group-by-data", kwargs={"view_id": grid.id})
+
+    def fetch(*parent_values, include_descendants):
+        parents = [
+            {"parent": {parent_field.db_column: value}, "offset": 0, "limit": 40}
+            for value in parent_values
+        ]
+        response = api_client.get(
+            url,
+            {
+                "parents": json.dumps(parents),
+                "include_descendants": str(include_descendants).lower(),
+            },
+            HTTP_AUTHORIZATION=f"JWT {token}",
+        )
+        assert response.status_code == HTTP_200_OK
+        pages = response.json()["pages"]
+        return pages, [
+            [group["row_offset"] for group in page["groups"]] for page in pages
+        ]
+
+    pages, row_offsets = fetch(other_form, include_descendants=True)
+    assert row_offsets == [[4, 6], [4, 5], [6, 7]]
+    assert pages == fetch(second, include_descendants=True)[0]
+
+    pages, row_offsets = fetch(first, other_form, second, include_descendants=False)
+    assert row_offsets == [[0, 2], [4, 6]]
+    assert pages == fetch(first, second, include_descendants=False)[0]
+
+
+@pytest.mark.django_db
 def test_group_by_data_respects_filters_search_and_order(api_client, data_fixture):
     user, token = data_fixture.create_user_and_token()
     table = data_fixture.create_database_table(user=user)
