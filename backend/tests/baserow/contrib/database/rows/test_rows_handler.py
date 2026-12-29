@@ -2804,3 +2804,29 @@ def test_update_row_keeps_links_to_trashed_rows(
         second.id,
         third.id,
     ]
+
+
+@pytest.mark.django_db
+def test_import_rows_reports_a_text_value_of_multiple_select_fields(data_fixture):
+    user = data_fixture.create_user()
+    table = data_fixture.create_database_table(user=user)
+    fields = [
+        data_fixture.create_multiple_select_field(table=table, order=order)
+        for order in range(2)
+    ]
+    options = [
+        data_fixture.create_select_option(field=field, value="Apple")
+        for field in fields
+    ]
+
+    rows, report = RowHandler().import_rows(
+        user, table, data=[["Apple", "Apple"], [["Apple"], ["Apple"]]]
+    )
+
+    assert list(report) == [0]
+    assert len(rows) == 1
+    row = table.get_model().objects.get()
+    assert [
+        [option.id for option in getattr(row, field.db_column).all()]
+        for field in fields
+    ] == [[option.id] for option in options]

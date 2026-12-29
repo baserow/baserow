@@ -1,0 +1,9 @@
+{
+    "type": "bug",
+    "message": "Creating or updating rows no longer runs an extra database query for every single or multiple select field that gets a value.",
+    "issue_origin": "github",
+    "issue_number": null,
+    "domain": "database",
+    "bullet_points": [],
+    "created_at": "2026-12-28"
+}
