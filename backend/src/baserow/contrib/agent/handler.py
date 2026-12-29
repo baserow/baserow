@@ -1,4 +1,4 @@
-import dataclasses
+import re
 from collections import defaultdict
 from collections.abc import Iterable
 from datetime import datetime
@@ -26,6 +26,7 @@ from django.db.models import (
 from django.db.models.functions import Coalesce
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
+from django.utils.translation import gettext as _
 
 from loguru import logger
 from pydantic_ai import (
@@ -85,6 +86,7 @@ from .constants import (
     RUN_AS_LOST_TOOL_CALL_NOTE,
     RUN_AS_SUBJECT_TYPES,
     TOOL_CHANGED_CALL_NOTE,
+    WEB_FETCH_TOOL_NAME,
     AgentConfigurationErrorCode,
     AgentReadinessState,
     AgentRunAsState,
@@ -136,6 +138,18 @@ def normalize_title(text: str) -> str:
 
     max_length = AgentConversation._meta.get_field("title").max_length
     return " ".join(text.split())[:max_length]
+
+
+def get_first_title(first_message: str, is_test: bool) -> str:
+    """
+    :param first_message: The message the conversation opens with.
+    :param is_test: Whether the conversation only tests the Agent.
+    :return: The title of a new conversation, which says once that it's a test.
+    """
+
+    if is_test and not re.match(r"\s*test\b", first_message, re.IGNORECASE):
+        first_message = _("Test: %(prompt)s") % {"prompt": first_message}
+    return normalize_title(first_message)
 
 
 class AgentHandler:
@@ -838,7 +852,8 @@ class AgentHandler:
         self, channel: AgentChannel, uuid: UUID, for_update: bool = False
     ) -> AgentConversation:
         """
-        Return a conversation a channel started.
+        Return a conversation a visitor started through a channel, never a member's
+        test of it.
 
         :param channel: The channel the conversation belongs to.
         :param uuid: The uuid of the conversation.
@@ -848,7 +863,9 @@ class AgentHandler:
         :return: The conversation, with its agent and workspace.
         """
 
-        queryset = AgentConversation.objects.select_related("agent__workspace")
+        queryset = AgentConversation.objects.select_related("agent__workspace").filter(
+            is_test=False
+        )
         if for_update:
             queryset = queryset.select_for_update(of=("self",))
         try:
@@ -1081,7 +1098,6 @@ class AgentHandler:
         message_uuid: UUID,
         content: str,
         is_test: bool = False,
-        title: str | None = None,
     ) -> AgentMessageCreated:
         """
         Create a private conversation, titled after its first message.
@@ -1091,9 +1107,8 @@ class AgentHandler:
         :param uuid: The uuid of the conversation.
         :param message_uuid: The uuid of the first message.
         :param content: The content of the first message.
-        :param is_test: Whether Kuma starts it to test the Agent, so every tool
-            that changes data asks first.
-        :param title: The title, instead of one taken from the first message.
+        :param is_test: Whether it only tests the Agent, so every call that can
+            change or send data asks first.
         :raises AgentConversationDoesNotExist: When a concurrent request created a
             conversation with this uuid for another owner or agent.
         :raises AgentMessageConflict: When a concurrent request created it with
@@ -1108,7 +1123,7 @@ class AgentHandler:
                     uuid=uuid,
                     agent=agent,
                     owner_user=user,
-                    title=normalize_title(title or content),
+                    title=get_first_title(content, is_test),
                     is_test=is_test,
                 )
                 conversation.participants.add(user)
@@ -1123,6 +1138,37 @@ class AgentHandler:
             )
         return self._add_message(conversation, content, uuid=message_uuid, sender=user)
 
+    def _create_unattended_conversation(
+        self,
+        agent: AgentApplication,
+        uuid: UUID,
+        content: str,
+        tester: AbstractUser | None,
+        **origin: AgentTrigger | AgentChannel | bool,
+    ) -> AgentConversation:
+        """
+        :param agent: The agent the conversation belongs to.
+        :param uuid: The uuid of the conversation.
+        :param content: The first message, which the title is taken from.
+        :param tester: The person whose private test it is, or None for a shared
+            conversation of a real event or visitor.
+        :param origin: The fields saying which trigger or channel started it.
+        :return: The conversation, without messages.
+        """
+
+        conversation = AgentConversation.objects.create(
+            uuid=uuid,
+            agent=agent,
+            title=get_first_title(content, is_test=tester is not None),
+            owner_user=tester,
+            shared=tester is None,
+            is_test=tester is not None,
+            **origin,
+        )
+        if tester is not None:
+            conversation.participants.add(tester)
+        return conversation
+
     def start_trigger_conversation(
         self,
         trigger: AgentTrigger,
@@ -1130,13 +1176,15 @@ class AgentHandler:
         failure: str | None = None,
         start_run: bool = True,
         queue_on_run_limit: bool = False,
+        tester: AbstractUser | None = None,
     ) -> AgentMessageCreated:
         """
-        Start a shared conversation from a trigger's resolved message, titled after
-        it, with an unattended run writing the reply. A workspace at its maximum of
-        replies running queues the reply when asked, or fails it with
-        ``chat_run_limit_reached`` instead of raising: nobody can retry a trigger's
-        message, so the list shows why it wasn't answered.
+        Start a conversation from a trigger's resolved message, titled after it,
+        with an unattended run writing the reply. It's shared, or private to its
+        tester. A workspace at its maximum of replies running queues the reply when
+        asked, or fails it with ``chat_run_limit_reached`` instead of raising:
+        nobody can retry a trigger's message, so the list shows why it wasn't
+        answered. A test has someone who can, so it raises.
 
         :param trigger: The trigger that fired, with its agent.
         :param content: The resolved trigger message.
@@ -1146,23 +1194,26 @@ class AgentHandler:
             queued until the trigger's previous reply ends.
         :param queue_on_run_limit: Whether a reply the workspace's run limit holds
             back is queued instead of failed.
+        :param tester: The person whose private test the conversation is, or None
+            when the trigger really fired.
+        :raises ChatRunLimitReached: When a reply limit is reached in a test.
         :return: The new conversation, its trigger message, its reply and the run
             writing it, if any.
         """
 
-        conversation = AgentConversation.objects.create(
-            uuid=uuid4(),
-            agent=trigger.agent,
-            shared=True,
+        conversation = self._create_unattended_conversation(
+            trigger.agent,
+            uuid4(),
+            content,
+            tester,
             started_by_trigger=True,
             trigger=trigger,
-            title=normalize_title(content),
         )
         return self._add_message(
             conversation,
             content,
             role=AgentMessage.Role.TRIGGER,
-            raise_on_run_limit=False,
+            raise_on_run_limit=tester is not None,
             failure=failure,
             start_run=start_run,
             queue_on_run_limit=queue_on_run_limit,
@@ -1225,16 +1276,23 @@ class AgentHandler:
         return self._add_message(conversation, content, uuid=uuid, sender=sender)
 
     def start_channel_conversation(
-        self, channel: AgentChannel, uuid: UUID, content: str
+        self,
+        channel: AgentChannel,
+        uuid: UUID,
+        content: str,
+        tester: AbstractUser | None = None,
     ) -> AgentMessageCreated:
         """
-        Start a shared conversation from a visitor's first message through a
-        channel, titled after it, with a run writing the reply that no member is
-        behind. Call it in a transaction, so a refused reply saves nothing.
+        Start a conversation from a visitor's first message through a channel,
+        titled after it, with a run writing the reply. It's shared with no member
+        behind the run, or private to its tester, who the run belongs to. Call it
+        in a transaction, so a refused reply saves nothing.
 
         :param channel: The channel the visitor writes through, with its agent.
         :param uuid: The uuid of the conversation.
         :param content: The visitor's first message.
+        :param tester: The person whose private test the conversation is, or None
+            for a real visitor's.
         :raises AgentConversationDoesNotExist: When a concurrent request created a
             conversation with this uuid elsewhere.
         :raises AgentMessageConflict: When a concurrent request created it with
@@ -1247,20 +1305,20 @@ class AgentHandler:
 
         try:
             with transaction.atomic():
-                conversation = AgentConversation.objects.create(
-                    uuid=uuid,
-                    agent=channel.agent,
-                    shared=True,
+                conversation = self._create_unattended_conversation(
+                    channel.agent,
+                    uuid,
+                    content,
+                    tester,
                     started_by_channel=True,
                     channel=channel,
-                    title=normalize_title(content),
                 )
         except IntegrityError:
             # A concurrent request created this uuid after the retry check.
             return self._get_first_message_retry(
                 AgentConversation.objects_and_trash.get(uuid=uuid),
                 channel.agent,
-                None,
+                tester,
                 None,
                 content,
                 channel,
@@ -1374,7 +1432,8 @@ class AgentHandler:
     ) -> ChatRun:
         """
         Start the run writing the reply: as the person whose decision resumes it,
-        else as the person it answers, or with nobody for an unattended reply.
+        else as the person it answers, or with nobody for an unattended reply. A
+        test always runs as its owner.
 
         :param conversation: The conversation, with its agent.
         :param reply: The empty reply the run writes, with its sender.
@@ -1388,6 +1447,8 @@ class AgentHandler:
         if approver is not None:
             context["approver_id"] = approver.id
             actor = None if reply.unattended else approver
+        if conversation.is_test:
+            actor = conversation.owner_user
         return ChatRunHandler().start_run(
             AGENT_RUN_TYPE,
             conversation.id,
@@ -1851,31 +1912,10 @@ class AgentHandler:
             if acting_subject is not None or tool.type not in identity_action_names
         ]
         may_ask_person = trigger is not None and trigger.may_ask_person
-        if conversation.is_test:
-            # A test Kuma started can't change anything without the owner's say-so.
-            tools = {
-                **tools,
-                "ask_first_tools": [
-                    name
-                    for name in tools["allowed_tools"]
-                    if name in tools["ask_first_tools"]
-                    or agent_tool_type_registry.get(name).changes_data
-                ],
-            }
-            for tool in action_tools:
-                tool.action.ask_first = True
-            mcp_servers = tuple(
-                dataclasses.replace(
-                    server,
-                    # Whether an MCP tool only reads is the remote server's own
-                    # word, so in a test every one of them asks first.
-                    tools=tuple(
-                        dataclasses.replace(tool, ask_first=True)
-                        for tool in server.tools
-                    ),
-                )
-                for server in mcp_servers
-            )
+        # Like search, a resumed run opens pages only if it could before it paused.
+        web_fetch_enabled = agent.web_fetch_enabled and (
+            transcript is None or transcript.paused_web_fetch
+        )
         resume = (
             None
             if transcript is None
@@ -1890,6 +1930,7 @@ class AgentHandler:
                         for name, tool in server.model_tool_names().items()
                     },
                     **{tool.type: tool.approval_key for tool in action_tools},
+                    **({WEB_FETCH_TOOL_NAME: ""} if web_fetch_enabled else {}),
                 },
                 DISALLOWED_TOOL_CALL_NOTE
                 if acting_subject
@@ -1899,11 +1940,6 @@ class AgentHandler:
         )
         prompt, history = (
             (None, []) if resume is not None else self._get_reply_prompt(reply)
-        )
-        # Like search, a resumed run keeps opening pages only if it did before it
-        # paused and the setting is still on.
-        web_fetch_enabled = agent.web_fetch_enabled and (
-            transcript is None or transcript.paused_web_fetch
         )
         web_search_tool = (
             self._get_web_search_tool(
@@ -1950,6 +1986,7 @@ class AgentHandler:
             trigger_name=None if trigger is None else trigger.name or None,
             may_ask_person=may_ask_person,
             web_fetch_enabled=web_fetch_enabled,
+            is_test=conversation.is_test,
         )
 
     def has_mcp_tools(self, agent: AgentApplication) -> bool:
@@ -2230,11 +2267,14 @@ class AgentHandler:
                 else REJECTED_TOOL_CALL_NOTE
             )
         if approval.tool_name not in callable_tools:
-            # An MCP tool or other action doesn't act as the Agent's identity, so
-            # losing it isn't why.
+            # These don't act as the Agent's identity, so losing it isn't why.
             return ToolDenied(
                 DISALLOWED_TOOL_CALL_NOTE
-                if approval.tool_key and approval.tool_name not in identity_action_names
+                if approval.tool_name == WEB_FETCH_TOOL_NAME
+                or (
+                    approval.tool_key
+                    and approval.tool_name not in identity_action_names
+                )
                 else disallowed_note
             )
         if callable_tools[approval.tool_name] != approval.tool_key:
@@ -2313,6 +2353,7 @@ class AgentHandler:
                     pause=last_pause + 1,
                     tool_name=call.tool_name,
                     tool_key=result.tool_keys.get(call.tool_name, ""),
+                    held_by_test=call.tool_call_id in result.held_by_test,
                 )
                 for call in result.waiting_calls
             )

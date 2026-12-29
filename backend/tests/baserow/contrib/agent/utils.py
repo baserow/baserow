@@ -1,6 +1,7 @@
 from collections.abc import Callable
 from concurrent.futures import Future, ThreadPoolExecutor
 from time import monotonic, sleep
+from types import SimpleNamespace
 from typing import TypeVar
 from uuid import uuid4
 
@@ -50,6 +51,20 @@ def queued_reply(
         AgentHandler()
         .start_trigger_conversation(trigger, content, start_run=False)
         .reply
+    )
+
+
+def row_trigger(
+    data_fixture, orders: SimpleNamespace, kind: str = "created", **kwargs
+) -> AgentTrigger:
+    """A trigger on the Orders table whose message is its batch's row count."""
+
+    create_service = getattr(data_fixture, f"create_local_baserow_rows_{kind}_service")
+    kwargs.setdefault("message", "get('trigger.count')")
+    return data_fixture.create_agent_trigger(
+        agent=orders.agent,
+        service=create_service(table=orders.table, integration=None),
+        **kwargs,
     )
 
 

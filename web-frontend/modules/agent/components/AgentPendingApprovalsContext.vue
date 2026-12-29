@@ -48,7 +48,9 @@
         :disabled="!canDecide"
         :can-always-allow="canAlwaysAllow"
         :deciding="decidingReplies.has(reply.uuid)"
-        :started-by-channel="reply.conversation.started_by_channel"
+        :started-by-channel="
+          reply.conversation.started_by_channel && !reply.conversation.is_test
+        "
         compact
         @decide="(decisions, options) => review(reply, decisions, options)"
       >

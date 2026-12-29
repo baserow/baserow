@@ -1,8 +1,6 @@
 import asyncio
 from uuid import uuid4
 
-from django.contrib.auth.models import AbstractUser
-
 import pytest
 from pydantic_ai.exceptions import ModelHTTPError
 from pydantic_ai.models.function import FunctionModel
@@ -37,16 +35,6 @@ from ..test_replies import (
     run_of,
 )
 from ..utils import run_reply
-
-
-@pytest.fixture
-def member(data_fixture) -> AbstractUser:
-    return data_fixture.create_user()
-
-
-@pytest.fixture
-def channel(data_fixture, configured_agent, member, channel_type) -> AgentChannel:
-    return data_fixture.create_agent_channel(agent=configured_agent(user=member))
 
 
 def start(channel: AgentChannel, content: str = "Hi") -> AgentMessageCreated:

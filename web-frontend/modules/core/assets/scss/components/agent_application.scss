@@ -589,6 +589,10 @@
   color: $palette-neutral-900;
 }
 
+.agent-approval__item-description {
+  overflow-wrap: anywhere;
+}
+
 .agent-approval__item-meta {
   display: flex;
   flex-wrap: wrap;

@@ -398,8 +398,9 @@ class AgentConversationSerializer(serializers.ModelSerializer):
     )
     started_by_trigger = serializers.BooleanField(
         read_only=True,
-        help_text="Whether a trigger started this shared conversation, so only "
-        "those who may continue triggered conversations send messages in it.",
+        help_text="Whether a trigger started this conversation, so only those who "
+        "may continue triggered conversations send messages in it, or only its owner "
+        "when it's a test.",
     )
     is_example = serializers.BooleanField(
         read_only=True,
@@ -408,8 +409,8 @@ class AgentConversationSerializer(serializers.ModelSerializer):
     )
     started_by_channel = serializers.BooleanField(
         read_only=True,
-        help_text="Whether a visitor started this shared conversation through a "
-        "channel, so nobody in the workspace sends messages in it.",
+        help_text="Whether a visitor, or a member testing as one, started this "
+        "conversation through a channel, so nobody sends messages in it as a member.",
     )
     participants = serializers.SerializerMethodField(
         help_text="Who sees this private conversation: its owner and the people "
@@ -419,8 +420,8 @@ class AgentConversationSerializer(serializers.ModelSerializer):
         source="owner_user",
         read_only=True,
         allow_null=True,
-        help_text="The person who started the conversation. Null when a trigger "
-        "started it or the person was deleted.",
+        help_text="The person who started the conversation or the test. Null when a "
+        "trigger or a visitor started it, or the person was deleted.",
     )
     trigger_id = serializers.IntegerField(
         read_only=True,
@@ -570,7 +571,16 @@ class AgentToolApprovalSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = AgentToolApproval
-        fields = ("id", "step_id", "pause", "tool", "status", "reason", "answer")
+        fields = (
+            "id",
+            "step_id",
+            "pause",
+            "tool",
+            "status",
+            "reason",
+            "answer",
+            "held_by_test",
+        )
 
 
 class AgentPendingReplySerializer(serializers.ModelSerializer):

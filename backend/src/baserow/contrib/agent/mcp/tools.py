@@ -35,6 +35,22 @@ class GetAgentConversationMcpTool(FunctionMCPTool):
     function = testing.get_agent_conversation
 
 
+class ListAgentConversationsMcpTool(FunctionMCPTool):
+    type = "list_agent_conversations"
+    group = GROUP_AGENT_READ
+    title = "List an Agent's conversations"
+    read_only = True
+    function = testing.list_agent_conversations
+
+
+class PreviewAgentActionMcpTool(FunctionMCPTool):
+    type = "preview_agent_action"
+    group = GROUP_AGENT_READ
+    title = "Preview an Agent's action"
+    read_only = True
+    function = testing.preview_agent_action
+
+
 class ApplyAgentSetupMcpTool(FunctionMCPTool):
     type = "apply_agent_setup"
     group = GROUP_AGENT_EDIT

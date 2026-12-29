@@ -27,6 +27,7 @@ def test_options_list_types_and_describe_the_asked_ones(ctx):
     trigger, action = options["described"]
     assert (trigger["kind"], action["kind"]) == ("trigger", "action")
     assert "timezone" in [field["name"] for field in trigger["fields"]]
+    assert trigger["sample_event"] == []
     assert [item["name"] for item in action["starter"]["inputs"]] == ["body"]
     assert action["starter"]["service"]["body_content"] == {
         "formula": "get('tool_input.body')"
@@ -44,13 +45,24 @@ def test_every_offered_type_is_described_with_what_to_send(ctx):
 
     assert [item["type"] for item in described] == names
     json.dumps(described)
-    fields = [field for item in described for field in item["fields"]]
+    fields = [
+        field
+        for item in described
+        for field in [*item["fields"], *item.get("sample_event", [])]
+    ]
     nested = [child for field in fields for child in field.get("fields", [])]
 
     assert [f["name"] for f in fields + nested if not f.get("description")] == []
     aggregation = next(f for f in fields if f["name"] == "aggregation_type")
     for name in field_aggregation_registry.get_types():
         assert f"`{name}`" in aggregation["description"]
+    webhook = next(item for item in described if item["type"] == "http_trigger")
+    assert {f["name"]: f["type"] for f in webhook["sample_event"]} == {
+        "method": "choice",
+        "body": "value",
+        "query_params": "object",
+        "headers": "object",
+    }
 
 
 @pytest.mark.django_db

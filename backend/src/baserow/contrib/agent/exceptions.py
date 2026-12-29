@@ -44,7 +44,15 @@ class AgentToolDecisionInvalid(Exception):
 
 
 class AgentTriggerOff(Exception):
-    """The trigger of a shared conversation is off or gone, so its reply stops."""
+    """The trigger is gone, or off outside a test of it, so its reply stops."""
+
+
+class AgentTestNoAccess(Exception):
+    """The person testing a trigger can't read what it watches."""
+
+
+class AgentTestEventNotMatching(Exception):
+    """The sample event of a test wouldn't start the trigger, so nothing starts."""
 
 
 class AgentConversationIsExample(Exception):
@@ -52,4 +60,4 @@ class AgentConversationIsExample(Exception):
 
 
 class AgentChannelOff(Exception):
-    """The channel of a conversation is off or gone, so its reply stops."""
+    """The channel is gone, or off outside a test of it, so its reply stops."""

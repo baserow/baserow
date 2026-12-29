@@ -8,22 +8,34 @@ from rest_framework.exceptions import ValidationError as DRFValidationError
 
 from baserow.api.exceptions import RequestBodyValidationException
 from baserow.contrib.agent.action_tools.exceptions import (
+    AgentActionDoesNotExist,
     AgentActionLimitReached,
     AgentActionTypeNotAvailable,
 )
-from baserow.contrib.agent.channels.exceptions import AgentChannelTypeNotAvailable
+from baserow.contrib.agent.channels.exceptions import (
+    AgentChannelDoesNotExist,
+    AgentChannelTypeNotAvailable,
+)
 from baserow.contrib.agent.exceptions import (
+    AgentConversationDoesNotExist,
+    AgentConversationWaitingForApproval,
     AgentNotReady,
     AgentRunAsSubjectDoesNotExist,
+    AgentTestEventNotMatching,
+    AgentTestNoAccess,
 )
 from baserow.contrib.agent.triggers.exceptions import (
+    AgentTriggerDoesNotExist,
     AgentTriggerNoAccess,
     AgentTriggerTypeNotAvailable,
 )
-from baserow.core.chat_runs.exceptions import ChatRunLimitReached
+from baserow.core.chat_runs.exceptions import ChatRunAlreadyActive, ChatRunLimitReached
 from baserow.core.exceptions import PermissionException, UserNotInWorkspace
 from baserow.core.identities.exceptions import IdentityRoleDoesNotExist
-from baserow.core.services.exceptions import ServiceMisconfigured
+from baserow.core.services.exceptions import (
+    SampleEventUnavailable,
+    ServiceMisconfigured,
+)
 from baserow.core.tools.errors import (
     NOT_FOUND_MESSAGE,
     ToolInputError,
@@ -31,6 +43,7 @@ from baserow.core.tools.errors import (
     format_validation_error,
 )
 
+_IDS_HINT = "Read the Agent's IDs with get_agent."
 _LOCKED_TYPE_HINT = (
     "Tell the user that it needs another license, or isn't set up on this instance."
 )
@@ -48,9 +61,37 @@ _REFUSALS: dict[type[Exception], tuple[str, str]] = {
         "Run the Agent as an identity with access to the table, or watch a table it "
         "can read.",
     ),
+    AgentTestNoAccess: (
+        "The user can't read what this trigger watches, so they can't test it.",
+        "Tell the user that someone with access to the table can run the test.",
+    ),
+    AgentTestEventNotMatching: (
+        "This event wouldn't start the trigger, so no test was started.",
+        "Read the trigger's settings with get_agent, then send an event that matches "
+        "them.",
+    ),
+    AgentTriggerDoesNotExist: ("The Agent has no such trigger.", _IDS_HINT),
+    AgentChannelDoesNotExist: ("The Agent has no such channel.", _IDS_HINT),
+    AgentActionDoesNotExist: ("The Agent has no such action.", _IDS_HINT),
     AgentChannelTypeNotAvailable: (
         "This workspace can't use this type of channel.",
         _LOCKED_TYPE_HINT,
+    ),
+    AgentConversationDoesNotExist: (
+        "The Agent has no such conversation that the user can use this way.",
+        "list_agent_conversations lists the ones the user can read. Only a test the "
+        "user started can be continued.",
+    ),
+    AgentConversationWaitingForApproval: (
+        "The Agent's last reply waits for a decision on a call, so nothing can be "
+        "sent yet.",
+        "Tell the user to decide it in Baserow, in this conversation on the Agent's "
+        "page.",
+    ),
+    ChatRunAlreadyActive: (
+        "The Agent is still replying in this conversation.",
+        "Read it with get_agent_conversation until its status is no longer queued or "
+        "running, then send the message again.",
     ),
     ChatRunLimitReached: (
         "The user or the workspace already has as many replies running as allowed.",
@@ -69,11 +110,12 @@ _REFUSALS: dict[type[Exception], tuple[str, str]] = {
 
 
 @contextmanager
-def readable_errors() -> Iterator[None]:
+def readable_errors(role: str = "Builder") -> Iterator[None]:
     """
     Turn the Agent's own refusals into errors the model can explain or act on,
     instead of exceptions that end its run.
 
+    :param role: The lowest workspace role that may do this.
     :raises ToolInputError: For each refusal of the Agent's services.
     """
 
@@ -101,11 +143,17 @@ def readable_errors() -> Iterator[None]:
     except PermissionException as exc:
         raise ToolInputError(
             "Refused: the user's role in this workspace doesn't allow this. It needs "
-            "at least the Builder role. Nothing was changed.",
+            f"at least the {role} role. Nothing was changed.",
             hint="Tell the user what they can't do; an admin can change their role.",
         ) from exc
     except ServiceMisconfigured as exc:
         raise ToolInputError(str(exc)) from exc
+    except SampleEventUnavailable as exc:
+        raise ToolInputError(
+            str(exc),
+            hint="Read the trigger's settings with get_agent, and the fields of event "
+            "with list_agent_options(describe=[its type]).",
+        ) from exc
     except ValidationError as exc:
         raise ToolInputError(format_validation_error(exc)) from exc
     except (DRFValidationError, RequestBodyValidationException) as exc:

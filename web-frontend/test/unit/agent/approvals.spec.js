@@ -60,7 +60,7 @@ const heldStep = (id, status) => ({
 const approval = (
   id,
   status = 'pending',
-  { reason = '', pause = 1, tool = 'create_rows' } = {}
+  { reason = '', pause = 1, tool = 'create_rows', heldByTest = false } = {}
 ) => ({
   id,
   step_id: `step-${id}`,
@@ -68,6 +68,7 @@ const approval = (
   status,
   reason,
   pause,
+  held_by_test: heldByTest,
 })
 const reply = (
   status,
@@ -767,6 +768,55 @@ describe('Agent tool approvals', () => {
     expect(alwaysAllow(wrapper).text()).toBe('agent.alwaysAllow')
     expect(alwaysAllow(wrapper).attributes('title')).toBe(
       'Approve now and let this agent use Create rows and Delete rows without asking for approval again.'
+    )
+  })
+
+  test.each([
+    ['only the test holds every call', [true, true], 2, false],
+    ['one call asks anyway', [true, false], 1, true],
+  ])('when %s', async (_, flags, notes, offersAlwaysAllow) => {
+    const wrapper = await openWaitingReply(
+      flags.map((heldByTest, index) =>
+        approval(index + 1, 'pending', { heldByTest })
+      )
+    )
+    const shown = card(wrapper)
+      .findAll('.agent-approval__item-note')
+      .filter((note) => note.text() === 'agent.approvalHeldByTest')
+    expect(shown).toHaveLength(notes)
+    expect(alwaysAllow(wrapper).exists()).toBe(offersAlwaysAllow)
+  })
+
+  test('a web page the test holds shows its whole address', async () => {
+    await useEnglishAgentCopy()
+    const url = `https://example.com/?q=${'x'.repeat(480)}`
+    const step = {
+      ...heldStep(1, 'waiting'),
+      tool: 'web_fetch',
+      changes_data: false,
+      input: { url },
+    }
+    const held = approval(1, 'pending', { tool: 'web_fetch', heldByTest: true })
+    const wrapper = await openReply(reply('waiting', [held], { steps: [step] }))
+    const [item] = items(wrapper)
+
+    expect(item.get('.agent-approval__item-title').text()).toBe(
+      'Open a web page'
+    )
+    expect(item.get('.agent-approval__item-description').text()).toBe(url)
+    expect(item.text()).toContain('agent.approvalHeldByTest')
+    expect(alwaysAllow(wrapper).exists()).toBe(false)
+  })
+
+  test('always approving names only the tools that ask anyway', async () => {
+    await useEnglishAgentCopy()
+    const wrapper = await openWaitingReply([
+      approval(1, 'pending', { heldByTest: true }),
+      approval(2, 'pending', { tool: 'delete_rows' }),
+    ])
+
+    expect(alwaysAllow(wrapper).attributes('title')).toBe(
+      'Approve now and let this agent use Delete rows without asking for approval again.'
     )
   })
 

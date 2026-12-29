@@ -2,6 +2,7 @@ import codecs
 import json
 import re
 import time
+from collections.abc import Callable
 from typing import Any
 
 import requests
@@ -10,7 +11,7 @@ from bs4.dammit import EncodingDetector
 from loguru import logger
 from pydantic_ai import RunContext, Tool
 from pydantic_ai.common_tools.web_fetch import _convert_html
-from pydantic_ai.exceptions import ModelRetry
+from pydantic_ai.exceptions import ApprovalRequired, ModelRetry
 from pydantic_ai.messages import ModelResponse, ToolCallPart
 from requests import exceptions as request_exceptions
 
@@ -286,11 +287,18 @@ def _read_page(url: str) -> dict:
     return {"url": url, "title": title, "content": content}
 
 
-async def web_fetch(ctx: RunContext[None], url: str) -> dict[str, Any]:
+async def _fetch(
+    ctx: RunContext[None], url: str, is_held: Callable[[RunContext[None]], bool]
+) -> dict[str, Any]:
     """
-    Opens a web page by its URL and returns its text.
+    Open a page, once someone approved it when the call is held. A URL that can't
+    be opened is refused without asking.
 
-    :param url: The http or https URL of the page.
+    :param ctx: The run so far, with the response that made this call.
+    :param url: The URL the model gave.
+    :param is_held: Whether a call waits for approval.
+    :raises ApprovalRequired: When the call is held and not approved yet.
+    :return: The page's url, title and content, or the error.
     """
 
     if _fetch_index(ctx) >= WEB_FETCH_MAX_PER_REPLY:
@@ -310,14 +318,26 @@ async def web_fetch(ctx: RunContext[None], url: str) -> dict[str, Any]:
             "Only http and https URLs without spaces, of at most "
             f"{WEB_SEARCH_STEP_QUERY_MAX_LENGTH} characters, can be opened."
         )
+    if not ctx.tool_call_approved and is_held(ctx):
+        raise ApprovalRequired()
     return await sync_to_async(_read_page, thread_sensitive=False)(url)
 
 
-def web_fetch_tool() -> Tool[None]:
+def web_fetch_tool(is_held: Callable[[RunContext[None]], bool]) -> Tool[None]:
     """
+    :param is_held: Whether a call waits for approval before the page is opened.
     :return: The tool that opens web pages, which Baserow downloads itself so it
         works with every model.
     """
+
+    async def web_fetch(ctx: RunContext[None], url: str) -> dict[str, Any]:
+        """
+        Opens a web page by its URL and returns its text.
+
+        :param url: The http or https URL of the page.
+        """
+
+        return await _fetch(ctx, url, is_held)
 
     return Tool(
         web_fetch,

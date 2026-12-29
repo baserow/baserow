@@ -14,6 +14,7 @@ from rest_framework.test import APIClient
 from baserow.contrib.agent.actions import DecideAgentToolApprovalsActionType
 from baserow.contrib.agent.handler import AgentHandler
 from baserow.contrib.agent.models import (
+    AgentApplication,
     AgentMessage,
     AgentReplyStatus,
     AgentToolApproval,
@@ -55,6 +56,23 @@ def held_reply(data_fixture, configured_agent, api_user) -> AgentMessage:
     for tool_name in ("create_rows", "update_rows"):
         data_fixture.create_agent_tool_approval(reply=reply, tool_name=tool_name)
     return reply
+
+
+def allow_as_identity(
+    agent: AgentApplication, tools: list[str], ask_first: list[str]
+) -> None:
+    """Have the agent act as an identity, with these tools."""
+
+    identity = IdentityHandler().create_identity(
+        workspace=agent.workspace, name="Investor"
+    )
+    AgentHandler().update_configuration(
+        agent,
+        run_as_subject_type="auth.User",
+        run_as_subject_id=identity.id,
+        allowed_tools=tools,
+        ask_first_tools=ask_first,
+    )
 
 
 def decide(
@@ -104,6 +122,7 @@ def test_the_last_decision_resumes_the_reply_and_each_is_audited_by_tool(
             "status": "approved",
             "reason": "",
             "answer": "",
+            "held_by_test": False,
         },
         {
             "id": updated.id,
@@ -113,6 +132,7 @@ def test_the_last_decision_resumes_the_reply_and_each_is_audited_by_tool(
             "status": "rejected",
             "reason": "Wrong row",
             "answer": "",
+            "held_by_test": False,
         },
     ]
     listed = api_client.get(
@@ -397,15 +417,10 @@ def test_always_allow_stops_asking_first_only_for_approved_tools_that_ask_first(
     api_client, api_user, data_fixture, held_reply, mocker
 ):
     agent = held_reply.conversation.agent
-    identity = IdentityHandler().create_identity(
-        workspace=agent.workspace, name="Investor"
-    )
-    agent.run_as_subject_type, agent.run_as_subject_id = "auth.User", identity.id
-    agent.save()
     for tool_name in ("delete_rows", "list_tables"):
         data_fixture.create_agent_tool_approval(reply=held_reply, tool_name=tool_name)
     created, updated, deleted, listed = held_reply.approvals.all()
-    AgentHandler().set_allowed_tools(
+    allow_as_identity(
         agent,
         ["create_rows", "update_rows", "delete_rows"],
         ["create_rows", "delete_rows"],
@@ -443,6 +458,34 @@ def test_always_allow_stops_asking_first_only_for_approved_tools_that_ask_first(
     }
     assert audited.call_args.args[1]["always_allowed_tools"] == ["create_rows"]
     configuration_updated.assert_called_once_with(ANY, application=agent, user=api_user)
+
+
+@pytest.mark.django_db
+def test_always_allow_changes_no_tool_of_a_call_only_its_test_held(
+    api_client, held_reply
+):
+    # The tools ask since the calls were held, when only the test held them.
+    agent = held_reply.conversation.agent
+    tools = ["create_rows", "update_rows"]
+    allow_as_identity(agent, tools, tools)
+    held_reply.approvals.filter(tool_name="create_rows").update(held_by_test=True)
+    created, updated = held_reply.approvals.all()
+
+    response = decide(
+        api_client,
+        held_reply,
+        {"id": created.id, "approved": True},
+        {"id": updated.id, "approved": True},
+        always_allow=True,
+    )
+
+    assert [item["held_by_test"] for item in response.json()["approvals"]] == [
+        True,
+        False,
+    ]
+    assert AgentHandler().get_tool_configuration(agent)["ask_first_tools"] == [
+        "create_rows"
+    ]
 
 
 @pytest.mark.django_db

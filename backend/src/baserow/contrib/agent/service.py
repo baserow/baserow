@@ -827,44 +827,72 @@ class AgentService:
         """
         An unattended reply runs on the authority of the channel or the trigger
         that started its conversation, so it stops once that is gone, trashed or
-        disabled, or once the channel can't be used.
+        disabled, or once the channel can't be used. A test runs on its owner's
+        authority, so what it tests may be off.
 
         :param conversation: The conversation, with its agent's workspace, channel
             and trigger.
         :raises AgentChannelOff: When the channel is deleted or can't be used.
-        :raises AgentTriggerOff: When the trigger is off, trashed or deleted.
+        :raises AgentTriggerOff: When the trigger is trashed or deleted, or is off
+            outside a test.
         """
 
         if conversation.started_by_channel:
+            handler = AgentChannelHandler()
+            can_reply = (
+                handler.is_usable if conversation.is_test else handler.is_available
+            )
             channel = conversation.channel
-            if channel is None or not AgentChannelHandler().is_available(
-                channel, conversation.agent.workspace
-            ):
+            if channel is None or not can_reply(channel, conversation.agent.workspace):
                 raise AgentChannelOff
             return
         trigger = conversation.trigger
-        if trigger is None or trigger.trashed or not trigger.enabled:
+        if (
+            trigger is None
+            or trigger.trashed
+            or not (trigger.enabled or conversation.is_test)
+        ):
             raise AgentTriggerOff
 
-    def _get_reply_actor(
+    @staticmethod
+    def _get_continue_operation(conversation: AgentConversation) -> str:
+        """
+        :param conversation: A conversation a person writes in.
+        :return: The operation they need. A test is its owner's own chat, also when
+            it tests a trigger.
+        """
+
+        if conversation.started_by_trigger and not conversation.is_test:
+            return ContinueAgentTriggeredConversationOperationType.type
+        return CreateAgentMessageOperationType.type
+
+    def _get_reply_actors(
         self, reply: AgentMessage, approver_id: int | None
-    ) -> tuple[AbstractUser | None, str] | None:
+    ) -> list[tuple[AbstractUser | None, str]]:
         """
         :param reply: The reply, with its conversation and sender.
         :param approver_id: The id of the person whose decision resumes the reply.
-        :return: The person who must still be allowed to write the reply, None
-            when deleted, with the operation they need, or None for an unattended
-            reply nobody resumed.
+        :return: The people who must still be allowed to write the reply, None for
+            a deleted one, each with the operation they need. A test always needs
+            its owner, whoever decides its held calls; an unattended reply nobody
+            resumed needs no one otherwise.
         """
 
+        conversation = reply.conversation
+        actors = []
         if approver_id is not None:
             approver = get_user_model().objects.filter(id=approver_id).first()
-            return approver, ApproveAgentToolCallsOperationType.type
-        if reply.unattended:
-            return None
-        if reply.conversation.started_by_trigger:
-            return reply.sender, ContinueAgentTriggeredConversationOperationType.type
-        return reply.sender, CreateAgentMessageOperationType.type
+            actors.append((approver, ApproveAgentToolCallsOperationType.type))
+        if conversation.is_test:
+            operation = (
+                CreateAgentConversationOperationType.type
+                if reply.unattended
+                else CreateAgentMessageOperationType.type
+            )
+            actors.append((conversation.owner_user, operation))
+        elif approver_id is None and not reply.unattended:
+            actors.append((reply.sender, self._get_continue_operation(conversation)))
+        return actors
 
     def prepare_reply(
         self, reply_id: int, approver_id: int | None = None
@@ -876,7 +904,8 @@ class AgentService:
         and enabled. The person whose decision resumes the reply must still see
         the conversation and approve tool calls; otherwise the person it answers
         must still see it and send messages, or continue it when a trigger
-        started it.
+        started it. A test also needs its owner to still see it and chat, while
+        its channel or trigger may be off.
 
         :param reply_id: The id of the reply.
         :param approver_id: The id of the person whose decision resumes the reply.
@@ -902,9 +931,7 @@ class AgentService:
             raise PermissionDenied
         if reply.unattended:
             self._require_live_origin(conversation)
-        checked = self._get_reply_actor(reply, approver_id)
-        if checked is not None:
-            actor, operation = checked
+        for actor, operation in self._get_reply_actors(reply, approver_id):
             if actor is None or not self.can_read_conversation(actor, conversation.id):
                 raise PermissionDenied
             CoreHandler().check_permissions(
@@ -922,16 +949,14 @@ class AgentService:
         message_uuid: UUID,
         content: str,
         is_test: bool = False,
-        title: str | None = None,
     ) -> AgentMessageCreated:
         """
         Start a private conversation, or return its first message on a retry.
 
         :param user: The user starting the conversation.
         :param agent_id: The id of the agent.
-        :param is_test: Whether Kuma starts it to test the Agent, so every tool
-            that changes data asks first.
-        :param title: The title, instead of one taken from the first message.
+        :param is_test: Whether it only tests the Agent, so every call that can
+            change or send data asks first.
         :param uuid: The uuid of the conversation.
         :param message_uuid: The uuid of the first message.
         :param content: The content of the first message.
@@ -964,7 +989,7 @@ class AgentService:
             return retry
         self.handler.require_ready(agent)
         result = self.handler.create_conversation(
-            agent, user, uuid, message_uuid, content, is_test=is_test, title=title
+            agent, user, uuid, message_uuid, content, is_test=is_test
         )
         if result.created:
             agent_conversation_activity.send(
@@ -992,8 +1017,9 @@ class AgentService:
         :raises FeatureDisabledException: When Agents are disabled, so an imported
             Agent can't call its provider.
         :raises PermissionException: When the user may not send messages to the
-            agent, may not continue conversations a trigger started, or the
-            conversation was started by a channel, where only its visitor writes.
+            agent, may not continue conversations a trigger started, the
+            conversation is someone else's test, or it was started by a channel,
+            where only its visitor writes.
         :raises AgentConversationDoesNotExist: When the user sees no conversation
             with this uuid in the agent.
         :raises ValidationError: When the content is blank or too long.
@@ -1017,15 +1043,14 @@ class AgentService:
         conversation = self.handler.get_conversation(
             agent, user, conversation_uuid, for_update=True
         )
-        if conversation.started_by_channel:
+        is_others_test = conversation.is_test and conversation.owner_user_id != user.id
+        if conversation.started_by_channel or is_others_test:
             raise PermissionDenied()
-        operation = (
-            ContinueAgentTriggeredConversationOperationType
-            if conversation.started_by_trigger
-            else CreateAgentMessageOperationType
-        )
         CoreHandler().check_permissions(
-            user, operation.type, workspace=agent.workspace, context=agent
+            user,
+            self._get_continue_operation(conversation),
+            workspace=agent.workspace,
+            context=agent,
         )
         if conversation.is_example:
             raise AgentConversationIsExample
@@ -1225,7 +1250,8 @@ class AgentService:
         """
         Stop asking first for the tools of the approved calls, telling the Agent's
         open pages when its configuration changed. An action or an MCP tool only
-        stops asking while it's still the one whose call was approved.
+        stops asking while it's still the one whose call was approved. A call that
+        only its test held changes nothing.
 
         :param user: The user deciding, already allowed to update the configuration.
         :param agent_id: The id of the Agent.
@@ -1237,6 +1263,7 @@ class AgentService:
             approval.tool_name: approval.tool_key
             for approval in approvals
             if approval.status == AgentToolApproval.Status.APPROVED
+            and not approval.held_by_test
         }
         # Locked after the conversation, as trashing it needs the Agent row too.
         agent = self.handler.get_agent(agent_id, for_update=True)

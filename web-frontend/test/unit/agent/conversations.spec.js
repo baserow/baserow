@@ -1211,6 +1211,50 @@ describe('Agent conversations', () => {
     )
   })
 
+  test.each([
+    ['its owner continues a prompt test', {}, viewer, true],
+    [
+      'its owner continues a trigger test',
+      { started_by_trigger: true },
+      viewer,
+      true,
+    ],
+    [
+      'its owner cannot continue a channel test',
+      { started_by_channel: true },
+      viewer,
+      false,
+    ],
+    [
+      'a reader cannot continue a prompt test',
+      {},
+      { id: 2, name: 'Ada' },
+      false,
+    ],
+  ])('%s', async (_, origin, owner, composer) => {
+    allowed.value = (operation) =>
+      withoutConfiguration(operation) &&
+      operation !== 'agent_application.continue_triggered_conversation'
+    mockConversations(
+      testApp,
+      conversationsPage([
+        { ...conversation('test', 'A test'), is_test: true, owner, ...origin },
+      ])
+    )
+    mockMessages(testApp, 'test', page([message('m1', 'Hi', { id: 1 })]))
+    const wrapper = await mount()
+
+    await selectConversation(wrapper, 'A test')
+
+    expect(composerExists(wrapper)).toBe(composer)
+    expect(wrapper.find('.agent-chat__shared').exists()).toBe(!composer)
+    if (!composer) {
+      expect(wrapper.get('.agent-chat__shared').text()).toBe(
+        'agent.testNoMessages'
+      )
+    }
+  })
+
   test('shows who may continue a triggered conversation the configuration warning, not a read-only note', async () => {
     mockConfiguration(testApp, incompleteConfiguration('instructions'))
     mockConversations(

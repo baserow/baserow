@@ -19,6 +19,7 @@ from baserow.core.trash.handler import TrashHandler
 from .analytics import AgentToolLabels
 from .models import AgentConversation
 from .service import AgentService
+from .testing import AgentTestService
 from .types import (
     AgentConfiguration,
     AgentMessageCreated,
@@ -51,7 +52,6 @@ class CreateAgentConversationActionType(ActionType):
         message_uuid: UUID,
         content: str,
         is_test: bool = False,
-        title: str | None = None,
     ) -> AgentMessageCreated:
         """
         Start a conversation, registering the action by ids and only once.
@@ -61,13 +61,12 @@ class CreateAgentConversationActionType(ActionType):
         :param uuid: The uuid of the conversation.
         :param message_uuid: The uuid of the first message.
         :param content: The content of the first message.
-        :param is_test: Whether Kuma starts it to test the Agent.
-        :param title: The title, instead of one taken from the first message.
+        :param is_test: Whether it only tests the Agent.
         :return: The conversation and its first message, and whether they are new.
         """
 
         result = AgentService().create_conversation(
-            user, agent_id, uuid, message_uuid, content, is_test=is_test, title=title
+            user, agent_id, uuid, message_uuid, content, is_test=is_test
         )
         if result.created:
             cls.register_action(
@@ -128,6 +127,88 @@ class CreateAgentMessageActionType(ActionType):
                 cls.scope(agent_id),
                 result.conversation.agent.workspace,
             )
+        return result
+
+    @classmethod
+    def scope(cls, agent_id: int) -> ActionScopeStr:
+        return ApplicationActionScopeType.value(agent_id)
+
+
+class TestAgentActionType(ActionType):
+    # Pytest would collect it as a test otherwise.
+    __test__ = False
+
+    type = "test_agent"
+    description = ActionTypeDescription(
+        _("Test agent"),
+        _(
+            "Message (%(message_id)s) sent in test conversation (%(conversation_id)s) "
+            "of agent (%(agent_id)s)."
+        ),
+    )
+    analytics_params = ["agent_id", "conversation_id"]
+
+    @dataclass
+    class Params:
+        agent_id: int
+        conversation_id: int
+        message_id: int
+        trigger_id: int | None
+        channel_id: int | None
+
+    @classmethod
+    @transaction.atomic
+    def do(
+        cls,
+        user: AbstractUser,
+        agent_id: int,
+        content: str | None = None,
+        trigger_id: int | None = None,
+        sample: dict[str, Any] | None = None,
+        channel_id: int | None = None,
+        conversation_uuid: UUID | None = None,
+    ) -> AgentMessageCreated:
+        """
+        Test a trigger or a channel in a new private conversation, or continue a
+        test, registering the action by ids. Give exactly one of `trigger_id`,
+        `channel_id` and `conversation_uuid`.
+
+        :param user: The user running the test.
+        :param agent_id: The id of the agent.
+        :param content: The message of a channel test or of a continued one.
+        :param trigger_id: The id of the trigger to test.
+        :param sample: The values of the trigger's sample event.
+        :param channel_id: The id of the channel to test.
+        :param conversation_uuid: The uuid of the test to continue.
+        :raises ValueError: When not exactly one thing to test is given.
+        :return: The conversation, the message and its reply.
+        """
+
+        targets = (trigger_id, channel_id, conversation_uuid)
+        if sum(target is not None for target in targets) != 1:
+            raise ValueError("Give one of a trigger, a channel and a conversation.")
+        service = AgentTestService()
+        if trigger_id is not None:
+            result = service.test_trigger(user, agent_id, trigger_id, sample or {})
+        elif channel_id is not None:
+            result = service.test_channel(user, agent_id, channel_id, content or "")
+        else:
+            result = service.continue_test(
+                user, agent_id, conversation_uuid, content or ""
+            )
+        conversation = result.conversation
+        cls.register_action(
+            user,
+            cls.Params(
+                agent_id,
+                conversation.id,
+                result.message.id,
+                conversation.trigger_id,
+                conversation.channel_id,
+            ),
+            cls.scope(agent_id),
+            conversation.agent.workspace,
+        )
         return result
 
     @classmethod

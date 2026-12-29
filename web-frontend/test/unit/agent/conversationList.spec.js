@@ -372,6 +372,32 @@ describe('Agent conversation list', () => {
     )
   })
 
+  test('names the person who started a test of a channel or trigger', async () => {
+    testApp.authenticate({ id: 1 })
+    const test = { is_test: true, shared: false, owner: { id: 2, name: 'Ada' } }
+    const wrapper = await testApp.mount(AgentConversationList, {
+      props: {
+        items: [
+          { ...test, uuid: 'channel', title: 'A', started_by_channel: true },
+          {
+            ...test,
+            uuid: 'trigger',
+            title: 'B',
+            started_by_trigger: true,
+            trigger_name: 'Every morning',
+            owner: { id: 1, name: 'Me' },
+          },
+        ],
+      },
+    })
+
+    expect(
+      wrapper
+        .findAll('.agent-conversations__detail')
+        .map((detail) => detail.text())
+    ).toEqual(['Ada', 'agent.you'])
+  })
+
   test('lets only members who may update the agent change a shared conversation', async () => {
     const shared = {
       uuid: 'shared',

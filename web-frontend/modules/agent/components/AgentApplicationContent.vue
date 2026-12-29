@@ -155,7 +155,8 @@
                 :trigger-name="state.selectedConversation?.trigger_name"
                 :example="state.selectedConversation?.is_example"
                 :started-by-channel="
-                  state.selectedConversation?.started_by_channel
+                  state.selectedConversation?.started_by_channel &&
+                  !state.selectedConversation.is_test
                 "
                 :can-approve="state.canApprove"
                 :can-view-tool-errors="state.canUpdateAgent"
@@ -514,6 +515,7 @@ const readOnlyNote = computed(() => {
   const conversation = state.selectedConversation
   if (!conversation || conversation.local || state.canWriteSelected) return ''
   if (conversation.is_example) return 'agent.exampleNoMessages'
+  if (conversation.is_test) return 'agent.testNoMessages'
   if (conversation.started_by_channel) return 'agent.visitorNoMessages'
   return conversation.started_by_trigger
     ? 'agent.sharedNoMessages'

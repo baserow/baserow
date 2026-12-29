@@ -53,6 +53,7 @@ class AgentConfig(AppConfig):
             LeaveAgentConversationActionType,
             RequestAgentApprovalActionType,
             ShareAgentConversationActionType,
+            TestAgentActionType,
             UpdateAgentConfigurationActionType,
             UpdateAgentConversationActionType,
         )
@@ -69,8 +70,10 @@ class AgentConfig(AppConfig):
             ApplyAgentSetupMcpTool,
             GetAgentConversationMcpTool,
             GetAgentMcpTool,
+            ListAgentConversationsMcpTool,
             ListAgentOptionsMcpTool,
             ListAgentsMcpTool,
+            PreviewAgentActionMcpTool,
             TestAgentMcpTool,
         )
         from .operations import (
@@ -152,6 +155,7 @@ class AgentConfig(AppConfig):
             DecideAgentToolApprovalsActionType,
             UpdateAgentConversationActionType,
             ShareAgentConversationActionType,
+            TestAgentActionType,
             RequestAgentApprovalActionType,
             LeaveAgentConversationActionType,
             DeleteAgentConversationActionType,
@@ -214,6 +218,8 @@ class AgentConfig(AppConfig):
             GetAgentMcpTool,
             ListAgentOptionsMcpTool,
             GetAgentConversationMcpTool,
+            ListAgentConversationsMcpTool,
+            PreviewAgentActionMcpTool,
             ApplyAgentSetupMcpTool,
             TestAgentMcpTool,
         ):
