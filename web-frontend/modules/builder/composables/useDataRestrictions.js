@@ -71,12 +71,12 @@ export function useDataRestrictions(inheritedContext, props) {
     }
   }
 
-  function restriction(provider, id, name, reason, params) {
+  function restriction(provider, id, name, explanation) {
     return {
       identifier: String(id),
       providerName: $registry.get('builderDataProvider', provider).name,
       name,
-      explanation: $i18n.t(`dataRestrictions.${reason}`, params),
+      explanation,
     }
   }
 
@@ -88,36 +88,33 @@ export function useDataRestrictions(inheritedContext, props) {
     if (!candidate || !current) return
 
     if (candidate === current) {
-      return restriction(sourceType, id, sourceName.value, 'sourceSelf')
+      const explanation = $i18n.t('dataRestrictions.sourceSelf')
+      return restriction(sourceType, id, sourceName.value, explanation)
     }
     if (page.shared && candidate.owner.id !== page.id) {
-      return restriction(sourceType, id, candidate.source.name, 'sourceShared')
+      const explanation = $i18n.t('dataRestrictions.sourceShared')
+      return restriction(sourceType, id, candidate.source.name, explanation)
     }
     if (
       candidate.owner.id === current.owner.id &&
       candidate.order > current.order
     ) {
-      return restriction(sourceType, id, candidate.source.name, 'sourceOrder', {
+      const explanation = $i18n.t('dataRestrictions.sourceOrder', {
         target: sourceName.value,
       })
+      return restriction(sourceType, id, candidate.source.name, explanation)
     }
   }
 
   const inputName = (input) =>
     $registry.get('builderDataProvider', formType).getInputName(input)
 
-  function inputRestriction(input) {
-    if (!input || !$registry.get('element', input.type).isFormElement) return
+  function inputExplanation(input) {
     if (inDataSource.value) {
-      return restriction(formType, input.id, inputName(input), 'inputSource')
+      return $i18n.t('dataRestrictions.inputSource')
     }
     if (inOptionSuffix.value) {
-      return restriction(
-        formType,
-        input.id,
-        inputName(input),
-        'inputOptionSuffix'
-      )
+      return $i18n.t('dataRestrictions.inputOptionSuffix')
     }
     const decision = getFormInputRestriction(
       $store,
@@ -127,19 +124,39 @@ export function useDataRestrictions(inheritedContext, props) {
     if (!decision) return
     const { reason, targetId } = decision
     const { page, element } = applicationContext.value
-    const params = {}
-    if (reason === 'inputRepeat') {
-      const repeat = $store.getters['element/getElementById'](page, targetId)
-      if (!repeat) return
-      const name = $registry.get('element', repeat.type).name
-      const suffix =
-        repeat.schema_property ||
-        findSource(String(repeat.data_source_id))?.source.name
-      params.target = suffix ? `${name} - ${suffix}` : name
-    } else if (reason === 'inputOrder') {
-      params.target = inputName(element)
+    switch (reason) {
+      case 'inputShared':
+        return $i18n.t('dataRestrictions.inputShared')
+      case 'sharedInput':
+        return $i18n.t('dataRestrictions.sharedInput')
+      case 'inputSelf':
+        return $i18n.t('dataRestrictions.inputSelf')
+      case 'inputVisibility':
+        return $i18n.t('dataRestrictions.inputVisibility')
+      case 'inputOrder':
+        return $i18n.t('dataRestrictions.inputOrder', {
+          target: inputName(element),
+        })
+      case 'inputRepeat': {
+        const repeat = $store.getters['element/getElementById'](page, targetId)
+        if (!repeat) return
+        const name = $registry.get('element', repeat.type).name
+        const suffix =
+          repeat.schema_property ||
+          findSource(String(repeat.data_source_id))?.source.name
+        return $i18n.t('dataRestrictions.inputRepeat', {
+          target: suffix ? `${name} - ${suffix}` : name,
+        })
+      }
     }
-    return restriction(formType, input.id, inputName(input), reason, params)
+  }
+
+  function inputRestriction(input) {
+    if (!input || !$registry.get('element', input.type).isFormElement) return
+    const explanation = inputExplanation(input)
+    if (explanation) {
+      return restriction(formType, input.id, inputName(input), explanation)
+    }
   }
 
   const pageParameters = computed(() => {
@@ -156,7 +173,8 @@ export function useDataRestrictions(inheritedContext, props) {
       applicationContext.value.page.shared &&
       pageParameters.value.has(name)
     ) {
-      return restriction(parameterType, name, name, 'parameterShared')
+      const explanation = $i18n.t('dataRestrictions.parameterShared')
+      return restriction(parameterType, name, name, explanation)
     }
   }
 
@@ -177,13 +195,11 @@ export function useDataRestrictions(inheritedContext, props) {
     const { schema, collection } = recordBinding.value
     if (schema) return
     const name = $i18n.t('currentRecordDataProviderType.chipSourceName')
+    const explanation = collection
+      ? $i18n.t('dataRestrictions.recordUnbound')
+      : $i18n.t('dataRestrictions.recordOutside')
     return {
-      ...restriction(
-        recordType,
-        recordType,
-        name,
-        collection ? 'recordUnbound' : 'recordOutside'
-      ),
+      ...restriction(recordType, recordType, name, explanation),
       nameIndex: 0,
     }
   }
@@ -221,29 +237,26 @@ export function useDataRestrictions(inheritedContext, props) {
     if (!candidate || !current) return
     const type = $registry.get('workflowAction', candidate.action.type)
     const { event } = candidate.action
+    let explanation
     if (event !== current.action.event) {
-      return restriction(actionType, id, type.label, 'actionEvent', {
+      explanation = $i18n.t('dataRestrictions.actionEvent', {
         event: eventNames.value.get(event) || event,
       })
-    }
-    if (type.returnsData === false) {
-      return restriction(actionType, id, type.label, 'actionNoOutput')
-    }
-    if (candidate === current) {
-      return restriction(actionType, id, type.label, 'actionSelf')
-    }
-    if (candidate.index > current.index) {
+    } else if (type.returnsData === false) {
+      explanation = $i18n.t('dataRestrictions.actionNoOutput')
+    } else if (candidate === current) {
+      explanation = $i18n.t('dataRestrictions.actionSelf')
+    } else if (candidate.index > current.index) {
       // A workflow's draft cannot tell us whether its published trigger waits
       // for a response. Reordering alone might not make a result available.
       const startsWorkflow = candidate.action.type === 'start_workflow'
       const target = actionName.value
-      return restriction(
-        actionType,
-        id,
-        type.label,
-        startsWorkflow ? 'workflowOrder' : 'actionOrder',
-        { target }
-      )
+      explanation = startsWorkflow
+        ? $i18n.t('dataRestrictions.workflowOrder', { target })
+        : $i18n.t('dataRestrictions.actionOrder', { target })
+    }
+    if (explanation) {
+      return restriction(actionType, id, type.label, explanation)
     }
   }
 
