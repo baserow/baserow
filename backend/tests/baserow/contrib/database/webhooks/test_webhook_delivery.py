@@ -184,13 +184,18 @@ def test_unreadable_headers_are_never_serialized(data_fixture):
     webhook = data_fixture.create_table_webhook(
         user=user, url=URL, headers={"Authorization": unreadable_secret()}
     )
+    next_webhook = data_fixture.create_table_webhook(
+        user=user, table=webhook.table, headers={"Authorization": TOKEN}
+    )
     with patch(
         "baserow.contrib.database.webhooks.registries.call_webhook.delay"
     ) as delay:
         RowHandler().create_row(user=user, table=webhook.table, values={})
-    delay.assert_not_called()
+    delay.assert_called_once()
+    assert delay.call_args.kwargs["webhook_id"] == next_webhook.id
     failed = TableWebhookCall.objects.get(webhook=webhook)
     assert "can't be decrypted" in failed.error
+    assert failed.called_url == URL
     assert failed.request is None
     webhook.refresh_from_db()
     assert webhook.active and webhook.failed_triggers == 0

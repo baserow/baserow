@@ -210,6 +210,7 @@ class WebhookEventType(Instance):
                         self.type,
                         payload,
                         "A webhook header can't be decrypted. Check the encryption keys.",
+                        called_url=webhook.url,
                         skipped=True,
                     )
                     continue
