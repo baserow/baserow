@@ -1,9 +1,10 @@
 import re
 from contextvars import ContextVar
-from typing import Any, Dict, List, Optional, Type, Union
+from typing import Any, Dict, List, Optional, Union
 
 from django.conf import settings
 from django.core.cache import cache
+from django.db.models import Q
 from django.utils.translation import gettext as _
 
 from rest_framework import serializers
@@ -23,13 +24,16 @@ from baserow.contrib.builder.data_sources.builder_dispatch_context import (
 )
 from baserow.contrib.builder.data_sources.exceptions import DataSourceDoesNotExist
 from baserow.contrib.builder.data_sources.handler import DataSourceHandler
-from baserow.contrib.builder.elements.exceptions import ElementImproperlyConfigured
+from baserow.contrib.builder.elements.exceptions import (
+    ElementDoesNotExist,
+    ElementImproperlyConfigured,
+)
 from baserow.contrib.builder.elements.handler import ElementHandler
 from baserow.contrib.builder.elements.mixins import (
     CollectionElementTypeMixin,
     FormElementTypeMixin,
 )
-from baserow.contrib.builder.elements.models import FormElement
+from baserow.contrib.builder.elements.models import Element, FormElement
 from baserow.contrib.builder.elements.permission_manager import (
     ElementVisibilityPermissionManager,
 )
@@ -163,6 +167,32 @@ class FormDataProviderType(BuilderDataProviderType):
             )
         return True
 
+    def _get_form_element(
+        self, element_id: int, dispatch_context: BuilderDispatchContext
+    ) -> FormElement:
+        """
+        Returns the form element, if it's on the page in context or on the shared page
+        of the same builder.
+
+        :param element_id: The ID of the form element.
+        :param dispatch_context: The dispatch context the page is read from.
+        :raises InvalidRuntimeFormula: If there is no such element on these pages.
+        :return: The specific form element.
+        """
+
+        page = dispatch_context.page
+
+        try:
+            return ElementHandler().get_element(
+                element_id,
+                base_queryset=Element.objects.filter(
+                    Q(page_id=page.id)
+                    | Q(page__builder_id=page.builder_id, page__shared=True)
+                ),
+            )
+        except ElementDoesNotExist as exc:
+            raise InvalidRuntimeFormula() from exc
+
     def validate_data_chunk(
         self, element_id: str, data_chunk: Any, dispatch_context: DispatchContext
     ):
@@ -170,11 +200,11 @@ class FormDataProviderType(BuilderDataProviderType):
         :param element_id: The ID of the element we're validating.
         :param data_chunk: The form data value which we're validating.
         :raises InvalidFormulaContextContent: if the validation fails.
-        :raises InvalidRuntimeFormula: if the element is misconfigured, or if its
-            validation depends on its own value.
+        :raises InvalidRuntimeFormula: if the element isn't available on the page, is
+            misconfigured, or if its validation depends on its own value.
         """
 
-        element: Type[FormElement] = ElementHandler().get_element(element_id)  # type: ignore
+        element = self._get_form_element(element_id, dispatch_context)
         element_type: FormElementTypeMixin = element.get_type()  # type: ignore
 
         if element.id in _form_data_validation_in_progress.get():
