@@ -221,7 +221,7 @@ class TableWebhookSerializer(serializers.ModelSerializer):
         }
 
     @extend_schema_field(serializers.ListField(child=serializers.CharField()))
-    def get_unreadable_secrets(self, instance):
+    def get_unreadable_secrets(self, instance: TableWebhook) -> list[str]:
         return [
             header.name
             for header in instance.headers.all()

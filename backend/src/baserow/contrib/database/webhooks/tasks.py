@@ -1,6 +1,8 @@
 import json
+from collections.abc import Iterable
 from copy import deepcopy
 from datetime import datetime, timezone
+from typing import TYPE_CHECKING
 
 from django.conf import settings
 from django.core import cache
@@ -16,6 +18,11 @@ from baserow.contrib.database.webhooks.notification_types import (
 )
 from baserow.core.encryption import DecryptionError, decrypt
 from baserow.core.redis import RedisQueue
+
+if TYPE_CHECKING:
+    from requests import PreparedRequest, Response
+
+    from .models import TableWebhook
 
 
 def get_queue(webhook_id):
@@ -288,18 +295,25 @@ def make_request_and_save_result(
 
 
 def log_webhook_call(
-    webhook,
-    event_id,
-    event_type,
-    payload,
-    error,
-    request=None,
-    response=None,
-    hidden_headers=(),
+    webhook: "TableWebhook",
+    event_id: str,
+    event_type: str,
+    payload: dict,
+    error: str,
+    request: "PreparedRequest | None" = None,
+    response: "Response | None" = None,
+    hidden_headers: Iterable[str] = (),
     *,
-    called_url="",
-    skipped=False,
-):
+    called_url: str = "",
+    skipped: bool = False,
+) -> None:
+    """
+    Stores a call in the log that users see, also when it couldn't be made.
+
+    :param hidden_headers: The names of the headers whose value is left out.
+    :param skipped: Whether to also warn in the server logs.
+    """
+
     from .handler import WebhookHandler
     from .models import TableWebhookCall
 
