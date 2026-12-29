@@ -1,10 +1,14 @@
 import re
+from typing import Any
+
+from django.conf import settings
 
 from rest_framework import serializers
 from rest_framework.exceptions import ValidationError
 
 from baserow.contrib.integrations.core.constants import (
     DISALLOWED_WORKFLOW_RESPONSE_HEADERS,
+    INBOUND_EMAIL_SAMPLE,
 )
 from baserow.contrib.integrations.core.models import (
     CoreResponseHeader,
@@ -13,6 +17,26 @@ from baserow.contrib.integrations.core.models import (
     HTTPQueryParam,
 )
 from baserow.core.formula.serializers import FormulaSerializerField
+from baserow.core.services.serializers import SampleEventSerializer
+
+
+def validate_storable_text(value: Any) -> None:
+    """
+    :param value: A JSON value.
+    :raises ValidationError: When a text or key in it can't be stored or encoded.
+    """
+
+    pending = [value]
+    while pending:
+        item = pending.pop()
+        if isinstance(item, dict):
+            pending += [*item.keys(), *item.values()]
+        elif isinstance(item, list):
+            pending += item
+        elif isinstance(item, str) and re.search(r"[\x00\ud800-\udfff]", item):
+            raise ValidationError(
+                "Text can't contain null characters or lone surrogates."
+            )
 
 
 def validate_form_data_key(value):
@@ -124,3 +148,57 @@ class CoreResponseHeaderSerializer(serializers.ModelSerializer):
     class Meta:
         model = CoreResponseHeader
         fields = ["id", "key", "value"]
+
+
+class HTTPTriggerSampleEventSerializer(SampleEventSerializer):
+    method = serializers.ChoiceField(
+        choices=["GET", "POST", "PUT", "PATCH", "DELETE"],
+        default="POST",
+        help_text="The method of the request.",
+    )
+    body = serializers.JSONField(
+        default=dict,
+        validators=[validate_storable_text],
+        help_text="The JSON body of the request.",
+    )
+    query_params = serializers.DictField(
+        child=serializers.CharField(allow_blank=True, trim_whitespace=False),
+        default=dict,
+        validators=[validate_storable_text],
+        help_text="The query parameters of the request.",
+    )
+    headers = serializers.DictField(
+        child=serializers.CharField(allow_blank=True, trim_whitespace=False),
+        default=dict,
+        validators=[validate_storable_text],
+        help_text="The headers of the request.",
+    )
+
+    @property
+    def max_bytes(self) -> int:
+        """As many as the body of a real request."""
+
+        return settings.AUTOMATION_HTTP_TRIGGER_MAX_BODY_SIZE_BYTES
+
+
+class InboundEmailSampleEventSerializer(SampleEventSerializer):
+    from_name = serializers.CharField(
+        allow_blank=True,
+        default=INBOUND_EMAIL_SAMPLE["from_name"],
+        help_text="The name of the sender.",
+    )
+    from_address = serializers.EmailField(
+        default=INBOUND_EMAIL_SAMPLE["from_address"],
+        help_text="The email address of the sender.",
+    )
+    subject = serializers.CharField(
+        allow_blank=True,
+        default=INBOUND_EMAIL_SAMPLE["subject"],
+        help_text="The subject of the email.",
+    )
+    text = serializers.CharField(
+        allow_blank=True,
+        trim_whitespace=False,
+        default=INBOUND_EMAIL_SAMPLE["text"],
+        help_text="The text of the email.",
+    )

@@ -1,6 +1,6 @@
 from datetime import datetime, timedelta
 from datetime import timezone as datetime_timezone
-from typing import Optional
+from typing import Any, Mapping, Optional
 from zoneinfo import ZoneInfo
 
 from django.utils import timezone
@@ -8,6 +8,7 @@ from django.utils import timezone
 from dateutil.relativedelta import relativedelta
 
 from baserow.contrib.integrations.core.constants import (
+    HTTP_TRIGGER_DROPPED_REQUEST_HEADERS,
     PERIODIC_INTERVAL_DAY,
     PERIODIC_INTERVAL_HOUR,
     PERIODIC_INTERVAL_MINUTE,
@@ -193,3 +194,39 @@ def is_text_media_type(content_type: str | None) -> bool:
         or subtype in TEXT_MEDIA_SUBTYPES
         or subtype.endswith(TEXT_MEDIA_SUFFIXES)
     )
+
+
+def build_http_trigger_payload(
+    method: str,
+    headers: Mapping[str, str],
+    query_params: dict[str, str],
+    body: Any,
+    raw_body: str,
+    remote_addr: str = "",
+) -> dict[str, Any]:
+    """
+    The payload of an HTTP trigger's event, without the credentials the request
+    carries in its headers.
+
+    :param method: The request's method.
+    :param headers: The request's headers.
+    :param query_params: The request's query parameters.
+    :param body: The parsed body.
+    :param raw_body: The body as text.
+    :param remote_addr: The address the request comes from.
+    :return: The payload.
+    """
+
+    return {
+        "method": method,
+        "headers": {
+            name: value
+            for name, value in headers.items()
+            if name.lower() not in HTTP_TRIGGER_DROPPED_REQUEST_HEADERS
+        },
+        "query_params": query_params,
+        "body": body,
+        "raw_body": raw_body,
+        "remote_addr": remote_addr,
+        "user_agent": headers.get("User-Agent", ""),
+    }

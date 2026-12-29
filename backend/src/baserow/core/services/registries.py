@@ -20,6 +20,7 @@ from django.db import transaction
 
 from celery.exceptions import SoftTimeLimitExceeded, TimeLimitExceeded
 from loguru import logger
+from rest_framework import serializers
 from rest_framework.exceptions import PermissionDenied
 from rest_framework.exceptions import ValidationError as DRFValidationError
 
@@ -53,6 +54,7 @@ from baserow.core.registry import (
     Registry,
 )
 from baserow.core.services.dispatch_context import DispatchContext
+from baserow.core.services.serializers import SampleEventSerializer
 from baserow.core.services.types import DispatchResult, FormulaToResolve
 from baserow.core.services.utils import sanitize_sample_data
 from baserow.core.types import Subject
@@ -62,6 +64,7 @@ from .exceptions import (
     DispatchException,
     InvalidContextContentDispatchException,
     InvalidContextDispatchException,
+    SampleEventUnavailable,
     ServiceImproperlyConfiguredDispatchException,
     ServiceTypeDoesNotExist,
     TriggerServiceNotDispatchable,
@@ -1041,6 +1044,8 @@ class TriggerServiceTypeMixin(ABC):
     dispatch_types = [DispatchTypes.EVENT]
     # A busy consumer may skip an event unless a type says each of its events counts.
     events_can_be_skipped = True
+    # Validates the `sample` that `get_sample_event_payload` receives.
+    sample_event_serializer_class: Type[serializers.Serializer] = SampleEventSerializer
 
     @property
     def listeners(self) -> List[Callable]:
@@ -1166,6 +1171,40 @@ class TriggerServiceTypeMixin(ABC):
         if not self.returns_list(service):
             return {}
         return {"count": len(event_payload["results"])}
+
+    def check_sample_source(self, service: Service) -> None:
+        """
+        Check that what the service watches is there, so consumers can tell it's
+        gone from a person who may not read it. The default suits types that watch
+        nothing.
+
+        :param service: The specific trigger service.
+        :raises SampleEventUnavailable: When what it watches isn't set or is
+            trashed.
+        """
+
+    def get_sample_event_payload(
+        self,
+        service: Service,
+        sample: dict[str, Any],
+        user: AbstractUser,
+        subject: Subject | None,
+    ) -> dict[str, Any]:
+        """
+        Build the payload of an event that didn't happen, for consumers that try
+        a trigger out. It has the shape of a real event of the type, and changes
+        nothing. It checks no permissions, so the caller must first check that
+        `user` and `subject` may read what the service watches.
+
+        :param service: The specific trigger service.
+        :param sample: Values `sample_event_serializer_class` validated.
+        :param user: The person trying the trigger out.
+        :param subject: The subject the consumer acts as, or None for none.
+        :raises SampleEventUnavailable: When there is nothing to make one from.
+        :return: The payload.
+        """
+
+        raise SampleEventUnavailable("This trigger type can't be tried out.")
 
     def dispatch_data(
         self,

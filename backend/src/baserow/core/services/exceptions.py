@@ -128,6 +128,13 @@ class TriggerServiceNotDispatchable(DispatchException):
     """When the trigger can't be immediately dispatched and needs an event to happens"""
 
 
+class SampleEventUnavailable(Exception):
+    """
+    Raised when no sample event can be made of a trigger. The message is written
+    for whoever asks for one.
+    """
+
+
 class ServiceMisconfigured(Exception):
     """
     Raised when service configuration values are invalid, such as a schedule

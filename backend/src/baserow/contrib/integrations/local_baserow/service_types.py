@@ -3,6 +3,7 @@ from typing import (
     Any,
     Dict,
     Generator,
+    Iterable,
     List,
     Optional,
     Set,
@@ -87,6 +88,7 @@ from baserow.contrib.integrations.api.local_baserow.serializers import (
     LocalBaserowDatabaseSerializer,
 )
 from baserow.contrib.integrations.local_baserow.api.serializers import (
+    LocalBaserowRowsSampleEventSerializer,
     LocalBaserowTableServiceFieldMappingSerializer,
 )
 from baserow.contrib.integrations.local_baserow.integration_types import (
@@ -142,6 +144,7 @@ from baserow.core.services.exceptions import (
     DoesNotExist,
     InvalidContextContentDispatchException,
     PermissionDeniedDispatchException,
+    SampleEventUnavailable,
     ServiceImproperlyConfiguredDispatchException,
 )
 from baserow.core.services.registries import (
@@ -3576,6 +3579,34 @@ class LocalBaserowTableSignalTriggerServiceType(
 
         return self.model_class.objects.filter(table=table)
 
+    def check_sample_source(self, service: LocalBaserowTableService) -> None:
+        if service.table is None:
+            raise SampleEventUnavailable("The trigger watches no table yet.")
+        if TrashHandler.item_has_a_trashed_parent(service.table, check_item_also=True):
+            raise SampleEventUnavailable("The table the trigger watches is trashed.")
+
+    def _get_sample_rows(
+        self, service: LocalBaserowTableService, row_ids: list[int]
+    ) -> QuerySet["GeneratedTableModel"]:
+        """
+        The rows a sample event is about, whether or not the caller may read them.
+
+        :param service: The specific trigger service.
+        :param row_ids: The rows to get, or none for the newest one.
+        :raises SampleEventUnavailable: When the service watches no table, the
+            table is trashed, or it lacks a row.
+        :return: The rows.
+        """
+
+        self.check_sample_source(service)
+        rows = service.table.get_model().objects.all().enhance_by_fields()
+        rows = rows.filter(id__in=row_ids) if row_ids else rows.order_by("-id")[:1]
+        if missing := set(row_ids) - {row.id for row in rows}:
+            raise SampleEventUnavailable(f"The table has no row {min(missing)}.")
+        if not rows:
+            raise SampleEventUnavailable("The table has no rows yet. Add one first.")
+        return rows
+
     def _signal_receiver(self, *args, **kwargs):
         transaction.on_commit(lambda: self._handle_signal(*args, **kwargs))
 
@@ -3584,6 +3615,7 @@ class LocalBaserowRowsSignalTriggerServiceType(
     LocalBaserowTableSignalTriggerServiceType
 ):
     _returns_list = True
+    sample_event_serializer_class = LocalBaserowRowsSampleEventSerializer
 
     def get_event_context(
         self, service: LocalBaserowTableService, event_payload: Dict[str, Any]
@@ -3622,13 +3654,7 @@ class LocalBaserowRowsSignalTriggerServiceType(
         def get_data(service: Service):
             # Make sure we have an up to date model
             local_model = model.baserow_table.get_model()
-
-            data_to_process = {
-                "results": self._serialize_signal_rows(service, local_model, rows),
-                "has_next_page": False,
-            }
-
-            return self._prepare_result(local_model, data_to_process)
+            return self._get_rows_payload(service, local_model, rows)
 
         services = self.get_services_for_table(table, **kwargs)
         self._process_event(
@@ -3636,6 +3662,37 @@ class LocalBaserowRowsSignalTriggerServiceType(
             get_data,
             user=user,
         )
+
+    def _get_rows_payload(
+        self,
+        service: LocalBaserowTableService,
+        model: Type["GeneratedTableModel"],
+        rows: Iterable["GeneratedTableModel"],
+    ) -> dict[str, Any]:
+        """
+        :param service: The service the event is for.
+        :param model: An up to date model for the service's table.
+        :param rows: The rows of the event.
+        :return: The payload of an event about the rows.
+        """
+
+        return self._prepare_result(
+            model,
+            {
+                "results": self._serialize_signal_rows(service, model, rows),
+                "has_next_page": False,
+            },
+        )
+
+    def get_sample_event_payload(
+        self,
+        service: LocalBaserowTableService,
+        sample: dict[str, Any],
+        user: AbstractUser,
+        subject: Subject | None,
+    ) -> dict[str, Any]:
+        rows = self._get_sample_rows(service, sample.get("row_ids", []))
+        return self._get_rows_payload(service, rows.model, rows)
 
     def _serialize_signal_rows(self, service, local_model, rows) -> List[Dict]:
         """

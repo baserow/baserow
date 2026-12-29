@@ -24,6 +24,7 @@ from django.db import IntegrityError, router, transaction
 from django.db.models import Q, QuerySet
 from django.urls import path
 from django.utils import timezone
+from django.utils.html import escape
 from django.utils.translation import gettext as _
 
 from celery.exceptions import SoftTimeLimitExceeded, TimeLimitExceeded
@@ -37,6 +38,10 @@ from baserow.config.celery import app as celery_app
 from baserow.contrib.integrations.core.api.inbound_email.views import (
     CoreInboundEmailWebhookView,
 )
+from baserow.contrib.integrations.core.api.serializers import (
+    HTTPTriggerSampleEventSerializer,
+    InboundEmailSampleEventSerializer,
+)
 from baserow.contrib.integrations.core.api.webhooks.views import CoreHTTPTriggerView
 from baserow.contrib.integrations.core.constants import (
     BODY_TYPE,
@@ -47,6 +52,7 @@ from baserow.contrib.integrations.core.constants import (
     HTTP_DATA_SOURCE_TIMEOUT_DEFAULT,
     HTTP_DATA_SOURCE_TIMEOUT_MAX,
     HTTP_METHOD,
+    INBOUND_EMAIL_SAMPLE,
     PERIODIC_INTERVAL_CHOICES,
     PERIODIC_INTERVAL_MINUTE,
     PERIODIC_TIMEZONE_DEFAULT,
@@ -97,6 +103,7 @@ from baserow.contrib.integrations.core.models import (
     generate_inbound_email_token,
 )
 from baserow.contrib.integrations.core.utils import (
+    build_http_trigger_payload,
     calculate_next_periodic_run,
     is_text_media_type,
 )
@@ -137,6 +144,7 @@ from baserow.core.services.exceptions import (
     RemoteBusyDispatchException,
     RemoteRefusedDispatchException,
     RuntimeDispatchException,
+    SampleEventUnavailable,
     ServiceImproperlyConfiguredDispatchException,
     ServiceMisconfigured,
     UnexpectedDispatchException,
@@ -155,6 +163,7 @@ from baserow.core.services.types import (
     PendingDispatch,
     ServiceDict,
 )
+from baserow.core.types import Subject
 from baserow.core.utils import remove_null_characters
 from baserow.version import VERSION as BASEROW_VERSION
 
@@ -2911,6 +2920,15 @@ class CorePeriodicTriggerServiceType(TriggerServiceTypeMixin, CoreServiceType):
             "next_run_at": self._localize(service, next_run),
         }
 
+    def get_sample_event_payload(
+        self,
+        service: CorePeriodicService,
+        sample: dict[str, Any],
+        user: AbstractUser,
+        subject: Subject | None,
+    ) -> dict[str, Any]:
+        return self._get_simulation_payload(service)
+
     def dispatch_data(
         self,
         service: CorePeriodicService,
@@ -3385,6 +3403,7 @@ def _exclude_test_run_copies(queryset: QuerySet) -> QuerySet:
 class CoreHTTPTriggerServiceType(TriggerServiceTypeMixin, ServiceType):
     type = "http_trigger"
     model_class = CoreHTTPTriggerService
+    sample_event_serializer_class = HTTPTriggerSampleEventSerializer
 
     allowed_fields = [
         "exclude_get",
@@ -3523,6 +3542,28 @@ class CoreHTTPTriggerServiceType(TriggerServiceTypeMixin, ServiceType):
             histories = self.on_event([service], request_data)
         history = histories[0] if histories else None
         return service, history
+
+    def get_sample_event_payload(
+        self,
+        service: CoreHTTPTriggerService,
+        sample: dict[str, Any],
+        user: AbstractUser,
+        subject: Subject | None,
+    ) -> dict[str, Any]:
+        method, body = sample["method"], sample["body"]
+        if method == HTTP_METHOD.GET and service.exclude_get:
+            raise SampleEventUnavailable("This webhook doesn't accept GET requests.")
+        return build_http_trigger_payload(
+            method=method,
+            # Formulas find a header by the name a real request gives it.
+            headers={
+                name.replace("_", "-").title(): value
+                for name, value in sample["headers"].items()
+            },
+            query_params=sample["query_params"],
+            body=body,
+            raw_body="" if body == {} else json.dumps(body, ensure_ascii=False),
+        )
 
     def generate_schema(
         self,
@@ -3663,6 +3704,7 @@ class CoreHTTPTriggerServiceType(TriggerServiceTypeMixin, ServiceType):
 class CoreInboundEmailTriggerServiceType(TriggerServiceTypeMixin, ServiceType):
     type = "email_trigger"
     model_class = CoreInboundEmailTriggerService
+    sample_event_serializer_class = InboundEmailSampleEventSerializer
 
     # The token is deliberately not part of the request serializer fields: a
     # client-chosen token could collide with another workspace's address. It
@@ -3778,22 +3820,34 @@ class CoreInboundEmailTriggerServiceType(TriggerServiceTypeMixin, ServiceType):
         # When the trigger is simulated before any real email arrived, there
         # is no event payload, so a sample email is returned instead.
         if dispatch_context.event_payload is None:
-            return self._get_sample_payload(service)
+            return self._get_sample_payload(
+                service.email_address or "", INBOUND_EMAIL_SAMPLE
+            )
 
         return super().dispatch_data(service, resolved_values, dispatch_context)
 
+    def get_sample_event_payload(
+        self,
+        service: CoreInboundEmailTriggerService,
+        sample: dict[str, Any],
+        user: AbstractUser,
+        subject: Subject | None,
+    ) -> dict[str, Any]:
+        # Whoever knows the trigger's own address can start it.
+        return self._get_sample_payload("inbox@example.com", sample)
+
     def _get_sample_payload(
-        self, service: CoreInboundEmailTriggerService
+        self, recipient: str, sample: dict[str, str]
     ) -> Dict[str, Any]:
         return InboundEmail(
             from_=InboundEmailAddress(
-                name="Sample sender", address="sender@example.com"
+                name=sample["from_name"], address=sample["from_address"]
             ),
-            to=[InboundEmailAddress(address=service.email_address or "")],
-            rcpt_to=service.email_address or "",
-            subject="Sample email subject",
-            body_text="This is a sample email body.",
-            body_html="<p>This is a sample email body.</p>",
+            to=[InboundEmailAddress(address=recipient)],
+            rcpt_to=recipient,
+            subject=sample["subject"],
+            body_text=sample["text"],
+            body_html=f"<p>{escape(sample['text'])}</p>",
             message_id="<sample@example.com>",
             received_at=timezone.now().isoformat(),
         ).to_payload()
