@@ -86,9 +86,10 @@ the secret, so without the step in between an upgrade or a rollback could break 
 connected service.
 
 The hourly task, and not a migration, does it in the second release, because the first
-keeps storing plain text while it runs next to the second during a deploy. The third
-release encrypts what's left in a migration and removes the task: the release before it
-never stores plain text.
+keeps storing plain text while it runs next to the second during a deploy. From then on
+the task also moves secrets to the current key after a key change, so it stays, and no
+later migration is needed. The third release only removes what the second keeps to run
+next to the first.
 
 How to use the field, what the database can do with it, its failure states and the tests
 every adopter must keep are in the [technical guide](../technical/encrypted-secrets.md).
