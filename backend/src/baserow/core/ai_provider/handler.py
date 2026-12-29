@@ -402,6 +402,24 @@ class AIProviderHandler:
 
     @classmethod
     def update_provider(cls, provider: AIProviderConfig, **values) -> AIProviderConfig:
+        """
+        :param provider: The provider to update. It's read again and locked, so the
+            checks and the save use what is stored now.
+        :param values: The values to change.
+        :return: The updated provider.
+        :raises AIProviderDoesNotExist: When it was deleted in the meantime.
+        :raises AIProviderIsReadOnly: When excluding workspaces from a provider that
+            belongs to a workspace.
+        """
+
+        provider_id = provider.id
+        provider = (
+            AIProviderConfig.objects.select_for_update(of=("self",))
+            .filter(id=provider_id)
+            .first()
+        )
+        if provider is None:
+            raise AIProviderDoesNotExist(provider_id)
         if provider.workspace_id is not None and "excluded_workspaces" in values:
             raise AIProviderIsReadOnly(provider.id)
         api_key = values["api_key"].strip() if "api_key" in values else provider.api_key

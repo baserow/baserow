@@ -149,6 +149,25 @@ def test_changing_the_address_of_a_provider_requires_its_key_again(stored_key):
 
 
 @pytest.mark.django_db
+def test_the_address_is_compared_with_what_is_stored_now():
+    stale = AIProviderConfig.objects.create(
+        provider_type="openai",
+        api_key="sk-a",
+        extra_settings={"base_url": "https://a.example/v1"},
+    )
+    AIProviderConfig.objects.filter(id=stale.id).update(
+        api_key="sk-b", extra_settings={"base_url": "https://b.example/v1"}
+    )
+
+    with pytest.raises(InvalidAIProviderSettings, match="api_key"):
+        AIProviderHandler.update_provider(stale, extra_settings=stale.extra_settings)
+
+    AIProviderConfig.objects.filter(id=stale.id).delete()
+    with pytest.raises(AIProviderDoesNotExist):
+        AIProviderHandler.update_provider(stale, is_active=False)
+
+
+@pytest.mark.django_db
 def test_an_address_stored_with_spaces_around_it_is_not_a_changed_one():
     provider = AIProviderConfig.objects.create(
         provider_type="openai",
