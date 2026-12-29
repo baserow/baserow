@@ -193,6 +193,10 @@ class LockedAtomicTransaction(Atomic):
 T = TypeVar("T", bound=Model)
 
 
+# How often `specific_iterator` reads the objects again when their type changes.
+SPECIFIC_ITERATOR_MAX_RETRIES = 3
+
+
 def _fetch_specific_objects(
     items: Iterable[T],
     base_model: Type[T],
@@ -315,9 +319,15 @@ def specific_iterator(
 
     # The base and specific objects are read by separate queries, so another
     # transaction can change the type of an object or delete it in between. Read them
-    # again until nothing is missing, or an object is still missing with the same
-    # type. Without a queryset, there is nothing to read again.
-    while missing and isinstance(queryset_or_list, QuerySet):
+    # again until nothing is missing, an object is still missing with the same type, or
+    # the retries are used up. Without a queryset, there is nothing to read again.
+    retries = 0
+    while (
+        missing
+        and retries < SPECIFIC_ITERATOR_MAX_RETRIES
+        and isinstance(queryset_or_list, QuerySet)
+    ):
+        retries += 1
         previously_missing = missing
         with cachalot_disabled():
             resolved_queryset = list(queryset_or_list.all())

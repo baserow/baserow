@@ -869,6 +869,31 @@ def test_specific_iterator_when_type_changes_between_queries(
 
 
 @pytest.mark.django_db
+def test_specific_iterator_stops_when_the_type_changes_on_every_read(data_fixture):
+    user = data_fixture.create_user()
+    field = data_fixture.create_text_field(user=user)
+    hook_models = []
+
+    def change_type_after_base_query(model, queryset):
+        hook_models.append(model)
+        assert len(hook_models) < 10, "specific_iterator keeps retrying"
+        FieldHandler().update_field(
+            user,
+            Field.objects.get(id=field.id).specific,
+            new_type_name="long_text" if model == TextField else "text",
+        )
+        return queryset
+
+    with pytest.raises(Field.DoesNotExist):
+        specific_iterator(
+            Field.objects.filter(id=field.id),
+            per_content_type_queryset_hook=change_type_after_base_query,
+        )
+
+    assert hook_models == [TextField, LongTextField, TextField, LongTextField]
+
+
+@pytest.mark.django_db
 def test_specific_iterator_when_object_is_deleted_between_queries(data_fixture):
     table = data_fixture.create_database_table()
     field_1 = data_fixture.create_text_field(table=table)
