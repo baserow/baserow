@@ -2246,3 +2246,34 @@ def test_ai_field_type_public_serialization_never_exposes_the_prompt(
         "ai_output_type": "text",
         "long_text_enable_rich_text": False,
     }
+
+
+@pytest.mark.django_db
+@pytest.mark.field_ai
+def test_ai_fields_look_up_select_options_together(
+    premium_data_fixture, django_assert_num_queries
+):
+    premium_data_fixture.register_fake_generate_ai_type()
+    user = premium_data_fixture.create_user()
+    table = premium_data_fixture.create_database_table(user=user)
+    choice_1, choice_2, text_1, text_2 = [
+        premium_data_fixture.create_ai_field(table=table, ai_output_type=output_type)
+        for output_type in ["choice", "choice", "text", "text"]
+    ]
+    # The text fields still have options, which must not replace their text.
+    options = {
+        field.id: premium_data_fixture.create_select_option(field=field, value="A")
+        for field in [choice_1, choice_2, text_1, text_2]
+    }
+    model = table.get_model()
+    values = {field_id: "A" for field_id in options}
+
+    with django_assert_num_queries(1):
+        prepared = RowHandler().prepare_values(model._field_objects, values)
+
+    assert prepared == {
+        choice_1.db_column: options[choice_1.id],
+        choice_2.db_column: options[choice_2.id],
+        text_1.db_column: "A",
+        text_2.db_column: "A",
+    }

@@ -1,0 +1,54 @@
+name: Mirror develop
+run-name: Mirror develop
+
+on:
+  push:
+    branches: [develop]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency: mirror-develop
+
+jobs:
+  sync:
+    if: github.repository == 'baserow/baserow' && github.ref == 'refs/heads/develop' && vars.MIRROR_DEVELOP == 'true'
+    runs-on: ubuntu-latest
+    environment:
+      name: develop-mirror
+      deployment: false
+    timeout-minutes: 10
+    steps:
+      - name: Fetch the current tip even when retrying an older run
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git clone --bare --single-branch --branch develop --no-tags \
+            "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" source.git
+          gh api meta --jq '.ssh_keys[] | "github.com " + .' > "$RUNNER_TEMP/known_hosts"
+
+      - name: Update only the mirror's develop branch
+        working-directory: source.git
+        shell: bash
+        env:
+          MIRROR_REPOSITORY: ${{ secrets.MIRROR_REPOSITORY }}
+          MIRROR_DEPLOY_KEY: ${{ secrets.MIRROR_DEPLOY_KEY }}
+        run: |
+          umask 077
+          trap 'rm -f "$RUNNER_TEMP/mirror_key"' EXIT
+          printf '%s\n' "$MIRROR_DEPLOY_KEY" > "$RUNNER_TEMP/mirror_key"
+          unset MIRROR_DEPLOY_KEY
+          export GIT_SSH_COMMAND="ssh -i $RUNNER_TEMP/mirror_key -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=$RUNNER_TEMP/known_hosts"
+
+          target="git@github.com:$MIRROR_REPOSITORY.git"
+          ref=refs/heads/develop
+          # Remote errors can include the repository name or commit IDs in public logs.
+          if ! current=$(git ls-remote --exit-code "$target" "$ref" 2>/dev/null | cut -f1); then
+            echo "::error::Cannot read the mirror branch. Check the branch and deploy key."
+            exit 1
+          fi
+          if ! git push --quiet --force-with-lease="$ref:$current" "$target" "$ref:$ref" >/dev/null 2>&1; then
+            echo "::error::Mirror update failed. Check branch rules or retry if the branch changed."
+            exit 1
+          fi

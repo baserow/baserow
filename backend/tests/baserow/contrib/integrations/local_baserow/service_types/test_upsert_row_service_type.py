@@ -3,7 +3,9 @@ from io import BytesIO
 from unittest.mock import MagicMock, patch
 
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.db import connection
 from django.test import override_settings
+from django.test.utils import CaptureQueriesContext
 
 import pytest
 from rest_framework.exceptions import ValidationError
@@ -1441,6 +1443,67 @@ def test_local_baserow_upsert_row_service_dispatch_data_with_serialized_select_o
     assert [
         option.id for option in getattr(row, multiple_select_field.db_column).all()
     ] == [bread_option.id, butter_option.id]
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("field_type", ["single_select", "multiple_select"])
+@pytest.mark.parametrize("update", [False, True])
+def test_local_baserow_upsert_row_service_looks_up_select_options_together(
+    data_fixture, field_type, update
+):
+    user = data_fixture.create_user()
+    page = data_fixture.create_builder_page(user=user)
+    integration = data_fixture.create_local_baserow_integration(
+        application=page.builder, user=user
+    )
+    database = data_fixture.create_database_application(
+        workspace=page.builder.workspace
+    )
+    table = data_fixture.create_database_table(user=user, database=database)
+    create_field = getattr(data_fixture, f"create_{field_type}_field")
+    fields = [create_field(table=table) for _ in range(4)]
+    options = [
+        data_fixture.create_select_option(field=field, value="A") for field in fields
+    ]
+    service = data_fixture.create_local_baserow_upsert_row_service(
+        integration=integration, table=table
+    )
+    for field in fields:
+        service.field_mappings.create(field=field, value="'A'")
+
+    def count_lookups(count, last_value="A"):
+        names = ["A"] * (count - 1) + [last_value]
+        values = {
+            field.db_column: name if field_type == "single_select" else [name]
+            for field, name in zip(fields, names)
+        }
+        if update:
+            values["row_id"] = row.id
+        with CaptureQueriesContext(connection) as captured:
+            data = service.get_type().dispatch_data(
+                service, values, FakeDispatchContext()
+            )
+        for field, option in zip(fields[:count], options):
+            cell = getattr(data["data"], field.db_column)
+            selected = [cell] if field_type == "single_select" else list(cell.all())
+            assert selected == [option]
+        return len(
+            [
+                query
+                for query in captured.captured_queries
+                if query["sql"].startswith('SELECT "database_selectoption"."id"')
+                and '"database_selectoption"."value" IN (\'A\')' in query["sql"]
+            ]
+        )
+
+    row = table.get_model().objects.create()
+
+    assert count_lookups(2) == count_lookups(4) == 1
+
+    # The error still names the field of which the value is not an option.
+    with pytest.raises(InvalidContextContentDispatchException) as exc:
+        count_lookups(2, last_value="B")
+    assert f'Value error for field "{fields[1].name}"' in str(exc.value)
 
 
 @pytest.mark.django_db

@@ -293,14 +293,52 @@ class RowHandler:
         :rtype: dict
         """
 
-        return {
-            field["name"]: field["type"].prepare_value_for_db(
-                field["field"],
-                values[field_id] if field_id in values else values[field["name"]],
-            )
+        values_by_field_id = {
+            field_id: {
+                0: values[field_id] if field_id in values else values[field["name"]]
+            }
             for field_id, field in fields.items()
             if field_id in values or field["name"] in values
         }
+        self.resolve_values_of_fields(fields, values_by_field_id)
+
+        return {
+            fields[field_id]["name"]: fields[field_id]["type"].prepare_value_for_db(
+                fields[field_id]["field"], value[0]
+            )
+            for field_id, value in values_by_field_id.items()
+        }
+
+    def resolve_values_of_fields(
+        self,
+        field_objects: Dict[int, FieldObject],
+        values_by_field_id: Dict[int, Dict[int, Any]],
+    ) -> None:
+        """
+        Lets every field type look up the values of all its fields together, so that
+        preparing the values doesn't need a query for each field.
+
+        :param field_objects: The returned fields object from the get_model method.
+        :param values_by_field_id: The values per field id, indexed by row. The inner
+            dicts are modified in place.
+        """
+
+        fields_by_type = defaultdict(list)
+        for field_id, values_by_row in values_by_field_id.items():
+            field_object = field_objects[field_id]
+            fields_by_type[field_object["type"].type].append(
+                (field_object, values_by_row)
+            )
+
+        for items in fields_by_type.values():
+            # A single field does its own lookup just as well.
+            if len(items) > 1:
+                items[0][0]["type"].resolve_values_of_fields(
+                    [
+                        (field_object["field"], values_by_row)
+                        for field_object, values_by_row in items
+                    ]
+                )
 
     def prepare_values_with_defaults(
         self, field_objects: Dict[int, FieldObject], rows_values: List[Dict[str, Any]]
@@ -360,6 +398,14 @@ class RowHandler:
                 field_ids[field_name] = field_id
                 if field_name in row_value:
                     prepared_values_by_field[field_name][index] = row_value[field_name]
+
+        self.resolve_values_of_fields(
+            field_objects,
+            {
+                field_ids[field_name]: batch_values
+                for field_name, batch_values in prepared_values_by_field.items()
+            },
+        )
 
         # bulk-prepare values per field
         for field_name, batch_values in prepared_values_by_field.items():
