@@ -330,7 +330,13 @@ def test_decrypted_secrets_dont_reach_sentry_as_local_variables(
     with patch.object(WebhookHandler, "make_request", side_effect=UnicodeError):
         try:
             make_request_and_save_result(
-                webhook, "id", "rows.created", "POST", webhook.url, webhook.header_dict, {}
+                webhook,
+                "id",
+                "rows.created",
+                "POST",
+                webhook.url,
+                webhook.header_dict,
+                {},
             )
         except UnicodeError as exc:
             sentry_sdk.capture_exception(exc)
