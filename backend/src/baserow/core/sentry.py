@@ -142,12 +142,48 @@ def redact_private_link_tokens(
     return _redact_private_link_tokens(event)
 
 
+_MODULES_WITH_DECRYPTED_SECRETS = (
+    "baserow.core.encryption",
+    "baserow.core.stored_secrets",
+    "baserow.contrib.database.webhooks",
+)
+
+
+def drop_locals_with_decrypted_secrets(
+    event: dict[str, Any], hint: dict[str, Any]
+) -> dict[str, Any]:
+    """
+    Sentry before_send hook that removes the local variables of every frame when the
+    error passed through code that holds decrypted secrets. The code it calls, like
+    the ORM or an HTTP client, gets those secrets too, under names the scrubber of
+    Sentry doesn't know.
+
+    :param event: The event, as Sentry would send it.
+    :param hint: Not used.
+    :return: The event, without the local variables if they could hold a secret.
+    """
+
+    frames = [
+        frame
+        for exception in (event.get("exception") or {}).get("values") or []
+        for frame in (exception.get("stacktrace") or {}).get("frames") or []
+    ]
+    if any(
+        (frame.get("module") or "").startswith(_MODULES_WITH_DECRYPTED_SECRETS)
+        for frame in frames
+    ):
+        for frame in frames:
+            frame.pop("vars", None)
+    return event
+
+
 def before_send(event: dict[str, Any], hint: dict[str, Any]) -> dict[str, Any] | None:
     """
     Sentry before_send hook: drops the expected client-disconnect noise, see
     `drop_expected_asyncio_disconnect_events` and
-    `drop_abandoned_span_context_detach_events`, and redacts the private link
-    tokens of the other events, see `redact_private_link_tokens`.
+    `drop_abandoned_span_context_detach_events`. Removes what must stay secret from
+    the other events, see `drop_locals_with_decrypted_secrets` and
+    `redact_private_link_tokens`.
     """
 
     event = drop_expected_asyncio_disconnect_events(event, hint)
@@ -156,6 +192,7 @@ def before_send(event: dict[str, Any], hint: dict[str, Any]) -> dict[str, Any] |
     event = drop_abandoned_span_context_detach_events(event, hint)
     if event is None:
         return None
+    event = drop_locals_with_decrypted_secrets(event, hint)
     return redact_private_link_tokens(event, hint)
 
 
