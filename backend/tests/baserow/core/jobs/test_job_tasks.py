@@ -24,7 +24,8 @@ from baserow.core.jobs.handler import JobHandler
 from baserow.core.jobs.models import Job
 from baserow.core.jobs.registries import JobType, job_type_registry
 from baserow.core.jobs.tasks import clean_up_jobs, run_async_job
-from baserow.core.snapshots.models import RestoreSnapshotJob
+from baserow.core.models import Snapshot
+from baserow.core.snapshots.models import CreateSnapshotJob, RestoreSnapshotJob
 from baserow.core.trash.handler import TrashHandler
 
 
@@ -385,6 +386,55 @@ def test_clean_up_jobs_deletes_the_jobs_before_one_that_fails(data_fixture, sett
         clean_up_jobs()
 
     assert list(Job.objects.values_list("id", flat=True)) == [jobs[1].id, jobs[2].id]
+
+
+@pytest.mark.django_db
+def test_clean_up_jobs_skips_a_job_without_specific_row(data_fixture, settings):
+    user = data_fixture.create_user()
+    now = datetime.now(tz=timezone.utc)
+    expired = now - timedelta(minutes=settings.BASEROW_JOB_EXPIRATION_TIME_LIMIT + 1)
+    with freeze_time(expired):
+        jobs = [
+            RestoreSnapshotJob.objects.create(user=user, state=JOB_FINISHED)
+            for _ in range(3)
+        ]
+    RestoreSnapshotJob.objects.filter(id=jobs[1].id)._raw_delete(using="default")
+
+    with freeze_time(now):
+        clean_up_jobs()
+
+    assert list(Job.objects.values_list("id", flat=True)) == [jobs[1].id]
+
+
+@pytest.mark.django_db
+def test_clean_up_jobs_when_a_snapshot_is_deleted_meanwhile(data_fixture, settings):
+    user = data_fixture.create_user()
+    now = datetime.now(tz=timezone.utc)
+    expired = now - timedelta(minutes=settings.BASEROW_JOB_EXPIRATION_TIME_LIMIT + 1)
+    with freeze_time(expired):
+        jobs = [
+            CreateSnapshotJob.objects.create(
+                user=user,
+                state=JOB_FAILED,
+                snapshot=data_fixture.create_snapshot(user=user),
+            )
+            for _ in range(2)
+        ]
+
+    job_type = job_type_registry.get("create_snapshot")
+    before_delete = job_type.before_delete
+
+    def delete_all_snapshots_first(job):
+        Snapshot.objects.all().delete()
+        before_delete(job)
+
+    with (
+        freeze_time(now),
+        patch.object(job_type, "before_delete", side_effect=delete_all_snapshots_first),
+    ):
+        clean_up_jobs()
+
+    assert not Job.objects.filter(id__in=[job.id for job in jobs]).exists()
 
 
 @pytest.mark.django_db(transaction=True)
