@@ -133,6 +133,7 @@ Review execution history before explicitly retrying an Automation action.
 | Google refuses access while the app is in Testing | Add the account being used under **Audience → Test users** in the same Cloud project. A Workspace administrator may also need to approve access. |
 | Baserow says Google is not configured | For a custom client, save both credentials and reopen the integration. For the Baserow client, configure the backend and worker environment variables. |
 | The account connects but Gmail sending is unavailable | Grant the sending permission from the Gmail action and confirm the connected account has Gmail enabled. |
+| A Gmail action fails with "The Gmail API isn't enabled for the Google app this integration signs in through" | Enable the Gmail API in the Google Cloud project that owns the OAuth client, wait a few minutes, then run the action again. |
 | The popup does not open | Allow popups for your Baserow origin, then start sign-in again. |
 
 ## Connection behavior

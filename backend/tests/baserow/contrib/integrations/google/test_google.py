@@ -369,14 +369,93 @@ def test_gmail_send_mime_and_result(google, body_type):
     assert set(kind.generate_schema(service)["properties"]) == {"id", "threadId"}
 
 
+GMAIL_DISABLED_PROJECT = "123456789012"
+GMAIL_DISABLED_URL = (
+    "https://console.developers.google.com/apis/api/gmail.googleapis.com/overview"
+    f"?project={GMAIL_DISABLED_PROJECT}"
+)
+GMAIL_DISABLED_MESSAGE = (
+    f"Gmail API has not been used in project {GMAIL_DISABLED_PROJECT} before or it "
+    f"is disabled. Enable it by visiting {GMAIL_DISABLED_URL} then retry. If you "
+    "enabled this API recently, wait a few minutes for the action to propagate to "
+    "our systems and retry."
+)
+# The `error` of a real 403 from sending with the Gmail API disabled in the Google
+# Cloud project, with only the project number replaced.
+GMAIL_DISABLED_ERROR = {
+    "code": 403,
+    "message": GMAIL_DISABLED_MESSAGE,
+    "errors": [
+        {
+            "message": GMAIL_DISABLED_MESSAGE,
+            "domain": "usageLimits",
+            "reason": "accessNotConfigured",
+            "extendedHelp": "https://console.developers.google.com",
+        }
+    ],
+    "status": "PERMISSION_DENIED",
+    "details": [
+        {
+            "@type": "type.googleapis.com/google.rpc.ErrorInfo",
+            "reason": "SERVICE_DISABLED",
+            "domain": "googleapis.com",
+            "metadata": {
+                "containerInfo": GMAIL_DISABLED_PROJECT,
+                "activationUrl": GMAIL_DISABLED_URL,
+                "service": "gmail.googleapis.com",
+                "serviceTitle": "Gmail API",
+                "consumer": f"projects/{GMAIL_DISABLED_PROJECT}",
+            },
+        },
+        {
+            "@type": "type.googleapis.com/google.rpc.LocalizedMessage",
+            "locale": "en-US",
+            "message": GMAIL_DISABLED_MESSAGE,
+        },
+        {
+            "@type": "type.googleapis.com/google.rpc.Help",
+            "links": [
+                {
+                    "description": "Google developers console API activation",
+                    "url": GMAIL_DISABLED_URL,
+                }
+            ],
+        },
+    ],
+}
+
+
 @pytest.mark.parametrize(
-    "reason,error",
+    "payload,error,fragment",
     [
-        ("userRateLimitExceeded", RemoteBusyDispatchException),
-        ("insufficientPermissions", RemoteRefusedDispatchException),
+        (
+            GMAIL_DISABLED_ERROR,
+            RemoteRefusedDispatchException,
+            "Gmail API isn't enabled",
+        ),
+        (
+            {"details": [{"reason": "SERVICE_DISABLED"}]},
+            RemoteRefusedDispatchException,
+            "Gmail API isn't enabled",
+        ),
+        (
+            {"errors": [{"reason": "rateLimitExceeded"}]},
+            RemoteBusyDispatchException,
+            "quota",
+        ),
+        (
+            {"errors": [{"reason": "insufficientPermissions"}]},
+            RemoteRefusedDispatchException,
+            "isn't allowed to do this",
+        ),
+        (
+            {"code": 403, "message": "Forbidden"},
+            RemoteRefusedDispatchException,
+            "isn't allowed to do this",
+        ),
     ],
 )
-def test_gmail_error_codes(google, reason, error):
+def test_gmail_error_codes(google, payload, error, fragment):
     user, app, integration = google
     service = ServiceHandler().create_service(
         GoogleGmailSendEmailServiceType(),
@@ -387,10 +466,14 @@ def test_gmail_error_codes(google, reason, error):
     )
     with patch(
         API_REQUEST,
-        return_value=response({"error": {"errors": [{"reason": reason}]}}, 403),
+        return_value=response({"error": payload}, 403),
     ):
-        with pytest.raises(error):
+        with pytest.raises(error) as raised:
             service.get_type().dispatch(service, FakeDispatchContext())
+    assert type(raised.value) is error
+    assert fragment in str(raised.value)
+    # Google's own message is never shown: it names the Cloud project.
+    assert GMAIL_DISABLED_PROJECT not in str(raised.value)
 
 
 def test_gmail_timeout_never_retries_send(google):
