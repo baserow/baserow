@@ -378,12 +378,20 @@ def _create_ai_field_with_rows(premium_data_fixture, count=1):
 
 @pytest.mark.django_db
 @pytest.mark.field_ai
+@pytest.mark.parametrize(
+    "status_code,message",
+    [
+        (429, "You have no credits remaining."),
+        # The provider withdrew the configured model.
+        (404, "This model is unavailable for free."),
+    ],
+)
 @patch("baserow.contrib.database.rows.signals.rows_ai_values_generation_error.send")
 def test_job_fails_without_raising_when_the_provider_is_at_fault(
-    patched_error_signal, premium_data_fixture
+    patched_error_signal, premium_data_fixture, status_code, message
 ):
     user, field, rows = _create_ai_field_with_rows(premium_data_fixture)
-    error = _prompt_error_from(make_openai_error(429, "You have no credits remaining."))
+    error = _prompt_error_from(make_openai_error(status_code, message))
 
     with patch(
         "baserow.test_utils.fixtures.generative_ai.TestGenerativeAIModelType.prompt",
@@ -401,7 +409,7 @@ def test_job_fails_without_raising_when_the_provider_is_at_fault(
     # runner, which would report it to Sentry.
     assert job.state == "failed"
     assert job.error_code == "AIFieldProviderError"
-    assert job.human_readable_error == "You have no credits remaining."
+    assert job.human_readable_error == message
     assert patched_error_signal.call_count == 1
 
 
