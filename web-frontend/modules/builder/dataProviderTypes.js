@@ -695,8 +695,32 @@ export class FormDataProviderType extends DataProviderType {
     return this.app.$i18n.t('dataProviderType.formData')
   }
 
+  /**
+   * Returns the page whose form elements and form data the target element
+   * reads: the target element's own page. A header or footer element is on the
+   * shared page, while `applicationContext.page` is the page being shown, so
+   * its form inputs are looked up on the shared page instead.
+   *
+   * @param {Object} applicationContext - The application context object.
+   * @param {Object} targetElement - The element the formula belongs to.
+   * @returns {Object} The page the target element's form data is read from.
+   */
+  getFormDataPage(applicationContext, targetElement) {
+    const { builder, page } = applicationContext
+    if (targetElement.page_id === page.id) {
+      return page
+    }
+    return this.app.$store.getters['page/getById'](
+      builder,
+      targetElement.page_id
+    )
+  }
+
   getActionDispatchContext(applicationContext) {
-    const { page } = applicationContext
+    const page = this.getFormDataPage(
+      applicationContext,
+      applicationContext.element
+    )
     const dataContent = this.getDataContent(applicationContext)
 
     const files = {}
@@ -757,9 +781,12 @@ export class FormDataProviderType extends DataProviderType {
    *
    * When the `dataScope` has `onlyPrecedingFormData`, only the form elements
    * placed before the target in page order are kept, never the target or a
-   * later one. Nothing is returned when the page is shared (a header or footer
-   * form element stores its value on the shared page, which the page being
-   * shown does not read) or when the target is not on the page.
+   * later one. Nothing is returned when the target is on the shared page,
+   * because a header or footer form field's own formulas read no form data, or
+   * when the target is not on the page.
+   *
+   * The form elements are read from the target element's own page (see
+   * `getFormDataPage`).
    *
    * @param {Object} applicationContext - The application context object. Its
    *   `dataScope` controls whether the target subtree is available and whether
@@ -768,8 +795,9 @@ export class FormDataProviderType extends DataProviderType {
    * @returns {Array} The filtered array of form elements in the same namespace as the target.
    */
   formElementsInNamespacePath(applicationContext, targetElement) {
-    const { page, dataScope = DATA_SCOPES.INCLUDE_TARGET_ELEMENT } =
+    const { dataScope = DATA_SCOPES.INCLUDE_TARGET_ELEMENT } =
       applicationContext
+    const page = this.getFormDataPage(applicationContext, targetElement)
 
     if (dataScope.onlyPrecedingFormData && page.shared) {
       return []
@@ -830,7 +858,7 @@ export class FormDataProviderType extends DataProviderType {
   getDataContent(applicationContext) {
     const { element: targetElement } = applicationContext
     const formData = this.app.$store.getters['formData/getFormData'](
-      applicationContext.page
+      this.getFormDataPage(applicationContext, targetElement)
     )
 
     const accessibleFormElements = this.formElementsInNamespacePath(
