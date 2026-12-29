@@ -343,14 +343,14 @@ class DataSyncType(
             import_export_config, "exclude_sensitive_data", True
         )
         is_user_template = getattr(import_export_config, "is_user_template", False)
-        connection_fields = self.get_connection_fields() if is_user_template else []
+        left_out = set(self.get_connection_fields()) if is_user_template else set()
+        if exclude_sensitive:
+            left_out.update(self.sensitive_fields)
 
         properties = instance.synced_properties.filter(field__trashed=False)
         type_specific = {}
         for field in BASE_DATA_SYNC_ALLOWED_FIELDS + self.allowed_fields:
-            if exclude_sensitive and field in self.sensitive_fields:
-                type_specific[field] = None
-            elif field in connection_fields:
+            if field in left_out:
                 type_specific[field] = self.model_class._meta.get_field(
                     field
                 ).get_default()
