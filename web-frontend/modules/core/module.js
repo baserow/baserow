@@ -12,7 +12,6 @@ import pathe from 'pathe'
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs'
 import { createRequire } from 'node:module'
 
-import head from './head'
 import {
   patchIconoirStrokeWidth,
   getLocalModuleDirectories,
@@ -39,9 +38,6 @@ export default defineNuxtModule({
   // The function holding your module logic, it can be asynchronous
   setup(moduleOptions, nuxt) {
     const { resolve } = createResolver(import.meta.url)
-
-    // Merge du head
-    nuxt.options.app.head = _.merge({}, head, nuxt.options.app.head)
 
     // Alias
     nuxt.options.alias['@baserow'] = resolve('../../')

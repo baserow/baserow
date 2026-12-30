@@ -3,6 +3,7 @@ import { defineNuxtConfig } from 'nuxt/config'
 import svgLoader from 'vite-svg-loader'
 import { locales } from './locales.js'
 import { viteDevelopmentCompatibility } from './viteDevelopmentCompatibility.js'
+import head from '../modules/core/head.js'
 import pkg from '../package.json'
 
 function baserowModuleConfig(
@@ -63,6 +64,7 @@ export default defineNuxtConfig({
   alias: {
     '@baserow': '',
   },
+  app: { head },
   css: [],
   runtimeConfig: {
     public: {

@@ -73,7 +73,7 @@ await $i18n.loadLocaleMessages(detectedLocale.value)
 
 // Page title
 useHead({
-  title: 'Password protected view',
+  title: () => $i18n.t('publicViewAuthLogin.title'),
 })
 
 // Form state

@@ -1,22 +1,34 @@
 import { flushPromises } from '@vue/test-utils'
 import { mountSuspended } from '@nuxt/test-utils/runtime'
-import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  onTestFinished,
+  test,
+  vi,
+} from 'vitest'
 
 import PublicPageContent from '@baserow/modules/builder/components/PublicPageContent'
 import { ElementType } from '@baserow/modules/builder/elementTypes'
 import { DataProviderType } from '@baserow/modules/core/dataProviderTypes'
+import { BaserowPlugin } from '@baserow/modules/core/plugins'
 import { inject, reactive, unref } from 'vue'
 import MockAdapter from 'axios-mock-adapter'
 import BuilderPageModalContent from '@baserow/modules/builder/components/page/BuilderPageModalContent'
 import { Event } from '@baserow/modules/builder/eventTypes'
 import { createRace, everyOrder } from '@baserow/test/helpers/raceHarness'
 
-const useHead = vi.hoisted(() => vi.fn())
+class PageLanguagePlugin extends BaserowPlugin {
+  static getType() {
+    return 'page-language-test'
+  }
 
-vi.mock('#app', async (importOriginal) => ({
-  ...(await importOriginal()),
-  useHead,
-}))
+  getBuilderApplicationHeaderAddition() {
+    return { htmlAttrs: { lang: 'fr-CA' } }
+  }
+}
 
 class ResponsiveStyleElementType extends ElementType {
   static getType() {
@@ -30,17 +42,13 @@ class ResponsiveStyleElementType extends ElementType {
 
 describe('PublicPageContent', () => {
   let wrapper = null
-  let registry = null
 
   afterEach(() => {
     wrapper?.unmount()
-    registry?.unregister('element', ResponsiveStyleElementType.getType())
-    useHead.mockClear()
     wrapper = null
-    registry = null
   })
 
-  test('adds element responsive styles and provides the root data scope', async () => {
+  const mountPage = async () => {
     const page = {
       id: 1,
       name: 'Public page',
@@ -69,9 +77,6 @@ describe('PublicPageContent', () => {
       custom_code: { css: '', js: '' },
     }
 
-    registry = useNuxtApp().$registry
-    registry.register('element', new ResponsiveStyleElementType())
-
     wrapper = await mountSuspended(PublicPageContent, {
       props: {
         workspace: { id: 1 },
@@ -94,15 +99,46 @@ describe('PublicPageContent', () => {
       },
     })
     await flushPromises()
+  }
 
-    expect(useHead).toHaveBeenCalledTimes(1)
-    const [headConfig] = useHead.mock.calls[0]
-    const responsiveStyle = headConfig.value.style.find(({ innerHTML }) =>
-      innerHTML.includes('.responsive-style-test')
+  test('adds element responsive styles and provides the root data scope', async () => {
+    const { $registry } = useNuxtApp()
+    $registry.register('element', new ResponsiveStyleElementType())
+    onTestFinished(() =>
+      $registry.unregister('element', ResponsiveStyleElementType.getType())
     )
+    await mountPage()
 
-    expect(responsiveStyle.innerHTML).toContain('@media (max-width: 640px)')
+    await vi.waitFor(() =>
+      expect(document.head.textContent).toContain(
+        '@media (max-width: 640px) { .responsive-style-test'
+      )
+    )
     expect(wrapper.find('[data-test-id="root-scope"]').text()).toBe('false')
+  })
+
+  test('a published app overrides the document language until unmounted', async () => {
+    const { $registry, $i18n } = useNuxtApp()
+    const originalLocale = $i18n.locale.value
+    $registry.register('plugin', new PageLanguagePlugin())
+    onTestFinished(() => {
+      $registry.unregister('plugin', PageLanguagePlugin.getType())
+      $i18n.locale.value = originalLocale
+    })
+
+    await mountPage()
+    await vi.waitFor(() => expect(document.documentElement.lang).toBe('fr-CA'))
+
+    $i18n.locale.value = 'de'
+    await wrapper.setProps({
+      page: { ...wrapper.props('page'), name: 'Next page' },
+    })
+    await vi.waitFor(() => expect(document.title).toBe('Next page'))
+    expect(document.documentElement.lang).toBe('fr-CA')
+
+    wrapper.unmount()
+    wrapper = null
+    await vi.waitFor(() => expect(document.documentElement.lang).toBe('de'))
   })
 })
 
@@ -126,7 +162,6 @@ describe('PublicPageContent Preview security notice', () => {
     wrapper?.unmount()
     wrapper = null
     Object.assign(publicConfig, original)
-    useHead.mockClear()
   })
 
   const embed = { id: 10, type: 'iframe', source_type: 'embed' }
@@ -228,7 +263,6 @@ describe('PublicPageContent page modal', () => {
     wrapper?.unmount()
     wrapper = null
     vi.restoreAllMocks()
-    useHead.mockClear()
   })
 
   const makePage = (id, path, extra = {}) => ({
@@ -468,7 +502,6 @@ describe('PublicPageContent page modal races', () => {
     wrapper = null
     mock?.restore()
     vi.useRealTimers()
-    useHead.mockClear()
   })
 
   const makePage = (id, path, extra = {}) => ({

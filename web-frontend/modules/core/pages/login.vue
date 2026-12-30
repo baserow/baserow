@@ -57,7 +57,7 @@ const { data } = await useAsyncData(
 
 // Head
 useHead({
-  title: i18n.t('login.title'),
+  title: () => i18n.t('login.title'),
   link: [
     {
       rel: 'canonical',
