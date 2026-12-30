@@ -1,0 +1,9 @@
+{
+    "type": "bug",
+    "message": "Fixes duplicated forms whose workflow actions and formulas still used the inputs of the original form",
+    "issue_origin": "github",
+    "issue_number": null,
+    "domain": "builder",
+    "bullet_points": [],
+    "created_at": "2026-12-30"
+}
