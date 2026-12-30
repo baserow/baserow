@@ -700,7 +700,7 @@ def test_update_oauth2_provider(
 
 @pytest.mark.django_db
 @override_settings(DEBUG=True)
-def test_admin_can_list_get_update_and_enable_a_disabled_oauth2_provider(
+def test_admin_can_manage_a_disabled_oauth2_provider(
     api_client, data_fixture, enterprise_data_fixture
 ):
     data_fixture.create_password_provider()
@@ -740,6 +740,12 @@ def test_admin_can_list_get_update_and_enable_a_disabled_oauth2_provider(
     assert response.status_code == HTTP_200_OK
     provider.refresh_from_db()
     assert provider.enabled is True
+
+    provider.enabled = False
+    provider.save()
+    response = api_client.delete(item_url, **headers)
+    assert response.status_code == HTTP_204_NO_CONTENT
+    assert not type(provider).objects.filter(id=provider.id).exists()
 
 
 @pytest.mark.parametrize(
