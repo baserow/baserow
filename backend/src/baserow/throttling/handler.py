@@ -1,5 +1,6 @@
 import time
-from collections.abc import Iterable
+from collections.abc import Iterable, Iterator
+from contextlib import contextmanager
 from functools import wraps
 from math import ceil
 from uuid import uuid4
@@ -11,7 +12,10 @@ from loguru import logger
 from rest_framework.throttling import BaseThrottle, SimpleRateThrottle
 
 from baserow.api.exceptions import ThrottledAPIException
-from baserow.core.utils import get_user_remote_ip_address_from_request
+from baserow.core.utils import (
+    generate_hash,
+    get_user_remote_ip_address_from_request,
+)
 
 from .blacklist import blacklist_ip, blacklist_token
 from .exceptions import RateLimitExceededException
@@ -497,6 +501,78 @@ class AnonymousEmailRateThrottle(RateLimitThrottle):
 
     def get_ident(self, request) -> str | None:
         return get_user_remote_ip_address_from_request(request)
+
+
+class FailedAttemptsThrottle(RateLimitThrottle):
+    """
+    Counts the failed attempts for one subject. Use it through
+    `limit_failed_attempts`, which gives the slot back when an attempt succeeds.
+    """
+
+    def __init__(self, scope: str, ident: str | None, rate_limits: Iterable[RateLimit]):
+        super().__init__()
+        self.scope = scope
+        self.ident = ident
+        self.rate_limits = rate_limits
+
+    def get_rate_limits(self, request):
+        return self.rate_limits
+
+    def get_ident(self, request) -> str | None:
+        return self.ident
+
+
+@contextmanager
+def limit_failed_attempts(
+    request,
+    scope: str,
+    ident: str,
+    rate_limits: Iterable[RateLimit],
+    ip_rate_limits: Iterable[RateLimit] = (),
+) -> Iterator[None]:
+    """
+    Limits how often the wrapped check, for example of a password, can fail. The
+    check must raise an exception when it fails.
+
+    The attempt is counted before the check runs, so that parallel requests can't
+    all pass, and it's given back when the check succeeds. Earlier failures keep
+    counting until they leave the window. A refused attempt isn't counted, so it
+    doesn't make the wait longer.
+
+    :param request: The request that makes the attempt.
+    :param scope: Identifies what is checked, for example `password_login`.
+    :param ident: Identifies what the attempts are for, for example an email
+        address or the id of a view. It's stored and logged as a hash. Don't check
+        whether it exists first, so that the limit is the same if it doesn't.
+    :param rate_limits: How many attempts can fail for the `ident`, from any IP.
+    :param ip_rate_limits: How many attempts can fail for one client IP, for any
+        `ident`. Only applies when `BASEROW_THROTTLE_IP_ENABLED` is set, because
+        the client IP isn't reliable otherwise.
+    :raises ThrottledAPIException: When one of the limits is reached.
+    """
+
+    throttles = [FailedAttemptsThrottle(scope, generate_hash(ident), rate_limits)]
+    if settings.BASEROW_THROTTLE_IP_ENABLED:
+        # Goes first, so an IP that reached its limit doesn't use up the attempts
+        # of the `ident`.
+        ip_address = get_user_remote_ip_address_from_request(request)
+        throttles.insert(
+            0, FailedAttemptsThrottle(f"{scope}_ip", ip_address, ip_rate_limits)
+        )
+
+    def release():
+        for throttle in throttles:
+            throttle.release()
+
+    try:
+        for throttle in throttles:
+            throttle.allow_request(request, None)
+    except ThrottledAPIException:
+        release()
+        raise
+
+    yield
+    release()
 
 
 def consume_rate_limit(rate: RateLimit, name: str, key: str) -> bool:

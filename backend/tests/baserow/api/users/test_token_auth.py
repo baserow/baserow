@@ -14,6 +14,7 @@ from rest_framework.status import (
     HTTP_204_NO_CONTENT,
     HTTP_400_BAD_REQUEST,
     HTTP_401_UNAUTHORIZED,
+    HTTP_429_TOO_MANY_REQUESTS,
 )
 from rest_framework_simplejwt.settings import api_settings as jwt_settings
 from rest_framework_simplejwt.tokens import AccessToken, RefreshToken
@@ -30,6 +31,7 @@ from baserow.core.user.utils import (
 )
 from baserow.core.utils import generate_hash
 from baserow.test_utils.helpers import AnyStr
+from baserow.throttling.types import RateLimit
 
 User = get_user_model()
 
@@ -326,6 +328,201 @@ def test_token_password_auth_disabled_superadmin(api_client, data_fixture):
     assert "user" in response_json
     assert response_json["user"]["id"] == user.id
     assert response_json["user"]["is_staff"] is True
+
+
+@pytest.mark.django_db
+def test_token_auth_limits_repeated_failed_logins(api_client, data_fixture):
+    data_fixture.create_password_provider()
+    data_fixture.create_user(email="test@test.nl", password="password")
+
+    def login(password):
+        return api_client.post(
+            reverse("api:user:token_auth"),
+            {"email": "test@test.nl", "password": password},
+            format="json",
+        ).status_code
+
+    # The time stands still, so all logins fall within the same period.
+    with freeze_time("2020-01-01 12:00"):
+        assert login("password") == HTTP_200_OK
+        assert login("wrong_password") == HTTP_401_UNAUTHORIZED
+
+        # Far more than somebody who mistypes the password needs.
+        failed = [login(f"wrong_password_{i}") for i in range(100)]
+        after_failed = login("password")
+
+    assert {
+        "failed": set(failed),
+        "after_failed": after_failed,
+    } == {
+        "failed": {HTTP_401_UNAUTHORIZED, HTTP_429_TOO_MANY_REQUESTS},
+        "after_failed": HTTP_429_TOO_MANY_REQUESTS,
+    }
+
+
+def _password_login(api_client, email, password, **extra):
+    return api_client.post(
+        reverse("api:user:token_auth"),
+        {"email": email, "password": password},
+        format="json",
+        **extra,
+    )
+
+
+@pytest.mark.django_db
+@override_settings(
+    BASEROW_LOGIN_FAILED_ATTEMPTS_RATE_LIMITS=(RateLimit.from_string("2/m"),)
+)
+def test_token_auth_works_again_after_the_period(api_client, data_fixture):
+    data_fixture.create_password_provider()
+    data_fixture.create_user(email="test@test.nl", password="password")
+
+    with freeze_time("2020-01-01 12:00:00"):
+        for _ in range(2):
+            response = _password_login(api_client, "test@test.nl", "wrong")
+            assert response.status_code == HTTP_401_UNAUTHORIZED
+
+    # Refused logins don't make the wait longer.
+    with freeze_time("2020-01-01 12:00:50"):
+        for _ in range(3):
+            response = _password_login(api_client, "test@test.nl", "password")
+            assert response.status_code == HTTP_429_TOO_MANY_REQUESTS
+            assert response.headers["Retry-After"] == "10"
+
+    with freeze_time("2020-01-01 12:01:01"):
+        response = _password_login(api_client, "test@test.nl", "password")
+        assert response.status_code == HTTP_200_OK
+
+
+@pytest.mark.django_db
+@override_settings(
+    BASEROW_LOGIN_FAILED_ATTEMPTS_RATE_LIMITS=(RateLimit.from_string("2/m"),)
+)
+def test_token_auth_limit_is_the_same_for_unknown_emails(api_client, data_fixture):
+    data_fixture.create_password_provider()
+    data_fixture.create_user(email="test@test.nl", password="password")
+
+    def responses(email):
+        result = [_password_login(api_client, email, "wrong") for _ in range(3)]
+        return [(r.status_code, r.json(), r.headers.get("Retry-After")) for r in result]
+
+    with freeze_time("2020-01-01 12:00"):
+        known = responses("test@test.nl")
+        unknown = responses("unknown@test.nl")
+
+    assert [status for status, _, _ in known] == [401, 401, 429]
+    assert known == unknown
+
+
+@pytest.mark.django_db
+@override_settings(
+    BASEROW_LOGIN_FAILED_ATTEMPTS_RATE_LIMITS=(RateLimit.from_string("2/m"),)
+)
+def test_token_auth_limit_uses_the_normalized_email(api_client, data_fixture):
+    data_fixture.create_password_provider()
+    data_fixture.create_user(email="test@test.nl", password="password")
+
+    with freeze_time("2020-01-01 12:00"):
+        assert _password_login(api_client, "TEST@test.nl", "wrong").status_code == 401
+        response = api_client.post(
+            reverse("api:user:token_auth"),
+            {"username": " Test@Test.nl ", "password": "wrong"},
+            format="json",
+        )
+        assert response.status_code == 401
+        assert _password_login(api_client, "test@test.nl", "wrong").status_code == 429
+
+
+@pytest.mark.django_db
+@override_settings(
+    BASEROW_LOGIN_FAILED_ATTEMPTS_RATE_LIMITS=(RateLimit.from_string("2/m"),)
+)
+def test_token_auth_successful_login_only_gives_its_own_attempt_back(
+    api_client, data_fixture
+):
+    data_fixture.create_password_provider()
+    data_fixture.create_user(email="test@test.nl", password="password")
+    data_fixture.create_user(email="test2@test.nl", password="password")
+
+    with freeze_time("2020-01-01 12:00"):
+        for _ in range(3):
+            assert (
+                _password_login(api_client, "test@test.nl", "password").status_code
+                == 200
+            )
+
+        assert _password_login(api_client, "test@test.nl", "wrong").status_code == 401
+        assert (
+            _password_login(api_client, "test@test.nl", "password").status_code == 200
+        )
+        assert _password_login(api_client, "test@test.nl", "wrong").status_code == 401
+        assert (
+            _password_login(api_client, "test@test.nl", "password").status_code == 429
+        )
+
+        # Other accounts have their own limit.
+        assert (
+            _password_login(api_client, "test2@test.nl", "password").status_code == 200
+        )
+
+
+@pytest.mark.django_db
+@override_settings(
+    BASEROW_LOGIN_FAILED_ATTEMPTS_RATE_LIMITS=(RateLimit.from_string("1/m"),)
+)
+def test_token_auth_right_password_of_deactivated_user_is_not_counted(
+    api_client, data_fixture
+):
+    data_fixture.create_password_provider()
+    data_fixture.create_user(email="test@test.nl", password="password", is_active=False)
+
+    with freeze_time("2020-01-01 12:00"):
+        for _ in range(3):
+            response = _password_login(api_client, "test@test.nl", "password")
+            assert response.status_code == HTTP_401_UNAUTHORIZED
+            assert response.json()["error"] == "ERROR_DEACTIVATED_USER"
+
+
+@pytest.mark.django_db
+@override_settings(
+    BASEROW_THROTTLE_IP_ENABLED=True,
+    BASEROW_LOGIN_FAILED_ATTEMPTS_RATE_LIMITS=(RateLimit.from_string("3/m"),),
+    BASEROW_LOGIN_FAILED_ATTEMPTS_IP_RATE_LIMITS=(RateLimit.from_string("2/m"),),
+)
+def test_token_auth_limits_failed_logins_per_ip(api_client, data_fixture):
+    data_fixture.create_password_provider()
+    data_fixture.create_user(email="test@test.nl", password="password")
+
+    def login(email, password, ip):
+        return _password_login(
+            api_client, email, password, HTTP_X_FORWARDED_FOR=ip
+        ).status_code
+
+    with freeze_time("2020-01-01 12:00"):
+        assert login("a@test.nl", "wrong", "1.1.1.1") == 401
+        assert login("b@test.nl", "wrong", "1.1.1.1") == 401
+        # What the IP is refused doesn't count for the account.
+        for _ in range(4):
+            assert login("test@test.nl", "wrong", "1.1.1.1") == 429
+        assert login("test@test.nl", "password", "2.2.2.2") == 200
+
+        # The limit of the account holds for all IPs together.
+        for ip in ["3.3.3.3", "4.4.4.4", "5.5.5.5"]:
+            assert login("test@test.nl", "wrong", ip) == 401
+        assert login("test@test.nl", "password", "6.6.6.6") == 429
+
+
+@pytest.mark.django_db
+@override_settings(
+    BASEROW_THROTTLE_IP_ENABLED=False,
+    BASEROW_LOGIN_FAILED_ATTEMPTS_IP_RATE_LIMITS=(RateLimit.from_string("1/m"),),
+)
+def test_token_auth_ip_limit_needs_ip_throttling_enabled(api_client, data_fixture):
+    data_fixture.create_password_provider()
+
+    with freeze_time("2020-01-01 12:00"):
+        for email in ["a@test.nl", "b@test.nl", "c@test.nl"]:
+            assert _password_login(api_client, email, "wrong").status_code == 401
 
 
 @pytest.mark.django_db

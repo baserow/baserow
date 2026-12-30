@@ -1639,6 +1639,37 @@ except ValueError as exc:
         f"separated list of rate limits, for example '5/m,30/h'. {exc}"
     ) from exc
 
+# How many logins with a wrong password are accepted per email address, and per client
+# IP when BASEROW_THROTTLE_IP_ENABLED is set. The periods are short because the owner of
+# the account has to wait as well. Leaving them empty keeps the default; a single comma
+# switches the limits off.
+try:
+    BASEROW_LOGIN_FAILED_ATTEMPTS_RATE_LIMITS = tuple(
+        RateLimit.from_string(value.strip())
+        for value in (
+            os.getenv("BASEROW_LOGIN_FAILED_ATTEMPTS_RATE_LIMITS") or "10/m"
+        ).split(",")
+        if value.strip()
+    )
+except ValueError as exc:
+    raise ImproperlyConfigured(
+        f"BASEROW_LOGIN_FAILED_ATTEMPTS_RATE_LIMITS is invalid. It must be a comma "
+        f"separated list of rate limits, for example '10/m'. {exc}"
+    ) from exc
+try:
+    BASEROW_LOGIN_FAILED_ATTEMPTS_IP_RATE_LIMITS = tuple(
+        RateLimit.from_string(value.strip())
+        for value in (
+            os.getenv("BASEROW_LOGIN_FAILED_ATTEMPTS_IP_RATE_LIMITS") or "30/m"
+        ).split(",")
+        if value.strip()
+    )
+except ValueError as exc:
+    raise ImproperlyConfigured(
+        f"BASEROW_LOGIN_FAILED_ATTEMPTS_IP_RATE_LIMITS is invalid. It must be a comma "
+        f"separated list of rate limits, for example '30/m'. {exc}"
+    ) from exc
+
 login_action_limit_from_env = os.getenv("BASEROW_LOGIN_ACTION_LOG_LIMIT")
 BASEROW_LOGIN_ACTION_LOG_LIMIT = (
     RateLimit.from_string(login_action_limit_from_env)
