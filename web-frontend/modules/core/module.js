@@ -12,7 +12,6 @@ import pathe from 'pathe'
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs'
 import { createRequire } from 'node:module'
 
-import head from './head'
 import {
   patchIconoirStrokeWidth,
   getLocalModuleDirectories,
@@ -39,12 +38,6 @@ export default defineNuxtModule({
   // The function holding your module logic, it can be asynchronous
   setup(moduleOptions, nuxt) {
     const { resolve } = createResolver(import.meta.url)
-
-    // Nuxt already supplies the charset and a zoomable viewport. Merging meta
-    // arrays by index would combine unrelated attributes on the same tag.
-    const { meta, ...defaults } = head
-    nuxt.options.app.head = _.merge({}, defaults, nuxt.options.app.head)
-    nuxt.options.app.head.meta.unshift(...meta)
 
     // Alias
     nuxt.options.alias['@baserow'] = resolve('../../')
