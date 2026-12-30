@@ -1,0 +1,9 @@
+{
+    "type": "bug",
+    "message": "Converting a field to a multiple select no longer fails when a cell contains the same value more than once with different spacing or quotes.",
+    "issue_origin": "github",
+    "issue_number": null,
+    "domain": "database",
+    "bullet_points": [],
+    "created_at": "2026-12-30"
+}

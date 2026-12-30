@@ -2253,6 +2253,41 @@ def test_conversion_to_multiple_select_with_same_option_value_on_same_row(
 
 
 @pytest.mark.django_db
+@pytest.mark.parametrize(
+    "text,expected_values",
+    [
+        ("test,  test", ["test"]),
+        ("test ,test", ["test"]),
+        ('"test",test', ["test"]),
+        ("b,  a, b ,a", ["b", "a"]),
+        (f"{'X' * 255}1,{'X' * 255}2", ["X" * 255]),
+    ],
+    ids=["leading_space", "trailing_space", "quotes", "keeps_order", "truncated"],
+)
+def test_conversion_to_multiple_select_with_values_equal_after_cleaning_on_same_row(
+    data_fixture, text, expected_values
+):
+    user = data_fixture.create_user()
+    table = data_fixture.create_database_table(user=user)
+    field = data_fixture.create_long_text_field(table=table)
+    RowHandler().force_create_row(user, table, {f"field_{field.id}": text})
+
+    FieldHandler().update_field(
+        user=user,
+        field=field,
+        new_type_name="multiple_select",
+        # Reversed, so that the order must come from the text and not the options.
+        select_options=[
+            {"value": value, "color": "blue"} for value in reversed(expected_values)
+        ],
+    )
+
+    row = table.get_model().objects.get()
+    options = getattr(row, f"field_{field.id}").all()
+    assert [option.value for option in options] == expected_values
+
+
+@pytest.mark.django_db
 def test_multiple_select_adjacent_row(data_fixture):
     user = data_fixture.create_user()
     table = data_fixture.create_database_table(name="Car", user=user)

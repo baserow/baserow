@@ -400,7 +400,9 @@ class TextFieldToMultipleSelectFieldConverter(FieldConverter):
 
             # Since we are converting to a multiple select field we might have to
             # create select options before we can then populate the table with the
-            # given select options.
+            # given select options. The values must be grouped after they're trimmed and
+            # truncated because different raw values, like `a` and ` a`, can match the
+            # same select option, and a row can only have each option once.
             values_query = sql.SQL(
                 """
                     SELECT
@@ -408,33 +410,27 @@ class TextFieldToMultipleSelectFieldConverter(FieldConverter):
                         opt.id
                     FROM (
                         SELECT
+                            t.id as id,
                             left(
-                                trim(both {trimmed} from distinct_value),
+                                trim(both {trimmed} from a.elem),
                                 {select_options_length}
-                            ) as value,
-                            id
+                            ) as option_value,
+                            min(a.index) as first_index
                         FROM
-                            (
-                            SELECT
-                                a.elem as distinct_value,
-                                t.id as id,
-                                min(index) as first_index
-                            FROM
-                                {table_name} as t
-                            LEFT JOIN LATERAL
-                                unnest(
-                                    regexp_split_to_array({table_column_name}, {regex}))
-                                with ordinality as a(elem, index) on true
-                            GROUP BY
-                                a.elem,
-                                t.id
-                            ) as innersub
-                        order by
-                            first_index
+                            {table_name} as t
+                        CROSS JOIN LATERAL
+                            unnest(
+                                regexp_split_to_array({table_column_name}, {regex})
+                            ) with ordinality as a(elem, index)
+                        GROUP BY
+                            t.id,
+                            option_value
                         ) as sub
                     INNER JOIN database_selectoption opt ON
-                        opt.value = sub.value
+                        opt.value = sub.option_value
                     WHERE opt.field_id = {field_id}
+                    ORDER BY
+                        sub.first_index
                 """
             ).format(
                 field_id=sql.Literal(to_field.id),
