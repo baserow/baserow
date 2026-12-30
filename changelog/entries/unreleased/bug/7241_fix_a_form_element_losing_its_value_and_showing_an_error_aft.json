@@ -1,0 +1,9 @@
+{
+    "type": "bug",
+    "message": "Fix a form element losing its value and showing an error after moving it to the column on its left",
+    "issue_origin": "github",
+    "issue_number": 7241,
+    "domain": "builder",
+    "bullet_points": [],
+    "created_at": "2026-12-17"
+}

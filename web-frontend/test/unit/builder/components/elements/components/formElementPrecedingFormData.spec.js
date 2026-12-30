@@ -1,5 +1,5 @@
 import { mountSuspended } from '@nuxt/test-utils/runtime'
-import { reactive, nextTick } from 'vue'
+import { Suspense, defineComponent, h, nextTick, reactive, ref } from 'vue'
 import flushPromises from 'flush-promises'
 
 describe('form elements reading preceding form data', () => {
@@ -63,9 +63,14 @@ describe('form elements reading preceding form data', () => {
   /**
    * Creates the given elements at the root of one page, in this order, and
    * mounts a component for each with its own application context and no data
-   * scope, so that the form element mixin supplies it.
+   * scope, so that the form element mixin supplies it. `wrap` returns the
+   * component to mount for an element's component.
    */
-  const mountElements = async (elements, mode = 'public') => {
+  const mountElements = async (
+    elements,
+    mode = 'public',
+    wrap = (component) => component
+  ) => {
     const graph = { 0: elements[0].id }
     elements.forEach(({ id }, index) => {
       graph[id] =
@@ -101,7 +106,7 @@ describe('form elements reading preceding form data', () => {
     const mounted = []
     for (const element of reactiveElements) {
       const wrapper = await mountSuspended(
-        store.$registry.get('element', element.type).component,
+        wrap(store.$registry.get('element', element.type).component),
         {
           props: { element },
           global: {
@@ -627,4 +632,73 @@ describe('form elements reading preceding form data', () => {
     await nextTick()
     expect(duration.get('input').element.value).toBe('3:00')
   })
+
+  const inColumns = (child, moved) =>
+    [moved, !moved].map((has, column) =>
+      h('div', { key: column }, has ? [child] : [])
+    )
+
+  const inLastColumn = (child, removed) =>
+    (removed ? [0, 1] : [0, 1, 2]).map((column, _, columns) =>
+      h('div', { key: column }, column === columns.at(-1) ? [child] : [])
+    )
+
+  const LoadingElement = defineComponent({
+    async setup() {
+      return () => h('span')
+    },
+  })
+
+  test.each([
+    {
+      element: multipleChoice(1, { default_value: { formula: "'two'" } }),
+      value: ['two'],
+      mode: 'editing',
+      when: 'moved to an earlier column',
+      host: inColumns,
+    },
+    {
+      element: textInput(1, { default_value: { formula: "'Ana Kowalska'" } }),
+      value: 'Ana Kowalska',
+      mode: 'editing',
+      when: 'moved to an earlier column',
+      host: inColumns,
+    },
+    {
+      element: multipleChoice(1, { default_value: { formula: "'two'" } }),
+      value: ['two'],
+      mode: 'editing',
+      when: 'its column is removed',
+      host: inLastColumn,
+    },
+    {
+      element: multipleChoice(1, { default_value: { formula: "'two'" } }),
+      value: ['two'],
+      mode: 'public',
+      when: 'a loading next page shows it again',
+      host: (child, next) =>
+        h(Suspense, null, {
+          default: () =>
+            h('div', { key: next }, [child, next ? h(LoadingElement) : null]),
+        }),
+    },
+  ])(
+    'a $element.type keeps its value when $when',
+    async ({ element, value, mode, host }) => {
+      const changed = ref(false)
+      const { page } = await mountElements([element], mode, (component) =>
+        defineComponent({
+          props: ['element'],
+          render() {
+            return host(h(component, { element: this.element }), changed.value)
+          },
+        })
+      )
+
+      changed.value = true
+      await flushPromises()
+
+      expect(formDataValue(page, 1)).toEqual(value)
+    }
+  )
 })
