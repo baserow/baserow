@@ -70,7 +70,7 @@ def test_email_runs_without_workspace_access_and_uses_shared_activity(
     assert mailoutbox[0].to == ["alice@example.com"]
     assert mailoutbox[0].subject == "Hello Alice"
     assert mailoutbox[0].body == "The report is ready."
-    assert connection.call_args.kwargs["password"] == "SMTP_SECRET_CANARY"
+    assert connection.call_args.args[0].password == "SMTP_SECRET_CANARY"
     step = reply.steps[0]
     assert (step["tool"], step["presentation_type"], step["status"]) == (
         action.name,

@@ -1,7 +1,6 @@
 from typing import TYPE_CHECKING, Any, Dict, Generator, List, Optional
 from zipfile import ZipFile
 
-from django.conf import settings
 from django.contrib.auth.models import AbstractUser
 from django.core.files.storage import Storage
 from django.db.models import Manager, Prefetch, QuerySet
@@ -38,6 +37,7 @@ from baserow.contrib.integrations.core.service_types import (
     CoreSMTPEmailServiceType,
     CoreStartWorkflowServiceType,
 )
+from baserow.contrib.integrations.core.smtp import is_smtp_host_allowed
 from baserow.contrib.integrations.google.integration_types import (
     GoogleIntegrationType,
 )
@@ -71,7 +71,6 @@ from baserow.core.services.mixins import ServiceBackedTypeMixin
 from baserow.core.services.models import Service
 from baserow.core.services.registries import service_type_registry
 from baserow.core.services.types import DispatchResult
-from baserow.core.utils import is_hostname_safe
 from baserow.core.workflow_actions.models import WorkflowAction
 
 from .models import GoogleGmailSendEmailWorkflowAction
@@ -760,8 +759,7 @@ class CoreSMTPEmailWorkflowActionType(DatabaseWorkflowServiceActionType):
           message would report it as sent.
         - set to an integration that is missing, trashed or has no host, or
           with no sender to send as.
-        - set to an integration whose host is not a public address, unless
-          private addresses are allowed, the same as the HTTP request action.
+        - set to an integration whose SMTP server this instance does not allow.
 
         :param workflow_action: The action to check.
         :raises ServiceImproperlyConfiguredDispatchException: When it cannot
@@ -800,12 +798,10 @@ class CoreSMTPEmailWorkflowActionType(DatabaseWorkflowServiceActionType):
                 "This email has no sender. Fill in its From Email in the "
                 "button's settings."
             )
-        if settings.INTEGRATIONS_ALLOW_PRIVATE_ADDRESS is not True and (
-            not is_hostname_safe(integration["host"])
-        ):
+        if not is_smtp_host_allowed(integration["host"]):
             raise ServiceImproperlyConfiguredDispatchException(
                 "This email's SMTP integration points at an address buttons "
-                "may not send to. Choose a public SMTP server."
+                "may not send to. Choose an SMTP server allowed by this instance."
             )
 
 

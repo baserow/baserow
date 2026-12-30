@@ -1,12 +1,14 @@
 from unittest.mock import patch
 
-from django.core.mail.backends.locmem import EmailBackend
 from django.test.utils import override_settings
 
 import pytest
 
 from baserow.contrib.agent.action_tools.action_types import SMTPEmailAgentActionType
 from baserow.core.formula.types import BaserowFormulaObject
+from baserow.core.services.exceptions import (
+    ServiceImproperlyConfiguredDispatchException,
+)
 
 
 @pytest.fixture
@@ -94,8 +96,30 @@ def test_a_stored_formula_that_cannot_be_checked_only_marks_its_field(
 
 
 @pytest.mark.django_db
+def test_email_action_checks_the_integration_host_when_sending(
+    configured_email, settings
+):
+    settings.INTEGRATIONS_ALLOW_PRIVATE_ADDRESS = False
+    settings.INTEGRATIONS_ALLOWED_SMTP_HOSTS = {"postfix"}
+    adapter = SMTPEmailAgentActionType()
+    arguments = {"to_email": "alice@example.com", "subject": "Hello", "body": "Report"}
+    resolved_values = adapter.prepare(configured_email, arguments)
+
+    with (
+        patch("baserow.core.utils.get_all_ips", return_value=["10.0.0.5"]),
+        patch("socket.create_connection", side_effect=AssertionError) as connect,
+        pytest.raises(
+            ServiceImproperlyConfiguredDispatchException, match="public address"
+        ),
+    ):
+        adapter.dispatch(configured_email, resolved_values)
+
+    connect.assert_not_called()
+
+
+@pytest.mark.django_db
 def test_a_preview_shows_all_of_a_large_request_that_is_delivered(
-    configured_email, mailoutbox
+    configured_email, smtp_connection, mailoutbox
 ):
     action = configured_email
     body = "message " * 10000
@@ -105,9 +129,5 @@ def test_a_preview_shows_all_of_a_large_request_that_is_delivered(
     preview = adapter.get_preview(action, resolved_values, arguments)
     assert "truncated" not in preview
     assert preview["values"]["body"] == body
-    with patch(
-        "baserow.contrib.integrations.core.service_types.get_connection",
-        return_value=EmailBackend(),
-    ):
-        adapter.dispatch(action, resolved_values)
+    adapter.dispatch(action, resolved_values)
     assert mailoutbox[0].body == body

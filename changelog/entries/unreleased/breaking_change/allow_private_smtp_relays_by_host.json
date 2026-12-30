@@ -1,0 +1,13 @@
+{
+    "type": "breaking_change",
+    "message": "SMTP integrations now require a public or explicitly allowed mail server",
+    "issue_origin": "github",
+    "issue_number": null,
+    "domain": "integration",
+    "bullet_points": [
+        "On self-hosted installations with the default address settings, Send email actions in the Application Builder, automations and agents stop sending through private or local SMTP relays after upgrading. To keep using them, set `BASEROW_INTEGRATIONS_ALLOWED_SMTP_HOSTS` to the exact hostnames or IP addresses used by your integrations, for example `postfix,mail.internal`. Redeploy the backend and workers with this setting.",
+        "This list also applies to database buttons. You can skip the list if `BASEROW_INTEGRATIONS_ALLOW_PRIVATE_ADDRESS=true` is already set. Actions using the instance SMTP server are unchanged.",
+        "If an SMTP integration has an empty Host field, enter the relay hostname or IP address in the integration."
+    ],
+    "created_at": "2026-12-29"
+}

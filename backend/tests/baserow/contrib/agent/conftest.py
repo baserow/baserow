@@ -90,7 +90,15 @@ def logs():
 
 
 @pytest.fixture
-def email_action(data_fixture, configured_agent, mocker, mailoutbox):
+def smtp_connection(mocker, mailoutbox):
+    return mocker.patch(
+        "baserow.contrib.integrations.core.service_types.IntegrationEmailBackend",
+        return_value=EmailBackend(),
+    )
+
+
+@pytest.fixture
+def email_action(data_fixture, configured_agent, smtp_connection):
     """A real configured service using an in-memory transport, never SMTP."""
 
     user = data_fixture.create_user()
@@ -105,8 +113,4 @@ def email_action(data_fixture, configured_agent, mocker, mailoutbox):
     service.from_email = {"formula": "'sender@example.com'"}
     service.save()
     action.service = service
-    connection = mocker.patch(
-        "baserow.contrib.integrations.core.service_types.get_connection",
-        return_value=EmailBackend(),
-    )
-    return user, agent, action, integration, connection
+    return user, agent, action, integration, smtp_connection
