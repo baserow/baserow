@@ -24,6 +24,7 @@ heroku labs:enable -a baserow-test-app runtime-dyno-metadata
 # Finally we need to set all the environment variables listed in the app.json file.
 heroku config:set -a baserow-test-app SECRET_KEY=REPLACE_WITH_SECRET_VALUE
 heroku config:set -a baserow-test-app BASEROW_JWT_SIGNING_KEY=REPLACE_WITH_JWT_SIGNING_VALUE
+heroku config:set -a baserow-test-app BASEROW_ENCRYPTION_KEY=$(openssl rand -base64 32)
 heroku config:set -a baserow-test-app BASEROW_PUBLIC_URL=https://baserow-test-app.herokuapp.com
 heroku config:set -a baserow-test-app BASEROW_AMOUNT_OF_WORKERS=1
 ```

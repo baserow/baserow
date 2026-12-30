@@ -58,6 +58,7 @@ TESTS = True
 
 # This is a hardcoded key for test runs only.
 SECRET_KEY = "test_hardcoded_secret_key"  # nosec
+BASEROW_ENCRYPTION_KEY = "test_hardcoded_encryption_key_0123456789"  # nosec
 SIMPLE_JWT["SIGNING_KEY"] = "test_hardcoded_jwt_signing_key"
 
 # The default PBKDF2 hasher takes ~100ms per password by design, and almost every test

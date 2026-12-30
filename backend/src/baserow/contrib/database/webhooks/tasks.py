@@ -71,10 +71,10 @@ def call_webhook(
     webhook_id: int,
     event_id: str,
     event_type: str,
-    method: str | None,
-    url: str | None,
-    headers: dict | None,
-    payload: dict,
+    method: str | None = None,
+    url: str | None = None,
+    headers: dict | None = None,
+    payload: dict | None = None,
     retries: int = 0,
     *,
     delivery: str | None = None,
@@ -83,11 +83,12 @@ def call_webhook(
     """
     Deliver one event at a time per webhook, queueing concurrent calls in Redis.
 
-    :param delivery: Encrypted method, URL and user headers. Keep it intact on
-        retries and subsequent pages, even if this worker still writes plain text.
-    :param method: Scheduled method for calls from older producers.
-    :param url: Scheduled destination for calls from older producers.
-    :param headers: Scheduled headers for calls from older producers.
+    :param delivery: Encrypted method, URL and headers. Keep it intact on retries and
+        subsequent pages.
+    :param method: Scheduled method for calls from 3.0.3. TODO ZDM: remove it, url and
+        headers in the next release.
+    :param url: Scheduled destination for calls from 3.0.3.
+    :param headers: Scheduled headers for calls from 3.0.3.
     :param retries: Retry count across both Celery and the per-webhook queue.
     """
 
@@ -169,17 +170,18 @@ def call_webhook(
                 )
                 # enqueue the next call if there is still remaining payload
                 if success and remaining:
-                    args = (
-                        webhook_id,
-                        event_id,
-                        event_type,
-                        method,
-                        url,
-                        headers,
-                        remaining,
-                    )
-                    kwargs = {"retries": 0, "delivery": delivery}
-                    enqueue_webhook_task(webhook_id, event_id, args, kwargs)
+                    kwargs = {
+                        "webhook_id": webhook_id,
+                        "event_id": event_id,
+                        "event_type": event_type,
+                        "method": method,
+                        "url": url,
+                        "headers": headers,
+                        "payload": remaining,
+                        "retries": 0,
+                        "delivery": delivery,
+                    }
+                    enqueue_webhook_task(webhook_id, event_id, (), kwargs)
 
     except Exception as e:
         # If something else fails, then we don't want to block the webhook call

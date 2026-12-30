@@ -92,7 +92,9 @@ docker stop baserow
 ```
 
 3. Bump the image version in the `docker run` command you usually use to run your
-   Baserow and start up a brand-new container:
+   Baserow and start up a brand-new container. If you use an external database and your
+   command doesn't set `BASEROW_ENCRYPTION_KEY` yet, add it, see
+   [encryption keys](https://baserow.io/docs/installation%2Fencryption-keys#choosing-a-key):
 
 ```bash
 # We haven't yet deleted the old Baserow container so you need to start this new one
@@ -262,6 +264,9 @@ docker run \
 
 ### With an external PostgresSQL server
 
+With an external database, set `BASEROW_ENCRYPTION_KEY` yourself and back it up apart
+from the database, see [encryption keys](https://baserow.io/docs/installation%2Fencryption-keys).
+
 ```bash
 docker run \
   -d \
@@ -272,6 +277,7 @@ docker run \
   -e DATABASE_USER=TODO \
   -e DATABASE_PASSWORD=TODO \
   -e DATABASE_PORT=TODO \
+  -e BASEROW_ENCRYPTION_KEY=TODO \
   -v baserow_data:/baserow/data \
   -p 80:80 \
   -p 443:443 \
@@ -387,6 +393,7 @@ docker run \
   -e DATABASE_NAME=YOUR_DATABASE_NAME \
   -e DATABASE_USER=YOUR_DATABASE_USERNAME \
   -e DATABASE_PASSWORD=REPLACE_WITH_YOUR_DATABASE_PASSWORD \
+  -e BASEROW_ENCRYPTION_KEY=REPLACE_WITH_YOUR_ENCRYPTION_KEY \
   --restart unless-stopped \
   -v baserow_data:/baserow/data \
   -p 80:80 \
@@ -396,7 +403,8 @@ docker run \
 
 ### Supply secrets using files
 
-The `DATABASE_PASSWORD`, `SECRET_KEY` and `REDIS_PASSWORD` environment variables can
+The `DATABASE_PASSWORD`, `SECRET_KEY`, `BASEROW_ENCRYPTION_KEY` and `REDIS_PASSWORD`
+environment variables can
 instead be loaded using a file by using the `*_FILE` variants:
 
 ```bash
@@ -508,7 +516,9 @@ horizontally.
    file storage service.
     1. **Important** The URLs of files uploaded to these buckets needs to be accessible
        directly from browser of your Baserow users.
-5. Ensure the containers always have CPU time allocated as they have periodic
+5. `SECRET_KEY`, `BASEROW_JWT_SIGNING_KEY` and `BASEROW_ENCRYPTION_KEY` need the same
+   value on every container, see [encryption keys](https://baserow.io/docs/installation%2Fencryption-keys).
+6. Ensure the containers always have CPU time allocated as they have periodic
    background tasks triggered by an internal CRON service.
 
 ### Scaling Options
@@ -606,10 +616,10 @@ docker run -it --rm -v baserow_data:/baserow/data -v $PWD:/baserow/host \
 When restoring Baserow you must ensure you are restoring into a brand new Baserow data
 volume.
 
-A new data volume gets a newly generated `SECRET_KEY` in `/baserow/data/.secret`. Copy
-the old `.secret` into the new volume, or pass the old value as `SECRET_KEY` (or the old
-`BASEROW_ENCRYPTION_KEY` if you set one), otherwise the encrypted credentials
-can't be decrypted. See [Encryption keys](./encryption-keys.md).
+A new data volume gets newly generated keys in `/baserow/data`. Copy the old `.secret`
+and `.encryption_key` into the new volume, or pass the old values as `SECRET_KEY` and
+`BASEROW_ENCRYPTION_KEY`, otherwise the encrypted credentials can't be decrypted. See
+[Encryption keys](./encryption-keys.md).
 
 ```bash
 # Stop Baserow instance

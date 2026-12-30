@@ -708,20 +708,9 @@ SIMPLE_JWT = {
     "USER_AUTHENTICATION_RULE": lambda user: user is not None,
 }
 
-# Encrypts the secrets Baserow stores to send to other services, such as the
-# tokens of MCP servers. Independent from SECRET_KEY, which only derives the key
-# while this isn't set. Old keys stay in the fallbacks until no secret uses them.
+# Independent from SECRET_KEY, see docs/installation/encryption-keys.md.
 BASEROW_ENCRYPTION_KEY = (os.getenv("BASEROW_ENCRYPTION_KEY") or "").strip()
 BASEROW_ENCRYPTION_KEY_FALLBACKS = _read_keys("BASEROW_ENCRYPTION_KEY_FALLBACKS")
-# Also encrypts the columns that earlier releases stored as plain text.
-BASEROW_ENCRYPT_ALL_SECRETS = str_to_bool(
-    os.getenv("BASEROW_ENCRYPT_ALL_SECRETS") or "false"
-)
-if BASEROW_ENCRYPT_ALL_SECRETS and not BASEROW_ENCRYPTION_KEY:
-    raise ImproperlyConfigured(
-        "BASEROW_ENCRYPT_ALL_SECRETS needs BASEROW_ENCRYPTION_KEY. Set it on every "
-        "Baserow service and back it up: the secrets can't be read without it."
-    )
 
 SPECTACULAR_SETTINGS = {
     "TITLE": "Baserow API spec",

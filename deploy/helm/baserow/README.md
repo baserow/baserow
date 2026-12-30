@@ -31,7 +31,12 @@ global:
     domain: "your-baserow-domain.com"
     backendDomain: "api.your-baserow-domain.com"
     objectsDomain: "objects.your-baserow-domain.com"
+backendSecrets:
+  BASEROW_ENCRYPTION_KEY: "output of: openssl rand -base64 32"
 ```
+
+Baserow doesn't start without the encryption key. Back it up apart from the database, see
+[encryption keys](/docs/installation/encryption-keys.md).
 
 ## Using existing Postgres and Redis
 
@@ -48,6 +53,7 @@ postgresql:
 Add the following configuration to the backendSecrets to use an existing managed database and Redis cluster. 
 ```yaml
 backendSecrets:
+  BASEROW_ENCRYPTION_KEY: "output of: openssl rand -base64 32"
   DATABASE_HOST: "my-baserow-baserow-backend-postgresql"
   DATABASE_PORT: "5432"
   DATABASE_NAME: "baserow"

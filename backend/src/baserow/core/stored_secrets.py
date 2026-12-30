@@ -2,7 +2,6 @@
 
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
-from dataclasses import field as dataclass_field
 from functools import partial
 from itertools import batched
 from typing import Any
@@ -34,7 +33,7 @@ class Conversion:
 
     applies: Callable[[str], bool]
     convert: Callable[[str], str]
-    candidates: Q = dataclass_field(default_factory=Q)
+    candidates: Q
     """Narrows in SQL the rows to read, so a run with nothing to do reads none."""
 
 
@@ -48,55 +47,22 @@ def encrypted_columns() -> Iterator[tuple[type[Model], EncryptedFieldMixin]]:
 def reencryption(field: EncryptedFieldMixin) -> Conversion:
     """
     :param field: The encrypted field of the column.
-    :return: Encrypts with the current key what another key encrypted, and plain text
-        unless the column still stores it that way.
+    :return: Encrypts with the main key what another configured key encrypted, and
+        plain text. Leaves out the secrets whose key isn't configured.
     """
 
-    primary_id = get_key_ring().primary_id
+    ring = get_key_ring()
 
     def applies(stored: str) -> bool:
         key_id = get_key_id(stored)
-        if key_id is None:
-            return not field.writes_plain_text
-        return key_id != primary_id
+        return key_id is None or (key_id != ring.primary_id and key_id in ring.keys)
 
     def convert(stored: str) -> str:
         secret = decrypt(stored, field.context) if is_encrypted(stored) else stored
         return _encrypt_and_verify(field, secret)
 
-    return Conversion(applies, convert)
-
-
-def plain_text_encryption(field: EncryptedFieldMixin) -> Conversion:
-    """
-    :param field: The encrypted field of the column.
-    :return: Only encrypts plain text, unless the column still stores it that way.
-    """
-
-    return Conversion(
-        applies=lambda stored: not (field.writes_plain_text or is_encrypted(stored)),
-        convert=partial(_encrypt_and_verify, field),
-        candidates=field.may_hold_plain_text("stored"),
-    )
-
-
-def decryption(field: EncryptedFieldMixin) -> Conversion:
-    """
-    :param field: The encrypted field of the column.
-    :return: Turns every secret back into plain text, except one that would be read as
-        encrypted afterwards.
-    """
-
-    def convert(stored: str) -> str:
-        secret = decrypt(stored, field.context)
-        if is_encrypted(secret):
-            raise DecryptionError(
-                f"A secret in {field.context} looks encrypted itself, so it can't be "
-                "stored as plain text."
-            )
-        return secret
-
-    return Conversion(is_encrypted, convert)
+    candidates = field.may_not_use_key("stored", ring.primary_id)
+    return Conversion(applies, convert, candidates)
 
 
 def stored_rows(model: type[Model], field: EncryptedFieldMixin) -> QuerySet:

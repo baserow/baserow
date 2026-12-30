@@ -24,7 +24,6 @@ from cryptography.exceptions import InvalidTag
 from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.hazmat.primitives.kdf.hkdf import HKDF
-from loguru import logger
 
 PREFIX = "enc:"
 VERSION = "v1"
@@ -57,8 +56,6 @@ class KeyRing:
     """The id of the key new values are encrypted with."""
     keys: dict[str, bytes]
     """Every key that may decrypt a stored value, by id."""
-    derived_from_secret_key: bool
-    """Whether the primary key comes from SECRET_KEY."""
 
 
 def _configured_key(value: str, name: str) -> bytes:
@@ -76,11 +73,14 @@ def _build_key_ring(
     secret_key: str,
     secret_key_fallbacks: tuple[str, ...],
 ) -> KeyRing:
+    if not primary:
+        raise ImproperlyConfigured(
+            "BASEROW_ENCRYPTION_KEY isn't set. Set it on every Baserow service and "
+            "back it up apart from the database: stored secrets can't be read "
+            "without it."
+        )
     keys = {}
-    if primary:
-        primary_key = _configured_key(primary, "BASEROW_ENCRYPTION_KEY")
-    else:
-        primary_key = _derive(secret_key, _SECRET_KEY_INFO)
+    primary_key = _configured_key(primary, "BASEROW_ENCRYPTION_KEY")
     primary_id = _key_id(primary_key)
 
     def add(key: bytes):
@@ -101,15 +101,11 @@ def _build_key_ring(
         if len(fallback) >= MIN_KEY_LENGTH:
             add(_derive(fallback, _KEY_INFO))
         add(_derive(fallback, _SECRET_KEY_INFO))
-    # Values written while the key was derived from SECRET_KEY, or from a
-    # SECRET_KEY that has since changed, stay readable.
+    # Older releases encrypted with a key derived from SECRET_KEY.
     for old in (secret_key, *secret_key_fallbacks):
         if old:
             add(_derive(old, _SECRET_KEY_INFO))
-    return KeyRing(primary_id, keys, derived_from_secret_key=not primary)
-
-
-_warned_about_secret_key = False
+    return KeyRing(primary_id, keys)
 
 
 def get_key_ring() -> KeyRing:
@@ -117,25 +113,20 @@ def get_key_ring() -> KeyRing:
     The configured keys, read from the settings so tests can override them.
 
     :return: The current key ring.
-    :raises ImproperlyConfigured: When a configured key is too short.
+    :raises ImproperlyConfigured: When the key isn't set or a configured key is
+        too short.
     """
 
-    global _warned_about_secret_key
-
-    ring = _build_key_ring(
-        settings.BASEROW_ENCRYPTION_KEY,
-        tuple(settings.BASEROW_ENCRYPTION_KEY_FALLBACKS),
-        settings.SECRET_KEY,
-        tuple(getattr(settings, "SECRET_KEY_FALLBACKS", ())),
-    )
-    if ring.derived_from_secret_key and not _warned_about_secret_key:
-        _warned_about_secret_key = True
-        logger.warning(
-            "BASEROW_ENCRYPTION_KEY isn't set, so stored secrets are encrypted "
-            "with a key derived from SECRET_KEY. Set BASEROW_ENCRYPTION_KEY: a "
-            "future release won't start without it."
+    try:
+        return _build_key_ring(
+            settings.BASEROW_ENCRYPTION_KEY,
+            tuple(settings.BASEROW_ENCRYPTION_KEY_FALLBACKS),
+            settings.SECRET_KEY,
+            tuple(getattr(settings, "SECRET_KEY_FALLBACKS", ())),
         )
-    return ring
+    except ImproperlyConfigured as error:
+        # Error reports include the local variables of a traceback, here the keys.
+        raise ImproperlyConfigured(str(error)) from None
 
 
 def _associated_data(key_id: str, context: str) -> bytes:
@@ -144,8 +135,6 @@ def _associated_data(key_id: str, context: str) -> bytes:
 
 # Recognizes an encrypted value by its prefix alone, so a damaged one is still
 # treated as encrypted: unusable and kept, never read as a plain secret.
-ENCRYPTED_PREFIX_PATTERN = rf"^{re.escape(PREFIX)}v[0-9]+:[0-9a-f]{{8}}:"
-"""What starts an encrypted value, as a regex PostgreSQL also understands."""
 _ENCRYPTED = re.compile(
     rf"^{re.escape(PREFIX)}(?P<version>v[0-9]+):(?P<key_id>[0-9a-f]{{8}}):"
     r"(?P<token>.*)$",
@@ -154,6 +143,12 @@ _ENCRYPTED = re.compile(
 _TOKEN = re.compile(r"^[A-Za-z0-9_-]+$")
 # A nonce and a GCM tag, for an empty secret.
 _MIN_SEALED_SIZE = NONCE_SIZE + 16
+
+
+def encrypted_prefix(key_id: str) -> str:
+    """:return: How every value encrypted with this key starts."""
+
+    return f"{PREFIX}{VERSION}:{key_id}:"
 
 
 def is_encrypted(value: str) -> bool:
@@ -194,7 +189,7 @@ def encrypt(plaintext: str, context: str) -> str:
         nonce, plaintext.encode(), _associated_data(key_id, context)
     )
     token = base64.urlsafe_b64encode(nonce + sealed).decode().rstrip("=")
-    return f"{PREFIX}{VERSION}:{key_id}:{token}"
+    return f"{encrypted_prefix(key_id)}{token}"
 
 
 def decrypt(value: str, context: str) -> str:
@@ -238,7 +233,7 @@ def decrypt(value: str, context: str) -> str:
 
 @checks.register(checks.Tags.security)
 def check_encryption_keys(app_configs, **kwargs):
-    """Report a key that's too short when Django starts, not at first use."""
+    """Report a missing or short key when Django starts, not at first use."""
 
     try:
         get_key_ring()

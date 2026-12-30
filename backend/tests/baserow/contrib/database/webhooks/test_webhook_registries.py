@@ -1,8 +1,11 @@
+import json
 from unittest.mock import patch
 
 import pytest
 
 from baserow.contrib.database.rows.handler import RowHandler
+from baserow.contrib.database.webhooks.tasks import delivery_context
+from baserow.core.encryption import decrypt
 
 
 @pytest.mark.django_db(transaction=True)
@@ -25,12 +28,15 @@ def test_signal_listener(mock_call_webhook, data_fixture):
     _, kwargs = mock_call_webhook.delay.call_args
     assert kwargs["webhook_id"] == webhook.id
     assert kwargs["event_type"] == "rows.created"
-    assert kwargs["headers"]["Baserow-header-1"] == "Value 1"
-    assert kwargs["headers"]["Content-type"] == "application/json"
-    assert kwargs["headers"]["X-Baserow-Event"] == "rows.created"
-    assert len(kwargs["headers"]["X-Baserow-Delivery"]) > 1
-    assert kwargs["method"] == "POST"
-    assert kwargs["url"] == "http://localhost/"
+    assert kwargs["method"] is kwargs["url"] is kwargs["headers"] is None
+    context = delivery_context(webhook.id, kwargs["event_id"], "rows.created")
+    delivery = json.loads(decrypt(kwargs["delivery"], context))
+    assert delivery["headers"]["Baserow-header-1"] == "Value 1"
+    assert delivery["headers"]["Content-type"] == "application/json"
+    assert delivery["headers"]["X-Baserow-Event"] == "rows.created"
+    assert len(delivery["headers"]["X-Baserow-Delivery"]) > 1
+    assert delivery["method"] == "POST"
+    assert delivery["url"] == "http://localhost/"
     assert kwargs["payload"] == {
         "table_id": table.id,
         "database_id": table.database_id,

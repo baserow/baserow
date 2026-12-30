@@ -66,6 +66,7 @@ $ source backend/env/bin/activate
 $ export DJANGO_SETTINGS_MODULE='baserow.config.settings.base'
 $ export DATABASE_PASSWORD='yourpassword'
 $ export DATABASE_HOST='localhost'
+$ export BASEROW_ENCRYPTION_KEY='yourencryptionkey'
 $ baserow export_workspace_applications YOUR_WORKSPACE_ID --indent
 ```
 

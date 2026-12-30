@@ -10,6 +10,7 @@ from baserow.config.helpers import (
     check_lazy_loaded_libraries,
     log_env_warnings,
 )
+from baserow.core.encryption import get_key_ring
 from baserow.core.mcp import get_baserow_mcp_server
 from baserow.core.telemetry.telemetry import (
     setup_django_lifecycle_instrumentation,
@@ -27,6 +28,9 @@ from baserow.config.streaming import AsyncStreamingHTTPRouter  # noqa: E402
 
 django_asgi_app = BaserowASGIHandler()
 setup_django_lifecycle_instrumentation()
+
+# Only management commands stop on a failing system check, so stop the server here.
+get_key_ring()
 
 # Check that libraries meant to be lazy-loaded haven't been imported at startup.
 # This runs after Django is fully loaded, so it catches imports from all apps.

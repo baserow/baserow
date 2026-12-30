@@ -31,6 +31,7 @@ metadata:
 type: Opaque
 stringData:
   SECRET_KEY: "TODO"
+  BASEROW_ENCRYPTION_KEY: "TODO"
   PRIVATE_BACKEND_URL: "http://backend-wsgi"
   PUBLIC_BACKEND_URL: "TODO"
   PUBLIC_WEB_FRONTEND_URL: "TODO"

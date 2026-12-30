@@ -16,6 +16,8 @@ export BASEROW_CADDY_ADDRESSES=${BASEROW_CADDY_ADDRESSES:-:80}
 export DJANGO_SETTINGS_MODULE='baserow.config.settings.base'
 export DATA_DIR=/app/data
 export DISABLE_EMBEDDED_PSQL=yes
+# Cloudron restores /app/data together with the database, so the key can live there.
+export BASEROW_GENERATE_ENCRYPTION_KEY=true
 # The filesystem is read-only on Cloudron, so tools that write a cache (like
 # wasmtime, used by the code runner) need a writable location.
 export XDG_CACHE_HOME=/tmp/.cache

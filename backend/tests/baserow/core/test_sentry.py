@@ -27,7 +27,7 @@ from baserow.core.sentry import (
     was_sent_to_sentry,
 )
 from baserow.core.sentry_transport import ConsoleSentryTransport
-from baserow.core.stored_secrets import convert_column, plain_text_encryption
+from baserow.core.stored_secrets import convert_column, reencryption
 from baserow.test_utils.sentry import (
     TEST_SENTRY_DSN,
     collect_sentry_events,
@@ -312,7 +312,6 @@ def test_decrypted_secrets_dont_reach_sentry_as_local_variables(
     sentry_events, settings, data_fixture
 ):
     settings.BASEROW_ENCRYPTION_KEY = "a" * 40
-    settings.BASEROW_ENCRYPT_ALL_SECRETS = True
     # Built from parts, because an event also holds the source lines of its frames.
     secret = "-".join(["stored", "secret"])
     bot = data_fixture.create_integration(SlackBotIntegration)
@@ -324,7 +323,7 @@ def test_decrypted_secrets_dont_reach_sentry_as_local_variables(
 
     with patch.object(QuerySet, "bulk_update", side_effect=OperationalError):
         try:
-            convert_column(SlackBotIntegration, field, plain_text_encryption(field))
+            convert_column(SlackBotIntegration, field, reencryption(field))
         except OperationalError as exc:
             sentry_sdk.capture_exception(exc)
     with patch.object(WebhookHandler, "make_request", side_effect=UnicodeError):

@@ -111,8 +111,12 @@ def test_invalid_legacy_shapes_are_skipped_without_blocking_other_workspaces(
 ):
     settings.BASEROW_OPENAI_API_KEY = "environment-key"
     settings.BASEROW_OPENAI_MODELS = ["environment-model"]
-    invalid_workspace = data_fixture.create_workspace(
-        generative_ai_models_settings=legacy_settings
+    invalid_workspace = data_fixture.create_workspace()
+    # Malformed settings only come from older releases, which stored plain text.
+    Workspace.objects.filter(id=invalid_workspace.id).update(
+        generative_ai_models_settings=Workspace._meta.get_field(
+            "generative_ai_models_settings"
+        ).stored_value(legacy_settings)
     )
     valid_workspace = data_fixture.create_workspace(
         generative_ai_models_settings={

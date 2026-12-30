@@ -47,7 +47,9 @@ images:
 * These images do not come with a Caddy Reverse proxy and so the 
   `BASEROW_CADDY_ADDRESSES` environment variable used in other installation methods 
   has no affect.
-* You must set a `SECRET_KEY` environment variable for the backend gunicorn server.
+* You must set the `SECRET_KEY` and `BASEROW_ENCRYPTION_KEY` environment variables on
+  every backend and Celery container, see
+  [encryption keys](https://baserow.io/docs/installation%2Fencryption-keys).
 * See our example [`Caddyfile`](https://github.com/baserow/baserow/blob/master/Caddyfile)
   for an example on how to setup a reverse proxy correctly with Baserow. In summary you
   need to:

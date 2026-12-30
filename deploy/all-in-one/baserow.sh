@@ -203,9 +203,11 @@ create_secret_env_if_missing .secret SECRET_KEY
 file_env BASEROW_JWT_SIGNING_KEY
 create_secret_env_if_missing .jwt_signing_key BASEROW_JWT_SIGNING_KEY
 
-# Not generated when missing: containers without a shared volume would each get
-# their own key. Unset, it's derived from SECRET_KEY, which they already share.
 file_env BASEROW_ENCRYPTION_KEY
+# A key generated on a new volume couldn't read the secrets of an existing database.
+if [[ "${BASEROW_EMBEDDED_PSQL:-}" == "true" || "${BASEROW_GENERATE_ENCRYPTION_KEY:-}" == "true" || -f "$DATA_DIR/.encryption_key" ]]; then
+  create_secret_env_if_missing .encryption_key BASEROW_ENCRYPTION_KEY
+fi
 
 if [[ -z "${DATABASE_URL:-}" && -z "${DISABLE_EMBEDDED_SQL:-}" ]]; then
   file_env DATABASE_PASSWORD

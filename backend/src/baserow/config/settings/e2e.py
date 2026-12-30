@@ -1,9 +1,14 @@
+import os
+
 from django.db.models.signals import post_migrate
 
 from .base import *  # noqa: F403, F401
 from .utils import setup_dev_e2e
 
 DEBUG = True
+BASEROW_ENCRYPTION_KEY = (
+    os.getenv("BASEROW_ENCRYPTION_KEY") or "e2e_hardcoded_encryption_key_0123456789"
+)
 
 
 def sync_templates_only_for_e2e(sender, **kwargs):

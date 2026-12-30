@@ -58,12 +58,15 @@ you must change the HTTP Port to 80, and then click on `Back`. Click on the `Nex
 button, and then on `Edit` next to the `baserow-baserow` environment variables. Add the
 following environment variables. Everything between brackets must be replaced.
 
-Generate a unique secret string for `SECRET_KEY` and `BASEROW_JWT_SIGNING_KEY`. This
-can for example be done via https://djecrety.ir/.
+Generate a unique secret string for `SECRET_KEY`, `BASEROW_JWT_SIGNING_KEY` and
+`BASEROW_ENCRYPTION_KEY`, for example with `openssl rand -base64 32`. Back up
+`BASEROW_ENCRYPTION_KEY` apart from the database, see
+[encryption keys](https://baserow.io/docs/installation%2Fencryption-keys).
 
 ```
 SECRET_KEY=(generate a unique random string)
 BASEROW_JWT_SIGNING_KEY=(generate a unique random string)
+BASEROW_ENCRYPTION_KEY=(generate a unique random string)
 BASEROW_PUBLIC_URL=http://localhost
 BASEROW_AMOUNT_OF_GUNICORN_WORKERS=2
 BASEROW_AMOUNT_OF_WORKERS=2
@@ -120,6 +123,9 @@ Wait until the build restarts, and then visit the copied URL to make use of your
 environment.
 
 ## Update version
+
+If your app doesn't have a `BASEROW_ENCRYPTION_KEY` environment variable yet, first follow
+[upgrading from an older release](https://baserow.io/docs/installation%2Fencryption-keys#upgrading-from-an-older-release).
 
 In order to update the Baserow version, you simply need to replace the image tag.
 Navigate to the `Settings` tag of your created app, click on the `baserow-baserow`

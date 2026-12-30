@@ -47,6 +47,7 @@ services:
     environment:
       DJANGO_SETTINGS_MODULE: baserow.config.settings.base
       SECRET_KEY: celery-checks-only
+      BASEROW_ENCRYPTION_KEY: celery-checks-only-encryption-key
       DATABASE_HOST: db
       REDIS_URL: redis://broker:6379/0
       BASEROW_INTEGRATIONS_ALLOW_PRIVATE_ADDRESS: "true"
