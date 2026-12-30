@@ -54,6 +54,14 @@ HTTP_TRIGGER_DROPPED_REQUEST_HEADERS = frozenset(
 )
 
 
+INBOUND_EMAIL_SAMPLE = {
+    "from_name": "Sample sender",
+    "from_address": "sender@example.com",
+    "subject": "Sample email subject",
+    "text": "This is a sample email body.",
+}
+
+
 class CSV_FILE_READER_INPUT_TYPE(models.TextChoices):
     FILE = "file", "File"
     CONTENT = "content", "Content"

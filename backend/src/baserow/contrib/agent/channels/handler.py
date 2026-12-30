@@ -65,11 +65,20 @@ class AgentChannelHandler:
         """
         :param channel: The channel, of any type.
         :param workspace: The workspace of the channel's agent.
-        :return: Whether the channel can be used now: it's on, not trashed, and
-            of a registered type the workspace can use.
+        :return: Whether visitors can use the channel now: it's on and usable.
         """
 
-        if not channel.enabled or channel.trashed:
+        return channel.enabled and self.is_usable(channel, workspace)
+
+    def is_usable(self, channel: AgentChannel, workspace: Workspace) -> bool:
+        """
+        :param channel: The channel, of any type.
+        :param workspace: The workspace of the channel's agent.
+        :return: Whether the channel works once it's on, which is enough to test
+            it: it's not trashed, and of a registered type the workspace can use.
+        """
+
+        if channel.trashed:
             return False
         try:
             return not self.is_type_locked(channel, workspace)

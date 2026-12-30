@@ -1,6 +1,7 @@
 from collections.abc import Iterator
 from types import SimpleNamespace
 
+from django.contrib.auth.models import AbstractUser
 from django.core.mail.backends.locmem import EmailBackend
 
 import pytest
@@ -141,6 +142,16 @@ def orders(data_fixture, configured_agent) -> SimpleNamespace:
     return SimpleNamespace(
         user=user, agent=agent, identity=identity, table=table, name=name
     )
+
+
+@pytest.fixture
+def member(data_fixture) -> AbstractUser:
+    return data_fixture.create_user()
+
+
+@pytest.fixture
+def channel(data_fixture, configured_agent, member, channel_type) -> AgentChannel:
+    return data_fixture.create_agent_channel(agent=configured_agent(user=member))
 
 
 @pytest.fixture

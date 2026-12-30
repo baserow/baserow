@@ -7,10 +7,14 @@ from django.core.files.storage import Storage
 from django.db.models import Count, Exists, OuterRef, Q, QuerySet, Subquery
 from django.db.models.functions import Coalesce
 
+from celery.exceptions import SoftTimeLimitExceeded
+from loguru import logger
+
 from baserow.contrib.agent.constants import (
     AGENT_RUN_TYPE,
     AGENT_TRIGGER_DEFAULT_BATCH_SIZE,
     AGENT_TRIGGER_MAX_BATCH_SIZE,
+    AGENT_TRIGGER_MESSAGE_FAILED,
     AGENT_TRIGGER_NAME_MAX_LENGTH,
     AGENT_TRIGGER_TYPES_ENABLED,
 )
@@ -41,6 +45,7 @@ from baserow.core.services.registries import (
     service_type_registry,
 )
 from baserow.core.storage import ExportZipFile
+from baserow.core.tools.errors import describe_failure
 from baserow.core.trash.handler import TrashHandler
 from baserow.core.types import Subject
 
@@ -535,6 +540,33 @@ class AgentTriggerHandler:
             return self.message_without_text(trigger, event_payload, fired_at)
         return content[:AGENT_TEXT_MAX_LENGTH]
 
+    def resolve_firing(
+        self, trigger: AgentTrigger, payload: dict, fired_at: datetime
+    ) -> tuple[str, str | None]:
+        """
+        Resolve the message of one firing. A message that can't be resolved opens
+        with when the trigger fired and fails its reply.
+
+        :param trigger: The trigger that fired, with its agent and service.
+        :param payload: The payload, or the batch, the message formula reads.
+        :param fired_at: When the event was handled.
+        :return: The message, and the error code failing its reply or None.
+        """
+
+        try:
+            return self.resolve_message(trigger, payload, fired_at), None
+        except SoftTimeLimitExceeded:
+            raise
+        except Exception as e:
+            # A user's formula, not a bug: log it without reporting it.
+            logger.warning(
+                "Agent trigger {} message failed ({}).", trigger.id, describe_failure(e)
+            )
+            return (
+                self.message_without_text(trigger, payload, fired_at),
+                AGENT_TRIGGER_MESSAGE_FAILED,
+            )
+
     def get_startable_triggers(self) -> QuerySet[AgentTrigger]:
         """
         Return the triggers whose queued replies may start: switched on and not
@@ -575,7 +607,7 @@ class AgentTriggerHandler:
     def stop_running_replies(self, trigger: AgentTrigger) -> None:
         """
         Stop the trigger's unattended replies still being written, once the
-        trigger is switched off or trashed.
+        trigger is switched off or trashed. A test goes on, as its run has a person.
 
         :param trigger: The trigger whose replies are stopped.
         """
@@ -591,7 +623,7 @@ class AgentTriggerHandler:
         The condition a going reply meets: it waits for approvals, or it runs while
         its conversation has an active run. A reply its run left ``running`` when
         ending without saving it, for example on a database error, never holds its
-        trigger back, nor does a reply in a deleted conversation.
+        trigger back, nor does a reply in a deleted conversation or in a test.
 
         :return: The condition on ``AgentMessage``.
         """
@@ -601,7 +633,9 @@ class AgentTriggerHandler:
             chat_id=OuterRef("conversation_id"),
             status__in=ACTIVE_CHAT_RUN_STATUSES,
         )
-        return Q(conversation__trashed=False, unattended=True) & (
+        return Q(
+            conversation__trashed=False, conversation__is_test=False, unattended=True
+        ) & (
             Q(status=AgentReplyStatus.WAITING)
             | Q(Exists(active_run), status=AgentReplyStatus.RUNNING)
         )
@@ -686,7 +720,8 @@ class AgentTriggerHandler:
     ) -> list[datetime]:
         """
         When the trigger started each of its conversations since a moment, deleted
-        ones included, so deleting conversations never lifts a limit.
+        ones included, so deleting conversations never lifts a limit. Tests don't
+        count.
 
         :param trigger: The trigger.
         :param since: The oldest creation time counted.
@@ -695,7 +730,7 @@ class AgentTriggerHandler:
 
         return list(
             AgentConversation.objects_and_trash.filter(
-                trigger=trigger, created_on__gte=since
+                trigger=trigger, is_test=False, created_on__gte=since
             )
             .order_by()
             .values_list("created_on", flat=True)
@@ -706,8 +741,8 @@ class AgentTriggerHandler:
     ) -> list[datetime]:
         """
         When any trigger of the agent started a conversation since a moment,
-        deleted conversations and trashed triggers included. Joining through the
-        triggers reads the trigger and creation time index.
+        deleted conversations and trashed triggers included, but not tests. Joining
+        through the triggers reads the trigger and creation time index.
 
         :param agent: The agent.
         :param since: The oldest creation time counted.
@@ -716,7 +751,7 @@ class AgentTriggerHandler:
 
         return list(
             AgentConversation.objects_and_trash.filter(
-                trigger__agent=agent, created_on__gte=since
+                trigger__agent=agent, is_test=False, created_on__gte=since
             )
             .order_by()
             .values_list("created_on", flat=True)

@@ -13,6 +13,7 @@ from baserow.core.services.models import (
     SERVICE_FILTER_TYPE_AND,
     SERVICE_FILTER_TYPES,
 )
+from baserow.core.services.serializers import SampleEventSerializer
 
 
 class LocalBaserowTableServiceSortSerializer(serializers.ModelSerializer):
@@ -249,3 +250,12 @@ class LocalBaserowTableServiceFieldMappingSerializer(serializers.Serializer):
 
     class Meta:
         list_serializer_class = LocalBaserowTableServiceFieldMappingListSerializer
+
+
+class LocalBaserowRowsSampleEventSerializer(SampleEventSerializer):
+    row_ids = serializers.ListField(
+        child=serializers.IntegerField(min_value=1),
+        max_length=200,
+        required=False,
+        help_text="The rows of the event. The table's newest row when empty.",
+    )

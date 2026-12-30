@@ -84,6 +84,8 @@ EXPECTED = {
     "get_agent": (True, False),
     "list_agent_options": (True, False),
     "get_agent_conversation": (True, False),
+    "list_agent_conversations": (True, False),
+    "preview_agent_action": (True, False),
     "apply_agent_setup": (False, True),
     "test_agent": (False, False),
     # Disabled tools, annotated so they are ready when enabled.

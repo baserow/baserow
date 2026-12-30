@@ -35,7 +35,7 @@
       </span>
       <div v-if="pending.length" class="agent-approval__actions">
         <Button
-          v-if="canAlwaysAllow"
+          v-if="offersAlwaysAllow"
           type="secondary"
           size="small"
           class="agent-approval__always-allow"
@@ -107,6 +107,12 @@
               {{ $t('agent.rejected') }}
             </span>
           </div>
+          <p
+            v-if="item.description"
+            class="agent-approval__item-note agent-approval__item-description"
+          >
+            {{ item.description }}
+          </p>
           <div v-if="item.links?.length" class="chat-step-group__links">
             <NuxtLink v-for="link in item.links" :key="link.id" :to="link.to">{{
               link.label
@@ -118,6 +124,12 @@
             class="agent-approval__item-note"
           >
             {{ error.item ? `${error.item}: ${error.message}` : error.message }}
+          </p>
+          <p
+            v-if="item.heldByTest && item.status === APPROVAL_STATUS.PENDING"
+            class="agent-approval__item-note"
+          >
+            {{ $t('agent.approvalHeldByTest') }}
           </p>
           <div class="agent-approval__item-meta">
             <button
@@ -152,11 +164,11 @@
           class="agent-approval__item-actions"
           :class="{
             'agent-approval__item-actions--batch':
-              canAlwaysAllow && pending.length > 1,
+              offersAlwaysAllow && pending.length > 1,
           }"
         >
           <Button
-            v-if="canAlwaysAllow && pending.length === 1"
+            v-if="offersAlwaysAllow && pending.length === 1"
             class="agent-approval__always-allow"
             type="secondary"
             size="small"
@@ -222,7 +234,7 @@ import { APPROVAL_STATUS } from '@baserow/modules/agent/utils/replies'
 
 /** Held steps for the conversation's owner to approve or reject. */
 const props = defineProps({
-  /** `{id, status, stepStatus, changesData, partial, tool, title, input, failureHint}`. */
+  /** `{id, status, stepStatus, changesData, partial, tool, title, description, input, failureHint, heldByTest}`. */
   items: { type: Array, required: true },
   /** The viewer may not decide. */
   disabled: { type: Boolean, default: false },
@@ -255,8 +267,14 @@ const { $registry } = useNuxtApp()
 const { locale, t } = useI18n()
 const toolLabel = (item) =>
   item.toolLabel || agentToolLabel(item.tool, $registry, t)
+const askingAnyway = computed(() =>
+  pending.value.filter((item) => !item.heldByTest)
+)
+const offersAlwaysAllow = computed(
+  () => props.canAlwaysAllow && askingAnyway.value.length > 0
+)
 const alwaysAllowTitle = computed(() => {
-  const names = [...new Set(pending.value.map(toolLabel))]
+  const names = [...new Set(askingAnyway.value.map(toolLabel))]
   const tools = new Intl.ListFormat(locale.value, {
     type: 'conjunction',
   }).format(names)

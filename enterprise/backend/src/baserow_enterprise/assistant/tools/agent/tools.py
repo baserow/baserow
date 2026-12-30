@@ -350,13 +350,14 @@ def get_agent_conversation(
         if result["status"] not in UNSETTLED_STATUSES or time.monotonic() >= deadline:
             break
         time.sleep(TEST_RESULT_POLL_SECONDS)
+    waiting = [
+        call["tool"]
+        for message in result["messages"]
+        for call in message.get("held_calls", [])
+    ]
     return {
         **result,
-        "next_steps": _after_test(
-            result["status"],
-            result.get("waiting_for_approval", []),
-            result["conversation_title"],
-        ),
+        "next_steps": _after_test(result["status"], waiting, result["title"]),
     }
 
 

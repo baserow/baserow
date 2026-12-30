@@ -160,7 +160,7 @@ class AgentChatRunType(ChatRunType):
         Save how the reply ended and tell every session that sees the conversation,
         with the pending counts of those who may decide when the reply now waits for
         approvals. A trigger's reply hands the trigger's queue on, in its own task,
-        once this commits.
+        once this commits, unless it was only a test.
 
         :param run: The run that wrote the reply.
         :param status: The final status.
@@ -177,7 +177,11 @@ class AgentChatRunType(ChatRunType):
             return None
         conversation = reply.conversation
         agent_conversation_activity.send(self, conversation=conversation, user=None)
-        if reply.unattended and conversation.trigger_id is not None:
+        if (
+            reply.unattended
+            and not conversation.is_test
+            and conversation.trigger_id is not None
+        ):
             trigger_id = conversation.trigger_id
             # Before the commit, this run still counts against the workspace limit.
             transaction.on_commit(

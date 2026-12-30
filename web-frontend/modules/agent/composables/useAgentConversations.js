@@ -230,6 +230,13 @@ export function useAgentConversations(agent, configuration) {
     if (!conversation || !canReadConversations.value) return false
     // An example stays as it came, so it carries nothing of this workspace out.
     if (conversation.is_example) return false
+    if (conversation.is_test) {
+      return (
+        !conversation.started_by_channel &&
+        conversation.owner?.id === store.getters['auth/getUserId'] &&
+        canCreateMessage.value
+      )
+    }
     if (conversation.started_by_channel) return false
     if (conversation.started_by_trigger) return canContinueTriggered.value
     return (

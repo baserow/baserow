@@ -199,7 +199,7 @@ class AgentConversation(
     """
     A conversation with an agent: private to its participants, or shared with
     everyone who may read the agent's conversations. A trigger's or a channel's
-    always is.
+    always is, unless it only tests that trigger or channel.
     """
 
     agent = models.ForeignKey(
@@ -235,8 +235,8 @@ class AgentConversation(
     is_test = models.BooleanField(
         default=False,
         db_default=False,
-        help_text="Whether Kuma started the conversation to test the Agent. Every "
-        "tool that changes data, and every action, asks first in it.",
+        help_text="Whether a tool started it to test the Agent, so every change asks "
+        "first.",
     )
     shared = models.BooleanField(default=False, db_default=False)
     started_by_trigger = models.BooleanField(default=False, db_default=False)
@@ -393,6 +393,11 @@ class AgentToolApproval(BigAutoFieldMixin, models.Model):
     )
     reason = models.TextField(blank=True, default="", db_default="")
     answer = models.TextField(blank=True, default="", db_default="")
+    held_by_test = models.BooleanField(
+        default=False,
+        db_default=False,
+        help_text="Whether the call asks only because its conversation is a test.",
+    )
     decided_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         null=True,

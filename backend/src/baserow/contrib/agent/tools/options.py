@@ -236,7 +236,7 @@ def _describe_type(kind: str, type_name: str) -> dict[str, Any]:
     :param kind: `trigger`, `action` or `channel`.
     :param type_name: A type of that kind `_get_type_names` lists.
     :return: The fields of the type, with what a new action starts with, or what a
-        trigger needs and what its message can read.
+        trigger needs, what its message can read and what a sample event takes.
     """
 
     fields = _FIELDS_BY_KIND[kind](type_name)
@@ -254,6 +254,8 @@ def _describe_type(kind: str, type_name: str) -> dict[str, Any]:
                 field["required"] = True
         service_type = service_type_registry.get(type_name)
         description["event_paths"] = _get_event_paths(service_type)
+        sample = service_type.sample_event_serializer_class()
+        description["sample_event"] = describe_fields(sample.fields)
     return description
 
 
@@ -342,9 +344,10 @@ def list_agent_options(
     A type whose available is false needs another license, or isn't set up on this
     instance. To read the fields of a type, pass its name in describe: described then
     holds its fields, for an action the starter a new one begins with, and for a
-    trigger the event_paths its message can read. In a formula field, plain text is
-    used as it is, and {"formula": "get('tool_input.body')"} reads the action's input
-    named body.
+    trigger the event_paths its message can read and the fields of a sample_event
+    that test_agent can test it with. In a
+    formula field, plain text is used as it is, and
+    {"formula": "get('tool_input.body')"} reads the action's input named body.
 
     integrations is empty unless you pass agent_id. It never holds credentials.
 

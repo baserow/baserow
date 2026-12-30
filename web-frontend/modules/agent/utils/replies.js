@@ -117,6 +117,7 @@ export function isQuestionStep(step) {
 export function approvalItem(step, approval, registry, t) {
   const {
     title,
+    description,
     input,
     failureHint,
     status,
@@ -140,9 +141,11 @@ export function approvalItem(step, approval, registry, t) {
           })
         : null,
     title,
+    description,
     input,
     failureHint,
     partial,
     itemErrors,
+    heldByTest: approval.held_by_test === true,
   }
 }

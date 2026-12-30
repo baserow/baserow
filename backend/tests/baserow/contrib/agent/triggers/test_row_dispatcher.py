@@ -14,7 +14,6 @@ from baserow.contrib.agent.models import (
     AgentApplication,
     AgentConversation,
     AgentMessage,
-    AgentTrigger,
 )
 from baserow.contrib.agent.triggers.dispatcher import agent_trigger_dispatcher
 from baserow.contrib.agent.triggers.handler import AgentTriggerHandler
@@ -33,27 +32,13 @@ from baserow.core.services.models import Service
 from baserow.core.services.registries import service_type_registry
 from baserow.core.trash.handler import TrashHandler
 
-from ..utils import queued_reply
+from ..utils import queued_reply, row_trigger
 
 
 @pytest.fixture(autouse=True)
 def queued_runs_stay_queued(mocker) -> None:
     # Eager Celery would otherwise run each reply the triggers start.
     mocker.patch.object(ChatRunHandler, "_enqueue")
-
-
-def row_trigger(
-    data_fixture, orders: SimpleNamespace, kind: str = "created", **kwargs
-) -> AgentTrigger:
-    """A trigger on the Orders table whose message is its batch's row count."""
-
-    create_service = getattr(data_fixture, f"create_local_baserow_rows_{kind}_service")
-    kwargs.setdefault("message", "get('trigger.count')")
-    return data_fixture.create_agent_trigger(
-        agent=orders.agent,
-        service=create_service(table=orders.table, integration=None),
-        **kwargs,
-    )
 
 
 def create_orders(orders: SimpleNamespace, count: int) -> None:

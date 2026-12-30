@@ -1,3 +1,5 @@
+from types import SimpleNamespace
+
 from django.db import transaction
 from django.test import TestCase
 from django.urls import reverse
@@ -5,7 +7,9 @@ from django.urls import reverse
 import pytest
 from baserow_premium_tests.row_comments.utils import create_comment_scenario
 
-from baserow.contrib.agent.models import AgentMessage
+from baserow.contrib.agent.exceptions import AgentTestEventNotMatching
+from baserow.contrib.agent.models import AgentConversation, AgentMessage
+from baserow.contrib.agent.testing import AgentTestService
 from baserow.contrib.agent.triggers.exceptions import AgentTriggerTypeNotAvailable
 from baserow.contrib.agent.triggers.handler import AgentTriggerHandler
 from baserow.contrib.agent.triggers.service import AgentTriggerService
@@ -39,6 +43,31 @@ pytestmark = pytest.mark.django_db
 @pytest.fixture
 def scenario(enterprise_data_fixture, enable_enterprise, synced_roles):
     return create_comment_scenario(enterprise_data_fixture)
+
+
+@pytest.fixture
+def reviewer(scenario, enterprise_data_fixture) -> SimpleNamespace:
+    """A ready agent, and the identity it runs as."""
+
+    workspace = scenario.ctx.workspace
+    identity = enterprise_data_fixture.create_identity(
+        workspace=workspace, name="Reviewer", role_uid="EDITOR"
+    )
+    agent = enterprise_data_fixture.create_agent_application(
+        workspace=workspace,
+        run_as_subject_type="auth.User",
+        run_as_subject_id=identity.id,
+        provider_type="openai",
+        model_identifier="test-model",
+        instructions="Review comments.",
+    )
+    provider = AIProviderConfig.objects.create(
+        workspace=workspace, provider_type="openai", api_key="test-key"
+    )
+    AIProviderModel.objects.create(
+        provider_config=provider, model_identifier="test-model"
+    )
+    return SimpleNamespace(agent=agent, identity=identity)
 
 
 def post(scenario, *mentions, text="Please review", row=None, author=None):
@@ -281,6 +310,39 @@ def test_comments_posted_by_identities_trigger_nothing(
     dispatch.assert_called_once()
 
 
+@pytest.mark.parametrize("mentioned", [True, False])
+def test_a_sample_comment_reads_like_a_posted_one(scenario, mocker, mentioned):
+    service_type = service_type_registry.get(TYPE)
+    service = LocalBaserowRowCommentPosted.objects.create(
+        table=scenario.tasks, only_when_mentioned=True
+    )
+    dispatch = mocker.spy(service_type, "on_event")
+    post(scenario, *([scenario.bob] if mentioned else []))
+    posted = dispatch.call_args.args[1](service)
+
+    def sample_comment(sample, subject=scenario.bob):
+        values = service_type.sample_event_serializer_class(data=sample)
+        values.is_valid(raise_exception=True)
+        return service_type.get_sample_event_payload(
+            service, values.validated_data, scenario.ctx.user, subject
+        )
+
+    row_id = scenario.task_rows[0].id
+    sample = sample_comment(
+        {"row_id": row_id, "text": posted["text"], "mentions_agent": mentioned}
+    )
+    assert sample == {
+        **posted,
+        "comment_id": 0,
+        "created_on": sample["created_on"],
+    }
+    assert service_type.matches_event(service, scenario.bob, sample) is mentioned
+
+    default = sample_comment({}, subject=None)
+    assert default["row_id"] == scenario.task_rows[1].id
+    assert default["text"] and default["mentioned_user_ids"] == []
+
+
 def test_an_unlicensed_agent_trigger_can_only_be_renamed_restored_or_replaced(
     scenario, enterprise_data_fixture
 ):
@@ -335,27 +397,30 @@ def test_an_unlicensed_agent_trigger_can_only_be_renamed_restored_or_replaced(
     assert AgentTriggerHandler().is_type_usable(agent, TYPE)
 
 
+def test_a_comment_that_wouldnt_start_the_trigger_starts_no_test(scenario, reviewer):
+    trigger = AgentTriggerService().create_trigger(
+        scenario.ctx.user,
+        reviewer.agent.id,
+        TYPE,
+        service_values={"table_id": scenario.tasks.id, "only_when_mentioned": True},
+        enabled=False,
+    )
+
+    with pytest.raises(AgentTestEventNotMatching):
+        AgentTestService().test_trigger(
+            scenario.ctx.user,
+            reviewer.agent.id,
+            trigger.id,
+            {"mentions_agent": False},
+        )
+
+    assert not AgentConversation.objects.exists()
+
+
 def test_agent_api_defaults_to_all_posts_and_can_enable_mention_filter(
-    scenario, enterprise_data_fixture, api_client, mocker
+    scenario, reviewer, enterprise_data_fixture, api_client, mocker
 ):
-    workspace = scenario.ctx.workspace
-    identity = enterprise_data_fixture.create_identity(
-        workspace=workspace, name="Reviewer", role_uid="EDITOR"
-    )
-    agent = enterprise_data_fixture.create_agent_application(
-        workspace=workspace,
-        run_as_subject_type="auth.User",
-        run_as_subject_id=identity.id,
-        provider_type="openai",
-        model_identifier="test-model",
-        instructions="Review comments.",
-    )
-    provider = AIProviderConfig.objects.create(
-        workspace=workspace, provider_type="openai", api_key="test-key"
-    )
-    AIProviderModel.objects.create(
-        provider_config=provider, model_identifier="test-model"
-    )
+    agent = reviewer.agent
     mocker.patch.object(ChatRunHandler, "_enqueue")
     token = enterprise_data_fixture.generate_token(scenario.ctx.user)
     api_client.credentials(HTTP_AUTHORIZATION=f"JWT {token}")
@@ -387,7 +452,7 @@ def test_agent_api_defaults_to_all_posts_and_can_enable_mention_filter(
     assert response.status_code == 200, response.json()
     assert response.json()["service"]["only_when_mentioned"] is True
     post(scenario, text="Unmentioned")
-    post(scenario, identity, text="For you")
+    post(scenario, reviewer.identity, text="For you")
     assert list(
         AgentMessage.objects.filter(role="trigger")
         .order_by("id")

@@ -277,6 +277,9 @@ class AgentReplyRequest:
     """Whether an unattended reply may hold a question for a person."""
     web_fetch_enabled: bool = False
     """Whether the reply may open web pages, which Baserow fetches for any model."""
+    is_test: bool = False
+    """Whether it only tests the Agent, so every change, action, connected app's tool
+    and web page to open asks first, whatever its setting."""
 
 
 @dataclass(frozen=True)
@@ -306,6 +309,8 @@ class AgentReplyResult:
     """Its tool calls in call order, or None when it made none."""
     waiting_calls: list[ChatRunWaitingCall] = field(default_factory=list)
     """The calls held for the owner's approval, when the run paused."""
+    held_by_test: frozenset[str] = frozenset()
+    """The tool call ids of the held calls that ask only because it's a test."""
     tool_keys: dict[str, str] = field(default_factory=dict)
     """The approval key of each held MCP or action call's tool, by tool name."""
     tool_errors: dict[str, str] = field(default_factory=dict)

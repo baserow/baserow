@@ -137,6 +137,8 @@ def test_agent_tool_groups():
             "get_agent",
             "list_agent_options",
             "get_agent_conversation",
+            "list_agent_conversations",
+            "preview_agent_action",
         },
         GROUP_AGENT_EDIT: {"apply_agent_setup", "test_agent"},
     }

@@ -27,7 +27,6 @@ from baserow.contrib.integrations.core.api.webhooks.throttling import (
 )
 from baserow.contrib.integrations.core.constants import (
     DISALLOWED_WORKFLOW_RESPONSE_HEADERS,
-    HTTP_TRIGGER_DROPPED_REQUEST_HEADERS,
     RESPONSE_BODY_TYPE,
 )
 from baserow.contrib.integrations.core.exceptions import (
@@ -35,6 +34,7 @@ from baserow.contrib.integrations.core.exceptions import (
     CoreHTTPTriggerServiceDoesNotExist,
     CoreHTTPTriggerServiceMethodNotAllowed,
 )
+from baserow.contrib.integrations.core.utils import build_http_trigger_payload
 from baserow.core.services.registries import service_type_registry
 
 CORE_WEBHOOKS_TAG = "Core webhooks"
@@ -103,13 +103,6 @@ class CoreHTTPTriggerView(APIView):
             raise CoreHTTPTriggerRequestBodyTooLarge()
 
     def handle_request_data(self, request):
-        headers = {
-            key: value
-            for key, value in request.headers.items()
-            if key.lower() not in HTTP_TRIGGER_DROPPED_REQUEST_HEADERS
-        }
-        query_params = dict(request.GET.items())
-
         # The sender is an arbitrary third-party system, so the body can
         # arrive in any encoding; it must never cause a 500. `request.body`
         # must be accessed before `request.data`, because multipart parsing
@@ -138,15 +131,14 @@ class CoreHTTPTriggerView(APIView):
                     fields[key] = values[0] if len(values) == 1 else values
             body = fields
 
-        return {
-            "method": request.method,
-            "headers": headers,
-            "query_params": query_params,
-            "body": body,
-            "raw_body": raw_body,
-            "remote_addr": request.META.get("REMOTE_ADDR", ""),
-            "user_agent": request.META.get("HTTP_USER_AGENT", ""),
-        }
+        return build_http_trigger_payload(
+            method=request.method,
+            headers=request.headers,
+            query_params=dict(request.GET.items()),
+            body=body,
+            raw_body=raw_body,
+            remote_addr=request.META.get("REMOTE_ADDR", ""),
+        )
 
     def response_to_http_response(self, workflow_response):
         """Builds a browser-sandboxed HTTP response from a workflow response."""

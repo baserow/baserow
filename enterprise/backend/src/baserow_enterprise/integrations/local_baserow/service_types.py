@@ -1,9 +1,11 @@
+from datetime import datetime
 from functools import cache
 from typing import Any, Dict, List, Optional
 
 from django.conf import settings
 from django.contrib.auth.models import AbstractUser
 from django.db.models import QuerySet
+from django.utils import timezone
 
 from rest_framework import serializers
 from rest_framework.exceptions import ValidationError as DRFValidationError
@@ -14,6 +16,7 @@ from baserow.contrib.database.api.rows.serializers import (
 )
 from baserow.contrib.database.api.utils import extract_field_ids_from_list
 from baserow.contrib.database.fields.models import Field
+from baserow.contrib.database.table.models import Table
 from baserow.contrib.integrations.local_baserow.mixins import (
     LocalBaserowTableServiceFilterableMixin,
     import_refinement_field_id,
@@ -34,6 +37,7 @@ from baserow.core.services.exceptions import (
     UnexpectedDispatchException,
 )
 from baserow.core.services.registries import DispatchTypes
+from baserow.core.services.serializers import SampleEventSerializer
 from baserow.core.services.types import DispatchResult, FormulaToResolve
 from baserow.core.trash.handler import TrashHandler
 from baserow.core.types import Subject
@@ -685,6 +689,22 @@ class LocalBaserowSemanticSearchServiceType(
         )
 
 
+class RowCommentSampleEventSerializer(SampleEventSerializer):
+    row_id = serializers.IntegerField(
+        min_value=1,
+        required=False,
+        help_text="The row the comment is on. The table's newest row by default.",
+    )
+    text = serializers.CharField(
+        trim_whitespace=False,
+        default="This is a sample comment.",
+        help_text="The text of the comment.",
+    )
+    mentions_agent = serializers.BooleanField(
+        default=True, help_text="Whether the comment mentions the Agent."
+    )
+
+
 class LocalBaserowRowCommentPostedTriggerServiceType(
     RowCommentToolLicense, LocalBaserowTableSignalTriggerServiceType
 ):
@@ -693,6 +713,7 @@ class LocalBaserowRowCommentPostedTriggerServiceType(
     type = "local_baserow_row_comment_posted"
     model_class = LocalBaserowRowCommentPosted
     signal = row_comment_created
+    sample_event_serializer_class = RowCommentSampleEventSerializer
     read_operations = ROW_COMMENT_SEARCH_OPERATIONS
     allowed_fields = [
         *LocalBaserowTableSignalTriggerServiceType.allowed_fields,
@@ -780,19 +801,59 @@ class LocalBaserowRowCommentPostedTriggerServiceType(
         # Serialize once, when the first listener requests the comment.
         @cache
         def payload():
-            return {
-                "comment_id": row_comment.id,
-                "table_id": table.id,
-                "row_id": row_comment.row_id,
-                "text": row_comment_to_plain_text(row_comment.message),
-                "user_id": user.id,
-                "user_name": user.first_name,
-                "created_on": row_comment.created_on.isoformat(),
-                "mentioned_user_ids": sorted(mentioned.pk for mentioned in mentions),
-            }
+            return self._get_comment_payload(
+                comment_id=row_comment.id,
+                table=table,
+                row_id=row_comment.row_id,
+                text=row_comment_to_plain_text(row_comment.message),
+                user=user,
+                created_on=row_comment.created_on,
+                mentioned_user_ids=[mentioned.pk for mentioned in mentions],
+            )
 
         self.on_event(
             services, lambda service: payload(), user=user, isolate_failures=True
+        )
+
+    def _get_comment_payload(
+        self,
+        comment_id: int,
+        table: Table,
+        row_id: int,
+        text: str,
+        user: AbstractUser,
+        created_on: datetime,
+        mentioned_user_ids: list[int],
+    ) -> dict[str, Any]:
+        return {
+            "comment_id": comment_id,
+            "table_id": table.id,
+            "row_id": row_id,
+            "text": text,
+            "user_id": user.id,
+            "user_name": user.first_name,
+            "created_on": created_on.isoformat(),
+            "mentioned_user_ids": sorted(mentioned_user_ids),
+        }
+
+    def get_sample_event_payload(
+        self,
+        service: LocalBaserowRowCommentPosted,
+        sample: dict[str, Any],
+        user: AbstractUser,
+        subject: Subject | None,
+    ) -> dict[str, Any]:
+        row_id = sample.get("row_id")
+        [row] = self._get_sample_rows(service, [row_id] if row_id else [])
+        mentioned = sample["mentions_agent"] and subject is not None
+        return self._get_comment_payload(
+            comment_id=0,
+            table=service.table,
+            row_id=row.id,
+            text=sample["text"],
+            user=user,
+            created_on=timezone.now(),
+            mentioned_user_ids=[subject.pk] if mentioned else [],
         )
 
     def get_table_properties(self, service):

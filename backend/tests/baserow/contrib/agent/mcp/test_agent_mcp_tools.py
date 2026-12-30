@@ -12,6 +12,8 @@ READ_TOOLS = [
     "get_agent",
     "list_agent_options",
     "get_agent_conversation",
+    "list_agent_conversations",
+    "preview_agent_action",
 ]
 EDIT_TOOLS = ["apply_agent_setup", "test_agent"]
 ALL_TOOLS = [*READ_TOOLS, *EDIT_TOOLS]
@@ -89,7 +91,7 @@ def test_an_unknown_key_is_refused_with_the_ones_there_are(data_fixture):
 
 
 @pytest.mark.django_db
-def test_an_mcp_client_finds_and_tests_an_agent(data_fixture, mocker):
+def test_an_mcp_client_finds_previews_and_tests_an_agent(data_fixture, mocker):
     mocker.patch(
         "baserow.core.generative_ai.registries.GenerativeAIModelTypeRegistry"
         ".get_enabled_models_per_type",
@@ -105,6 +107,10 @@ def test_an_mcp_client_finds_and_tests_an_agent(data_fixture, mocker):
     assert _call(endpoint, "list_agent_options")["models"] == [model]
     (listed,) = _call(endpoint, "list_agents")["agents"]
     assert listed["agent_id"] == agent.id
+    action = data_fixture.create_agent_action(agent=agent, action_type="http_request")
+    call = {"agent_id": agent.id, "action_id": action.id, "inputs": {"body": "{}"}}
+    preview = _call(endpoint, "preview_agent_action", **call)
+    assert preview["missing"] == {"url": "required"}
     test = _call(endpoint, "test_agent", agent_id=agent.id, prompt="Hi")
     conversation = _call(
         endpoint,
@@ -112,8 +118,11 @@ def test_an_mcp_client_finds_and_tests_an_agent(data_fixture, mocker):
         agent_id=agent.id,
         conversation_uuid=test["conversation_uuid"],
     )
-    assert conversation["is_test"] is True
-    assert conversation["conversation_title"] == test["conversation_title"]
+    assert conversation["title"] == test["conversation_title"] == "Test: Hi"
+    [listed] = _call(endpoint, "list_agent_conversations", agent_id=agent.id)[
+        "conversations"
+    ]
+    assert listed["conversation_uuid"] == test["conversation_uuid"]
 
 
 @pytest.mark.django_db

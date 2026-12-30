@@ -111,6 +111,7 @@ from .constants import (
     VISITOR_CONVERSATION_INSTRUCTIONS,
     VISITOR_UNAVAILABLE_WORKSPACE_ACCESS_INSTRUCTIONS,
     WEB_FETCH_INSTRUCTIONS,
+    WEB_FETCH_TOOL_NAME,
     WEB_SEARCH_FAILED_INSTRUCTIONS,
     WEB_SEARCH_INSTRUCTIONS,
     WEB_SEARCH_STEP_MAX_QUERIES,
@@ -309,7 +310,10 @@ def create_reply_model(request: AgentReplyRequest) -> tuple[Model, dict]:
 def _step_text(value: object) -> str | None:
     """Validate and bound a value a provider reported before saving it in a step."""
 
-    if not is_storable_string(value) or not value.strip():
+    if not is_storable_string(value):
+        return None
+    value = value.strip()
+    if not value:
         return None
     max_length = WEB_SEARCH_STEP_QUERY_MAX_LENGTH
     return value if len(value) <= max_length else value[: max_length - 1] + "…"
@@ -451,7 +455,9 @@ class AgentResponder:
         self._result: AgentRunResult[str | DeferredToolRequests] | None = None
         self._web_search_tool: WebSearchTool | None = None
         # Fetched by Baserow rather than the provider, so every model can use it.
-        self._web_fetch_tool = web_fetch_tool() if request.web_fetch_enabled else None
+        self._web_fetch_tool = (
+            web_fetch_tool(self._is_held) if request.web_fetch_enabled else None
+        )
         self._ask_person_tool = ask_person_tool() if request.may_ask_person else None
         self._response_calls: list[ToolCallPart] = []
         self._tool_errors: dict[str, str] = {}
@@ -591,10 +597,12 @@ class AgentResponder:
             )
         if (
             request.resume is not None
-            or (request.allowed_tool_names and request.ask_first_tool_names)
-            or any(tool.ask_first for tool in request.action_tools)
+            or (request.is_test and self._web_fetch_tool is not None)
             or any(
-                tool.ask_first
+                self._asks_first(tool, request.is_test) for tool in self._tools.values()
+            )
+            or any(
+                self._asks_first(tool, request.is_test)
                 for server in request.mcp_servers
                 for tool in server.tools
             )
@@ -826,9 +834,32 @@ class AgentResponder:
             for message in reversed(ctx.messages)
             if isinstance(message, ModelResponse)
         )
-        return ctx.tool_call_id in self._held_call_ids(response.tool_calls)
+        return ctx.tool_call_id in self._held_call_ids(
+            response.tool_calls, self._request.is_test
+        )
 
-    def _held_call_ids(self, calls: Iterable[ToolCallPart]) -> set[str]:
+    def _asks_first(
+        self,
+        tool: AgentToolType | BoundActionTool | MCPToolSnapshot,
+        is_test: bool,
+    ) -> bool:
+        """
+        :param tool: A tool the reply offers.
+        :param is_test: Whether to apply the rule of a test, where nothing changes
+            without someone's say-so, next to the tool's own setting.
+        :return: Whether its calls wait for approval.
+        """
+
+        if isinstance(tool, MCPToolSnapshot):
+            # Whether it only reads is the remote server's own word.
+            return is_test or tool.ask_first
+        if tool.type in self._request.ask_first_tool_names:
+            return True
+        if isinstance(tool, BoundActionTool):
+            return is_test or tool.ask_first
+        return is_test and tool.changes_data
+
+    def _held_call_ids(self, calls: Iterable[ToolCallPart], is_test: bool) -> set[str]:
         """
         Hold the ask first calls and questions of a model response, and the changes
         after a held call, so that changes still run in the order the model asked
@@ -836,29 +867,33 @@ class AgentResponder:
         nothing.
 
         :param calls: The calls of one model response, in order.
+        :param is_test: Whether to hold what a test holds too.
         :return: The ids of its held calls.
         """
 
-        request = self._request
         held: set[str] = set()
         for call in calls:
             if call.tool_call_id in self._invalid_call_ids:
                 continue
-            if tool := self._tools.get(call.tool_name):
+            if tool := self._tools.get(call.tool_name) or self._mcp_tool(
+                call.tool_name
+            ):
                 changes_data = tool.changes_data
-                ask_first = call.tool_name in request.ask_first_tool_names or (
-                    isinstance(tool, BoundActionTool) and tool.ask_first
-                )
-            elif snapshot := self._mcp_tool(call.tool_name):
-                changes_data, ask_first = snapshot.changes_data, snapshot.ask_first
+                asks_first = self._asks_first(tool, is_test)
             elif (
                 call.tool_name == ASK_PERSON_TOOL_NAME
                 and self._ask_person_tool is not None
             ):
-                changes_data, ask_first = False, True
+                changes_data, asks_first = False, True
+            elif (
+                call.tool_name == WEB_FETCH_TOOL_NAME
+                and self._web_fetch_tool is not None
+            ):
+                # The URL can carry what the reply read out of the workspace.
+                changes_data, asks_first = False, is_test
             else:
                 continue
-            if ask_first or (held and changes_data):
+            if asks_first or (held and changes_data):
                 held.add(call.tool_call_id)
         return held
 
@@ -903,7 +938,9 @@ class AgentResponder:
             # Each call is validated before its event, and none runs before the last.
             if event.args_valid is False:
                 self._invalid_call_ids.add(event.tool_call_id)
-            waiting = event.tool_call_id in self._held_call_ids(self._response_calls)
+            waiting = event.tool_call_id in self._held_call_ids(
+                self._response_calls, self._request.is_test
+            )
         self._steps.on_event(event, waiting=waiting)
         match event:
             case AgentRunResultEvent(result=result):
@@ -1028,6 +1065,12 @@ class AgentResponder:
             steps=steps,
             tool_errors=self._tool_errors,
             waiting_calls=waiting_calls,
+            held_by_test=(
+                frozenset(call.tool_call_id for call in waiting_calls)
+                - self._held_call_ids(self._response_calls, is_test=False)
+                if self._request.is_test
+                else frozenset()
+            ),
             tool_keys={
                 call.tool_name: tool.approval_key
                 for call in waiting_calls

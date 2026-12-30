@@ -252,6 +252,7 @@ def capture_run_finished(reply_id: int) -> None:
             "conversation__agent",
             "conversation__trigger__service",
             "conversation__channel",
+            "conversation__owner_user",
             "sender",
         )
         .filter(id=reply_id)
@@ -298,7 +299,10 @@ def capture_run_finished(reply_id: int) -> None:
         ),
         "tool_call_count": len(steps),
     }
-    user = reply.sender if source in (RunSource.CHAT, RunSource.TEST) else None
+    user = {
+        RunSource.CHAT: reply.sender,
+        RunSource.TEST: conversation.owner_user,
+    }.get(source)
     capture_agent_event(agent, user, AGENT_RUN_FINISHED_EVENT, properties)
 
 

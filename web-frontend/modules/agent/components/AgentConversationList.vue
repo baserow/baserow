@@ -359,8 +359,10 @@ function conversationIcon(item) {
 
 /** The trigger, the visitor or the person that started the conversation. */
 function startedBy(item) {
-  if (item.started_by_channel) return t('agent.startedByVisitor')
-  if (item.started_by_trigger) {
+  const startedByTester = item.is_test && item.owner
+  if (item.started_by_channel && !startedByTester)
+    return t('agent.startedByVisitor')
+  if (item.started_by_trigger && !startedByTester) {
     return (
       item.trigger_name ||
       serviceTypeOf($registry, item.trigger_type)?.name ||

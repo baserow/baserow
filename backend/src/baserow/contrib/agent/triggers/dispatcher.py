@@ -14,12 +14,11 @@ from baserow.core.exceptions import SubjectTypeNotExist
 from baserow.core.registries import subject_type_registry
 from baserow.core.services.models import Service
 from baserow.core.services.registries import service_type_registry
-from baserow.core.tools.errors import describe_failure
 from baserow.core.types import Subject
 from baserow.core.utils import exception_capturer, rate_limit_window_exceeded
 
 from ..analytics import report_trigger_skip
-from ..constants import AGENT_TRIGGER_MESSAGE_FAILED, AgentReadinessState
+from ..constants import AgentReadinessState
 from ..handler import AgentHandler
 from ..models import AgentApplication, AgentConversation, AgentMessage, AgentTrigger
 from ..signals import agent_conversation_activity
@@ -200,14 +199,17 @@ class AgentTriggerDispatcher:
         identity = AgentHandler().get_run_identity(trigger.agent)
         if not service.get_type().matches_event(service, identity, payload):
             return
-        can_read = AgentTriggerHandler().can_identity_read(trigger, identity)
+        handler = AgentTriggerHandler()
+        can_read = handler.can_identity_read(trigger, identity)
         firings, dropped_batches = [], 0
         if can_read:
             batches = service.get_type().split_event_payload(
                 service, payload, trigger.batch_size
             )
             kept = batches[: settings.AGENT_TRIGGER_MAX_BATCHES_PER_EVENT]
-            firings = [self._resolve_firing(trigger, batch, fired_at) for batch in kept]
+            firings = [
+                handler.resolve_firing(trigger, batch, fired_at) for batch in kept
+            ]
             dropped_batches = len(batches) - len(kept)
         source_id = service.get_type().get_event_source_id(service)
         # A broker error for one trigger mustn't drop the starts queued after it.
@@ -217,34 +219,6 @@ class AgentTriggerDispatcher:
             ),
             robust=True,
         )
-
-    def _resolve_firing(
-        self, trigger: AgentTrigger, payload: dict, fired_at: datetime
-    ) -> tuple[str, str | None]:
-        """
-        Resolve the message of one firing. A message that can't be resolved opens
-        with when the trigger fired and fails its reply.
-
-        :param trigger: The enabled trigger that fired.
-        :param payload: The payload, or the batch, the message formula reads.
-        :param fired_at: When the event was handled.
-        :return: The message, and the error code failing its reply or None.
-        """
-
-        handler = AgentTriggerHandler()
-        try:
-            return handler.resolve_message(trigger, payload, fired_at), None
-        except SoftTimeLimitExceeded:
-            raise
-        except Exception as e:
-            # A user's formula, not a bug: log it without reporting it.
-            logger.warning(
-                "Agent trigger {} message failed ({}).", trigger.id, describe_failure(e)
-            )
-            return (
-                handler.message_without_text(trigger, payload, fired_at),
-                AGENT_TRIGGER_MESSAGE_FAILED,
-            )
 
     def start(
         self,
