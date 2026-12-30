@@ -55,7 +55,7 @@ class WidgetService:
 
     def _get_widgets_for_visible_layout_mutation(
         self, user: AbstractUser, dashboard: Dashboard
-    ) -> tuple[list[Widget], set[int], bool]:
+    ) -> tuple[list[Widget], set[int]]:
         """Checks layout permissions and filters the locked widget snapshot."""
 
         core_handler = CoreHandler()
@@ -80,10 +80,7 @@ class WidgetService:
             workspace=dashboard.workspace,
         )
         visible_widget_ids = set(visible_queryset.values_list("id", flat=True))
-        layouts_initialized = self.handler.initialize_uninitialized_widget_grid_layouts(
-            widgets, widget_ids=visible_widget_ids
-        )
-        return widgets, visible_widget_ids, layouts_initialized
+        return widgets, visible_widget_ids
 
     def _send_widgets_layout_updated(
         self,
@@ -172,22 +169,6 @@ class WidgetService:
             workspace=dashboard.workspace,
         )
 
-        if widgets.filter(dashboard=dashboard, grid_layout_initialized=False).exists():
-            locked_widgets = self._get_widgets_for_layout_mutation(dashboard)
-            visible_widget_ids = set(
-                widgets.filter(dashboard=dashboard).values_list("id", flat=True)
-            )
-            layouts_initialized = (
-                self.handler.initialize_uninitialized_widget_grid_layouts(
-                    locked_widgets, widget_ids=visible_widget_ids
-                )
-            )
-            if layouts_initialized:
-                # This write repairs a layout created by an older application
-                # process. It has no HTTP mutation response on other open clients,
-                # so broadcast the canonical result to every dashboard subscriber.
-                self._send_widgets_layout_updated(dashboard)
-
         return list(self.handler.get_widgets(dashboard, base_queryset=widgets))
 
     @transaction.atomic
@@ -247,9 +228,6 @@ class WidgetService:
 
         widget_type_from_registry.before_create(user, dashboard)
         widgets = self._get_widgets_for_layout_mutation(dashboard)
-        layouts_initialized = self.handler.initialize_uninitialized_widget_grid_layouts(
-            widgets, widget_ids={widget.id for widget in widgets}
-        )
         original_layout = WidgetLayoutHandler(widgets).current_layout
         new_widget = self.handler.create_widget(
             widget_type_from_registry,
@@ -273,12 +251,6 @@ class WidgetService:
 
         new_layout = [*original_layout, WidgetLayoutHandler.from_widget(new_widget)]
         widget_created.send(self, user=user, widget=new_widget)
-        # The creation event already refreshes remote widget/data-source lists.
-        # Only initializing older widgets also changes existing geometry, which
-        # must be refreshed by the initiating client as well.
-        if layouts_initialized:
-            self._send_widgets_layout_updated(dashboard)
-
         return CreatedWidget(
             new_widget,
             WidgetLayoutDelta.between(original_layout, new_layout),
@@ -329,18 +301,17 @@ class WidgetService:
         """Replays recorded geometry only for widgets still visible to the user."""
 
         dashboard = self.dashboard_handler.get_dashboard(dashboard_id)
-        widgets, visible_widget_ids, layouts_initialized = (
-            self._get_widgets_for_visible_layout_mutation(user, dashboard)
+        widgets, visible_widget_ids = self._get_widgets_for_visible_layout_mutation(
+            user, dashboard
         )
         layout_delta = WidgetLayoutHandler(widgets).apply_recorded_delta(
             recorded_delta,
             allowed_widget_ids=visible_widget_ids,
         )
         return self._layout_update_result(
-            None if layouts_initialized else user,
+            user,
             dashboard,
             layout_delta,
-            force_invalidation=layouts_initialized,
         )
 
     @transaction.atomic
@@ -353,8 +324,8 @@ class WidgetService:
         """Updates only widgets visible to ``user`` and preserves hidden geometry."""
 
         dashboard = self.dashboard_handler.get_dashboard(dashboard_id)
-        widgets, visible_widget_ids, layouts_initialized = (
-            self._get_widgets_for_visible_layout_mutation(user, dashboard)
+        widgets, visible_widget_ids = self._get_widgets_for_visible_layout_mutation(
+            user, dashboard
         )
         visible_widgets = [
             widget for widget in widgets if widget.id in visible_widget_ids
@@ -383,10 +354,9 @@ class WidgetService:
             allowed_widget_ids=visible_widget_ids,
         )
         return self._layout_update_result(
-            None if layouts_initialized else user,
+            user,
             dashboard,
             layout_delta,
-            force_invalidation=layouts_initialized,
         )
 
     def _delete_widget_and_apply_layout(
@@ -418,9 +388,6 @@ class WidgetService:
         )
 
         widgets = self._get_widgets_for_layout_mutation(dashboard)
-        self.handler.initialize_uninitialized_widget_grid_layouts(
-            widgets, widget_ids={widget.id for widget in widgets}
-        )
         widgets_by_id = {widget.id: widget for widget in widgets}
         widget = widgets_by_id.get(widget_id)
         if widget is None:
@@ -531,9 +498,6 @@ class WidgetService:
 
         dashboard = self.dashboard_handler.get_dashboard(dashboard_id)
         widgets = self._get_widgets_for_layout_mutation(dashboard)
-        self.handler.initialize_uninitialized_widget_grid_layouts(
-            widgets, widget_ids={widget.id for widget in widgets}
-        )
         original_layout = WidgetLayoutHandler(widgets).current_layout
 
         restored_widget = TrashHandler.restore_item(

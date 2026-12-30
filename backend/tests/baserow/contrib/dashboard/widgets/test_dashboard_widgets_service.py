@@ -114,51 +114,9 @@ def test_get_widgets(data_fixture, stub_check_permissions):
 
 
 @pytest.mark.django_db
-def test_get_widgets_initializes_a_widget_created_by_a_pre_grid_process(data_fixture):
-    user = data_fixture.create_user()
-    dashboard = data_fixture.create_dashboard_application(user=user)
-    current_widget = WidgetService().create_widget(
-        user, "summary", dashboard.id, title="Current"
-    )
-    legacy_widget = WidgetService().create_widget(
-        user, "summary", dashboard.id, title="Legacy"
-    )
-    Widget.objects.filter(id=legacy_widget.id).update(
-        grid_x=0,
-        grid_y=0,
-        grid_width=6,
-        grid_height=9,
-        grid_layout_initialized=False,
-    )
-
-    with patch(
-        "baserow.contrib.dashboard.widgets.service.widgets_layout_updated.send"
-    ) as widgets_layout_updated_mock:
-        widgets = WidgetService().get_widgets(user, dashboard.id)
-
-    assert [widget.id for widget in widgets] == [current_widget.id, legacy_widget.id]
-    current_widget.refresh_from_db()
-    legacy_widget.refresh_from_db()
-    assert current_widget.grid_layout_initialized is True
-    assert (
-        legacy_widget.grid_x,
-        legacy_widget.grid_y,
-        legacy_widget.grid_width,
-        legacy_widget.grid_height,
-        legacy_widget.grid_layout_initialized,
-    ) == (0, 4, 2, 4, True)
-    widgets_layout_updated_mock.assert_called_once()
-    _, kwargs = widgets_layout_updated_mock.call_args
-    assert kwargs["user"] is None
-    assert kwargs["dashboard"] == dashboard
-    assert "widgets" not in kwargs
-
-
-@pytest.mark.django_db
 @pytest.mark.parametrize("operation", ["get", "update"])
-@pytest.mark.parametrize("initialize_visible", [False, True])
-def test_visible_layout_operations_preserve_hidden_uninitialized_widgets(
-    data_fixture, stub_check_permissions, operation, initialize_visible
+def test_visible_layout_operations_preserve_hidden_widgets(
+    data_fixture, stub_check_permissions, operation
 ):
     user = data_fixture.create_user()
     dashboard = data_fixture.create_dashboard_application(user=user)
@@ -166,9 +124,8 @@ def test_visible_layout_operations_preserve_hidden_uninitialized_widgets(
         dashboard=dashboard,
         grid_x=0,
         grid_y=0,
-        grid_width=6 if initialize_visible else 2,
-        grid_height=9 if initialize_visible else 4,
-        grid_layout_initialized=not initialize_visible,
+        grid_width=2,
+        grid_height=4,
     )
     hidden_ids = [
         data_fixture.create_summary_widget(
@@ -177,7 +134,6 @@ def test_visible_layout_operations_preserve_hidden_uninitialized_widgets(
             grid_y=0,
             grid_width=6,
             grid_height=9,
-            grid_layout_initialized=False,
         ).id
         for _ in range(2)
     ]
@@ -215,13 +171,10 @@ def test_visible_layout_operations_preserve_hidden_uninitialized_widgets(
 
     assert list(hidden_widgets.values()) == before_hidden
     visible.refresh_from_db()
-    assert visible.grid_layout_initialized is True
     assert (visible.grid_width, visible.grid_height) == (2, 4)
     assert visible.grid_x == (0 if operation == "get" else 4)
-    assert visible.grid_y == (0 if operation == "get" and not initialize_visible else 9)
-    assert layout_signal.call_count == int(initialize_visible or operation == "update")
-    if initialize_visible:
-        assert layout_signal.call_args.kwargs["user"] is None
+    assert visible.grid_y == (0 if operation == "get" else 9)
+    assert layout_signal.call_count == int(operation == "update")
 
 
 @pytest.mark.django_db
@@ -272,15 +225,10 @@ def test_create_widget_places_widgets_in_first_available_positions(data_fixture)
 
 
 @pytest.mark.django_db
-@pytest.mark.parametrize("initialize_existing_layout", [False, True])
-def test_create_widget_invalidates_layout_only_when_existing_geometry_changes(
-    data_fixture, initialize_existing_layout
-):
+def test_create_widget_does_not_invalidate_existing_layout(data_fixture):
     user = data_fixture.create_user()
     dashboard = data_fixture.create_dashboard_application(user=user)
-    data_fixture.create_summary_widget(
-        dashboard=dashboard, grid_layout_initialized=not initialize_existing_layout
-    )
+    data_fixture.create_summary_widget(dashboard=dashboard)
 
     with (
         patch(
@@ -295,12 +243,7 @@ def test_create_widget_invalidates_layout_only_when_existing_geometry_changes(
         )
 
     widget_created_mock.assert_called_once_with(ANY, user=user, widget=widget)
-    if initialize_existing_layout:
-        widgets_layout_updated_mock.assert_called_once_with(
-            ANY, user=None, dashboard=dashboard
-        )
-    else:
-        widgets_layout_updated_mock.assert_not_called()
+    widgets_layout_updated_mock.assert_not_called()
 
 
 @pytest.mark.django_db
