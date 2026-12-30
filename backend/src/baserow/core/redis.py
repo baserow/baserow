@@ -2,6 +2,7 @@ import json
 from collections import defaultdict
 from typing import Any, Optional
 
+from django_redis.serializers.base import BaseSerializer
 from redis.asyncio import ConnectionPool as AsyncConnectionPool
 from redis.asyncio.retry import Retry as AsyncRetry
 from redis.backoff import EqualJitterBackoff
@@ -100,6 +101,16 @@ class RetryingConnectionPool(ConnectionPool):
         return self.checkout_retry.call_with_retry(
             lambda: get_connection(*args, **kwargs), lambda error: None
         )
+
+
+class BytesSerializer(BaseSerializer):
+    """Pass through values that the caller has already serialized."""
+
+    def dumps(self, value: bytes) -> bytes:
+        return value
+
+    def loads(self, value: bytes) -> bytes:
+        return value
 
 
 class RedisQueue:

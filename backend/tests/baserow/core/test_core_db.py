@@ -835,6 +835,119 @@ def test_specific_iterator_skip_missing_specific_objects(data_fixture):
 
 
 @pytest.mark.django_db
+@pytest.mark.parametrize("skip_missing_specific_objects", [False, True])
+def test_specific_iterator_when_type_changes_between_queries(
+    data_fixture, skip_missing_specific_objects
+):
+    user = data_fixture.create_user()
+    table = data_fixture.create_database_table(user=user)
+    field_1 = data_fixture.create_text_field(table=table, order=1)
+    field_2 = data_fixture.create_text_field(table=table, order=2)
+    hook_models = []
+
+    def change_type_after_base_query(model, queryset):
+        if not hook_models:
+            FieldHandler().update_field(user, field_1, new_type_name="long_text")
+        hook_models.append(model)
+        return queryset
+
+    with patch("baserow.core.db.logger") as mock_logger:
+        specific_objects = specific_iterator(
+            Field.objects.filter(table=table).select_related("content_type"),
+            per_content_type_queryset_hook=change_type_after_base_query,
+            skip_missing_specific_objects=skip_missing_specific_objects,
+        )
+
+    assert [(type(field), field.id) for field in specific_objects] == [
+        (LongTextField, field_1.id),
+        (TextField, field_2.id),
+    ]
+    # The related objects must not come from the outdated base object.
+    assert specific_objects[0].content_type == ContentType.objects.get_for_model(
+        LongTextField
+    )
+    mock_logger.error.assert_not_called()
+
+
+@pytest.mark.django_db
+def test_specific_iterator_stops_when_the_type_changes_on_every_read(data_fixture):
+    user = data_fixture.create_user()
+    field = data_fixture.create_text_field(user=user)
+    hook_models = []
+
+    def change_type_after_base_query(model, queryset):
+        hook_models.append(model)
+        assert len(hook_models) < 10, "specific_iterator keeps retrying"
+        FieldHandler().update_field(
+            user,
+            Field.objects.get(id=field.id).specific,
+            new_type_name="long_text" if model == TextField else "text",
+        )
+        return queryset
+
+    with pytest.raises(Field.DoesNotExist):
+        specific_iterator(
+            Field.objects.filter(id=field.id),
+            per_content_type_queryset_hook=change_type_after_base_query,
+        )
+
+    assert hook_models == [TextField, LongTextField, TextField, LongTextField]
+
+
+@pytest.mark.django_db
+def test_specific_queryset_when_type_changes_between_queries(data_fixture):
+    user = data_fixture.create_user()
+    table = data_fixture.create_database_table(user=user)
+    field = data_fixture.create_text_field(table=table)
+    hook_models = []
+
+    def change_type_after_base_query(model, queryset):
+        if not hook_models:
+            FieldHandler().update_field(user, field, new_type_name="long_text")
+        hook_models.append(model)
+        return queryset
+
+    queryset = specific_queryset(
+        Field.objects.all(),
+        per_content_type_queryset_hook=change_type_after_base_query,
+    ).filter(id=field.id)
+
+    assert [type(specific_field) for specific_field in queryset] == [LongTextField]
+
+
+@pytest.mark.django_db
+def test_specific_queryset_runs_prefetches_once(
+    data_fixture, django_assert_num_queries
+):
+    field = data_fixture.create_text_field()
+    queryset = specific_queryset(
+        Field.objects.filter(id=field.id).prefetch_related("select_options")
+    )
+
+    # The base field, the text field and its select options.
+    with django_assert_num_queries(3):
+        assert list(queryset[0].select_options.all()) == []
+
+
+@pytest.mark.django_db
+def test_specific_iterator_when_object_is_deleted_between_queries(data_fixture):
+    table = data_fixture.create_database_table()
+    field_1 = data_fixture.create_text_field(table=table)
+    field_2 = data_fixture.create_text_field(table=table)
+
+    def delete_after_base_query(model, queryset):
+        TextField.objects.filter(id=field_1.id).delete()
+        return queryset
+
+    specific_objects = specific_iterator(
+        Field.objects.filter(table=table),
+        per_content_type_queryset_hook=delete_after_base_query,
+    )
+
+    assert [field.id for field in specific_objects] == [field_2.id]
+
+
+@pytest.mark.django_db
 def test_get_approximate_row_count_falls_back_to_exact_for_small_tables():
     queryset = Workspace.objects.all()
     count = get_approximate_row_count(queryset)

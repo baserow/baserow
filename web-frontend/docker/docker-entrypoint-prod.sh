@@ -5,6 +5,9 @@
 # image remains usable for one-off commands and debugging.
 set -euo pipefail
 
+# The all-in-one image shares the backend environment until this point.
+unset BASEROW_ENCRYPTION_KEY{,_FILE,_FALLBACKS} SECRET_KEY{,_FILE,_FALLBACKS}
+
 start_server() {
     exec node --import ./env-remap.mjs .output/server/index.mjs
 }

@@ -48,6 +48,164 @@ def test_get_group_by_data_supports_every_groupable_field(data_fixture):
     )
 
 
+@pytest.mark.django_db
+def test_get_group_by_path_row_offsets_matches_group_row_offsets(data_fixture):
+    """
+    Looking up paths, together or one by one, must return the row offset the groups are
+    listed with, for every groupable field, for nested and for unknown paths.
+    """
+
+    table, user, row, blank_row, context = setup_interesting_test_table(data_fixture)
+    text_field = table.field_set.get(primary=True).specific
+    view_handler = ViewHandler()
+    model = table.get_model()
+
+    tested_fields = 0
+    for field in context["fields"].values():
+        field = field.specific
+        field_type = field_type_registry.get_by_model(field)
+        if field.id == text_field.id or not field_type.check_can_group_by(
+            field, DEFAULT_SORT_TYPE_KEY
+        ):
+            continue
+
+        grid = data_fixture.create_grid_view(user=user, table=table)
+        data_fixture.create_view_group_by(view=grid, field=field)
+        data_fixture.create_view_group_by(view=grid, field=text_field)
+        base_queryset = view_handler.get_queryset(
+            user, grid, model=model, apply_sorts=False
+        )
+        view_group_bys = list(grid.viewgroupby_set.all())
+        groups = [
+            group
+            for depth in (0, 1)
+            for group in view_handler.get_group_by_data_for_depth(
+                base_queryset, view_group_bys, depth
+            )["groups"]
+        ]
+        paths = [group["path"] for group in groups]
+        paths += [{}, {**paths[-1], text_field.db_column: "unknown"}]
+
+        expected = [group["row_offset"] for group in groups] + [0, 0]
+        assert expected == view_handler.get_group_by_path_row_offsets(
+            base_queryset, view_group_bys, paths
+        ), field_type.type
+        assert expected == [
+            view_handler.get_group_by_path_row_offsets(
+                base_queryset, view_group_bys, [path]
+            )[0]
+            for path in paths
+        ], field_type.type
+        tested_fields += 1
+
+    assert tested_fields > 0
+
+
+@pytest.mark.django_db
+def test_get_group_by_path_row_offsets_with_equivalent_datetime_paths(data_fixture):
+    user = data_fixture.create_user()
+    table = data_fixture.create_database_table(user=user)
+    date = data_fixture.create_date_field(table=table, date_include_time=True)
+    grid = data_fixture.create_grid_view(table=table)
+    data_fixture.create_view_group_by(view=grid, field=date)
+    model = table.get_model()
+    first = datetime(2026, 1, 1, 10, 0, tzinfo=timezone.utc)
+    second = datetime(2026, 1, 1, 11, 0, tzinfo=timezone.utc)
+    model.objects.create(**{date.db_column: first})
+    model.objects.create(**{date.db_column: second})
+
+    view_handler = ViewHandler()
+    row_offsets = view_handler.get_group_by_path_row_offsets(
+        view_handler.get_queryset(user, grid, model=model, apply_sorts=False),
+        list(grid.viewgroupby_set.all()),
+        [{date.db_column: second}, {date.db_column: second.replace(second=30)}],
+    )
+
+    assert row_offsets == [1, 1]
+
+
+@pytest.mark.django_db
+def test_get_group_by_path_row_offsets_with_seconds_in_nested_datetime_paths(
+    data_fixture,
+):
+    user = data_fixture.create_user()
+    table = data_fixture.create_database_table(user=user)
+    date = data_fixture.create_date_field(table=table, date_include_time=True)
+    text = data_fixture.create_text_field(table=table)
+    grid = data_fixture.create_grid_view(table=table)
+    data_fixture.create_view_group_by(view=grid, field=date)
+    data_fixture.create_view_group_by(view=grid, field=text)
+    model = table.get_model()
+    first = datetime(2026, 1, 1, 9, 0, tzinfo=timezone.utc)
+    second = datetime(2026, 1, 1, 10, 0, tzinfo=timezone.utc)
+    for date_value, text_value in [(first, "A"), (second, "A"), (second, "B")]:
+        model.objects.create(**{date.db_column: date_value, text.db_column: text_value})
+
+    view_handler = ViewHandler()
+    base_queryset = view_handler.get_queryset(
+        user, grid, model=model, apply_sorts=False
+    )
+    view_group_bys = list(grid.viewgroupby_set.all())
+    with_seconds = second.replace(second=30)
+    paths = [
+        {date.db_column: second, text.db_column: "A"},
+        {date.db_column: with_seconds, text.db_column: "B"},
+        {date.db_column: with_seconds},
+    ]
+
+    assert view_handler.get_group_by_path_row_offsets(
+        base_queryset, view_group_bys, paths
+    ) == [1, 2, 1]
+    assert [
+        view_handler.get_group_by_path_row_offsets(
+            base_queryset, view_group_bys, [path]
+        )
+        for path in paths
+    ] == [[1], [2], [1]]
+
+
+@pytest.mark.django_db
+def test_get_group_by_path_row_offsets_with_option_ids_in_another_order(data_fixture):
+    user = data_fixture.create_user()
+    table = data_fixture.create_database_table(user=user)
+    tags = data_fixture.create_multiple_select_field(table=table)
+    text = data_fixture.create_text_field(table=table)
+    option_a = data_fixture.create_select_option(field=tags, value="A", order=0)
+    option_b = data_fixture.create_select_option(field=tags, value="B", order=1)
+    grid = data_fixture.create_grid_view(table=table)
+    data_fixture.create_view_group_by(view=grid, field=tags)
+    data_fixture.create_view_group_by(view=grid, field=text)
+    model = table.get_model()
+    for options, text_value in [
+        ([option_a], "A"),
+        ([option_a, option_b], "A"),
+        ([option_a, option_b], "B"),
+    ]:
+        row = model.objects.create(**{text.db_column: text_value})
+        getattr(row, tags.db_column).set([option.id for option in options])
+
+    view_handler = ViewHandler()
+    base_queryset = view_handler.get_queryset(
+        user, grid, model=model, apply_sorts=False
+    )
+    view_group_bys = list(grid.viewgroupby_set.all())
+    reversed_ids = [option_b.id, option_a.id]
+    paths = [
+        {tags.db_column: reversed_ids},
+        {tags.db_column: reversed_ids, text.db_column: "B"},
+    ]
+
+    assert view_handler.get_group_by_path_row_offsets(
+        base_queryset, view_group_bys, paths
+    ) == [1, 2]
+    assert [
+        view_handler.get_group_by_path_row_offsets(
+            base_queryset, view_group_bys, [path]
+        )
+        for path in paths
+    ] == [[1], [2]]
+
+
 def _group_paths(view_handler, user, grid, model, db_column):
     """The group key of each group, in the order group-by data returns them."""
 

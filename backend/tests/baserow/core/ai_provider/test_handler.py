@@ -53,6 +53,7 @@ from baserow.core.generative_ai.generative_ai_model_types import (
     XaiGenerativeAIModelType,
     ZaiGenerativeAIModelType,
 )
+from baserow.test_utils.helpers import unreadable_secret
 
 
 @pytest.mark.django_db
@@ -119,6 +120,81 @@ def test_provider_credentials_are_trimmed_on_create_and_update():
     provider = AIProviderHandler.update_provider(provider, api_key="  updated  ")
 
     assert provider.api_key == "updated"
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("stored_key", ["sk-a", unreadable_secret()])
+def test_changing_the_address_of_a_provider_requires_its_key_again(stored_key):
+    provider = AIProviderConfig.objects.create(
+        provider_type="openai",
+        api_key=stored_key,
+        extra_settings={"base_url": "https://a.example/v1"},
+    )
+    provider = AIProviderConfig.objects.get(id=provider.id)
+
+    with pytest.raises(InvalidAIProviderSettings, match="api_key"):
+        AIProviderHandler.update_provider(
+            provider, extra_settings={"base_url": "https://b.example/v1"}
+        )
+
+    provider = AIProviderHandler.update_provider(
+        provider,
+        extra_settings={"base_url": "https://a.example/v1", "organization": "org-1"},
+    )
+    assert provider.extra_settings["organization"] == "org-1"
+    provider = AIProviderHandler.update_provider(
+        provider, api_key="sk-b", extra_settings={"base_url": "https://b.example/v1"}
+    )
+    assert provider.extra_settings["base_url"] == "https://b.example/v1"
+
+
+@pytest.mark.django_db
+def test_the_address_is_compared_with_what_is_stored_now():
+    stale = AIProviderConfig.objects.create(
+        provider_type="openai",
+        api_key="sk-a",
+        extra_settings={"base_url": "https://a.example/v1"},
+    )
+    AIProviderConfig.objects.filter(id=stale.id).update(
+        api_key="sk-b", extra_settings={"base_url": "https://b.example/v1"}
+    )
+
+    with pytest.raises(InvalidAIProviderSettings, match="api_key"):
+        AIProviderHandler.update_provider(stale, extra_settings=stale.extra_settings)
+
+    AIProviderConfig.objects.filter(id=stale.id).delete()
+    with pytest.raises(AIProviderDoesNotExist):
+        AIProviderHandler.update_provider(stale, is_active=False)
+
+
+@pytest.mark.django_db
+def test_an_address_stored_with_spaces_around_it_is_not_a_changed_one():
+    provider = AIProviderConfig.objects.create(
+        provider_type="openai",
+        api_key="sk-a",
+        extra_settings={"base_url": " https://a.example/v1 "},
+    )
+
+    provider = AIProviderHandler.update_provider(
+        provider, extra_settings=provider.extra_settings
+    )
+
+    assert provider.extra_settings["base_url"] == "https://a.example/v1"
+
+
+@pytest.mark.django_db
+def test_a_provider_type_without_api_key_can_change_its_address():
+    provider = AIProviderConfig.objects.create(
+        provider_type="ollama",
+        api_key="never-sent",
+        extra_settings={"host": "http://a.example"},
+    )
+
+    provider = AIProviderHandler.update_provider(
+        provider, extra_settings={"host": "http://b.example"}
+    )
+
+    assert provider.extra_settings["host"] == "http://b.example"
 
 
 @pytest.mark.django_db

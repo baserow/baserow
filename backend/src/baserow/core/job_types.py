@@ -67,6 +67,7 @@ from baserow.core.import_export.exceptions import (
     ImportExportApplicationIdsNotFound,
     ImportExportResourceDoesNotExist,
     ImportExportResourceInvalidFile,
+    ImportExportSigningKeyUnreadable,
 )
 from baserow.core.import_export.handler import ImportExportHandler
 from baserow.core.jobs.constants import JOB_CANCELLED
@@ -430,7 +431,10 @@ class ExportApplicationsJobType(JobType):
         ApplicationDoesNotExist: ERROR_APPLICATION_DOES_NOT_EXIST,
     }
 
-    job_exceptions_map = {PermissionDenied: ERROR_PERMISSION_DENIED[2]}
+    job_exceptions_map = {
+        PermissionDenied: ERROR_PERMISSION_DENIED[2],
+        ImportExportSigningKeyUnreadable: ImportExportSigningKeyUnreadable.message,
+    }
 
     request_serializer_field_names = [
         "application_ids",

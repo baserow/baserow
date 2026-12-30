@@ -6,6 +6,10 @@ class AirtableBaseRequiresAuthentication(Exception):
     """Raised when the Airtable base is not publicly shared."""
 
 
+class AirtableSessionUnreadable(Exception):
+    """Raised when the session cookies of an import can't be decrypted."""
+
+
 class AirtableShareIsNotABase(Exception):
     """Raised when shared Airtable link is not a base."""
 

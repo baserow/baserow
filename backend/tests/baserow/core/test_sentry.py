@@ -6,12 +6,18 @@ import subprocess
 import sys
 from unittest.mock import patch
 
+from django.db import OperationalError
+from django.db.models import QuerySet, TextField, Value
+
 import pytest
 import sentry_sdk
 from asgiref.sync import async_to_sync
 from opentelemetry import context
 from sentry_sdk.envelope import Envelope
 
+from baserow.contrib.database.webhooks.handler import WebhookHandler
+from baserow.contrib.database.webhooks.tasks import make_request_and_save_result
+from baserow.contrib.integrations.slack.models import SlackBotIntegration
 from baserow.core.sentry import (
     before_send,
     drop_expected_asyncio_disconnect_events,
@@ -21,10 +27,12 @@ from baserow.core.sentry import (
     was_sent_to_sentry,
 )
 from baserow.core.sentry_transport import ConsoleSentryTransport
+from baserow.core.stored_secrets import convert_column, plain_text_encryption
 from baserow.test_utils.sentry import (
     TEST_SENTRY_DSN,
     collect_sentry_events,
     raised_from,
+    sent_exception_types,
 )
 
 
@@ -297,6 +305,53 @@ def test_sentry_hooks_redact_private_link_tokens():
         "Referer": "http://localhost:3000/template/slug/private-link/[Filtered]",
         "X-Link": "next=%2Flogin%3Foriginal%3D%252Fprivate-link%252F[Filtered]",
     }
+
+
+@pytest.mark.django_db
+def test_decrypted_secrets_dont_reach_sentry_as_local_variables(
+    sentry_events, settings, data_fixture
+):
+    settings.BASEROW_ENCRYPTION_KEY = "a" * 40
+    settings.BASEROW_ENCRYPT_ALL_SECRETS = True
+    # Built from parts, because an event also holds the source lines of its frames.
+    secret = "-".join(["stored", "secret"])
+    bot = data_fixture.create_integration(SlackBotIntegration)
+    SlackBotIntegration.objects.filter(id=bot.id).update(
+        token=Value(secret, output_field=TextField())
+    )
+    webhook = data_fixture.create_table_webhook(headers={"X-Api-Key": secret})
+    field = SlackBotIntegration._meta.get_field("token")
+
+    with patch.object(QuerySet, "bulk_update", side_effect=OperationalError):
+        try:
+            convert_column(SlackBotIntegration, field, plain_text_encryption(field))
+        except OperationalError as exc:
+            sentry_sdk.capture_exception(exc)
+    with patch.object(WebhookHandler, "make_request", side_effect=UnicodeError):
+        try:
+            make_request_and_save_result(
+                webhook,
+                "id",
+                "rows.created",
+                "POST",
+                webhook.url,
+                webhook.header_dict,
+                {},
+            )
+        except UnicodeError as exc:
+            sentry_sdk.capture_exception(exc)
+
+    assert sent_exception_types(sentry_events) == ["OperationalError", "UnicodeError"]
+    for event in sentry_events:
+        assert secret in json.dumps(event)
+        assert secret not in json.dumps(before_send(event, {}))
+
+
+def test_local_variables_of_other_errors_are_kept():
+    frame = {"module": "baserow.core.handler", "vars": {"user_id": "1"}}
+    event = {"exception": {"values": [{"stacktrace": {"frames": [frame]}}]}}
+
+    assert before_send(event, {}) == event
 
 
 class _ProviderError(Exception):

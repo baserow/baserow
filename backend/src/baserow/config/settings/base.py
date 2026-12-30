@@ -436,7 +436,10 @@ CACHES = {
     GENERATED_MODEL_CACHE_NAME: {
         "BACKEND": "django_redis.cache.RedisCache",
         "LOCATION": REDIS_URL,
-        "OPTIONS": _django_redis_cache_options(),
+        "OPTIONS": {
+            **_django_redis_cache_options(),
+            "SERIALIZER": "baserow.core.redis.BytesSerializer",
+        },
         "KEY_PREFIX": f"baserow-{GENERATED_MODEL_CACHE_NAME}-cache",
         "VERSION": None,
     },
@@ -710,6 +713,15 @@ SIMPLE_JWT = {
 # while this isn't set. Old keys stay in the fallbacks until no secret uses them.
 BASEROW_ENCRYPTION_KEY = (os.getenv("BASEROW_ENCRYPTION_KEY") or "").strip()
 BASEROW_ENCRYPTION_KEY_FALLBACKS = _read_keys("BASEROW_ENCRYPTION_KEY_FALLBACKS")
+# Also encrypts the columns that earlier releases stored as plain text.
+BASEROW_ENCRYPT_ALL_SECRETS = str_to_bool(
+    os.getenv("BASEROW_ENCRYPT_ALL_SECRETS") or "false"
+)
+if BASEROW_ENCRYPT_ALL_SECRETS and not BASEROW_ENCRYPTION_KEY:
+    raise ImproperlyConfigured(
+        "BASEROW_ENCRYPT_ALL_SECRETS needs BASEROW_ENCRYPTION_KEY. Set it on every "
+        "Baserow service and back it up: the secrets can't be read without it."
+    )
 
 SPECTACULAR_SETTINGS = {
     "TITLE": "Baserow API spec",

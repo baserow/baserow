@@ -83,6 +83,19 @@ AI_PROVIDER_TYPES = {
     },
 }
 
+# The provider settings that hold no secret, so they stay readable in the database.
+AI_PROVIDER_PLAIN_SETTINGS = (
+    "access_key_id",
+    "base_url",
+    "host",
+    "models",
+    "organization",
+    "region",
+)
+
+# The provider settings that choose where the API key is sent.
+AI_PROVIDER_ADDRESS_SETTINGS = ("base_url", "host")
+
 # Deprecated env-var mapping for compatibility resolution, imports, audits, and
 # startup notices; never extend.
 PROVIDER_ENVIRONMENT_SETTINGS = {

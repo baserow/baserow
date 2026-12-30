@@ -119,6 +119,12 @@ export default {
               this.$t('webhook.form.invalidURLDescription')
             ),
           },
+          headers: {
+            missing_http_header_value: new ResponseErrorMessage(
+              this.$t('testWebhookModal.unreadableHeaderTitle'),
+              this.$t('testWebhookModal.unreadableHeaderDescription')
+            ),
+          },
         })
       }
 

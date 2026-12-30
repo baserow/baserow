@@ -5,6 +5,7 @@ from django.db import IntegrityError
 from django.db.models import Prefetch, Q, prefetch_related_objects
 from django.utils import timezone
 
+from baserow.core.fields import is_unreadable_secret
 from baserow.core.generative_ai.capabilities import (
     ModelTextResponseNotSupportedError,
     ModelToolCallingNotSupportedError,
@@ -20,6 +21,7 @@ from baserow.core.psycopg import is_unique_violation_error
 from baserow.core.sentry import ignore_sentry_exceptions
 
 from .constants import (
+    AI_PROVIDER_ADDRESS_SETTINGS,
     AI_PROVIDER_FEATURE_AI_AGENT,
     AI_PROVIDER_FEATURE_AI_FIELDS,
     AI_PROVIDER_FEATURE_MODE_DISABLED,
@@ -43,6 +45,7 @@ from .exceptions import (
     AIProviderModelDoesNotExist,
     AIProviderModelInUse,
     AIProviderTypeAlreadyConfigured,
+    InvalidAIProviderSettings,
 )
 from .models import (
     AIProviderConfig,
@@ -399,6 +402,24 @@ class AIProviderHandler:
 
     @classmethod
     def update_provider(cls, provider: AIProviderConfig, **values) -> AIProviderConfig:
+        """
+        :param provider: The provider to update. It's read again and locked, so the
+            checks and the save use what is stored now.
+        :param values: The values to change.
+        :return: The updated provider.
+        :raises AIProviderDoesNotExist: When it was deleted in the meantime.
+        :raises AIProviderIsReadOnly: When excluding workspaces from a provider that
+            belongs to a workspace.
+        """
+
+        provider_id = provider.id
+        provider = (
+            AIProviderConfig.objects.select_for_update(of=("self",))
+            .filter(id=provider_id)
+            .first()
+        )
+        if provider is None:
+            raise AIProviderDoesNotExist(provider_id)
         if provider.workspace_id is not None and "excluded_workspaces" in values:
             raise AIProviderIsReadOnly(provider.id)
         api_key = values["api_key"].strip() if "api_key" in values else provider.api_key
@@ -416,6 +437,8 @@ class AIProviderHandler:
                 provider.workspace_id is not None and "extra_settings" in values
             ),
         )
+        if "extra_settings" in values and "api_key" not in values:
+            cls._ensure_address_unchanged(provider, validated_extra_settings)
         if values.get("is_active") is False:
             cls._ensure_provider_not_in_use(provider)
 
@@ -451,6 +474,32 @@ class AIProviderHandler:
                 )
         clear_ai_provider_state_cache()
         return cls.get_provider(provider.id, workspace=provider.workspace)
+
+    @staticmethod
+    def _ensure_address_unchanged(
+        provider: AIProviderConfig, extra_settings: dict[str, Any]
+    ) -> None:
+        """
+        Keeps someone who can edit a provider, but not read its key, from sending
+        the key to their own server.
+
+        :param provider: The provider as it's stored.
+        :param extra_settings: Its new settings, without a new API key.
+        :raises InvalidAIProviderSettings: When a stored key would go to a new address.
+        """
+
+        if not AI_PROVIDER_TYPES[provider.provider_type]["uses_api_key"]:
+            return
+
+        # Addresses imported from environment variables can have spaces around them.
+        if provider.api_key and any(
+            (extra_settings.get(name) or "").strip()
+            != (provider.extra_settings.get(name) or "").strip()
+            for name in AI_PROVIDER_ADDRESS_SETTINGS
+        ):
+            raise InvalidAIProviderSettings(
+                {"api_key": ["Enter the API key again to change the address."]}
+            )
 
     @staticmethod
     def delete_provider(provider: AIProviderConfig) -> Workspace | None:
@@ -1151,8 +1200,10 @@ class AIProviderHandler:
 
     @staticmethod
     def secret_values(api_key: str, extra_settings: dict[str, Any]) -> list[str]:
-        return [api_key] + [
-            value for value in extra_settings.values() if isinstance(value, str)
+        return [
+            value
+            for value in (api_key, *extra_settings.values())
+            if isinstance(value, str) and not is_unreadable_secret(value)
         ]
 
     @staticmethod

@@ -608,7 +608,7 @@ volume.
 
 A new data volume gets a newly generated `SECRET_KEY` in `/baserow/data/.secret`. Copy
 the old `.secret` into the new volume, or pass the old value as `SECRET_KEY` (or the old
-`BASEROW_ENCRYPTION_KEY` if you set one), otherwise the stored MCP server credentials
+`BASEROW_ENCRYPTION_KEY` if you set one), otherwise the encrypted credentials
 can't be decrypted. See [Encryption keys](./encryption-keys.md).
 
 ```bash

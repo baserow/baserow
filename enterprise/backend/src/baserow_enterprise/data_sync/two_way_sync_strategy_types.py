@@ -9,6 +9,7 @@ from celery.exceptions import SoftTimeLimitExceeded
 from baserow.contrib.database.data_sync.exceptions import (
     SyncError,
     UnconfirmedWriteError,
+    UnreadableDataSyncSecret,
 )
 from baserow.contrib.database.data_sync.models import DataSync
 from baserow.contrib.database.data_sync.registries import (
@@ -127,12 +128,16 @@ class RealtimePushTwoWaySyncStrategy(TwoWaySyncStrategy):
             task_context.retry(countdown=2**task_context.request.retries)
 
     def fail_with_notification(self, sync_error, data_sync):
-        data_sync.two_way_sync_consecutive_failures += 1
-        data_sync.save(update_fields=["two_way_sync_consecutive_failures"])
-
         TwoWaySyncUpdateFailedNotificationType.notify_admins_in_workspace(
             data_sync, str(sync_error)
         )
+
+        # It works again once the encryption key is back.
+        if isinstance(sync_error, UnreadableDataSyncSecret):
+            return
+
+        data_sync.two_way_sync_consecutive_failures += 1
+        data_sync.save(update_fields=["two_way_sync_consecutive_failures"])
 
         # If the update failed 8 consecutive times, excluding the retries,
         # then there is a problem with the two-way data sync, and we want to

@@ -375,8 +375,8 @@ class _LevelGroupByDataHandler:
         self._offsets = offsets or {}
         self.level_calls = []
 
-    def get_group_by_path_row_offset(self, base_queryset, view_group_bys, path):
-        return self._offsets.get(tuple(sorted(path.items())), 0)
+    def get_group_by_path_row_offsets(self, base_queryset, view_group_bys, paths):
+        return [self._offsets.get(tuple(sorted(path.items())), 0) for path in paths]
 
     def get_group_by_data_for_parents(
         self,

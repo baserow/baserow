@@ -1971,6 +1971,11 @@ class CoreSMTPEmailServiceType(CoreServiceType):
                 raise ServiceImproperlyConfiguredDispatchException(
                     "Choose a server for this SMTP integration."
                 )
+            if is_unreadable_secret(smtp_integration.password):
+                raise ServiceImproperlyConfiguredDispatchException(
+                    "The password of this SMTP server can't be read. Enter it again in "
+                    "the integration."
+                )
             from_email = (
                 f"{resolved_values['from_name']} <{resolved_values['from_email']}>"
                 if resolved_values["from_name"]

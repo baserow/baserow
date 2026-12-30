@@ -2,6 +2,7 @@ from typing import Any
 
 from django.conf import settings
 
+from baserow.core.fields import is_unreadable_secret
 from baserow.core.generative_ai.exceptions import GenerativeAITypeDoesNotExist
 from baserow.core.generative_ai.http import VALIDATE_URL_ADDRESS_CONTEXT
 from baserow.core.generative_ai.registries import (
@@ -9,7 +10,11 @@ from baserow.core.generative_ai.registries import (
     generative_ai_model_type_registry,
 )
 
-from .constants import AI_PROVIDER_TYPES, PROVIDER_ENVIRONMENT_SETTINGS
+from .constants import (
+    AI_PROVIDER_ADDRESS_SETTINGS,
+    AI_PROVIDER_TYPES,
+    PROVIDER_ENVIRONMENT_SETTINGS,
+)
 from .exceptions import AIProviderTypeNotSupported, InvalidAIProviderSettings
 
 
@@ -44,6 +49,7 @@ def get_provider_type_metadata() -> list[dict[str, Any]]:
                         getattr(field, "allow_blank", False)
                         and not is_explicitly_required
                     ),
+                    "is_address": name in AI_PROVIDER_ADDRESS_SETTINGS,
                 }
             )
         result.append(
@@ -69,7 +75,8 @@ def validate_provider_settings(
     Validate the settings of a provider with the serializer of its type.
 
     :param provider_type: The provider type the settings are for.
-    :param api_key: The API key of the provider.
+    :param api_key: The API key of the provider. A stored one that can't be decrypted
+        counts as present.
     :param extra_settings: The other connection settings of the provider.
     :param model_identifiers: The models configured for the provider.
     :param require_credentials: Whether the API key and the required settings
@@ -80,6 +87,7 @@ def validate_provider_settings(
     :return: The validated extra settings, without the empty ones.
     """
 
+    has_unreadable_api_key = is_unreadable_secret(api_key)
     api_key = api_key.strip()
     model_type = get_supported_provider_type(provider_type)
     serializer_class = model_type.get_settings_serializer()
@@ -100,7 +108,7 @@ def validate_provider_settings(
         **extra_settings,
     }
     if "api_key" in allowed_fields:
-        if require_credentials and not api_key:
+        if require_credentials and not api_key and not has_unreadable_api_key:
             raise InvalidAIProviderSettings(
                 {"api_key": ["An API key is required for this provider type."]}
             )
@@ -158,7 +166,9 @@ def get_legacy_workspace_provider_values(
         )
 
     config = AI_PROVIDER_TYPES[provider_type]
-    api_key = str(values.get("api_key") or "").strip()
+    api_key = values.get("api_key") or ""
+    if not is_unreadable_secret(api_key):
+        api_key = str(api_key).strip()
     models = normalize_model_identifiers(values.get("models"))
     extra_settings = {
         name: values[name]
