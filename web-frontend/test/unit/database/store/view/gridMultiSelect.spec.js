@@ -234,7 +234,7 @@ describe('Grid view multiple select', () => {
     })
     await store.dispatch('grid/updateMultipleSelectIndexes', {
       position: 'head',
-      rowIndex: 18,
+      rowIndex: 100,
       fieldIndex: 1,
     })
     await store.dispatch('grid/updateMultipleSelectIndexes', {
@@ -813,11 +813,199 @@ describe('Grid view multiple select', () => {
       await store.dispatch('grid/correctMultiSelect')
 
       expect(store.getters['grid/getMultiSelectHeadRowIndex']).toBe(1)
-      expect(store.getters['grid/getMultiSelectTailRowIndex']).toBe(17)
+      expect(store.getters['grid/getMultiSelectTailRowIndex']).toBe(99)
       expect(store.getters['grid/getMultiSelectHeadFieldIndex']).toBe(1)
       expect(store.getters['grid/getMultiSelectTailFieldIndex']).toBe(2)
-      expect(store.getters['grid/getMultiSelectStartRowIndex']).toBe(17)
+      expect(store.getters['grid/getMultiSelectStartRowIndex']).toBe(99)
       expect(store.getters['grid/getMultiSelectStartFieldIndex']).toBe(2)
+    })
+  })
+
+  describe('selecting rows far away from the previous selection', () => {
+    const fields = [
+      { id: 1, type: 'text', primary: true },
+      { id: 4, type: 'text' },
+      { id: 3, type: 'text' },
+    ]
+    let originalLimit = null
+
+    // Loads 160 rows, as if the user scrolled there. The row id is its index.
+    const scrollTo = (bufferStartIndex) => {
+      store.replaceState({
+        ...store.state,
+        grid: {
+          ...store.state.grid,
+          bufferStartIndex,
+          bufferLimit: 160,
+          rows: Array.from({ length: 160 }, (_, index) => ({
+            id: bufferStartIndex + index,
+            order: `${bufferStartIndex + index}.00`,
+            field_1: '',
+            field_3: '',
+            field_4: '',
+            _: { selected: false, selectedFieldId: -1 },
+          })),
+        },
+      })
+    }
+
+    const getSelection = () => ({
+      rows: [
+        store.getters['grid/getMultiSelectHeadRowIndex'],
+        store.getters['grid/getMultiSelectTailRowIndex'],
+      ],
+      fields: [
+        store.getters['grid/getMultiSelectHeadFieldIndex'],
+        store.getters['grid/getMultiSelectTailFieldIndex'],
+      ],
+    })
+
+    const pasteSingleValue = async () => {
+      const { mock } = testApp.mockServer
+      mock.onGet('/database/views/grid/1/').reply((config) => {
+        const offset = Number(config.params.get('offset'))
+        const limit = Number(config.params.get('limit'))
+        const results = Array.from({ length: limit }, (_, index) => ({
+          id: offset + index,
+          order: `${offset + index}.00`,
+          field_1: '',
+          field_3: '',
+          field_4: '',
+        }))
+        return [200, { results }]
+      })
+      let items = []
+      mock.onPatch('/database/rows/table/1/batch/').reply((config) => {
+        items = JSON.parse(config.data).items
+        return [200, { items: [] }]
+      })
+      const pasteStore = createStore({
+        modules: {
+          grid: {
+            ...gridStore,
+            state: () => ({ ...store.state.grid, lastGridId: 1 }),
+            actions: {
+              ...gridStore.actions,
+              updatedExistingRow: () => {},
+              fetchByScrollTopDelayed: () => {},
+              fetchAllFieldAggregationData: () => {},
+            },
+          },
+        },
+        getters: {
+          'page/view/public/getIsPublic': () => false,
+          'page/view/public/getAuthToken': () => null,
+          'view/get': () => () => undefined,
+        },
+      })
+      for (const key of ['$registry', '$client', '$i18n', '$config']) {
+        pasteStore[key] = store[key]
+      }
+      await pasteStore.dispatch('grid/updateDataIntoCells', {
+        table: { id: 1 },
+        view: { id: 1, filters: [], sortings: [], group_bys: [] },
+        allVisibleFields: fields,
+        allFieldsInTable: fields,
+        getScrollTop: () => 0,
+        textData: [['A']],
+        jsonData: null,
+      })
+      return items
+    }
+
+    beforeEach(() => {
+      originalLimit = store.$config.public.baserowRowPageSizeLimit
+      store.$config.public.baserowRowPageSizeLimit = 200
+      store.replaceState({
+        ...store.state,
+        grid: Object.assign(gridStore.state(), initialState, { count: 1000 }),
+      })
+    })
+
+    afterEach(() => {
+      store.$config.public.baserowRowPageSizeLimit = originalLimit
+    })
+
+    test('a value can be pasted if the start is scrolled out of the buffer', async () => {
+      scrollTo(680)
+      // Moving to a cell with the arrow keys only sets the start.
+      await store.dispatch('grid/clearAndDisableMultiSelect')
+      await store.dispatch('grid/setSelectedCell', {
+        rowId: 800,
+        fieldId: 1,
+        fields,
+      })
+
+      scrollTo(520)
+      await store.dispatch('grid/multiSelectShiftClick', {
+        rowId: 601,
+        fieldIndex: 0,
+      })
+      const items = await pasteSingleValue()
+
+      expect(getSelection()).toEqual({ rows: [601, 800], fields: [0, 0] })
+      expect(items).toHaveLength(200)
+      expect(items[0]).toEqual({ id: 601, field_1: 'A' })
+      expect(items[199]).toEqual({ id: 800, field_1: 'A' })
+    })
+
+    test('a value can be pasted in a row selected far above the last cell', async () => {
+      scrollTo(200)
+      await store.dispatch('grid/multiSelectStart', {
+        rowId: 250,
+        fieldIndex: 1,
+      })
+
+      scrollTo(0)
+      await store.dispatch('grid/setMultipleSelect', {
+        rowHeadIndex: 10,
+        fieldHeadIndex: 0,
+        rowTailIndex: 10,
+        fieldTailIndex: 2,
+      })
+      const items = await pasteSingleValue()
+
+      expect(getSelection()).toEqual({ rows: [10, 10], fields: [0, 2] })
+      expect(items).toEqual([
+        { id: 10, field_1: 'A', field_3: 'A', field_4: 'A' },
+      ])
+    })
+
+    test('shift click on the other side keeps the start selected', async () => {
+      scrollTo(400)
+      await store.dispatch('grid/multiSelectStart', {
+        rowId: 500,
+        fieldIndex: 1,
+      })
+      scrollTo(600)
+      await store.dispatch('grid/multiSelectShiftClick', {
+        rowId: 750,
+        fieldIndex: 1,
+      })
+      expect(getSelection()).toEqual({ rows: [500, 699], fields: [1, 1] })
+
+      scrollTo(280)
+      await store.dispatch('grid/multiSelectShiftClick', {
+        rowId: 400,
+        fieldIndex: 1,
+      })
+      expect(getSelection()).toEqual({ rows: [400, 500], fields: [1, 1] })
+
+      await store.dispatch('grid/multiSelectShiftClick', {
+        rowId: 290,
+        fieldIndex: 1,
+      })
+      expect(getSelection()).toEqual({ rows: [301, 500], fields: [1, 1] })
+    })
+
+    test('shift click selects the clicked cell if there is no start', async () => {
+      scrollTo(0)
+      await store.dispatch('grid/multiSelectShiftClick', {
+        rowId: 20,
+        fieldIndex: 1,
+      })
+
+      expect(getSelection()).toEqual({ rows: [20, 20], fields: [1, 1] })
     })
   })
 })

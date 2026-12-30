@@ -1,0 +1,9 @@
+{
+    "type": "bug",
+    "message": "Pasting a value after selecting many rows with shift + click no longer fails in the grid view",
+    "issue_origin": "github",
+    "issue_number": null,
+    "domain": "database",
+    "bullet_points": [],
+    "created_at": "2026-12-30"
+}

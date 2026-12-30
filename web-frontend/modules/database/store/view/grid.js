@@ -3901,21 +3901,12 @@ export const actions = {
     }
 
     if (!getters.isMultiSelectActive) {
-      commit('SET_MULTISELECT_ACTIVE', true)
-      dispatch('setSelectionType', {
-        selectionType: GRID_VIEW_MULTI_SELECT_AREA,
+      dispatch('setMultipleSelect', {
+        rowHeadIndex: getters.getMultiSelectStartRowIndex,
+        fieldHeadIndex: getters.getMultiSelectStartFieldIndex,
+        rowTailIndex: getters.getMultiSelectStartRowIndex,
+        fieldTailIndex: getters.getMultiSelectStartFieldIndex,
       })
-      dispatch('updateMultipleSelectIndexes', {
-        position: 'head',
-        rowIndex: getters.getMultiSelectStartRowIndex,
-        fieldIndex: getters.getMultiSelectStartFieldIndex,
-      })
-      dispatch('updateMultipleSelectIndexes', {
-        position: 'tail',
-        rowIndex: getters.getMultiSelectStartRowIndex,
-        fieldIndex: getters.getMultiSelectStartFieldIndex,
-      })
-      commit('SET_SELECTED_CELL', { rowId: -1, fieldId: -1 })
     }
 
     const tailRowIndex = getters.getMultiSelectTailRowIndex
@@ -3992,23 +3983,31 @@ export const actions = {
     commit('SET_SELECTED_CELL', { rowId: -1, fieldId: -1 })
 
     const rowIndex = getters.getRowIndexById(rowId)
+    if (
+      getters.getMultiSelectStartRowIndex === -1 ||
+      getters.getMultiSelectStartFieldIndex === -1
+    ) {
+      // The start was cleared, for example because its row was removed, so the
+      // selection starts at the provided cell.
+      commit('SET_MULTISELECT_START_ROW_INDEX', rowIndex)
+      commit('SET_MULTISELECT_START_FIELD_INDEX', fieldIndex)
+    }
     const startRowIndex = getters.getMultiSelectStartRowIndex
     const startFieldIndex = getters.getMultiSelectStartFieldIndex
-    const newHeadRowIndex = Math.min(startRowIndex, rowIndex)
-    const newHeadFieldIndex = Math.min(startFieldIndex, fieldIndex)
-    const newTailRowIndex = Math.max(startRowIndex, rowIndex)
-    const newTailFieldIndex = Math.max(startFieldIndex, fieldIndex)
+    // The start stays selected if the selection would go over the limit.
+    const maxDistance = $config.public.baserowRowPageSizeLimit - 1
 
-    dispatch('updateMultipleSelectIndexes', {
-      position: 'head',
-      rowIndex: newHeadRowIndex,
-      fieldIndex: newHeadFieldIndex,
-    })
-
-    dispatch('updateMultipleSelectIndexes', {
-      position: 'tail',
-      rowIndex: newTailRowIndex,
-      fieldIndex: newTailFieldIndex,
+    dispatch('updateMultipleSelectArea', {
+      rowHeadIndex: Math.max(
+        Math.min(startRowIndex, rowIndex),
+        startRowIndex - maxDistance
+      ),
+      fieldHeadIndex: Math.min(startFieldIndex, fieldIndex),
+      rowTailIndex: Math.min(
+        Math.max(startRowIndex, rowIndex),
+        startRowIndex + maxDistance
+      ),
+      fieldTailIndex: Math.max(startFieldIndex, fieldIndex),
     })
 
     commit('SET_MULTISELECT_ACTIVE', true)
@@ -5435,19 +5434,47 @@ export const actions = {
     { rowHeadIndex, fieldHeadIndex, rowTailIndex, fieldTailIndex }
   ) {
     const { $registry, $client, $i18n, $config } = this
+    const limit = $config.public.baserowRowPageSizeLimit
     dispatch('setSelectionType', { selectionType: GRID_VIEW_MULTI_SELECT_AREA })
-    dispatch('updateMultipleSelectIndexes', {
+    dispatch('updateMultipleSelectArea', {
+      rowHeadIndex,
+      fieldHeadIndex,
+      rowTailIndex: Math.min(rowTailIndex, rowHeadIndex + limit - 1),
+      fieldTailIndex,
+    })
+    commit('SET_MULTISELECT_ACTIVE', true)
+    commit('SET_SELECTED_CELL', { rowId: -1, fieldId: -1 })
+  },
+  /**
+   * Replaces the head and tail of the multiple select together. Updating them one by
+   * one would compare the new head with the tail of the previous selection, and could
+   * leave a head without a matching tail if only one of them is valid.
+   *
+   * Does nothing if one of the provided indexes isn't correct.
+   */
+  updateMultipleSelectArea(
+    { commit, getters },
+    { rowHeadIndex, fieldHeadIndex, rowTailIndex, fieldTailIndex }
+  ) {
+    if (
+      rowHeadIndex < 0 ||
+      fieldHeadIndex < 0 ||
+      rowTailIndex > getters.getSelectionMaxRowIndex ||
+      fieldTailIndex > getters.getNumberOfVisibleFields - 1
+    ) {
+      return
+    }
+
+    commit('UPDATE_MULTISELECT', {
       position: 'head',
       rowIndex: rowHeadIndex,
       fieldIndex: fieldHeadIndex,
     })
-    dispatch('updateMultipleSelectIndexes', {
+    commit('UPDATE_MULTISELECT', {
       position: 'tail',
       rowIndex: rowTailIndex,
       fieldIndex: fieldTailIndex,
     })
-    commit('SET_MULTISELECT_ACTIVE', true)
-    commit('SET_SELECTED_CELL', { rowId: -1, fieldId: -1 })
   },
   /**
    * Action to update head or tail (position) indexes for row and field
@@ -6750,12 +6777,13 @@ export const getters = {
     return state.rows.length
   },
   getSelectionMaxRowIndex(state, getters) {
-    // Columns use absolute row offsets, including unloaded group pages. Sections
-    // number only the expanded sections, while flat grids use their row buffer.
-    if (getters.isGroupByMode && getters.isGroupByColumnLayout) {
-      return state.count - 1
+    // Sections number only the expanded sections. Flat grids and columns use absolute
+    // row offsets, including the rows that are not loaded, because a selection can
+    // start in a row that has been scrolled out of the buffer.
+    if (getters.isGroupByMode && !getters.isGroupByColumnLayout) {
+      return getters.getRowsLength + getters.getBufferStartIndex - 1
     }
-    return getters.getRowsLength + getters.getBufferStartIndex - 1
+    return state.count - 1
   },
   getPlaceholderHeight(state) {
     return state.count * state.rowHeight
