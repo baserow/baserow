@@ -1,0 +1,9 @@
+{
+    "type": "bug",
+    "message": "Signing in with an OAuth2 or OpenID Connect provider requires the provider to be enabled",
+    "issue_origin": "github",
+    "issue_number": null,
+    "domain": "core",
+    "bullet_points": [],
+    "created_at": "2026-12-30"
+}

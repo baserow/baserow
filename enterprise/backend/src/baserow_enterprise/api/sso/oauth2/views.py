@@ -40,15 +40,17 @@ from baserow_enterprise.sso.utils import is_sso_feature_active
 
 def get_oauth2_auth_provider_by_id(provider_id: int) -> AuthProviderModel:
     """
-    Returns the auth provider with the given id if it uses the OAuth2 flow.
+    Returns the enabled auth provider with the given id if it uses the OAuth2 flow.
 
     :param provider_id: The id of the auth provider.
-    :raises AuthProviderModelNotFound: When the provider doesn't exist or isn't an
-        OAuth2 provider, like the password or a SAML provider.
+    :raises AuthProviderModelNotFound: When the provider doesn't exist, is disabled or
+        isn't an OAuth2 provider, like the password or a SAML provider.
     :return: The specific auth provider.
     """
 
-    provider = AuthProviderHandler.get_auth_provider_by_id(provider_id)
+    provider = AuthProviderHandler.get_auth_provider_by_id(
+        provider_id, base_queryset=AuthProviderModel.objects.filter(enabled=True)
+    )
     if not isinstance(provider.get_type(), BaseOAuth2AuthProviderMixin):
         raise AuthProviderModelNotFound()
     return provider

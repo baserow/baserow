@@ -5,6 +5,7 @@ from unittest.mock import patch
 from urllib.parse import parse_qsl, urlencode, urlparse
 
 from django.conf import settings
+from django.contrib.auth import get_user_model
 from django.shortcuts import reverse
 from django.test.utils import override_settings
 
@@ -25,6 +26,8 @@ GET_USER_INFO = (
     "GoogleAuthProviderType.get_user_info"
 )
 OAUTH_STATE = "generated_oauth_state"
+
+User = get_user_model()
 
 
 @pytest.fixture(autouse=True)
@@ -1362,3 +1365,68 @@ def test_oauth2_views_refuse_a_provider_that_is_not_oauth2(
         f"{settings.PUBLIC_WEB_FRONTEND_URL}/login/"
         "error?error=errorProviderDoesNotExist"
     )
+
+
+@pytest.mark.django_db
+@override_settings(DEBUG=True)
+@responses.activate
+@pytest.mark.parametrize("disabled_before", ["login", "callback"])
+@pytest.mark.parametrize(
+    "provider_type,extra_params",
+    [
+        ("google", {}),
+        (
+            "openid_connect",
+            {
+                "base_url": "https://idp.example.com",
+                "authorization_url": "https://idp.example.com/authorize",
+                "access_token_url": "https://idp.example.com/token",
+                "user_info_url": "https://idp.example.com/userinfo",
+            },
+        ),
+    ],
+)
+def test_oauth2_views_handle_a_disabled_provider_like_one_that_does_not_exist(
+    provider_type, extra_params, disabled_before, api_client, enterprise_data_fixture
+):
+    """
+    Goes through the real login and callback views, with only the provider's HTTP
+    endpoints mocked. The provider is disabled either before the login starts or
+    between the login and the callback.
+    """
+
+    enterprise_data_fixture.enable_enterprise()
+    provider = enterprise_data_fixture.create_oauth_provider(
+        type=provider_type, client_id="client_id", secret="client_key", **extra_params
+    )
+    responses.add(
+        responses.POST,
+        provider.get_type().get_access_token_url(provider),
+        json={"access_token": "testtoken", "token_type": "Bearer"},
+    )
+    responses.add(
+        responses.GET,
+        provider.get_type().get_user_info_url(provider),
+        json={"name": "Test User", "email": "testuser@example.com"},
+    )
+
+    if disabled_before == "login":
+        url = reverse(
+            "api:enterprise_sso_oauth2:login", kwargs={"provider_id": provider.id}
+        )
+    else:
+        state = start_login(api_client, provider)
+        url = get_callback_url(provider, code="validcode", state=state)
+
+    provider.enabled = False
+    provider.save()
+
+    response = api_client.get(url)
+
+    assert not User.objects.filter(email="testuser@example.com").exists()
+    assert response.status_code == HTTP_302_FOUND
+    assert response.headers["Location"] == (
+        f"{settings.PUBLIC_WEB_FRONTEND_URL}/login/"
+        "error?error=errorProviderDoesNotExist"
+    )
+    assert len(responses.calls) == 0
