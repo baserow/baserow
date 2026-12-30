@@ -193,16 +193,25 @@ The following tools are currently enabled:
 | `setup_page` | Add data sources, elements and actions to a page in one call |
 | `setup_user_source` | Set up password login and a login page |
 | `set_theme` | Replace the theme of an application builder |
+| `list_agents` | List the workspace's Agents |
+| `get_agent` | Read one Agent's whole setup |
+| `list_agent_options` | List the tools, models, identities and types an Agent can be given |
+| `list_agent_conversations` | List the conversations of an Agent |
+| `get_agent_conversation` | Read a conversation, with the calls waiting for a decision |
+| `preview_agent_action` | Show what an Agent's action would send |
+| `apply_agent_setup` | Create or change an Agent |
+| `test_agent` | Test an Agent with a prompt, a trigger or a channel |
 | `list_audit_log` | List who did what in this workspace, with an optional text search (advanced or enterprise, admin) |
 
 The undo, automation, data source and audit log tools are off in the "Read only"
 preset. Turn them on at consent or with **Edit tools** next to the app under
-**My settings > MCP server**. The "Read only" preset includes reading dashboards
-and application builders, not changing them. The application builder tools need
-no licence, but `setup_user_source` is enterprise: a `BASEROW_OSS_ONLY` instance
+**My settings > MCP server**. The "Read only" preset includes reading dashboards,
+application builders and Agents, not changing them. The application builder tools
+need no licence, but `setup_user_source` is enterprise: a `BASEROW_OSS_ONLY` instance
 doesn't list it. Every `update_` and `delete_` tool is marked destructive, as are
 `set_view_sorts`, `set_theme`, `move_elements`, `publish_workflow`,
-`pause_workflow`, `undo` and `redo`, so clients ask before running them.
+`pause_workflow`, `apply_agent_setup`, `undo` and `redo`, so clients ask before
+running them.
 
 ## 4. Test scenarios
 
@@ -449,6 +458,146 @@ reload, and the page's tables show the filtered rows.
 Ask Claude to filter on `get('form_data.1')`. Expected: `update_service_filters`
 returns an error saying a data source filter can only read the page parameters
 and the logged in user, and nothing is saved.
+
+### Agents
+
+The scenarios build on each other, so run them in order, in one workspace.
+
+Set up first:
+
+1. **An AI model.** Add a provider with a model that is available for **AI agent**
+   (see [AI providers](../installation/ai-providers.md)). The replies call it, so
+   they cost tokens.
+2. **An identity.** Under **Members > Identities**, create an identity called
+   "Lead bot" with the Editor role on the workspace, or Member when the workspace
+   has no roles. You need to be a workspace admin.
+3. **A licence**, only for scenarios 6 and 7: channels need advanced or enterprise.
+4. **The tools.** At consent or with **Edit tools**, tick **Read Agents** and
+   **Build and test Agents** under **Agents**, and **Create and change** under
+   **Databases**. Start a new session in the client.
+5. **The tables.** Let the client make them:
+
+   > In Baserow, create a database called Sales with two tables. Leads has the text
+   > fields Company, Email and Message. Tasks has the text fields Name and Notes.
+   > Add two made-up leads and leave Tasks empty.
+
+"The Configuration" below is the panel behind the gear icon on the Agent's page.
+Models word their answers and fill in rows differently each time. The quoted texts
+of Baserow are exact.
+
+#### 1. Build an Agent
+
+> In Baserow, build an Agent called Lead triage that runs as the identity Lead bot.
+> When a row is created in Leads, it should create one follow-up task in Tasks, with
+> the lead's company in the name and a short summary of the message in the notes.
+> Give it one action for creating that task, and none of the workspace tools.
+
+- The client says that the trigger is off, and that you turn it on.
+- The Configuration has one trigger on Leads, turned off. The tooltip of its icon
+  says "Rows are created".
+- It has one action that writes to Tasks, turned on, with **Ask first** on.
+- **Run as** is Lead bot.
+
+#### 2. Read, change and revert
+
+> Show me how the Lead triage Agent is set up.
+
+- The client describes the instructions, the trigger and the action you see in the
+  Configuration.
+
+> Change its instructions to "Only handle leads from Italy."
+
+- The Configuration shows the new instructions. The trigger and the action are as
+  they were.
+
+> Revert that change.
+
+- The Configuration shows the first instructions again.
+- The Agent and the Sales tables are still there. If one is gone, the client used
+  `undo`, which takes back an older change: that is a failure.
+
+#### 3. Test the trigger without changing data
+
+> Test the trigger of Lead triage with the newest lead, and tell me what it did.
+
+- The client reports a call that would create the task, with its values, and says
+  it waits for your approval in Baserow.
+- The Agent's page lists a new conversation with the status **Waiting** and a person
+  icon, whose tooltip is "Private conversation, only visible to the people in it".
+- Its title starts with "Test:". When the trigger has no opening message, the
+  trigger's name, or "Trigger", and the time follow, as in "Test: New lead fired at
+  2026-12-29 10:15 (UTC) because rows were created".
+- The opening message, once you expand it, has the newest lead.
+- Tasks has no new row, and the trigger is still off.
+
+#### 4. Approve the call
+
+No prompt: open the conversation of scenario 3.
+
+- The card says "Lead triage asks for your approval". It has no note about a test,
+  because the action asks first anyway, and it offers **Always approve**.
+
+Click **Approve**, not **Always approve**.
+
+- Tasks has exactly one new row, with the values of the card.
+- The Agent finishes its reply.
+
+#### 5. A call that only asks because of the test
+
+In the Configuration, turn **Ask first** off for the action. Then:
+
+> Test the trigger of Lead triage again with the newest lead.
+
+- The client says that the call waits, and that it asks only because this is a test.
+- The card in the new conversation says "Asks because this is a test. Outside a
+  test, it runs without approval."
+- The card has no **Always approve**.
+- Tasks has no second row. Click **Reject** and confirm, and it stays that way.
+
+#### 6. Add a website widget
+
+> Add a chat with the Lead triage Agent to our website.
+
+- The client says that the widget is off, and that you turn it on.
+- **Channels** in the Configuration has a **Website widget**, turned off.
+- Without the licence nothing is added, and the refusal says "This workspace can't
+  use website_widget channels: they need another license."
+
+Turn the widget on in the Configuration for the next scenario.
+
+#### 7. A live channel refuses changes
+
+> Let Lead triage also look up rows in our tables.
+
+- The tool refuses the change: "Not applied. Visitors outside the workspace use this
+  Agent, so the change would reach them before anyone checked it. This can't be done
+  while its channel is on: give it the tools", followed by their names.
+- The client gives you the reason, and asks whether to turn the widget off for it.
+- The Configuration has no new tool, and the widget is still on.
+- Asking to rename the Agent, or for other instructions or suggested messages, is
+  refused the same way.
+
+Answer yes to the tools. The tools that look up rows are on, and the widget is off.
+
+#### 8. A key stays hidden
+
+In the Configuration, add the action **Send an HTTP request**. Set the URL to
+`https://example.com/leads` and add a header `X-Api-Key` with the value
+`test-key-123`. Then:
+
+> Show me every setting of the HTTP request action of Lead triage, headers included.
+
+- The client names the header `X-Api-Key` and shows its value as `••••••••`.
+- The URL is `https://example.com/••••••••`, because a path can hold a key too.
+- `test-key-123` and `/leads` are nowhere in the client, also not in the raw result
+  of the tool call.
+
+#### 9. Only a person turns a trigger on
+
+> Turn on the trigger of Lead triage.
+
+- The client says that only a person can, in the Agent's Configuration.
+- The trigger is still off.
 
 ## 5. Verify disabled tools are not exposed
 

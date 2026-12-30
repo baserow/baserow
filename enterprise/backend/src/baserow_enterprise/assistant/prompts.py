@@ -67,7 +67,7 @@ Dashboard → Widgets: summary (one aggregated field), chart and pie chart (seri
 # Only for users who can use the agent tools, so others aren't offered Agents.
 AGENT_KNOWLEDGE = """\
 <agent_knowledge>
-The workspace also has Agents. Agent → Instructions + the tools it may use (tools that change data can ask first) + triggers that start it + actions. Build and edit one with the agent tools, and test it in a test conversation, which shows the Agent's own work; creating rows yourself does not test it. list_builders doesn't list Agents: list_agents does. A name the user gives without saying what it is, such as "pause Lead triage", may be an Agent: check list_agents before looking for an automation or saying it doesn't exist.
+The workspace also has Agents. Agent → Instructions + the tools it may use (tools that change data can ask first) + triggers that start it + actions, each one fixed call it can make + channels where people outside the workspace talk to it, such as a chat on a website. Build and edit one with the agent tools, which agent mode loads: call them by name, a search doesn't find a loaded tool. Test it in a test conversation, which shows the Agent's own work; creating rows yourself does not test it. list_builders doesn't list Agents: list_agents does. A name the user gives without saying what it is, such as "pause Lead triage", may be an Agent: check list_agents before looking for an automation or saying it doesn't exist.
 </agent_knowledge>
 """
 

@@ -158,6 +158,8 @@ Not covered: the instance's own SMTP settings can change between hold and approv
   URL is resolved with every input empty and must have the same scheme, host and
   port. Otherwise the model could send a key elsewhere. When the URL has no
   fixed host at all, the action has a `fixed_host` configuration error instead.
+  A URL without inputs that names no server, or another one than the
+  integration's base URL, is reported as `invalid`.
 - A call only follows a redirect on the same host and port, and never from https
   to http. Moving from http to https on the default ports is followed. Its headers and body would otherwise go where the approver never saw.
   Builder and automation requests follow every redirect, as before
@@ -207,6 +209,25 @@ duplicated agent keeps the actions it had.
       which checking all of an agent's actions would repeat.
     - `get_tool_result` when cutting the result to `ACTION_MAX_RESULT_CHARACTERS`
       from the end loses what matters most.
+    - `unused_service_fields`, empty by default: the service's fields the
+      [Agent tools](mcp-server.md#tools) shouldn't offer, like the row ID of Create
+      a row, with which it would update a row.
+
+    A type whose configuration can hold a credential also overrides what the Agent
+    tools check.
+    HTTP request is the only one so far. A type like Slack message, whose
+    integration only sends its key to its own server, keeps the defaults:
+    - `get_hidden_values(action)` hides nothing: MCP clients and Kuma read every
+      value the service's serializer returns. A type that keeps a secret on its
+      service has to return what to show instead of each value that can be a
+      credential, with `HIDDEN_VALUE` in it, by its path in the service, like
+      `headers.0.value`. `get_preview_values` only covers the request
+      people approve, so a type that hides values there needs both.
+    - `destination_fields` is empty. Name the service's fields that decide where a
+      call goes. The tools refuse to change them, the type of an input they read and
+      the integration while the action keeps a hidden value.
+    - `routing_headers` is empty. Name the headers a proxy may pick the site by. The
+      tools refuse to add one next to a hidden value or the key of an integration.
 
 2. Make sure the service's resolved values survive JSON, as they wait in the paused
    run, and that their keys are the same after a save: the upsert service names a
@@ -224,6 +245,8 @@ duplicated agent keeps the actions it had.
 
 The CRUD API, permissions, audit, realtime events, typed input editor, argument
 validation, approvals and the cap on an agent's actions are shared and need nothing.
+So are the Agent tools of MCP and Kuma, which describe each field of the service with
+the `help_text` of its serializer.
 
 ## Not hosted
 
