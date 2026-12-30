@@ -158,6 +158,8 @@ WEB_FETCH_MAX_PER_REPLY = 5
 WEB_FETCH_MAX_CHARACTERS = 10_000
 # The most of an action's result the model reads, as it's resent every turn.
 ACTION_MAX_RESULT_CHARACTERS = 20_000
+# Shown in place of a value people and models don't read, where credentials sit.
+HIDDEN_VALUE = "••••••••"
 # The text of a page that is converted at most, which bounds the time and memory
 # converting takes.
 WEB_FETCH_MAX_CONVERTED_CHARACTERS = 2_000_000

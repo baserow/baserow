@@ -94,7 +94,10 @@
     "areaBuilder": "Application builder",
     "builderRead": "Read application builders",
     "builderEdit": "Create and change",
-    "builderDelete": "Delete"
+    "builderDelete": "Delete",
+    "areaAgent": "Agents",
+    "agentRead": "Read Agents",
+    "agentEdit": "Build and test Agents"
   },
   "paginator": {
     "page": "Page",

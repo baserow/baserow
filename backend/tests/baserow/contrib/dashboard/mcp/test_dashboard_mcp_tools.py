@@ -1,19 +1,11 @@
 """The dashboard tools over MCP."""
 
-import json
-
-from django.db import transaction
-
 import pytest
-from asgiref.sync import async_to_sync
-from mcp.shared.memory import (
-    create_connected_server_and_client_session as client_session,
-)
 
 from baserow.contrib.dashboard.widgets.models import Widget
-from baserow.core.mcp import BaserowMCPServer, current_key
 from baserow.core.mcp.constants import LEGACY_DEFAULT_TOOLS
 from baserow.core.mcp.registries import mcp_tool_registry
+from tests.baserow.core.mcp.client import call_tool, mcp_session, tool_json
 
 READ_TOOLS = ["list_dashboards", "list_widgets", "get_widget_data"]
 EDIT_TOOLS = [
@@ -25,31 +17,6 @@ EDIT_TOOLS = [
 DELETE_TOOLS = ["delete_widgets"]
 ALL_TOOLS = [*READ_TOOLS, *EDIT_TOOLS, *DELETE_TOOLS]
 KUMA_ONLY = ("ask_user", "navigate", "switch_mode", "load_row_tools", "$formula:")
-
-
-def _session(endpoint, callback):
-    async def inner():
-        token = current_key.set(endpoint.key)
-        try:
-            async with client_session(BaserowMCPServer()._mcp_server) as client:
-                return await callback(client)
-        finally:
-            current_key.reset(token)
-
-    with transaction.atomic():
-        return async_to_sync(inner)()
-
-
-def _call(endpoint, name, arguments):
-    async def callback(client):
-        return await client.call_tool(name, arguments)
-
-    return _session(endpoint, callback)
-
-
-def _json(result):
-    assert result.isError is False, result.content[0].text
-    return json.loads(result.content[0].text)
 
 
 @pytest.fixture
@@ -86,10 +53,10 @@ def test_dashboard_tools_over_mcp(data_fixture, amount_table):
 
     async def callback(client):
         listed = await client.list_tools()
-        dashboard = _json(
+        dashboard = tool_json(
             await client.call_tool("create_dashboard", {"name": "Sales"})
         )["created_dashboard"]
-        created = _json(
+        created = tool_json(
             await client.call_tool(
                 "create_widgets",
                 {
@@ -107,25 +74,25 @@ def test_dashboard_tools_over_mcp(data_fixture, amount_table):
             )
         )
         widget_id = created["created"][0]["id"]
-        dashboards = _json(await client.call_tool("list_dashboards", {}))
-        data = _json(
+        dashboards = tool_json(await client.call_tool("list_dashboards", {}))
+        data = tool_json(
             await client.call_tool("get_widget_data", {"widget_ids": [widget_id]})
         )
-        updated = _json(
+        updated = tool_json(
             await client.call_tool(
                 "update_widgets",
                 {"widgets": [{"widget_id": widget_id, "aggregation_type": "max"}]},
             )
         )
-        widgets = _json(
+        widgets = tool_json(
             await client.call_tool("list_widgets", {"dashboard_id": dashboard["id"]})
         )
-        deleted = _json(
+        deleted = tool_json(
             await client.call_tool("delete_widgets", {"widget_ids": [widget_id]})
         )
         return listed, dashboards, data, updated, widgets, deleted, widget_id
 
-    listed, dashboards, data, updated, widgets, deleted, widget_id = _session(
+    listed, dashboards, data, updated, widgets, deleted, widget_id = mcp_session(
         endpoint, callback
     )
 
@@ -150,8 +117,8 @@ def test_chart_without_licence_reports_licence_over_mcp(data_fixture, amount_tab
     dashboard = data_fixture.create_dashboard_application(workspace=endpoint.workspace)
     table, amount = amount_table(endpoint.workspace)
 
-    result = _json(
-        _call(
+    result = tool_json(
+        call_tool(
             endpoint,
             "create_widgets",
             {
@@ -181,11 +148,11 @@ def test_dashboard_tools_over_mcp_hide_other_workspaces(data_fixture, amount_tab
     foreign_dashboard = data_fixture.create_dashboard_application(workspace=elsewhere)
     foreign_widget = data_fixture.create_summary_widget(dashboard=foreign_dashboard)
 
-    listed = _call(endpoint, "list_widgets", {"dashboard_id": foreign_dashboard.id})
+    listed = call_tool(endpoint, "list_widgets", {"dashboard_id": foreign_dashboard.id})
     assert listed.isError is True
     assert listed.content[0].text == "Not found in this workspace."
-    deleted = _json(
-        _call(endpoint, "delete_widgets", {"widget_ids": [foreign_widget.id]})
+    deleted = tool_json(
+        call_tool(endpoint, "delete_widgets", {"widget_ids": [foreign_widget.id]})
     )
     assert deleted["errors"][0]["error"] == "Not found in this workspace."
     assert not Widget.objects_and_trash.get(id=foreign_widget.id).trashed
@@ -196,7 +163,7 @@ def test_dashboard_tools_over_mcp_hide_other_workspaces(data_fixture, amount_tab
 def test_dashboard_tools_over_mcp_reject_unknown_arguments(data_fixture, name):
     endpoint = data_fixture.create_mcp_endpoint(allowed_tools=ALL_TOOLS)
 
-    result = _call(endpoint, name, {"thought": "why"})
+    result = call_tool(endpoint, name, {"thought": "why"})
 
     assert result.isError is True
     assert "thought" in result.content[0].text

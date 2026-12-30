@@ -19,6 +19,8 @@ GROUP_AUDIT_LOG_READ = "audit_log_read"
 GROUP_BUILDER_READ = "builder_read"
 GROUP_BUILDER_EDIT = "builder_edit"
 GROUP_BUILDER_DELETE = "builder_delete"
+GROUP_AGENT_READ = "agent_read"
+GROUP_AGENT_EDIT = "agent_edit"
 
 AREA_WORKSPACE = "workspace"
 AREA_DATABASE = "database"
@@ -27,6 +29,7 @@ AREA_DASHBOARD = "dashboard"
 AREA_DATA_SOURCES = "data_sources"
 AREA_AUDIT_LOG = "audit_log"
 AREA_BUILDER = "builder"
+AREA_AGENT = "agent"
 
 
 class MCPToolGroup(Instance):
@@ -178,6 +181,21 @@ class DataSourcesEditMCPToolGroup(MCPToolGroup):
     title = "Edit data source filters"
     area = AREA_DATA_SOURCES
     order = 150
+
+
+class AgentReadMCPToolGroup(MCPToolGroup):
+    type = GROUP_AGENT_READ
+    title = "Read Agents"
+    area = AREA_AGENT
+    read_only_preset = True
+    order = 160
+
+
+class AgentEditMCPToolGroup(MCPToolGroup):
+    type = GROUP_AGENT_EDIT
+    title = "Build and test Agents"
+    area = AREA_AGENT
+    order = 170
 
 
 mcp_tool_group_registry = MCPToolGroupRegistry()

@@ -10,7 +10,10 @@ from django.conf import settings
 from requests import PreparedRequest
 from requests import exceptions as request_exceptions
 
-from baserow.contrib.agent.constants import ACTION_MAX_RESULT_CHARACTERS
+from baserow.contrib.agent.constants import (
+    ACTION_MAX_RESULT_CHARACTERS,
+    HIDDEN_VALUE,
+)
 from baserow.contrib.agent.models import AgentAction
 from baserow.contrib.database.rows.operations import (
     DeleteDatabaseRowOperationType,
@@ -59,9 +62,6 @@ HTTP_ACTION_MAX_REQUEST_BYTES = 64 * 1024
 
 HTTP_ACTION_MAX_URL_BYTES = 8 * 1024
 """The longest URL a call may send, which servers commonly refuse past this."""
-
-HIDDEN_VALUE = "••••••••"
-"""Shown in place of a value the approver doesn't read, where credentials sit."""
 
 _HTTP_ROWS = (
     ("query_params", "param"),

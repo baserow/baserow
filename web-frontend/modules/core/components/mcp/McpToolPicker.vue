@@ -140,6 +140,8 @@ const GROUP_LABELS = {
   builder_read: 'mcpToolPicker.builderRead',
   builder_edit: 'mcpToolPicker.builderEdit',
   builder_delete: 'mcpToolPicker.builderDelete',
+  agent_read: 'mcpToolPicker.agentRead',
+  agent_edit: 'mcpToolPicker.agentEdit',
 }
 const AREA_LABELS = {
   workspace: 'mcpToolPicker.areaWorkspace',
@@ -149,6 +151,7 @@ const AREA_LABELS = {
   data_sources: 'mcpToolPicker.areaDataSources',
   audit_log: 'mcpToolPicker.areaAuditLog',
   builder: 'mcpToolPicker.areaBuilder',
+  agent: 'mcpToolPicker.areaAgent',
 }
 
 // The tools the user sees: a tool is only listed under one of the groups.

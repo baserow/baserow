@@ -154,7 +154,9 @@ class MCPTool(Instance):
             try:
                 args = self.input_schema(**call_arguments)
             except ValidationError as exc:
-                raise MCPToolInputError(format_validation_error(exc)) from exc
+                raise MCPToolInputError(
+                    format_validation_error(exc, self.input_schema)
+                ) from exc
         else:
             args = call_arguments
         # Like a browser tab, so the `undo` tool can find what the call

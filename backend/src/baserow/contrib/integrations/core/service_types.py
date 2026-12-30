@@ -2698,25 +2698,30 @@ class CorePeriodicTriggerServiceType(TriggerServiceTypeMixin, CoreServiceType):
             choices=PERIODIC_INTERVAL_CHOICES,
             required=False,
             allow_null=True,
-            help_text=CorePeriodicService._meta.get_field("interval").help_text,
+            help_text="How often to run: every `minute` minutes (`MINUTE`), or once an "
+            "hour, day, week or month at the time the other fields give.",
         ),
         "timezone": serializers.CharField(
             required=False,
-            help_text=CorePeriodicService._meta.get_field("timezone").help_text,
+            help_text="The IANA timezone, like `Europe/Rome`, of the day and time to "
+            "run at. Only the `DAY`, `WEEK` and `MONTH` intervals use it, and they "
+            "keep their local time when the clocks change.",
         ),
         "minute": serializers.IntegerField(
             min_value=0,
             max_value=59,
             required=False,
             allow_null=True,
-            help_text=CorePeriodicService._meta.get_field("minute").help_text,
+            help_text="For the `MINUTE` interval, the number of minutes between two "
+            "runs. For every other interval, the minute of the hour to run at (0-59).",
         ),
         "hour": serializers.IntegerField(
             min_value=0,
             max_value=23,
             required=False,
             allow_null=True,
-            help_text=CorePeriodicService._meta.get_field("hour").help_text,
+            help_text="The hour of the day to run at (0-23), for the `DAY`, `WEEK` "
+            "and `MONTH` intervals: 0 when not set.",
         ),
         "day_of_week": serializers.IntegerField(
             min_value=0,
@@ -3398,6 +3403,13 @@ class CoreHTTPTriggerServiceType(TriggerServiceTypeMixin, ServiceType):
         "wait_for_response",
         "response_timeout_seconds",
     ]
+    serializer_field_extra_kwargs = {
+        "exclude_get": {
+            "help_text": "Whether to refuse GET requests, so that a link preview or "
+            "mail scanner opening the URL doesn't trigger it. POST, PUT, PATCH and "
+            "DELETE requests are always accepted."
+        }
+    }
     # Anyone who knows the uid can call the webhook of the exported trigger.
     sensitive_fields = ["uid"]
 

@@ -20,6 +20,7 @@ ROWS_TRIGGER_TYPES = tuple(ROWS_EVENT_REASONS)
 class PeriodicAgentTriggerType(AgentTriggerType):
     type = "periodic"
     event_reason = "its schedule came due"
+    needed_service_fields = ("interval",)
 
 
 class HTTPAgentTriggerType(AgentTriggerType):
@@ -73,6 +74,8 @@ class InboundEmailAgentTriggerType(AgentTriggerType):
 
 class RowsAgentTriggerType(AgentTriggerType):
     """Hosts a trigger type whose events are the rows that changed in a table."""
+
+    needed_service_fields = ("table_id",)
 
     @property
     def event_reason(self) -> str:

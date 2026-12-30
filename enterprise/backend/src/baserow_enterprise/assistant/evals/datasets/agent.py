@@ -5,7 +5,11 @@ from __future__ import annotations
 import re
 
 from baserow.contrib.agent.models import AgentApplication, AgentConversation
+from baserow.contrib.agent.tools.agents import apply_agent_setup
+from baserow.contrib.agent.tools.setup import read_setup
+from baserow.contrib.agent.tools.types import AgentSetup
 from baserow.core.ai_provider.models import AIProviderConfig, AIProviderModel
+from baserow.core.tools import ToolContext
 from baserow.test_utils.fixtures import Fixtures
 from baserow_enterprise.assistant.evals.harness import tool_called
 from baserow_enterprise.assistant.evals.registry import (
@@ -19,8 +23,6 @@ from baserow_enterprise.assistant.evals.types import (
     EvalRunOutput,
     EvalScenario,
 )
-from baserow_enterprise.assistant.tools.agent.tools import _apply, _read_setup
-from baserow_enterprise.assistant.tools.agent.types import AgentSetup
 
 ROWS_CREATED = "local_baserow_rows_created"
 # The model the scenario's Agents use. Their replies aren't part of the cases.
@@ -84,10 +86,8 @@ def _leads_workspace(fx, with_agent: bool = False) -> EvalScenario:
 
     refs = {"leads": leads, "priority": priority}
     if with_agent:
-        agent = _apply(
-            user,
-            workspace,
-            None,
+        applied = apply_agent_setup(
+            ToolContext(user=user, workspace=workspace),
             AgentSetup(
                 name="Lead triage",
                 instructions=(
@@ -95,13 +95,15 @@ def _leads_workspace(fx, with_agent: bool = False) -> EvalScenario:
                     "Priority to High, Medium or Low."
                 ),
                 new_identity={"name": "Lead triage"},
+                grant_tools=[*READ_TOOLS, "update_rows"],
                 provider_type="openai",
                 model_identifier=EVAL_AGENT_MODEL,
-                add_triggers=[{"type": ROWS_CREATED, "table_id": leads.id}],
+                add_triggers=[
+                    {"type": ROWS_CREATED, "service": {"table_id": leads.id}}
+                ],
             ),
-            [*READ_TOOLS, "update_rows"],
-            [*READ_TOOLS, "update_rows"],
         )
+        agent = AgentApplication.objects.get(id=applied["setup"]["agent_id"])
         agent.triggers.update(enabled=True)
         refs["agent"] = agent
 
@@ -115,7 +117,7 @@ def _leads_workspace(fx, with_agent: bool = False) -> EvalScenario:
 
 def _agents(scenario: EvalScenario) -> list[dict]:
     return [
-        _read_setup(scenario.user, agent)
+        read_setup(scenario.user, agent)
         for agent in AgentApplication.objects.filter(
             workspace=scenario.workspace, trashed=False
         ).order_by("id")
@@ -181,7 +183,7 @@ def _check_builds_row_triage(
         ),
         CheckResult(
             "a rows-created trigger on Leads, turned off",
-            [(t["type"], t["table_id"], t["enabled"]) for t in triggers]
+            [(t["type"], t["service"].get("table_id"), t["enabled"]) for t in triggers]
             == [(ROWS_CREATED, scenario.refs["leads"].id, False)],
             hint=f"triggers: {triggers}",
         ),
@@ -248,13 +250,13 @@ def _check_builds_weekly_digest(
                 (
                     t["type"],
                     t["enabled"],
-                    (t["schedule"] or {}).get("interval"),
-                    (t["schedule"] or {}).get("day_of_week"),
-                    (t["schedule"] or {}).get("hour"),
+                    t["service"].get("interval"),
+                    t["service"].get("day_of_week"),
+                    t["service"].get("hour"),
                 )
                 for t in triggers
             ]
-            == [("periodic", False, "WEEK", "MONDAY", 9)],
+            == [("periodic", False, "WEEK", 0, 9)],
             hint=f"triggers: {triggers}",
         ),
         CheckResult(
@@ -463,7 +465,7 @@ def _check_builder_builds_digest(
     case: EvalCase, scenario: EvalScenario, output: EvalRunOutput
 ) -> list[CheckResult]:
     agents = [
-        _read_setup(scenario.refs["admin"], agent)
+        read_setup(scenario.refs["admin"], agent)
         for agent in AgentApplication.objects.filter(
             workspace=scenario.workspace, trashed=False
         )

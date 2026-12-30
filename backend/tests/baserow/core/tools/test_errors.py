@@ -2,7 +2,7 @@ from django.core.exceptions import ObjectDoesNotExist
 from django.core.exceptions import ValidationError as DjangoValidationError
 
 import pytest
-from pydantic import ValidationError
+from pydantic import BaseModel, ConfigDict, ValidationError
 from rest_framework.exceptions import APIException
 from rest_framework.exceptions import PermissionDenied as DRFPermissionDenied
 from rest_framework.exceptions import ValidationError as DRFValidationError
@@ -29,6 +29,7 @@ from baserow.core.tools.errors import (
     classify_item_error,
     classify_tool_error,
     finish_batch,
+    format_validation_error,
     item_error,
     item_error_message,
 )
@@ -185,3 +186,30 @@ def test_a_batch_without_failures_or_with_changes_has_no_error():
         "created": [],
         "changed": False,
     }
+
+
+class _Item(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    name: str = ""
+
+
+class _Arguments(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    items: list[_Item] = []
+
+
+def test_many_unknown_keys_give_a_short_error_with_one_schema(mocker):
+    schema = mocker.spy(_Arguments, "model_json_schema")
+    unknown = {f"key_{position}": 1 for position in range(1000)}
+    with pytest.raises(ValidationError) as error:
+        _Arguments.model_validate({"items": [{"nam": 1}, {"nam": 1}], **unknown})
+
+    message = format_validation_error(error.value, _Arguments)
+
+    assert message.count("The keys here are: name") == 1
+    assert message.count("The keys here are: items") == 1
+    assert message.count("Extra inputs") == 10
+    assert message.endswith("and 992 more.")
+    assert schema.call_count == 1

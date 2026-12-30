@@ -14,9 +14,11 @@ from baserow.contrib.agent.operations import (
     UpdateAgentConversationOperationType,
 )
 from baserow.contrib.agent.service import AgentService
+from baserow.contrib.agent.tools.agents import list_agents
 from baserow.core.exceptions import PermissionException
 from baserow.core.handler import CoreHandler
 from baserow.core.identities.handler import IdentityHandler
+from baserow.core.tools import ToolContext
 from baserow_enterprise.role.handler import RoleAssignmentHandler
 from baserow_enterprise.role.models import Role
 
@@ -69,6 +71,33 @@ def test_default_roles_grant_agent_operations(
     }
 
     assert allowed == granted
+
+
+@pytest.mark.django_db
+def test_an_agent_is_listed_by_name_only_to_who_cant_read_its_setup(
+    enterprise_data_fixture, enable_enterprise, synced_roles
+):
+    member = enterprise_data_fixture.create_user()
+    workspace = enterprise_data_fixture.create_workspace(
+        user=enterprise_data_fixture.create_user(), members=[member]
+    )
+    closed, readable = (
+        enterprise_data_fixture.create_agent_application(
+            workspace=workspace, name=name, order=order
+        )
+        for order, name in enumerate(("Closed", "Readable"))
+    )
+    builder = Role.objects.get(uid="BUILDER")
+    editor = Role.objects.get(uid="EDITOR")
+    RoleAssignmentHandler().assign_role(member, workspace, editor)
+    RoleAssignmentHandler().assign_role(
+        member, workspace, builder, scope=readable.application_ptr
+    )
+
+    listed = list_agents(ToolContext(user=member, workspace=workspace))["agents"]
+
+    assert listed[0] == {"agent_id": closed.id, "name": "Closed"}
+    assert (listed[1]["name"], listed[1]["triggers"]) == ("Readable", [])
 
 
 @pytest.mark.django_db

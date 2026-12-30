@@ -3,9 +3,12 @@ from django.shortcuts import reverse
 import pytest
 
 from baserow.core.mcp.groups import (
+    AREA_AGENT,
     AREA_AUTOMATION,
     AREA_DASHBOARD,
     AREA_WORKSPACE,
+    GROUP_AGENT_EDIT,
+    GROUP_AGENT_READ,
     GROUP_AUTOMATION_DELETE,
     GROUP_AUTOMATION_EDIT,
     GROUP_AUTOMATION_READ,
@@ -119,6 +122,27 @@ def test_only_dashboard_reads_are_in_the_read_only_preset():
     ]
     assert [g.read_only_preset for g in groups] == [True, False, False]
     assert {g.area for g in groups} == {AREA_DASHBOARD}
+
+
+def test_agent_tool_groups():
+    tools = {
+        group: {
+            tool.name for tool in mcp_tool_registry.get_all() if tool.group == group
+        }
+        for group in (GROUP_AGENT_READ, GROUP_AGENT_EDIT)
+    }
+    assert tools == {
+        GROUP_AGENT_READ: {
+            "list_agents",
+            "get_agent",
+            "list_agent_options",
+            "get_agent_conversation",
+        },
+        GROUP_AGENT_EDIT: {"apply_agent_setup", "test_agent"},
+    }
+    groups = [mcp_tool_group_registry.get(group) for group in tools]
+    assert [group.read_only_preset for group in groups] == [True, False]
+    assert {group.area for group in groups} == {AREA_AGENT}
 
 
 def test_read_only_preset_groups_hold_only_read_only_tools():

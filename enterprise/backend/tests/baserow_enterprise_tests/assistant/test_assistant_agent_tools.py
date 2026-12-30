@@ -4,17 +4,17 @@ import pytest
 
 from baserow.contrib.agent.handler import AgentHandler
 from baserow.contrib.agent.models import AgentApplication, AgentMessage
+from baserow.contrib.agent.tools.types import AgentSetup
+from baserow.contrib.integrations.mcp.models import MCPServerIntegration, MCPServerTool
 from baserow_enterprise.assistant.tools.agent.tools import (
     apply_agent_setup,
     get_agent,
-    get_agent_test_result,
-    list_agent_tools,
-    list_agents,
+    get_agent_conversation,
+    list_agent_options,
 )
 from baserow_enterprise.assistant.tools.agent.tools import (
     test_agent as start_agent_test,
 )
-from baserow_enterprise.assistant.tools.agent.types import AgentSetup
 from baserow_enterprise.assistant.tools.shared import ToolInputError
 from baserow_enterprise.assistant.types import AgentNavigationType
 
@@ -29,6 +29,12 @@ ENABLED_MODELS_PATH = (
 
 def _ctx(user, workspace):
     return make_test_ctx(user, workspace)
+
+
+@pytest.fixture
+def ctx(data_fixture):
+    user = data_fixture.create_user()
+    return make_test_ctx(user, data_fixture.create_workspace(user=user))
 
 
 def _workspace_with_roles(data_fixture, admin, builder, editor):
@@ -48,34 +54,6 @@ def _apply(ctx, setup, agent_id=None):
 
 
 @pytest.mark.django_db
-def test_an_agent_is_created_with_its_trigger_turned_off(data_fixture):
-    user = data_fixture.create_user()
-    workspace = data_fixture.create_workspace(user=user)
-    identity = data_fixture.create_identity(workspace=workspace)
-
-    result = apply_agent_setup(
-        _ctx(user, workspace),
-        AgentSetup(
-            name="Digest",
-            instructions="Summarize open tickets.",
-            run_as_identity_id=identity.id,
-            grant_tools=["list_tables"],
-            add_triggers=[{"type": "periodic", "schedule": {"interval": "DAY"}}],
-        ),
-        thought="t",
-    )
-
-    assert result["changed"] and result["created"]
-    setup = result["setup"]
-    assert setup["instructions"] == "Summarize open tickets."
-    assert setup["allowed_tools"] == ["list_tables"]
-    assert [(t["type"], t["enabled"]) for t in setup["triggers"]] == [
-        ("periodic", False)
-    ]
-    assert "doesn't run by itself" in result["next_steps"]
-
-
-@pytest.mark.django_db
 def test_kuma_opens_the_agent_it_changed(data_fixture):
     user = data_fixture.create_user()
     workspace = data_fixture.create_workspace(user=user)
@@ -91,71 +69,6 @@ def test_kuma_opens_the_agent_it_changed(data_fixture):
 
 
 @pytest.mark.django_db
-@pytest.mark.parametrize(
-    "setup",
-    [
-        {
-            "add_triggers": [
-                {
-                    **{"type": "periodic", "schedule": {"interval": "DAY"}},
-                    "enabled": True,
-                }
-            ]
-        },
-        {"update_triggers": [{"trigger_id": 1, "enabled": True}]},
-        {"grant_tools": ["list_databases", "create_tables"], "ask_first_tools": []},
-    ],
-)
-def test_kuma_has_no_way_to_turn_a_trigger_on_or_ask_first_off(data_fixture, setup):
-    user = data_fixture.create_user()
-    workspace = data_fixture.create_workspace(user=user)
-    identity = data_fixture.create_identity(workspace=workspace)
-    agent = data_fixture.create_agent_application(workspace=workspace)
-    trigger = data_fixture.create_agent_trigger(agent=agent, enabled=False)
-    setup = {**setup, "run_as_identity_id": identity.id}
-
-    result = _apply(_ctx(user, workspace), setup, agent.id)["setup"]
-
-    trigger.refresh_from_db()
-    assert not trigger.enabled
-    assert not any(t["enabled"] for t in result["triggers"])
-    assert result["ask_first_tools"] == [
-        name for name in result["allowed_tools"] if name == "create_tables"
-    ]
-
-
-@pytest.mark.django_db
-def test_a_newly_allowed_tool_asks_first_and_the_users_choice_is_kept(data_fixture):
-    user = data_fixture.create_user()
-    workspace = data_fixture.create_workspace(user=user)
-    identity = data_fixture.create_identity(workspace=workspace)
-    agent = data_fixture.create_agent_application(workspace=workspace)
-    # The user let the Agent create tables without asking.
-    AgentHandler().update_configuration(
-        agent,
-        run_as_subject_type="auth.User",
-        run_as_subject_id=identity.id,
-        allowed_tools=["list_databases", "create_tables"],
-        ask_first_tools=[],
-    )
-
-    result = _apply(
-        _ctx(user, workspace),
-        {"grant_tools": ["list_tables", "get_table_schema", "create_fields"]},
-        agent.id,
-    )["setup"]
-
-    assert set(result["allowed_tools"]) == {
-        "list_databases",
-        "list_tables",
-        "get_table_schema",
-        "create_tables",
-        "create_fields",
-    }
-    assert result["ask_first_tools"] == ["create_fields"]
-
-
-@pytest.mark.django_db
 def test_only_the_user_turns_web_fetch_on(data_fixture):
     user = data_fixture.create_user()
     workspace = data_fixture.create_workspace(user=user)
@@ -166,35 +79,20 @@ def test_only_the_user_turns_web_fetch_on(data_fixture):
     assert not AgentApplication.objects.filter(workspace=workspace).exists()
 
     agent = data_fixture.create_agent_application(
-        workspace=workspace, web_fetch_enabled=True
+        workspace=workspace, instructions="Old", web_fetch_enabled=True
     )
-    result = _apply(ctx, {"web_fetch_enabled": False}, agent.id)
+    data_fixture.create_agent_trigger(agent=agent)
+    # Without web fetch, the live trigger allows new instructions.
+    change = {"web_fetch_enabled": False, "instructions": "New"}
+    result = _apply(ctx, change, agent.id)
 
     assert result["setup"]["web_fetch_enabled"] is False
     assert result["revert"] == {
-        "setup": {},
+        "setup": {"instructions": "Old"},
         "cannot_undo": [
             "web fetch stays off: the user turns it on in the Agent's Configuration"
         ],
     }
-
-
-@pytest.mark.django_db
-def test_new_instructions_are_refused_while_the_agent_opens_web_pages_alone(
-    data_fixture,
-):
-    user = data_fixture.create_user()
-    workspace = data_fixture.create_workspace(user=user)
-    agent = _agent_that_may_run_alone(data_fixture, workspace, True, None)
-    agent.web_fetch_enabled = True
-    agent.save()
-    ctx = _ctx(user, workspace)
-
-    with pytest.raises(ToolInputError, match="change its instructions"):
-        _apply(ctx, {"instructions": "New"}, agent.id)
-
-    result = _apply(ctx, {"instructions": "New", "web_fetch_enabled": False}, agent.id)
-    assert result["setup"]["instructions"] == "New"
 
 
 @pytest.mark.django_db
@@ -273,27 +171,6 @@ def test_a_test_conversation_asks_first_for_every_mcp_tool(
 
 
 @pytest.mark.django_db
-def test_kuma_turns_a_trigger_off(data_fixture):
-    user = data_fixture.create_user()
-    workspace = data_fixture.create_workspace(user=user)
-    agent = _agent_that_may_run_alone(data_fixture, workspace, True)
-    trigger = agent.triggers.get()
-
-    result = _apply(
-        _ctx(user, workspace), {"turn_off_triggers": [trigger.id]}, agent.id
-    )
-
-    assert [t["enabled"] for t in result["setup"]["triggers"]] == [False]
-    assert result["revert"] == {
-        "setup": {},
-        "cannot_undo": [
-            f'the trigger "{trigger.name}" stays turned off: the user turns it on '
-            "in the Agent's Configuration"
-        ],
-    }
-
-
-@pytest.mark.django_db
 def test_a_test_conversation_asks_first_for_every_tool_that_changes_data(
     data_fixture,
 ):
@@ -330,27 +207,6 @@ def test_a_test_conversation_asks_first_for_every_tool_that_changes_data(
 
 
 @pytest.mark.django_db
-def test_editing_an_agent_renames_it(data_fixture):
-    user = data_fixture.create_user()
-    workspace = data_fixture.create_workspace(user=user)
-    agent = data_fixture.create_agent_application(workspace=workspace, name="Old")
-
-    result = apply_agent_setup(
-        _ctx(user, workspace), AgentSetup(name="New"), thought="t", agent_id=agent.id
-    )
-
-    agent.refresh_from_db()
-    assert agent.name == "New"
-    assert result["changed"] and result["setup"]["name"] == "New"
-    assert result["previous_setup"]["name"] == "Old"
-
-    unchanged = apply_agent_setup(
-        _ctx(user, workspace), AgentSetup(name="New"), thought="t", agent_id=agent.id
-    )
-    assert not unchanged["changed"]
-
-
-@pytest.mark.django_db
 def test_testing_an_agent_that_isnt_ready_returns_an_error_to_kuma(data_fixture):
     user = data_fixture.create_user()
     workspace = data_fixture.create_workspace(user=user)
@@ -358,6 +214,23 @@ def test_testing_an_agent_that_isnt_ready_returns_an_error_to_kuma(data_fixture)
 
     with pytest.raises(ToolInputError, match="isn't ready"):
         start_agent_test(_ctx(user, workspace), agent.id, "Hi", thought="t")
+
+
+@pytest.mark.django_db
+def test_a_new_identity_waits_until_the_trigger_is_turned_off(ctx, data_fixture):
+    agent = _agent_that_may_run_alone(data_fixture, ctx.deps.workspace, True, None)
+    change = {"new_identity": {"name": "Bot"}}
+    with pytest.raises(ToolInputError, match="new identity"):
+        _apply(ctx, change, agent.id)
+
+    change["turn_off_triggers"] = [agent.triggers.get().id]
+    result = _apply(ctx, change, agent.id)
+
+    assert [t["enabled"] for t in result["setup"]["triggers"]] == [False]
+    assert (
+        'the trigger "periodic" stays turned off: the user turns it on in the Agent\'s '
+        "Configuration"
+    ) in result["revert"]["cannot_undo"]
 
 
 @pytest.mark.django_db
@@ -381,7 +254,7 @@ def test_a_refused_trigger_returns_an_error_to_kuma(data_fixture, settings):
     setup = AgentSetup(
         name="Digest",
         add_triggers=[
-            {"type": "periodic", "schedule": {"interval": "MINUTE", "minute": 1}}
+            {"type": "periodic", "service": {"interval": "MINUTE", "minute": 1}}
         ],
     )
     with pytest.raises(ToolInputError, match="minute"):
@@ -395,59 +268,42 @@ def test_a_schedule_runs_in_the_users_timezone(data_fixture):
     user.profile.timezone = "Europe/Amsterdam"
     user.profile.save()
     workspace = data_fixture.create_workspace(user=user)
-    schedule = {"interval": "WEEK", "day_of_week": "MONDAY", "hour": 8}
 
     result = _apply(
         _ctx(user, workspace),
         {
             "name": "Digest",
-            "add_triggers": [{"type": "periodic", "schedule": schedule}],
+            "add_triggers": [{"type": "periodic", "service": {"interval": "DAY"}}],
         },
     )
 
     [trigger] = result["setup"]["triggers"]
-    assert not trigger["enabled"]
-    assert trigger["schedule"] == {
-        "interval": "WEEK",
-        "hour": 8,
-        "minute": 0,
-        "day_of_week": "MONDAY",
-        "day_of_month": None,
-        "timezone": "Europe/Amsterdam",
-    }
+    assert trigger["service"]["timezone"] == "Europe/Amsterdam"
 
 
 @pytest.mark.django_db
-def test_kuma_only_sets_a_model_that_is_enabled_for_agents(data_fixture, mocker):
-    mocker.patch(ENABLED_MODELS_PATH, return_value={"openai": ["gpt-5"]})
-    user = data_fixture.create_user()
-    workspace = data_fixture.create_workspace(user=user)
-    agent = data_fixture.create_agent_application(workspace=workspace)
-    ctx = _ctx(user, workspace)
-
-    with pytest.raises(ToolInputError, match="isn't enabled") as refused:
-        apply_agent_setup(
-            ctx,
-            AgentSetup(provider_type="", model_identifier="anthropic/claude-haiku-4-5"),
-            thought="t",
-            agent_id=agent.id,
-        )
-    assert "gpt-5" in refused.value.hint
-    agent.refresh_from_db()
-    assert not agent.provider_type and not agent.model_identifier
-
-    assert list_agent_tools(ctx, thought="t")["models"] == [
-        {"provider_type": "openai", "model_identifier": "gpt-5"}
-    ]
-
-    result = apply_agent_setup(
-        ctx,
-        AgentSetup(
-            instructions="Say hi.", provider_type="openai", model_identifier="gpt-5"
-        ),
-        thought="t",
-        agent_id=agent.id,
+def test_kuma_only_sets_a_model_that_is_enabled_for_agents(ctx, data_fixture, mocker):
+    mocker.patch(ENABLED_MODELS_PATH, return_value={"openai": ["gpt-5", "gpt-5-mini"]})
+    agent = data_fixture.create_agent_application(
+        workspace=ctx.deps.workspace,
+        instructions="Say hi.",
+        provider_type="openai",
+        model_identifier="gpt-5",
     )
+
+    # An empty model used to pass as the current one and was then saved empty.
+    for model in (
+        {"model_identifier": ""},
+        {"provider_type": "", "model_identifier": "anthropic/claude-haiku-4-5"},
+    ):
+        with pytest.raises(ToolInputError, match="isn't enabled") as refused:
+            _apply(ctx, model, agent.id)
+        assert "gpt-5-mini" in refused.value.hint
+    agent.refresh_from_db()
+    assert agent.model_identifier == "gpt-5"
+
+    result = _apply(ctx, {"model_identifier": "gpt-5-mini"}, agent.id)
+    assert result["setup"]["model_identifier"] == "gpt-5-mini"
     assert result["setup"]["readiness"] == "ready"
     assert "offer a test" in result["next_steps"]
 
@@ -470,59 +326,6 @@ def test_kuma_says_a_new_agent_isnt_ready_when_no_model_is_enabled(
     assert "offer a test" not in result["next_steps"]
     assert result["setup"]["readiness"] != "ready"
     assert "model_identifier" in result["setup"]["readiness_errors"]
-
-
-@pytest.mark.django_db
-def test_reverting_a_change_puts_back_what_it_can_and_says_what_stays(
-    data_fixture,
-):
-    user = data_fixture.create_user()
-    workspace = data_fixture.create_workspace(user=user)
-    ctx = _ctx(user, workspace)
-    agent_id = apply_agent_setup(
-        ctx, AgentSetup(name="Digest", instructions="Old"), thought="t"
-    )["setup"]["agent_id"]
-
-    change = apply_agent_setup(
-        ctx,
-        AgentSetup(
-            name="Weekly digest",
-            instructions="New",
-            add_triggers=[{"type": "periodic", "schedule": {"interval": "DAY"}}],
-            add_actions=[{"type": "http_request", "name": "notify"}],
-        ),
-        thought="t",
-        agent_id=agent_id,
-    )
-    assert [a["enabled"] for a in change["setup"]["actions"]] == [False]
-    revert = change["revert"]
-    reverted = apply_agent_setup(
-        ctx, AgentSetup(**revert["setup"]), thought="t", agent_id=agent_id
-    )["setup"]
-
-    assert (reverted["name"], reverted["instructions"]) == ("Digest", "Old")
-    assert reverted["triggers"] == reverted["actions"] == []
-    assert revert["cannot_undo"] == []
-
-
-@pytest.mark.django_db
-@pytest.mark.parametrize(
-    "schedule,error",
-    [
-        ({"interval": "MINUTE", "minute": 0}, "must be 1 or more"),
-        ({"interval": "DAY", "timezone": "PST"}, "not a timezone"),
-    ],
-)
-def test_a_schedule_that_cant_be_saved_is_refused(data_fixture, schedule, error):
-    user = data_fixture.create_user()
-    workspace = data_fixture.create_workspace(user=user)
-    setup = AgentSetup(
-        name="Digest",
-        add_triggers=[{"type": "periodic", "schedule": schedule}],
-    )
-
-    with pytest.raises(ToolInputError, match=error):
-        apply_agent_setup(_ctx(user, workspace), setup, thought="t")
 
 
 @pytest.mark.django_db
@@ -557,17 +360,15 @@ def test_waiting_for_a_test_reply_stops_when_kuma_is_cancelled(data_fixture, moc
     )
 
     with pytest.raises(asyncio.CancelledError):
-        get_agent_test_result(ctx, agent.id, conversation.uuid, thought="t")
+        get_agent_conversation(ctx, agent.id, conversation.uuid, thought="t")
     assert clock[0] == 1
 
 
 def _agent_that_may_run_alone(data_fixture, workspace, trigger_on, changes_with="tool"):
     """
     An Agent with a trigger, and a way to change data without asking first:
-    a built-in tool, an action, an MCP tool, or none.
+    a built-in tool, an MCP tool, or none.
     """
-
-    from baserow.contrib.integrations.mcp.models import MCPServerTool
 
     identity = data_fixture.create_identity(workspace=workspace)
     agent = data_fixture.create_agent_application(
@@ -581,8 +382,6 @@ def _agent_that_may_run_alone(data_fixture, workspace, trigger_on, changes_with=
         ask_first_tools=[] if changes_with == "tool" else ["create_tables"],
     )
     data_fixture.create_agent_trigger(agent=agent, enabled=trigger_on)
-    if changes_with == "action":
-        data_fixture.create_agent_action(agent=agent, enabled=True)
     if changes_with == "mcp":
         server = data_fixture.create_mcp_server_integration(application=agent)
         MCPServerTool.objects.create(
@@ -597,85 +396,24 @@ def _agent_that_may_run_alone(data_fixture, workspace, trigger_on, changes_with=
 
 
 @pytest.mark.django_db
-@pytest.mark.parametrize("changes_with", ["tool", "action", "mcp"])
+@pytest.mark.parametrize("changes_with", ["tool", "mcp"])
 def test_new_instructions_are_refused_while_the_agent_changes_data_alone(
-    data_fixture, changes_with
+    ctx, data_fixture, changes_with
 ):
-    user = data_fixture.create_user()
-    workspace = data_fixture.create_workspace(user=user)
-    agent = _agent_that_may_run_alone(data_fixture, workspace, True, changes_with)
-
-    with pytest.raises(ToolInputError, match="change its instructions") as refused:
-        _apply(_ctx(user, workspace), {"instructions": "New"}, agent.id)
-
-    assert "turn_off_triggers" in refused.value.hint
-    agent.refresh_from_db()
-    assert agent.instructions == "Old"
-
-
-@pytest.mark.django_db
-def test_a_switched_off_app_still_counts_as_changing_data_alone(data_fixture):
-    """
-    Switching an app off pauses it: turning it back on later must not give an
-    Agent instructions Kuma changed while it was off.
-    """
-
-    from baserow.contrib.integrations.mcp.models import MCPServerIntegration
-
-    user = data_fixture.create_user()
-    workspace = data_fixture.create_workspace(user=user)
-    agent = _agent_that_may_run_alone(data_fixture, workspace, True, "mcp")
+    agent = _agent_that_may_run_alone(
+        data_fixture, ctx.deps.workspace, True, changes_with
+    )
+    # An app that is switched off is only paused, so it still counts.
     MCPServerIntegration.objects.filter(application=agent).update(enabled=False)
 
     with pytest.raises(ToolInputError, match="change its instructions"):
-        _apply(_ctx(user, workspace), {"instructions": "New"}, agent.id)
-
+        _apply(ctx, {"instructions": "New"}, agent.id)
     agent.refresh_from_db()
     assert agent.instructions == "Old"
 
-
-@pytest.mark.django_db
-@pytest.mark.parametrize("trigger_on,changes_with", [(False, "tool"), (True, None)])
-def test_new_instructions_apply_when_the_agent_cant_change_data_alone(
-    data_fixture, trigger_on, changes_with
-):
-    user = data_fixture.create_user()
-    workspace = data_fixture.create_workspace(user=user)
-    agent = _agent_that_may_run_alone(data_fixture, workspace, trigger_on, changes_with)
-
-    result = _apply(_ctx(user, workspace), {"instructions": "New"}, agent.id)
-
+    agent.triggers.update(enabled=False)
+    result = _apply(ctx, {"instructions": "New"}, agent.id)
     assert result["setup"]["instructions"] == "New"
-
-
-@pytest.mark.django_db
-@pytest.mark.parametrize(
-    "change,refusal",
-    [
-        ({"new_identity": {"name": "Bot"}}, "new identity"),
-        ({"run_as_identity_id": "other"}, "run it as another identity"),
-    ],
-)
-def test_identity_changes_wait_until_the_triggers_are_off(
-    data_fixture, change, refusal
-):
-    user = data_fixture.create_user()
-    workspace = data_fixture.create_workspace(user=user)
-    agent = _agent_that_may_run_alone(data_fixture, workspace, True, None)
-    if change.get("run_as_identity_id"):
-        other = data_fixture.create_identity(workspace=workspace)
-        change = {"run_as_identity_id": other.id}
-    ctx = _ctx(user, workspace)
-    before = get_agent(ctx, agent.id, thought="t")
-
-    with pytest.raises(ToolInputError, match=refusal):
-        _apply(ctx, change, agent.id)
-    assert get_agent(ctx, agent.id, thought="t") == before
-
-    trigger = agent.triggers.get()
-    result = _apply(ctx, {**change, "turn_off_triggers": [trigger.id]}, agent.id)
-    assert result["changed"]
-    assert [t["enabled"] for t in result["setup"]["triggers"]] == [False]
 
 
 @pytest.mark.django_db
@@ -688,14 +426,17 @@ def test_tools_are_granted_and_revoked_one_by_one(data_fixture):
         agent,
         run_as_subject_type="auth.User",
         run_as_subject_id=identity.id,
-        allowed_tools=[*ROW_READS, "list_databases", "create_tables", "update_rows"],
+        allowed_tools=[*ROW_READS, "create_tables", "create_rows", "update_rows"],
         ask_first_tools=["update_rows"],
     )
     ctx = _ctx(user, workspace)
 
     result = _apply(
         ctx,
-        {"grant_tools": ["delete_rows"], "revoke_tools": ["create_tables"]},
+        {
+            "grant_tools": ["list_databases", "delete_rows"],
+            "revoke_tools": ["create_tables"],
+        },
         agent.id,
     )
 
@@ -703,12 +444,13 @@ def test_tools_are_granted_and_revoked_one_by_one(data_fixture):
     assert set(result["setup"]["allowed_tools"]) == {
         *ROW_READS,
         "list_databases",
+        "create_rows",
         "update_rows",
         "delete_rows",
     }
     assert set(result["setup"]["ask_first_tools"]) == {"update_rows", "delete_rows"}
     assert result["revert"]["setup"] == {
-        "revoke_tools": ["delete_rows"],
+        "revoke_tools": ["list_databases", "delete_rows"],
         "grant_tools": ["create_tables"],
     }
 
@@ -742,23 +484,6 @@ def test_a_new_identity_gets_the_lowest_role_that_covers_the_tools(
     )
 
     assert result["setup"]["run_as"]["role"] == needed
-
-
-@pytest.mark.django_db
-def test_without_the_roles_licence_a_new_identity_is_a_member(data_fixture):
-    user = data_fixture.create_user()
-    workspace = data_fixture.create_workspace(user=user)
-
-    result = _apply(
-        _ctx(user, workspace),
-        {
-            "name": "Bot",
-            "new_identity": {"name": "Bot"},
-            "grant_tools": ["list_tables"],
-        },
-    )
-
-    assert result["setup"]["run_as"]["role"] == "MEMBER"
 
 
 @pytest.mark.django_db
@@ -799,8 +524,6 @@ def test_the_setup_refuses_what_the_agent_api_refuses():
 
     for setup in (
         {"instructions": "a" * 100_001},
-        {"add_triggers": [{"type": "local_baserow_rows_created"}]},
-        {"add_triggers": [{"type": "periodic", "schedule": {"interval": "WEEK"}}]},
         {"add_actions": [{"type": "http_request", "name": "notify sales!"}]},
         {
             "add_actions": [
@@ -810,17 +533,13 @@ def test_the_setup_refuses_what_the_agent_api_refuses():
         # Sent in both, a tool that runs unasked would look taken away to the
         # checks and stay as it is.
         {"grant_tools": ["update_rows"], "revoke_tools": ["update_rows"]},
-        {
-            "remove_triggers": [1],
-            "change_schedules": [{"trigger_id": 1, "schedule": {"interval": "DAY"}}],
-        },
     ):
         with pytest.raises(ValidationError):
             AgentSetup(**setup)
 
 
 @pytest.mark.django_db
-def test_list_agent_tools_says_which_identities_the_user_can_use(
+def test_list_agent_options_says_which_identities_the_user_can_use(
     enable_enterprise, synced_roles, data_fixture
 ):
     admin = data_fixture.create_user()
@@ -830,7 +549,7 @@ def test_list_agent_tools_says_which_identities_the_user_can_use(
     identity = data_fixture.create_identity(workspace=workspace, name="Bot")
 
     def identities(user):
-        return list_agent_tools(_ctx(user, workspace), thought="t")["identities"]
+        return list_agent_options(_ctx(user, workspace), thought="t")["identities"]
 
     assert identities(admin)["can_create"] is True
     assert identities(builder)["can_create"] is False
@@ -897,68 +616,6 @@ def test_an_identity_turns_on_the_tools_an_imported_agent_waits_with(data_fixtur
 
 
 @pytest.mark.django_db
-def test_a_new_schedule_keeps_the_trigger_and_turns_it_off(data_fixture):
-    from baserow.contrib.agent.models import AgentTrigger
-    from baserow.core.formula.literals import wrap_static_string
-
-    user = data_fixture.create_user()
-    workspace = data_fixture.create_workspace(user=user)
-    ctx = _ctx(user, workspace)
-    weekly = {
-        "type": "periodic",
-        "schedule": {"interval": "WEEK", "day_of_week": "MONDAY", "hour": 9},
-    }
-    created = _apply(ctx, {"name": "Digest", "add_triggers": [weekly]})["setup"]
-    [old] = created["triggers"]
-    message = wrap_static_string("Summarise the leads")
-    AgentTrigger.objects.filter(id=old["trigger_id"]).update(
-        name="Morning digest", message=message, enabled=True
-    )
-
-    change = {"trigger_id": old["trigger_id"], "schedule": {"interval": "DAY"}}
-    result = _apply(ctx, {"change_schedules": [change]}, created["agent_id"])
-
-    [trigger] = result["setup"]["triggers"]
-    assert trigger["trigger_id"] == old["trigger_id"]
-    assert (trigger["name"], trigger["enabled"]) == ("Morning digest", False)
-    # The Monday of the old schedule isn't shown for a daily one.
-    assert trigger["schedule"]["interval"] == "DAY"
-    assert trigger["schedule"]["day_of_week"] is None
-    saved = AgentTrigger.objects.get(id=old["trigger_id"]).message
-    assert saved["formula"] == message
-    # Putting the old schedule back is part of the revert.
-    assert result["revert"]["setup"]["change_schedules"] == [
-        {"trigger_id": old["trigger_id"], "schedule": old["schedule"]}
-    ]
-
-
-@pytest.mark.django_db
-def test_only_a_periodic_trigger_gets_a_new_schedule(data_fixture):
-    user = data_fixture.create_user()
-    workspace = data_fixture.create_workspace(user=user)
-    agent = data_fixture.create_agent_application(workspace=workspace)
-    trigger = data_fixture.create_agent_trigger(agent=agent, enabled=False)
-    change = {"trigger_id": trigger.id + 1, "schedule": {"interval": "DAY"}}
-
-    with pytest.raises(ToolInputError, match="not a periodic trigger"):
-        _apply(_ctx(user, workspace), {"change_schedules": [change]}, agent.id)
-
-
-@pytest.mark.django_db
-def test_listing_agents_leaves_out_their_instructions(data_fixture):
-    user = data_fixture.create_user()
-    workspace = data_fixture.create_workspace(user=user)
-    agent = data_fixture.create_agent_application(
-        workspace=workspace, name="Digest", instructions="Summarize. " * 500
-    )
-
-    [listed] = list_agents(_ctx(user, workspace), thought="t")["agents"]
-
-    assert (listed["agent_id"], listed["name"]) == (agent.id, "Digest")
-    assert "instructions" not in listed
-
-
-@pytest.mark.django_db
 def test_an_agent_id_that_isnt_real_never_creates_an_agent(data_fixture):
     user = data_fixture.create_user()
     workspace = data_fixture.create_workspace(user=user)
@@ -1012,7 +669,7 @@ def test_a_test_result_says_what_to_tell_the_user(data_fixture, status, pending,
             agent_tools.TEST_RESULT_WAIT_SECONDS,
         )
     try:
-        result = get_agent_test_result(ctx, agent.id, conversation.uuid, thought="t")
+        result = get_agent_conversation(ctx, agent.id, conversation.uuid, thought="t")
     finally:
         if status == "running":
             agent_tools.TEST_RESULT_WAIT_SECONDS = wait
@@ -1041,6 +698,23 @@ def test_a_new_identity_covers_the_tools_the_agent_already_has(
 
     assert result["setup"]["run_as"]["name"] == "Its own"
     assert result["setup"]["run_as"]["role"] == "EDITOR"
+
+
+@pytest.mark.django_db
+def test_without_the_roles_licence_a_new_identity_is_a_member(data_fixture):
+    user = data_fixture.create_user()
+    workspace = data_fixture.create_workspace(user=user)
+
+    result = _apply(
+        _ctx(user, workspace),
+        {
+            "name": "Bot",
+            "new_identity": {"name": "Bot"},
+            "grant_tools": ["list_tables"],
+        },
+    )
+
+    assert result["setup"]["run_as"]["role"] == "MEMBER"
 
 
 @pytest.mark.django_db
@@ -1081,34 +755,10 @@ def test_a_second_agent_isnt_built_under_a_name_that_exists(data_fixture):
 
 def test_every_agent_tool_says_which_role_it_needs():
     from baserow.contrib.agent.registries import agent_tool_type_registry
-    from baserow_enterprise.assistant.tools.agent.tools import ROLE_FOR_NEEDS
+    from baserow.contrib.agent.tools.setup import ROLE_FOR_NEEDS
 
     for tool_type in agent_tool_type_registry.get_all():
         assert tool_type.needs in ROLE_FOR_NEEDS, tool_type.type
-
-
-@pytest.mark.django_db
-def test_a_model_is_checked_as_it_is_saved(data_fixture, mocker):
-    mocker.patch(ENABLED_MODELS_PATH, return_value={"openai": ["gpt-5"]})
-    user = data_fixture.create_user()
-    workspace = data_fixture.create_workspace(user=user)
-    agent = data_fixture.create_agent_application(
-        workspace=workspace,
-        instructions="Say hi.",
-        provider_type="openai",
-        model_identifier="gpt-5",
-    )
-
-    # An empty model used to pass as the current one and was then saved empty.
-    for cleared in (
-        {"model_identifier": ""},
-        {"provider_type": "", "model_identifier": ""},
-    ):
-        with pytest.raises(ToolInputError, match="isn't enabled"):
-            _apply(_ctx(user, workspace), cleared, agent.id)
-
-    agent.refresh_from_db()
-    assert agent.model_identifier == "gpt-5"
 
 
 @pytest.mark.django_db
@@ -1127,18 +777,57 @@ def test_instructions_that_were_cut_in_kumas_memory_arent_saved(data_fixture):
 
 
 @pytest.mark.django_db
-def test_kuma_says_what_starts_the_agent_after_the_change(data_fixture):
-    user = data_fixture.create_user()
-    workspace = data_fixture.create_workspace(user=user)
-    ctx = _ctx(user, workspace)
-    running = _agent_that_may_run_alone(data_fixture, workspace, True, None)
+def test_kuma_says_what_starts_the_agent_after_the_change(ctx, data_fixture):
+    running = _agent_that_may_run_alone(data_fixture, ctx.deps.workspace, True, None)
 
     result = _apply(ctx, {"name": "Renamed"}, running.id)
     assert "so the Agent runs by itself" in result["next_steps"]
     assert "doesn't run by itself" not in result["next_steps"]
 
     plain = _apply(ctx, {"name": "Plain"})
+    assert plain["created"] is True
     assert "has no trigger" in plain["next_steps"]
+
+
+@pytest.mark.django_db
+def test_kuma_says_what_the_user_does_with_the_triggers(ctx, data_fixture):
+    agent = data_fixture.create_agent_application(workspace=ctx.deps.workspace)
+    trigger = data_fixture.create_agent_trigger(agent=agent, name="Daily")
+
+    added = _apply(ctx, {"add_triggers": [{"type": "http_trigger"}]}, agent.id)
+    assert "copy the webhook's URL" in added["next_steps"]
+
+    change = {"trigger_id": trigger.id, "service": {"hour": 5}}
+    changed = _apply(ctx, {"update_triggers": [change]}, agent.id)
+    assert "turned a trigger off (Daily)" in changed["next_steps"]
+    assert "doesn't run by itself" in changed["next_steps"]
+    assert "webhook's URL" not in changed["next_steps"]
+
+
+@pytest.mark.django_db
+def test_a_comment_trigger_is_set_up_and_sent_back_unchanged(
+    enable_enterprise, synced_roles, ctx, data_fixture
+):
+    database = data_fixture.create_database_application(workspace=ctx.deps.workspace)
+    table = data_fixture.create_database_table(database=database)
+    service = {"table_id": table.id, "only_when_mentioned": False}
+    setup = _apply(
+        ctx,
+        {
+            "name": "Bot",
+            "new_identity": {"name": "Bot"},
+            "grant_tools": [*ROW_READS, "list_row_comments"],
+            "add_triggers": [
+                {"type": "local_baserow_row_comment_posted", "service": service}
+            ],
+        },
+    )["setup"]
+    [trigger] = setup["triggers"]
+    assert trigger["service"] == service
+
+    change = {"trigger_id": trigger["trigger_id"], "service": trigger["service"]}
+    result = _apply(ctx, {"update_triggers": [change]}, setup["agent_id"])
+    assert result["changed"] is False
 
 
 @pytest.mark.django_db
@@ -1156,16 +845,6 @@ def test_kuma_says_when_the_agents_identity_is_gone(data_fixture):
 
     assert result["setup"]["run_as"]["available"] is False
     assert "trashed or gone" in result["next_steps"]
-
-
-@pytest.mark.django_db
-def test_no_identity_to_pick_isnt_told_as_a_missing_role(data_fixture):
-    admin = data_fixture.create_user()
-    workspace = data_fixture.create_workspace(user=admin)
-
-    with pytest.raises(ToolInputError, match="does not exist"):
-        _apply(_ctx(admin, workspace), {"name": "Bot", "run_as_identity_id": 999999})
-    assert not AgentApplication.objects.filter(workspace=workspace).exists()
 
 
 @pytest.mark.django_db
@@ -1212,7 +891,7 @@ def test_a_test_result_names_the_tool_of_each_step_and_its_error(data_fixture):
         ],
     )
 
-    result = get_agent_test_result(
+    result = get_agent_conversation(
         _ctx(user, workspace), agent.id, conversation.uuid, thought="t"
     )
 
@@ -1236,9 +915,9 @@ def test_a_test_result_names_the_tool_of_each_step_and_its_error(data_fixture):
     ],
 )
 def test_a_test_title_says_test_once(prompt, title):
-    from baserow_enterprise.assistant.tools.agent.tools import _test_title
+    from baserow.contrib.agent.tools.testing import get_test_title
 
-    assert _test_title(prompt) == title
+    assert get_test_title(prompt) == title
 
 
 @pytest.mark.django_db

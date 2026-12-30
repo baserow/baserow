@@ -34,7 +34,7 @@ from baserow.core.models import Workspace
 from baserow.core.prosemirror.utils import prosemirror_doc_from_plain_text
 from baserow.core.tools import ToolContext
 from baserow_enterprise.assistant.tools.agent.tools import (
-    list_agent_tools,
+    list_agent_options,
     list_agents,
 )
 from baserow_enterprise.assistant.tools.automation.tools import (
@@ -527,8 +527,9 @@ def _check_list_agents(result: Any) -> None:
     json.dumps(result)
 
 
-def _check_list_agent_tools(result: Any) -> None:
-    assert result["trigger_types"][-1] == "periodic"
+def _check_list_agent_options(result: Any) -> None:
+    assert {"type": "periodic", "available": True} in result["trigger_types"]
+    assert [item["type"] for item in result["described"]] == ["periodic"]
     assert {"can_create", "can_select", "selectable"} <= set(result["identities"])
     assert all(not tool["deactivated"] for tool in result["tools"])
     json.dumps(result)
@@ -732,9 +733,11 @@ READ_TOOL_CASES: list[ReadToolCase] = [
         lambda result, s: _check_list_agents(result),
     ),
     ReadToolCase(
-        "list_agent_tools",
-        lambda ctx, s: list_agent_tools(ctx, thought="contract"),
-        lambda result, s: _check_list_agent_tools(result),
+        "list_agent_options",
+        lambda ctx, s: list_agent_options(
+            ctx, thought="contract", describe=["periodic"]
+        ),
+        lambda result, s: _check_list_agent_options(result),
     ),
     ReadToolCase(
         "list_widgets",
@@ -810,7 +813,7 @@ EXEMPT_TOOLS: dict[str, str] = {
     "get_agent": _AGENT,
     "apply_agent_setup": _AGENT,
     "test_agent": _AGENT,
-    "get_agent_test_result": _AGENT,
+    "get_agent_conversation": _AGENT,
     "navigate": _CONTROL,
     "ask_user": _CONTROL,
     "load_row_tools": _CONTROL,

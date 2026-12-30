@@ -48,32 +48,35 @@ class IdentityHandler:
         )
 
     @staticmethod
-    def _identities() -> QuerySet[User]:
+    def _identities(include_trash: bool = False) -> QuerySet[User]:
         """
-        Returns the untrashed identities with their membership loaded, so reading
-        their workspace or role doesn't query again.
+        Returns the identities with their membership loaded, so reading their
+        workspace or role doesn't query again.
 
+        :param include_trash: Whether to include the trashed identities.
         :return: The identities of every workspace.
         """
 
-        return (
-            User.objects_and_identities.filter(
-                profile__user_type=UserProfile.UserType.IDENTITY,
-                profile__trashed=False,
-            )
-            .select_related("profile")
-            .prefetch_related(
-                Prefetch(
-                    "workspaceuser_set",
-                    queryset=WorkspaceUser.objects_and_identities_and_trash.select_related(
-                        "workspace"
-                    ),
-                )
+        identities = User.objects_and_identities.filter(
+            profile__user_type=UserProfile.UserType.IDENTITY
+        )
+        if not include_trash:
+            identities = identities.filter(profile__trashed=False)
+        return identities.select_related("profile").prefetch_related(
+            Prefetch(
+                "workspaceuser_set",
+                queryset=WorkspaceUser.objects_and_identities_and_trash.select_related(
+                    "workspace"
+                ),
             )
         )
 
     def get_queryset(
-        self, workspace: Workspace, *, for_selection: bool = False
+        self,
+        workspace: Workspace,
+        *,
+        for_selection: bool = False,
+        include_trash: bool = False,
     ) -> QuerySet[User]:
         """
         Returns the identities in the workspace with all registered extensions applied.
@@ -81,11 +84,12 @@ class IdentityHandler:
         :param workspace: The workspace whose identities should be returned.
         :param for_selection: Whether to exclude inactive and deletion-scheduled
             identities from the result.
+        :param include_trash: Whether to include the trashed identities.
         :return: A queryset containing the workspace identities.
         """
 
         queryset = (
-            self._identities()
+            self._identities(include_trash)
             .filter(workspaceuser__workspace=workspace)
             .order_by("first_name", "id")
         )

@@ -80,19 +80,27 @@ EXPECTED = {
     "list_element_actions": (True, False),
     "create_element_actions": (False, False),
     "update_element_action": (False, True),
+    "list_agents": (True, False),
+    "get_agent": (True, False),
+    "list_agent_options": (True, False),
+    "get_agent_conversation": (True, False),
+    "apply_agent_setup": (False, True),
+    "test_agent": (False, False),
     # Disabled tools, annotated so they are ready when enabled.
     "update_table": (False, True),
     "delete_table": (False, True),
 }
 
 # Tools that can reach outside the workspace: a public view link, or workflow nodes
-# that send email and Slack messages, call an AI model or expose a webhook.
+# or an Agent that send email and Slack messages, call an AI model or expose a webhook.
 OPEN_WORLD = {
+    "apply_agent_setup",
     "create_views",
     "create_workflows",
     "add_nodes",
     "update_nodes",
     "publish_workflow",
+    "test_agent",
 }
 
 

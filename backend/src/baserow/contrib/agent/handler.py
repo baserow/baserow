@@ -376,7 +376,7 @@ class AgentHandler:
 
         if not agent.run_as_subject_type or not agent.run_as_subject_id:
             return {"allowed_tools": [], "ask_first_tools": []}
-        ask_first = dict(agent.allowed_tools.values_list("name", "ask_first"))
+        ask_first = {tool.name: tool.ask_first for tool in agent.allowed_tools.all()}
         allowed_tools = [
             name for name in agent_tool_type_registry.get_types() if name in ask_first
         ]
