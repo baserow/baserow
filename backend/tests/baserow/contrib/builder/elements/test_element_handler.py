@@ -748,6 +748,49 @@ def test_duplicate_nested_collection_element_with_data_source_without_service(
 
 
 @pytest.mark.django_db
+@pytest.mark.parametrize("provider", ["data_source", "data_source_context"])
+@pytest.mark.parametrize("heading_first", [True, False])
+def test_duplicate_element_with_formula_reading_data_source_without_service(
+    data_fixture, provider, heading_first
+):
+    page = data_fixture.create_builder_page()
+    data_source = data_fixture.create_builder_data_source(page=page)
+    column = data_fixture.create_builder_column_element(column_amount=1, page=page)
+    formula = f"get('{provider}.{data_source.id}.field_1')"
+
+    # Duplicating the repeat registers the data sources in the id mapping, so
+    # the formula is remapped against its data source, which has no service.
+    def create_heading(**kwargs):
+        return data_fixture.create_builder_heading_element(
+            page=page, value=formula, **kwargs
+        )
+
+    def create_repeat(**kwargs):
+        return data_fixture.create_builder_repeat_element(page=page, **kwargs)
+
+    first_create, second_create = (
+        (create_heading, create_repeat)
+        if heading_first
+        else (create_repeat, create_heading)
+    )
+    first = first_create(
+        reference_element=column,
+        position=GraphPointPosition.CHILD,
+        place_in_container="0",
+    )
+    second_create(reference_element=first, position=GraphPointPosition.SOUTH)
+
+    result = ElementHandler().duplicate_element(column)
+
+    assert len(result["elements"]) == 3
+    [heading_duplicated] = [
+        e for e in result["elements"] if isinstance(e, HeadingElement)
+    ]
+    heading_duplicated.refresh_from_db()
+    assert heading_duplicated.value["formula"] == formula
+
+
+@pytest.mark.django_db
 def test_duplicate_element_keeps_property_options_of_nested_collection_element(
     data_fixture,
 ):

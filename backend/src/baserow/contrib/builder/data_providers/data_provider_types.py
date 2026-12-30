@@ -412,6 +412,11 @@ class DataSourceDataProviderType(BuilderDataProviderType):
                 # initial path
                 return [str(data_source_id), *rest]
 
+            if data_source.service is None:
+                # The data source has no service type selected, so there is
+                # nothing to remap the path against.
+                return [str(data_source_id), *rest]
+
             service_type = data_source.service.specific.get_type()
             rest = service_type.import_path(rest, id_mapping)
 
@@ -517,6 +522,11 @@ class DataSourceContextDataProviderType(BuilderDataProviderType):
             except (KeyError, DataSourceDoesNotExist):
                 # The data source have probably been deleted, so we return the
                 # initial path
+                return [str(data_source_id), *rest]
+
+            if data_source.service is None:
+                # The data source has no service type selected, so there is
+                # nothing to remap the path against.
                 return [str(data_source_id), *rest]
 
             service_type = data_source.service.specific.get_type()
