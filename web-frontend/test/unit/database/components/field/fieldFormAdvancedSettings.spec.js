@@ -47,19 +47,38 @@ describe('FieldForm advanced settings', () => {
     await testApp.afterEach()
   })
 
-  test('renders the registered settings and submits their values', async () => {
-    const wrapper = await testApp.mount(FieldForm, {
+  const mountForm = (defaultValues) =>
+    testApp.mount(FieldForm, {
       props: {
         table: { id: 1 },
-        view: null,
-        primary: false,
         allFieldsInTable: [],
         database: { id: 1, workspace: { id: 1 } },
-        defaultValues: { id: 1, name: 'Notes', type: 'text', label: 'saved' },
+        defaultValues,
       },
       global: { stubs: { Dropdown: true, FieldConstraintsSubForm: true } },
     })
-    await flushPromises()
+
+  test('a new text field has a named, initially off index switch', async () => {
+    const wrapper = await mountForm({ name: 'Notes', type: 'text' })
+
+    const toggle = wrapper.get('.control--horizontal button.switch')
+    expect(toggle.attributes('role')).toBe('switch')
+    expect(wrapper.get('#' + toggle.attributes('aria-labelledby')).text()).toBe(
+      'fieldForm.dbIndex'
+    )
+    expect(toggle.attributes('aria-checked')).toBe('false')
+    await toggle.trigger('click')
+    expect(toggle.attributes('aria-checked')).toBe('true')
+    expect(wrapper.emitted('submitted')).toBeUndefined()
+  })
+
+  test('renders the registered settings and submits their values', async () => {
+    const wrapper = await mountForm({
+      id: 1,
+      name: 'Notes',
+      type: 'text',
+      label: 'saved',
+    })
 
     expect(wrapper.find('.label-setting').text()).toBe('text')
 
@@ -71,23 +90,12 @@ describe('FieldForm advanced settings', () => {
   })
 
   test('receives the unsaved values of the field type form', async () => {
-    const wrapper = await testApp.mount(FieldForm, {
-      props: {
-        table: { id: 1 },
-        view: null,
-        primary: false,
-        allFieldsInTable: [],
-        database: { id: 1, workspace: { id: 1 } },
-        defaultValues: {
-          id: 1,
-          name: 'Amount',
-          type: 'number',
-          number_decimal_places: 0,
-        },
-      },
-      global: { stubs: { Dropdown: true, FieldConstraintsSubForm: true } },
+    const wrapper = await mountForm({
+      id: 1,
+      name: 'Amount',
+      type: 'number',
+      number_decimal_places: 0,
     })
-    await flushPromises()
 
     wrapper.vm.$refs.childForm.values.number_decimal_places = 2
     await flushPromises()

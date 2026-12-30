@@ -90,6 +90,7 @@
     "historyBtn": "History",
     "docsBtn": "Docs",
     "descriptionBtn": "Description",
+    "workflowActive": "Workflow active",
     "switchLabelDraft": "Draft",
     "switchLabelDisabled": "Disabled",
     "switchLabelPaused": "Paused",

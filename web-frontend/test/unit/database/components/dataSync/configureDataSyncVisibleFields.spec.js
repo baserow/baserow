@@ -56,6 +56,15 @@ describe('ConfigureDataSyncVisibleFields', () => {
   const switchFor = (wrapper, text) =>
     wrapper.findAll('.switch').find((s) => s.text().includes(text))
 
+  test('the group heading does not replace the individual property names', async () => {
+    const wrapper = await mountForPostgreSQL()
+    for (const name of ['Name', 'Extra']) {
+      const toggle = switchFor(wrapper, name)
+      expect(toggle.attributes('aria-labelledby')).toBeUndefined()
+      expect(toggle.text()).toBe(name)
+    }
+  })
+
   test('asks for the password only for columns that are not saved yet', async () => {
     const sent = []
     mockServer.mock.onPatch('/database/data-sync/42/').reply((config) => {

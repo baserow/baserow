@@ -54,7 +54,11 @@ describe('SemanticSearchFieldSetting', () => {
     const wrapper = await mountComponent({ type: 'long_text' })
 
     expect(wrapper.find('.iconoir-lock').exists()).toBe(false)
-    await wrapper.find('.switch').trigger('click')
+    const toggle = wrapper.get('button[role="switch"]')
+    expect(wrapper.get('#' + toggle.attributes('aria-labelledby')).text()).toBe(
+      'semanticSearchFieldSetting.label'
+    )
+    await toggle.trigger('click')
 
     expect(wrapper.find('.switch').classes()).toContain('switch--active')
     expect(wrapper.find('.paid-features-modal-stub').exists()).toBe(false)

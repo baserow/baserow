@@ -25,6 +25,41 @@ describe('SwitchInput', () => {
   })
 
   it.each([' ', 'Enter'])(
+    'honours a parent that already handles %j and cancels the native click',
+    (key) => {
+      const update = vi.fn()
+      const wrapper = mount({
+        components: { SwitchInput },
+        setup: () => ({ update }),
+        template: `
+          <SwitchInput
+            :model-value="false"
+            @update:model-value="update"
+            @keydown.enter.prevent="update(true)"
+            @keydown.space.prevent="update(true)"
+          >Show logo</SwitchInput>`,
+      })
+      const event = new KeyboardEvent('keydown', { key, cancelable: true })
+      wrapper.get('button').element.dispatchEvent(event)
+      expect(event.defaultPrevented).toBe(true)
+      expect(update).toHaveBeenCalledExactlyOnceWith(true)
+    }
+  )
+
+  it('keeps an explicit checkbox role when a mixed value becomes boolean', async () => {
+    const wrapper = mount(SwitchInput, {
+      props: { modelValue: null },
+      attrs: { role: 'checkbox', 'aria-labelledby': 'permissions' },
+    })
+    expect(wrapper.attributes('aria-checked')).toBe('mixed')
+
+    await wrapper.setProps({ modelValue: true })
+    expect(wrapper.attributes('role')).toBe('checkbox')
+    expect(wrapper.attributes('aria-checked')).toBe('true')
+    expect(wrapper.attributes('aria-labelledby')).toBe('permissions')
+  })
+
+  it.each([' ', 'Enter'])(
     'leaves %j to native button activation inside a form',
     (key) => {
       const submit = vi.fn()

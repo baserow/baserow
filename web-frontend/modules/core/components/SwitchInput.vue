@@ -1,5 +1,8 @@
 <template>
   <button
+    :aria-labelledby="
+      $slots.default || $attrs['aria-label'] ? undefined : formLabelId
+    "
     v-bind="$attrs"
     type="button"
     class="switch"
@@ -17,6 +20,8 @@
 </template>
 
 <script>
+import { useFormLabelId } from '@baserow/modules/core/composables/useFormControl'
+
 export default {
   name: 'SwitchInput',
   inheritAttrs: false,
@@ -63,6 +68,9 @@ export default {
     },
   },
   emits: ['input', 'update:modelValue', 'click'],
+  setup() {
+    return { formLabelId: useFormLabelId() }
+  },
   computed: {
     currentValue() {
       return this.modelValue !== undefined ? this.modelValue : this.value
