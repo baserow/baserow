@@ -3,6 +3,7 @@ import GalleryView from '@baserow/modules/database/components/view/gallery/Galle
 import { DecoratorValueProviderType } from '@baserow/modules/database/decoratorValueProviders'
 import { ViewDecoratorType } from '@baserow/modules/database/viewDecorators'
 import { h } from 'vue'
+import flushPromises from 'flush-promises'
 
 export class FakeDecoratorType extends ViewDecoratorType {
   static getType() {
@@ -242,5 +243,44 @@ describe('GalleryView component with decoration', () => {
     })
 
     expect(wrapper1.element).toMatchSnapshot()
+  })
+
+  test('Tab moves between the cards in row order, the focused card opens its row and a scroll drops the focus of a reused card', async () => {
+    const { application, table, fields, view } = await populateStore([])
+    const wrapper = await mountComponent({
+      database: application,
+      table,
+      view,
+      fields,
+      readOnly: false,
+      storePrefix: 'page/',
+    })
+    const pressTab = async (shiftKey) => {
+      document.activeElement.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Tab', shiftKey, bubbles: true })
+      )
+      await flushPromises()
+    }
+
+    const focusedCardText = () =>
+      document.activeElement.closest('.card').textContent
+
+    wrapper.find('.card button').element.focus()
+    await pressTab(false)
+    expect(focusedCardText()).toContain('second')
+    await pressTab(true)
+    expect(focusedCardText()).toContain('first')
+    await pressTab(false)
+    document.activeElement.click()
+
+    expect(wrapper.emitted('selected-row')[0][0].id).toBe(4)
+    expect(
+      store.getters['rowModal/get'](wrapper.vm.$refs.rowEditModal.$.uid)
+    ).toMatchObject({ id: 4, exists: true })
+
+    wrapper.vm.$refs.scroll.scrollTop = 0
+    wrapper.vm.updateBuffer()
+    await flushPromises()
+    expect(document.activeElement.closest('.card')).toBeNull()
   })
 })

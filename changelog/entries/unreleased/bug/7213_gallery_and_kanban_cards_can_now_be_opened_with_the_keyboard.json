@@ -1,0 +1,9 @@
+{
+    "type": "bug",
+    "message": "Gallery and kanban cards can now be opened with the keyboard, and a yes/no value on a card is read out by screen readers.",
+    "issue_origin": "github",
+    "issue_number": 7213,
+    "domain": "database",
+    "bullet_points": [],
+    "created_at": "2026-12-21"
+}
