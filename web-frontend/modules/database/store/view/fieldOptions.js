@@ -1,6 +1,7 @@
 import _ from 'lodash'
 import { clone } from '@baserow/modules/core/utils/object'
 import ViewService from '@baserow/modules/database/services/view'
+import * as viewOpening from '@baserow/modules/database/store/view/viewOpening'
 
 /**
  * This store mixin can in combination with a view, if it needs to store options per
@@ -12,10 +13,12 @@ import ViewService from '@baserow/modules/database/services/view'
  */
 export default () => {
   const state = () => ({
+    ...viewOpening.state(),
     fieldOptions: {},
   })
 
   const mutations = {
+    ...viewOpening.mutations,
     REPLACE_ALL_FIELD_OPTIONS(state, fieldOptions) {
       state.fieldOptions = fieldOptions
     },
@@ -39,12 +42,13 @@ export default () => {
   }
 
   const actions = {
+    ...viewOpening.actions,
     /**
      * Updates the field options of a given field and also makes an API request to the
      * backend with the changed values. If the request fails the action is reverted.
      */
     async updateFieldOptionsOfField(
-      { commit, getters, rootGetters },
+      { commit, getters, state },
       {
         field,
         values,
@@ -60,6 +64,7 @@ export default () => {
       })
 
       const viewId = getters.getViewId
+      const openingId = state.openingId
       if (!readOnly) {
         const updateValues = { field_options: {} }
         updateValues.field_options[field.id] = values
@@ -71,10 +76,12 @@ export default () => {
             undoRedoActionGroupId,
           })
         } catch (error) {
-          commit('UPDATE_FIELD_OPTIONS_OF_FIELD', {
-            fieldId: field.id,
-            values: oldValues,
-          })
+          if (openingId === state.openingId) {
+            commit('UPDATE_FIELD_OPTIONS_OF_FIELD', {
+              fieldId: field.id,
+              values: oldValues,
+            })
+          }
           throw error
         }
       }
@@ -94,13 +101,14 @@ export default () => {
      * backend with the changed values. If the request fails the action is reverted.
      */
     async updateAllFieldOptions(
-      { dispatch, getters, rootGetters },
+      { dispatch, getters, state },
       { newFieldOptions, oldFieldOptions, readOnly = false }
     ) {
       const { $client } = this
       dispatch('forceUpdateAllFieldOptions', newFieldOptions)
 
       const viewId = getters.getViewId
+      const openingId = state.openingId
       if (!readOnly) {
         const updateValues = { field_options: newFieldOptions }
 
@@ -110,7 +118,9 @@ export default () => {
             values: updateValues,
           })
         } catch (error) {
-          dispatch('forceUpdateAllFieldOptions', oldFieldOptions)
+          if (openingId === state.openingId) {
+            dispatch('forceUpdateAllFieldOptions', oldFieldOptions)
+          }
           throw error
         }
       }

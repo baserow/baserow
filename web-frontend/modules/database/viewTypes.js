@@ -300,6 +300,14 @@ export class ViewType extends Registerable {
    */
   afterFieldCreated(context, table, field, fieldType, storePrefix) {}
 
+  async addDefaultFieldOptions({ dispatch }, field, values, storePrefix) {
+    await dispatch(
+      `${storePrefix}view/${this.getType()}/addDefaultFieldOptions`,
+      { field, values },
+      { root: true }
+    )
+  }
+
   /**
    * Method that is called when a field has been restored . This can be useful to
    * maintain data integrity for example to add the field to the grid view store.
@@ -688,20 +696,25 @@ export class GridViewType extends ViewType {
       storePrefix + 'view/grid/setGroupByLayout',
       view.group_by_layout || 'section'
     )
-    await store.dispatch(storePrefix + 'view/grid/fetchInitial', {
-      gridId: view.id,
-      fields,
-      adhocFiltering,
-      adhocSorting,
-      adhocGrouping,
-    })
+    const isOpen = await store.dispatch(
+      storePrefix + 'view/grid/fetchInitial',
+      {
+        gridId: view.id,
+        fields,
+        adhocFiltering,
+        adhocSorting,
+        adhocGrouping,
+      }
+    )
     // The grid view store keeps a copy of the group bys that must only be updated
     // after the refresh of the page. This is because the group by depends on the rows
     // being sorted, and this will only be the case after a refresh.
-    await store.dispatch(
-      storePrefix + 'view/grid/updateActiveGroupBys',
-      clone(view.group_bys || [])
-    )
+    if (isOpen) {
+      await store.dispatch(
+        storePrefix + 'view/grid/updateActiveGroupBys',
+        clone(view.group_bys || [])
+      )
+    }
 
     if (
       !isPublic &&
@@ -805,13 +818,8 @@ export class GridViewType extends ViewType {
     )
   }
 
-  async afterFieldCreated(
-    { rootGetters, dispatch },
-    table,
-    field,
-    fieldType,
-    storePrefix = ''
-  ) {
+  async afterFieldCreated(context, table, field, fieldType, storePrefix = '') {
+    const { rootGetters, dispatch } = context
     const value = fieldType.getDefaultValue(field)
     await dispatch(
       storePrefix + 'view/grid/addField',
@@ -824,21 +832,19 @@ export class GridViewType extends ViewType {
     const anyOtherFieldHidden = Object.values(
       rootGetters[storePrefix + 'view/grid/getAllFieldOptions']
     ).some((options) => options.hidden)
-    await dispatch(
-      storePrefix + 'view/grid/setFieldOptionsOfField',
+    await this.addDefaultFieldOptions(
+      context,
+      field,
+      // The default values should be the same as in the `GridViewFieldOptions`
+      // model in the backend to stay consistent.
       {
-        field,
-        // The default values should be the same as in the `GridViewFieldOptions`
-        // model in the backend to stay consistent.
-        values: {
-          width: 200,
-          hidden: isPublic || anyOtherFieldHidden,
-          order: maxPossibleOrderValue,
-          aggregation_type: '',
-          aggregation_raw_type: '',
-        },
+        width: 200,
+        hidden: isPublic || anyOtherFieldHidden,
+        order: maxPossibleOrderValue,
+        aggregation_type: '',
+        aggregation_raw_type: '',
       },
-      { root: true }
+      storePrefix
     )
   }
 
@@ -1142,25 +1148,23 @@ export const BaseBufferedRowViewTypeMixin = (Base) =>
     }
 
     async afterFieldCreated(
-      { dispatch },
+      context,
       table,
       field,
       fieldType,
       storePrefix = ''
     ) {
       const value = fieldType.getDefaultValue(field)
-      await dispatch(
+      await context.dispatch(
         storePrefix + 'view/' + this.getType() + '/addField',
         { field, value },
         { root: true }
       )
-      await dispatch(
-        storePrefix + 'view/' + this.getType() + '/setFieldOptionsOfField',
-        {
-          field,
-          values: this.getDefaultFieldOptionValues(),
-        },
-        { root: true }
+      await this.addDefaultFieldOptions(
+        context,
+        field,
+        this.getDefaultFieldOptionValues(),
+        storePrefix
       )
     }
 

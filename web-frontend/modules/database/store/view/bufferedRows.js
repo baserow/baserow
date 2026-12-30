@@ -10,6 +10,7 @@ import {
   getFilters,
   getOrderBy,
   getRowSortFunction,
+  keepFieldOptionsChangedDuringFetch,
   matchSearchFilters,
   reportHiddenRows,
 } from '@baserow/modules/database/utils/view'
@@ -322,6 +323,7 @@ export default ({ service, customPopulateRow, fieldOptions }) => {
      * Set the view id for the view.
      */
     setViewId({ commit }, { viewId }) {
+      commit('START_OPENING')
       commit('SET_VIEW_ID', viewId)
     },
     /**
@@ -334,7 +336,9 @@ export default ({ service, customPopulateRow, fieldOptions }) => {
       { viewId, fields, adhocFiltering, adhocSorting, initialRowArguments = {} }
     ) {
       const { $client, $config } = this
-      const { commit, getters, rootGetters } = context
+      const { commit, getters, rootGetters, state } = context
+      commit('START_OPENING')
+      const openingId = state.openingId
       commit('SET_VIEW_ID', viewId)
       commit('SET_SEARCH', {
         activeSearchTerm: '',
@@ -354,10 +358,8 @@ export default ({ service, customPopulateRow, fieldOptions }) => {
         filters: getFilters(view, adhocFiltering),
         ...initialRowArguments,
       })
-      // Don't do anything if the viewId does not match the current view viewId
-      // because that probably means the user switched to another view or table, and
-      // the data that is returned here shouldn't do anything.
-      if (viewId !== getters.getViewId) {
+      // The user opened another view, or this one again, so the data is outdated.
+      if (openingId !== state.openingId) {
         return
       }
       const rows = Array(data.count).fill(null)
@@ -366,7 +368,17 @@ export default ({ service, customPopulateRow, fieldOptions }) => {
         rows[index] = populateRow(row, metadata, false)
       })
       commit('SET_ROWS', rows)
-      return data
+      if (data.field_options) {
+        commit(
+          'REPLACE_ALL_FIELD_OPTIONS',
+          keepFieldOptionsChangedDuringFetch(
+            data.field_options,
+            state.fieldOptions,
+            {},
+            state.defaultFieldOptions
+          )
+        )
+      }
     },
     /**
      * Should be called when the different rows are displayed to the user. This
@@ -375,11 +387,12 @@ export default ({ service, customPopulateRow, fieldOptions }) => {
      * missing ones if needed.
      */
     async fetchMissingRowsInNewRange(
-      { dispatch, getters, commit, rootGetters },
+      { dispatch, getters, commit, rootGetters, state },
       parameters
     ) {
       const { $client, $config } = this
       const viewId = getters.getViewId
+      const openingId = state.openingId
       const { startIndex, endIndex } = parameters
 
       // If the store is already fetching a set of pages, we're temporarily storing
@@ -438,10 +451,8 @@ export default ({ service, customPopulateRow, fieldOptions }) => {
           orderBy: getOrderBy(view, getters.getAdhocSorting),
           filters: getFilters(view, getters.getAdhocFiltering),
         })
-        // Don't do anything if the viewId does not match the current view viewId
-        // because that probably means the user switched to another view or table, and
-        // the data that is returned here shouldn't do anything.
-        if (viewId !== getters.getViewId) {
+        // The user opened another view, or this one again, so the data is outdated.
+        if (openingId !== state.openingId) {
           return
         }
         commit('UPDATE_ROWS', {
@@ -472,11 +483,12 @@ export default ({ service, customPopulateRow, fieldOptions }) => {
      * changed and we can't trust what's in the store anymore.
      */
     async refresh(
-      { dispatch, commit, getters, rootGetters },
+      { dispatch, commit, getters, rootGetters, state },
       { fields, adhocFiltering, adhocSorting, includeFieldOptions = false }
     ) {
       const { $client, $config } = this
       const viewId = getters.getViewId
+      const openingId = state.openingId
       commit('SET_ADHOC_FILTERING', adhocFiltering)
       commit('SET_ADHOC_SORTING', adhocSorting)
       // If another refresh or fetch request is currently running, we need to cancel
@@ -488,6 +500,7 @@ export default ({ service, customPopulateRow, fieldOptions }) => {
 
       lastRequestController = new AbortController()
       const view = rootGetters['view/get'](viewId)
+      const fieldOptionsBeforeFetch = clone(getters.getAllFieldOptions)
       try {
         // We first need to fetch the count of all rows because we need to know how
         // many rows there are in total to estimate what are new visible range it
@@ -510,7 +523,7 @@ export default ({ service, customPopulateRow, fieldOptions }) => {
         let startIndex = 0
         let endIndex = 0
 
-        if (count > 0) {
+        if (count > 0 || includeFieldOptions) {
           // Figure out which range was previous visible and see if that still fits
           // within the new set of rows. Otherwise we're going to fall
           const currentVisible = getters.getVisibleRange
@@ -531,9 +544,9 @@ export default ({ service, customPopulateRow, fieldOptions }) => {
             getters.getRequestSize,
             startIndex,
             endIndex
-          )
+          ) ?? { offset: 0, limit: 1 }
 
-          // Only fetch visible rows if there are any.
+          // Without rows, this is only needed for the field options.
           const { data } = await fetchRows($client, $config, {
             viewId,
             offset: rangeToFetch.offset,
@@ -548,10 +561,8 @@ export default ({ service, customPopulateRow, fieldOptions }) => {
             filters: getFilters(view, adhocFiltering),
           })
 
-          // Don't do anything if the viewId does not match the current view viewId
-          // because that probably means the user switched to another view or table, and
-          // the data that is returned here shouldn't do anything.
-          if (viewId !== getters.getViewId) {
+          // The user opened another view, or this one again, so the data is outdated.
+          if (openingId !== state.openingId) {
             return
           }
 
@@ -565,7 +576,15 @@ export default ({ service, customPopulateRow, fieldOptions }) => {
           })
 
           if (includeFieldOptions) {
-            commit('UPDATE_ALL_FIELD_OPTIONS', data.field_options)
+            commit(
+              'UPDATE_ALL_FIELD_OPTIONS',
+              keepFieldOptionsChangedDuringFetch(
+                data.field_options,
+                getters.getAllFieldOptions,
+                fieldOptionsBeforeFetch,
+                state.defaultFieldOptions
+              )
+            )
           }
         }
 

@@ -998,4 +998,49 @@ describe('Kanban view store', () => {
       { limit: '20', selectOptions: ['1,20,0'] },
     ])
   })
+
+  test('keeps what changed while the view reloads and drops fields missing from the answer', async () => {
+    const kanbanStoreWithView = testApp.createStore({
+      modules: {
+        kanban: kanbanStore,
+        view: {
+          namespaced: true,
+          getters: { get: () => () => view },
+        },
+      },
+    })
+    await kanbanStoreWithView.dispatch('kanban/forceUpdateAllFieldOptions', {
+      1: { hidden: false, order: 1 },
+      2: { hidden: false, order: 2 },
+      4: { hidden: false, order: 4 },
+    })
+    testApp.mock.onGet('/database/views/kanban/1/').reply(async () => {
+      for (const id of [1, 2]) {
+        await kanbanStoreWithView.dispatch('kanban/setFieldOptionsOfField', {
+          field: { id },
+          values: { hidden: true },
+        })
+      }
+      await kanbanStoreWithView.dispatch('kanban/forceDeleteFieldOptions', 4)
+      await kanbanStoreWithView.dispatch('kanban/setFieldOptionsOfField', {
+        field: { id: 3 },
+        values: { hidden: true },
+      })
+      const option = { hidden: false, order: 9 }
+      return [
+        200,
+        { rows: {}, field_options: { 1: option, 3: option, 4: option } },
+      ]
+    })
+
+    await kanbanStoreWithView.dispatch('kanban/fetchInitial', {
+      kanbanId: 1,
+      singleSelectFieldId: 1,
+    })
+
+    expect(kanbanStoreWithView.getters['kanban/getAllFieldOptions']).toEqual({
+      1: { hidden: true, order: 9 },
+      3: { hidden: true, order: 9 },
+    })
+  })
 })

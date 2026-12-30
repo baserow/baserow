@@ -9,9 +9,11 @@ import {
   extractRowMetadata,
   getFilters,
   getRowSortFunction,
+  keepFieldOptionsChangedDuringFetch,
   matchSearchFilters,
   reportHiddenRows,
 } from '@baserow/modules/database/utils/view'
+import * as viewOpening from '@baserow/modules/database/store/view/viewOpening'
 import RowService from '@baserow/modules/database/services/row'
 import {
   getMonthlyTimestamps,
@@ -58,6 +60,7 @@ export function populateDateStack(stack, data) {
 const updateRowQueue = new GroupTaskQueue()
 
 export const state = () => ({
+  ...viewOpening.state(),
   loading: false,
   loadingRows: false,
   // The calendar view id that is being displayed
@@ -89,11 +92,12 @@ export const state = () => ({
 })
 
 export const mutations = {
+  ...viewOpening.mutations,
   RESET(state) {
+    viewOpening.startViewOpening(state)
     state.loadingRows = false
     state.lastCalendarId = null
     state.dateFieldId = null
-    state.fieldOptions = {}
     state.dateStacks = {}
     state.activeSearchTerm = ''
     state.hideRowsNotMatchingSearch = true
@@ -246,6 +250,7 @@ export const mutations = {
 }
 
 export const actions = {
+  ...viewOpening.actions,
   /**
    * Resets the store completely throwing away all state.
    */
@@ -325,11 +330,11 @@ export const actions = {
    * Fetches a set of rows based on the provided datetime.
    */
   async fetchMonthly(
-    { commit, getters, rootGetters },
+    { commit, getters, rootGetters, state },
     { dateTime, fields, includeFieldOptions = false }
   ) {
     const { $client, $config, $registry } = this
-    const calendarId = getters.getLastCalendarId
+    const openingId = state.openingId
     commit('SET_SELECTED_DATE', dateTime)
 
     const df = getters.getDateField(fields)
@@ -343,6 +348,7 @@ export const actions = {
     const view = rootGetters['view/get'](getters.getLastCalendarId)
     const filters = getFilters(view, getters.getAdhocFiltering)
 
+    const fieldOptionsBeforeFetch = clone(state.fieldOptions)
     try {
       const { data } = await CalendarService($client).fetchRows({
         calendarId: getters.getLastCalendarId,
@@ -358,11 +364,20 @@ export const actions = {
         publicUrl: rootGetters['page/view/public/getIsPublic'],
         publicAuthToken: rootGetters['page/view/public/getAuthToken'],
       })
-      // Don't do anything if the calendarId does not match the current view calendarId
-      // because that probably means the user switched to another view or table, and
-      // the data that is returned here shouldn't do anything.
-      if (calendarId !== getters.getLastCalendarId) {
+      // The user opened another view, or this one again, so the data is outdated.
+      if (openingId !== state.openingId) {
         return
+      }
+      if (includeFieldOptions) {
+        commit(
+          'REPLACE_ALL_FIELD_OPTIONS',
+          keepFieldOptionsChangedDuringFetch(
+            data.field_options,
+            state.fieldOptions,
+            fieldOptionsBeforeFetch,
+            state.defaultFieldOptions
+          )
+        )
       }
       const lastRequest = dateTime.isSame(getters.getSelectedDate(fields))
       if (lastRequest) {
@@ -370,20 +385,19 @@ export const actions = {
           populateDateStack(data.rows[key], data)
         })
         commit('REPLACE_ALL_DATE_STACKS', data.rows)
-        if (includeFieldOptions) {
-          commit('REPLACE_ALL_FIELD_OPTIONS', data.field_options)
-        }
         commit('SET_LOADING_ROWS', false)
       }
     } catch (error) {
       if (error.handler.code === 'ERROR_CALENDAR_VIEW_HAS_NO_DATE_FIELD') {
-        commit('RESET')
+        if (openingId === state.openingId) {
+          commit('RESET')
+        }
       } else {
         throw error
       }
     } finally {
       const lastRequest = dateTime.isSame(getters.getSelectedDate(fields))
-      if (lastRequest) {
+      if (lastRequest && openingId === state.openingId) {
         commit('SET_LOADING_ROWS', false)
       }
     }
@@ -394,11 +408,12 @@ export const actions = {
    * the end.
    */
   async fetchMore(
-    { dispatch, commit, getters, rootGetters },
+    { dispatch, commit, getters, rootGetters, state },
     { date, fields }
   ) {
     const { $client, $config } = this
     const calendarId = getters.getLastCalendarId
+    const openingId = state.openingId
     const stack = getters.getDateStack(date)
     const rows = stack.results
     const timezone = getters.getTimeZone(fields)
@@ -420,10 +435,8 @@ export const actions = {
       publicAuthToken: rootGetters['page/view/public/getAuthToken'],
       filters,
     })
-    // Don't do anything if the calendarId does not match the current view calendarId
-    // because that probably means the user switched to another view or table, and
-    // the data that is returned here shouldn't do anything.
-    if (calendarId !== getters.getLastCalendarId) {
+    // The user opened another view, or this one again, so the data is outdated.
+    if (openingId !== state.openingId) {
       return
     }
     const newRows = data.rows[date].results
@@ -450,12 +463,13 @@ export const actions = {
    * backend with the changed values. If the request fails the action is reverted.
    */
   async updateAllFieldOptions(
-    { dispatch, getters, rootGetters },
+    { dispatch, getters, state },
     { newFieldOptions, oldFieldOptions, readOnly = false }
   ) {
     dispatch('forceUpdateAllFieldOptions', newFieldOptions)
     const { $client } = this
     const calendarId = getters.getLastCalendarId
+    const openingId = state.openingId
     if (!readOnly) {
       const updateValues = { field_options: newFieldOptions }
 
@@ -465,7 +479,9 @@ export const actions = {
           values: updateValues,
         })
       } catch (error) {
-        dispatch('forceUpdateAllFieldOptions', oldFieldOptions)
+        if (openingId === state.openingId) {
+          dispatch('forceUpdateAllFieldOptions', oldFieldOptions)
+        }
         throw error
       }
     }
@@ -521,7 +537,7 @@ export const actions = {
    * Updates the field options of a specific field.
    */
   async updateFieldOptionsOfField(
-    { commit, getters, rootGetters },
+    { commit, getters, state },
     { view, field, values, readOnly = false, undoRedoActionGroupId = null }
   ) {
     commit('UPDATE_FIELD_OPTIONS_OF_FIELD', {
@@ -532,6 +548,7 @@ export const actions = {
     if (!readOnly) {
       const { $client } = this
       const calendarId = getters.getLastCalendarId
+      const openingId = state.openingId
       const oldValues = clone(getters.getAllFieldOptions[field.id])
       const updateValues = { field_options: {} }
       updateValues.field_options[field.id] = values
@@ -543,10 +560,12 @@ export const actions = {
           undoRedoActionGroupId,
         })
       } catch (error) {
-        commit('UPDATE_FIELD_OPTIONS_OF_FIELD', {
-          fieldId: field.id,
-          values: oldValues,
-        })
+        if (openingId === state.openingId) {
+          commit('UPDATE_FIELD_OPTIONS_OF_FIELD', {
+            fieldId: field.id,
+            values: oldValues,
+          })
+        }
         throw error
       }
     }

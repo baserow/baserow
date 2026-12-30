@@ -26,7 +26,9 @@ import {
   canRowsBeOptimisticallyUpdatedInView,
   viewHasRulesThatCanMoveOrHideRows,
   reportHiddenRows,
+  keepFieldOptionsChangedDuringFetch,
 } from '@baserow/modules/database/utils/view'
+import * as viewOpening from '@baserow/modules/database/store/view/viewOpening'
 import { RefreshCancelledError } from '@baserow/modules/core/errors'
 import {
   prepareRowForRequest,
@@ -975,6 +977,10 @@ export const state = () => ({
   // Contains the custom field options per view. Things like the field width are
   // stored here.
   fieldOptions: {},
+  // True from the moment a request asks for the field options until they are stored,
+  // so that a request that replaces it asks for them too.
+  fieldOptionsRequested: false,
+  ...viewOpening.state(),
   // Contains the buffered rows that we keep in memory. Depending on the
   // scrollOffset rows will be added or removed from this buffer. Most of the times,
   // it will contain 3 times the bufferRequestSize in rows.
@@ -1020,7 +1026,54 @@ export const state = () => ({
   checkboxSelectedRows: [], // Array of row IDs selected by checkboxes
 })
 
+function mergeFetchedFieldOptions(
+  state,
+  fetchedFieldOptions,
+  fieldOptionsBeforeFetch
+) {
+  const defaults = state.defaultFieldOptions
+  const merged = keepFieldOptionsChangedDuringFetch(
+    fetchedFieldOptions,
+    state.fieldOptions,
+    fieldOptionsBeforeFetch,
+    defaults
+  )
+  // The default of a field that was created while its view was still opening could not
+  // take the hidden fields of that view into account.
+  const anyFieldHidden = _.some(fetchedFieldOptions, 'hidden')
+  return _.mapValues(merged, (options, id) =>
+    anyFieldHidden &&
+    !(id in fetchedFieldOptions) &&
+    options.hidden === defaults[id]?.hidden
+      ? { ...options, hidden: true }
+      : options
+  )
+}
+
+function commitFetchedFieldOptions(
+  { commit, state, rootGetters },
+  fetchedFieldOptions,
+  fieldOptionsBeforeFetch
+) {
+  commit(
+    rootGetters['page/view/public/getIsPublic']
+      ? 'REPLACE_PUBLIC_FIELD_OPTIONS'
+      : 'REPLACE_ALL_FIELD_OPTIONS',
+    mergeFetchedFieldOptions(
+      state,
+      fetchedFieldOptions,
+      fieldOptionsBeforeFetch
+    )
+  )
+}
+
 export const mutations = {
+  ...viewOpening.mutations,
+  START_OPENING(state) {
+    viewOpening.startViewOpening(state)
+    state.fieldOptionsRequested = false
+    state.groupBy.generation = getNextGroupByGeneration(state)
+  },
   CLEAR_ROWS(state) {
     state.fieldOptions = {}
     state.count = 0
@@ -1310,8 +1363,12 @@ export const mutations = {
       }
     })
   },
+  SET_FIELD_OPTIONS_REQUESTED(state) {
+    state.fieldOptionsRequested = true
+  },
   REPLACE_ALL_FIELD_OPTIONS(state, fieldOptions) {
     state.fieldOptions = fieldOptions
+    state.fieldOptionsRequested = false
   },
   UPDATE_ALL_FIELD_OPTIONS(state, fieldOptions) {
     state.fieldOptions = _.merge({}, state.fieldOptions, fieldOptions)
@@ -1322,6 +1379,7 @@ export const mutations = {
    * for public view sharing.
    */
   REPLACE_PUBLIC_FIELD_OPTIONS(state, fieldOptions) {
+    state.fieldOptionsRequested = false
     // Add the missing field options or modify existing ones
     Object.keys(fieldOptions).forEach((key) => {
       const exists = Object.prototype.hasOwnProperty.call(
@@ -1838,6 +1896,7 @@ function supersedeRequest(pending) {
 }
 
 export const actions = {
+  ...viewOpening.actions,
   // Toggles per-group aggregation loading. A `fieldId` spins one column; omitting it
   // spins all (a row edit can change any value).
   setGroupByAggregationsLoading(
@@ -2042,6 +2101,7 @@ export const actions = {
       return { results: [], count: getters.getCount }
     }
 
+    const fieldOptionsBeforeFetch = clone(state.fieldOptions)
     const windows = getGroupByRowFetchWindows(
       sections,
       getters.getBufferRequestSize,
@@ -2129,11 +2189,11 @@ export const actions = {
     }
 
     if (includeFieldOptions) {
-      if (rootGetters['page/view/public/getIsPublic']) {
-        commit('REPLACE_PUBLIC_FIELD_OPTIONS', data.field_options || {})
-      } else {
-        commit('REPLACE_ALL_FIELD_OPTIONS', data.field_options || {})
-      }
+      commitFetchedFieldOptions(
+        { commit, state, rootGetters },
+        data.field_options,
+        fieldOptionsBeforeFetch
+      )
     }
     if (typeof data.count === 'number') {
       commit('SET_COUNT', data.count)
@@ -2158,6 +2218,7 @@ export const actions = {
   ) {
     const { $client, $config } = this
     const groupByGeneration = state.groupBy.generation || 0
+    const fieldOptionsBeforeFetch = clone(state.fieldOptions)
     const { data } = await GridService($client).fetchRowsInChunks({
       chunkSize: $config.public.baserowRowPageSizeLimit,
       gridId,
@@ -2181,11 +2242,11 @@ export const actions = {
     commit('SET_COUNT', data.count || 0)
 
     if (includeFieldOptions) {
-      if (rootGetters['page/view/public/getIsPublic']) {
-        commit('REPLACE_PUBLIC_FIELD_OPTIONS', data.field_options || {})
-      } else {
-        commit('REPLACE_ALL_FIELD_OPTIONS', data.field_options || {})
-      }
+      commitFetchedFieldOptions(
+        { commit, state, rootGetters },
+        data.field_options,
+        fieldOptionsBeforeFetch
+      )
     }
 
     return data
@@ -2209,6 +2270,10 @@ export const actions = {
     }
   ) {
     const { $registry } = this
+    if (includeFieldOptions) {
+      commit('SET_FIELD_OPTIONS_REQUESTED')
+    }
+    includeFieldOptions = state.fieldOptionsRequested
     const groupByGeneration = state.groupBy.generation || 0
     const groupByFields = getGroupByFieldsFromActiveGroupBys(
       getters.getActiveGroupBys,
@@ -2460,6 +2525,7 @@ export const actions = {
     const { $registry, $client, $i18n, $config } = this
     const windowHeight = getters.getWindowHeight
     const gridId = getters.getLastGridId
+    const openingId = state.openingId
     const view = getViewOrFlatDefault(rootGetters, getters.getLastGridId)
 
     if (getters.isGroupByMode) {
@@ -2624,10 +2690,8 @@ export const actions = {
           excludeCount: getters.canExcludeCount,
         })
         .then(({ data }) => {
-          // Don't do anything if the gridId does not match the current view gridId
-          // because that probably means the user switched to another view or table, and
-          // the data that is returned here shouldn't do anything.
-          if (gridId !== getters.getLastGridId) {
+          // The user opened another view, or this one again, so the data is outdated.
+          if (openingId !== state.openingId) {
             return
           }
 
@@ -2771,7 +2835,7 @@ export const actions = {
    * Fetches an initial set of rows and adds that data to the store.
    */
   async fetchInitial(
-    { dispatch, commit, getters, rootGetters },
+    { dispatch, commit, getters, rootGetters, state },
     { gridId, fields, adhocFiltering, adhocSorting, adhocGrouping }
   ) {
     const { $registry, $client, $i18n, $config } = this
@@ -2784,6 +2848,8 @@ export const actions = {
       activeSearchTerm: '',
       hideRowsNotMatchingSearch: true,
     })
+    commit('START_OPENING')
+    const openingId = state.openingId
     commit('SET_LAST_GRID_ID', gridId)
     commit('SET_ADHOC_FILTERING', adhocFiltering)
     commit('SET_ADHOC_SORTING', adhocSorting)
@@ -2811,6 +2877,9 @@ export const actions = {
         descendantLimit: getters.getBufferRequestSize,
         descendantRowBudget: getGroupByDescendantRowBudget(getters, 0),
       })
+      if (openingId !== state.openingId) {
+        return false
+      }
       await dispatch('fetchGroupByRowsByScrollTop', {
         gridId,
         view,
@@ -2818,10 +2887,14 @@ export const actions = {
         scrollTop: 0,
         includeFieldOptions: true,
       })
+      if (openingId !== state.openingId) {
+        return false
+      }
       dispatch('updateSearch', { fields })
-      return
+      return true
     }
 
+    const fieldOptionsBeforeFetch = clone(state.fieldOptions)
     const { data } = await GridService($client).fetchRowsInChunks({
       chunkSize: $config.public.baserowRowPageSizeLimit,
       gridId,
@@ -2840,16 +2913,19 @@ export const actions = {
       orderBy: getOrderBy(view, adhocSorting),
       filters: getFilters(view, adhocFiltering),
     })
-    // Don't do anything if the gridId does not match the current view gridId
-    // because that probably means the user switched to another view or table, and
-    // the data that is returned here shouldn't do anything.
-    if (gridId !== getters.getLastGridId) {
-      return
+    // The user opened another view, or this one again, so the data is outdated.
+    if (openingId !== state.openingId) {
+      return false
     }
     data.results.forEach((row) => {
       const metadata = extractRowMetadata(data, row.id)
       populateRow(row, metadata, false)
     })
+    const fieldOptions = mergeFetchedFieldOptions(
+      state,
+      data.field_options,
+      fieldOptionsBeforeFetch
+    )
     commit('CLEAR_ROWS')
     commit('ADD_ROWS', {
       rows: data.results,
@@ -2866,9 +2942,10 @@ export const actions = {
       endIndex: data.count > 31 ? 31 : data.count,
       top: 0,
     })
-    commit('REPLACE_ALL_FIELD_OPTIONS', data.field_options)
+    commit('REPLACE_ALL_FIELD_OPTIONS', fieldOptions)
 
     dispatch('updateSearch', { fields })
+    return true
   },
   /**
    * Refreshes the current state with fresh data. It keeps the scroll offset the same
@@ -2889,6 +2966,10 @@ export const actions = {
     }
   ) {
     const { $client, $config } = this
+    if (includeFieldOptions) {
+      commit('SET_FIELD_OPTIONS_REQUESTED')
+    }
+    includeFieldOptions = state.fieldOptionsRequested
     const nextGroupBys = clone(view.group_bys || [])
     const groupBysChanged = !_.isEqual(state.activeGroupBys || [], nextGroupBys)
     commit('SET_ADHOC_FILTERING', adhocFiltering)
@@ -2899,6 +2980,7 @@ export const actions = {
       fields
     )
     const gridId = getters.getLastGridId
+    const openingId = state.openingId
 
     if (groupBysChanged && nextGroupByFields.length > 0) {
       return Promise.resolve()
@@ -2981,6 +3063,7 @@ export const actions = {
     const isPublic = rootGetters['page/view/public/getIsPublic']
     const publicAuthToken = rootGetters['page/view/public/getAuthToken']
 
+    const fieldOptionsBeforeFetch = clone(state.fieldOptions)
     lastRefreshRequestController = new AbortController()
     lastRefreshRequest = GridService($client)
       .fetchCount({
@@ -3027,10 +3110,8 @@ export const actions = {
           }))
       )
       .then(({ data, offset }) => {
-        // Don't do anything if the gridId does not match the current view gridId
-        // because that probably means the user switched to another view or table, and
-        // the data that is returned here shouldn't do anything.
-        if (gridId !== getters.getLastGridId) {
+        // The user opened another view, or this one again, so the data is outdated.
+        if (openingId !== state.openingId) {
           return
         }
         // If there are results we can replace the existing rows so that the user stays
@@ -3052,11 +3133,11 @@ export const actions = {
           dispatch('updateSearch', { fields })
         }
         if (includeFieldOptions) {
-          if (isPublic) {
-            commit('REPLACE_PUBLIC_FIELD_OPTIONS', data.field_options)
-          } else {
-            commit('REPLACE_ALL_FIELD_OPTIONS', data.field_options)
-          }
+          commitFetchedFieldOptions(
+            { commit, state, rootGetters },
+            data.field_options,
+            fieldOptionsBeforeFetch
+          )
         }
         dispatch('correctMultiSelect')
         dispatch('fetchAllFieldAggregationData', {
@@ -3164,6 +3245,8 @@ export const actions = {
       collapse: groupByCollapse,
       collapseInitialized: true,
     }
+
+    const fieldOptionsBeforeFetch = clone(state.fieldOptions)
 
     // With no collapsed exceptions, rows render in sorted order from offset 0, so the
     // first page is independent of the new tree and can be fetched in parallel with the
@@ -3323,11 +3406,11 @@ export const actions = {
       count: rowData?.count,
     })
     if (includeFieldOptions && rowData?.field_options) {
-      if (rootGetters['page/view/public/getIsPublic']) {
-        commit('REPLACE_PUBLIC_FIELD_OPTIONS', rowData.field_options)
-      } else {
-        commit('REPLACE_ALL_FIELD_OPTIONS', rowData.field_options)
-      }
+      commitFetchedFieldOptions(
+        { commit, state, rootGetters },
+        rowData.field_options,
+        fieldOptionsBeforeFetch
+      )
     }
     if (preserveScroll) {
       // Clamp scrollTop to viewport after swapping in snapshot layout.
@@ -3357,7 +3440,7 @@ export const actions = {
    * backend with the changed values. If the request fails the action is reverted.
    */
   async updateFieldOptionsOfField(
-    { commit, getters, dispatch, rootGetters },
+    { commit, getters, dispatch, state },
     {
       field,
       values,
@@ -3401,6 +3484,7 @@ export const actions = {
     })
 
     const gridId = getters.getLastGridId
+    const openingId = state.openingId
     if (!readOnly) {
       const updateValues = { field_options: {} }
       updateValues.field_options[field.id] = values
@@ -3411,6 +3495,9 @@ export const actions = {
           values: updateValues,
           undoRedoActionGroupId,
         })
+        if (openingId !== state.openingId) {
+          return
+        }
         if (revealsAggregatedField) {
           dispatch('fetchAllFieldAggregationData', {
             view: { id: gridId },
@@ -3426,6 +3513,9 @@ export const actions = {
           dispatch('fetchAllFieldAggregationData', { view: { id: gridId } })
         }
       } catch (error) {
+        if (openingId !== state.openingId) {
+          throw error
+        }
         commit('UPDATE_FIELD_OPTIONS_OF_FIELD', {
           fieldId: field.id,
           values: oldValues,
@@ -3459,7 +3549,7 @@ export const actions = {
    * backend with the changed values. If the request fails the action is reverted.
    */
   async updateAllFieldOptions(
-    { dispatch, getters, rootGetters },
+    { dispatch, getters, state },
     {
       newFieldOptions,
       oldFieldOptions,
@@ -3471,6 +3561,7 @@ export const actions = {
     dispatch('forceUpdateAllFieldOptions', newFieldOptions)
 
     const gridId = getters.getLastGridId
+    const openingId = state.openingId
     if (!readOnly) {
       const updateValues = { field_options: newFieldOptions }
 
@@ -3481,8 +3572,10 @@ export const actions = {
           undoRedoActionGroupId,
         })
       } catch (error) {
-        dispatch('forceUpdateAllFieldOptions', oldFieldOptions)
-        dispatch('correctMultiSelect')
+        if (openingId === state.openingId) {
+          dispatch('forceUpdateAllFieldOptions', oldFieldOptions)
+          dispatch('correctMultiSelect')
+        }
         throw error
       }
     }

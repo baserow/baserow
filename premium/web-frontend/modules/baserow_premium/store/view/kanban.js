@@ -8,9 +8,11 @@ import {
   getFilters,
   getOrderBy,
   getRowSortFunction,
+  keepFieldOptionsChangedDuringFetch,
   matchSearchFilters,
   reportHiddenRows,
 } from '@baserow/modules/database/utils/view'
+import * as viewOpening from '@baserow/modules/database/store/view/viewOpening'
 import RowService from '@baserow/modules/database/services/row'
 import FieldService from '@baserow/modules/database/services/field'
 import { SingleSelectFieldType } from '@baserow/modules/database/fieldTypes'
@@ -57,6 +59,7 @@ export function populateStack(stack, data) {
 const updateRowQueue = new GroupTaskQueue()
 
 export const state = () => ({
+  ...viewOpening.state(),
   lastKanbanId: -1,
   singleSelectFieldId: -1,
   stacks: {},
@@ -74,11 +77,12 @@ export const state = () => ({
 })
 
 export const mutations = {
+  ...viewOpening.mutations,
   RESET(state) {
+    viewOpening.startViewOpening(state)
     state.lastKanbanId = -1
     state.singleSelectFieldId = -1
     state.stacks = {}
-    state.fieldOptions = {}
   },
   SET_LAST_KANBAN_ID(state, kanbanId) {
     state.lastKanbanId = kanbanId
@@ -228,6 +232,7 @@ export const mutations = {
 }
 
 export const actions = {
+  ...viewOpening.actions,
   /**
    * This method is typically called when the kanban view loads, but when it doesn't
    * yet have a single select option field. This will make sure that the old state
@@ -240,7 +245,7 @@ export const actions = {
    * Fetches an initial set of rows and adds that data to the store.
    */
   async fetchInitial(
-    { dispatch, commit, getters, rootGetters },
+    { dispatch, commit, getters, rootGetters, state },
     {
       kanbanId,
       singleSelectFieldId,
@@ -252,8 +257,10 @@ export const actions = {
     commit('SET_ADHOC_FILTERING', adhocFiltering)
     commit('SET_ADHOC_SORTING', adhocSorting)
     commit('SET_LAST_KANBAN_ID', kanbanId)
+    const openingId = state.openingId
     const { $client, $config } = this
     const view = rootGetters['view/get'](kanbanId)
+    const fieldOptionsBeforeFetch = clone(state.fieldOptions)
     const { data } = await KanbanService($client).fetchRows({
       kanbanId,
       limit: getRequestSize(getters, $config),
@@ -265,10 +272,8 @@ export const actions = {
       orderBy: getOrderBy(view, adhocSorting),
       filters: getFilters(view, adhocFiltering),
     })
-    // Don't do anything if the kanbanId does not match the current view kanbanId
-    // because that probably means the user switched to another view or table, and
-    // the data that is returned here shouldn't do anything.
-    if (kanbanId !== getters.getLastKanbanId) {
+    // The user opened another view, or this one again, so the data is outdated.
+    if (openingId !== state.openingId) {
       return
     }
     Object.keys(data.rows).forEach((key) => {
@@ -277,7 +282,15 @@ export const actions = {
     commit('SET_SINGLE_SELECT_FIELD_ID', singleSelectFieldId)
     commit('REPLACE_ALL_STACKS', data.rows)
     if (includeFieldOptions) {
-      commit('REPLACE_ALL_FIELD_OPTIONS', data.field_options)
+      commit(
+        'REPLACE_ALL_FIELD_OPTIONS',
+        keepFieldOptionsChangedDuringFetch(
+          data.field_options,
+          state.fieldOptions,
+          fieldOptionsBeforeFetch,
+          state.defaultFieldOptions
+        )
+      )
     }
   },
   /**
@@ -286,11 +299,12 @@ export const actions = {
    * the end.
    */
   async fetchMore(
-    { dispatch, commit, getters, rootGetters },
+    { dispatch, commit, getters, rootGetters, state },
     { selectOptionId }
   ) {
     const { $client, $config } = this
     const kanbanId = getters.getLastKanbanId
+    const openingId = state.openingId
     const stack = getters.getStack(selectOptionId)
     const view = rootGetters['view/get'](kanbanId)
     const { data } = await KanbanService($client).fetchRows({
@@ -310,10 +324,8 @@ export const actions = {
       orderBy: getOrderBy(view, getters.getAdhocSorting),
       filters: getFilters(view, getters.getAdhocFiltering),
     })
-    // Don't do anything if the kanbanId does not match the current view kanbanId
-    // because that probably means the user switched to another view or table, and
-    // the data that is returned here shouldn't do anything.
-    if (kanbanId !== getters.getLastKanbanId) {
+    // The user opened another view, or this one again, so the data is outdated.
+    if (openingId !== state.openingId) {
       return
     }
     const count = data.rows[selectOptionId].count
@@ -339,12 +351,13 @@ export const actions = {
    * backend with the changed values. If the request fails the action is reverted.
    */
   async updateAllFieldOptions(
-    { dispatch, getters, rootGetters },
+    { dispatch, getters, state },
     { kanban, newFieldOptions, oldFieldOptions, readOnly = false }
   ) {
     dispatch('forceUpdateAllFieldOptions', newFieldOptions)
 
     const kanbanId = getters.getLastKanbanId
+    const openingId = state.openingId
     if (!readOnly) {
       const updateValues = { field_options: newFieldOptions }
       const { $client } = this
@@ -354,7 +367,9 @@ export const actions = {
           values: updateValues,
         })
       } catch (error) {
-        dispatch('forceUpdateAllFieldOptions', oldFieldOptions)
+        if (openingId === state.openingId) {
+          dispatch('forceUpdateAllFieldOptions', oldFieldOptions)
+        }
         throw error
       }
     }
@@ -410,7 +425,7 @@ export const actions = {
    * Updates the field options of a specific field.
    */
   async updateFieldOptionsOfField(
-    { commit, getters, rootGetters },
+    { commit, getters, state },
     { kanban, field, values, readOnly = false, undoRedoActionGroupId = null }
   ) {
     commit('UPDATE_FIELD_OPTIONS_OF_FIELD', {
@@ -421,6 +436,7 @@ export const actions = {
     if (!readOnly) {
       const { $client } = this
       const kanbanId = getters.getLastKanbanId
+      const openingId = state.openingId
       const oldValues = clone(getters.getAllFieldOptions[field.id])
       const updateValues = { field_options: {} }
       updateValues.field_options[field.id] = values
@@ -432,10 +448,12 @@ export const actions = {
           undoRedoActionGroupId,
         })
       } catch (error) {
-        commit('UPDATE_FIELD_OPTIONS_OF_FIELD', {
-          fieldId: field.id,
-          values: oldValues,
-        })
+        if (openingId === state.openingId) {
+          commit('UPDATE_FIELD_OPTIONS_OF_FIELD', {
+            fieldId: field.id,
+            values: oldValues,
+          })
+        }
         throw error
       }
     }

@@ -213,7 +213,7 @@ export default {
       this.$emit('update-field-options-of-field', {
         field,
         values,
-        oldValues: { hidden: this.fieldOptions[field.id].hidden },
+        oldValues: { hidden: this.isHidden(field.id) },
       })
     },
     isHidden(fieldId) {

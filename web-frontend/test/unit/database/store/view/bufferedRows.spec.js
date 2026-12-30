@@ -377,11 +377,25 @@ describe('Buffered rows view store helper', () => {
     expect(rowsInStore[9].id).toBe(10)
   })
 
-  test('refresh to empty', async () => {
+  test('refresh to empty stores the field options and keeps what changed meanwhile', async () => {
+    const changeFieldOptions = async () => {
+      await store.dispatch('test/setFieldOptionsOfField', {
+        field: { id: 6 },
+        values: { hidden: true },
+      })
+      await store.dispatch('test/forceDeleteFieldOptions', 7)
+    }
     const service = () => {
       return {
-        fetchRows({ viewId, limit = 100, offset = null }) {
-          return { data: { results: [] } }
+        async fetchRows() {
+          await changeFieldOptions()
+          const option = { hidden: false }
+          return {
+            data: {
+              results: [],
+              field_options: { 5: option, 6: option, 7: option },
+            },
+          }
         },
         fetchCount() {
           return { data: { count: 0 } }
@@ -401,14 +415,19 @@ describe('Buffered rows view store helper', () => {
       requestSize: 2,
       viewId: 1,
       rows: [{ id: 1 }, { id: 2 }, null, null],
+      fieldOptions: { 6: { hidden: false }, 7: { hidden: false } },
     }
     const store = createStore({ service, populateRow }, state)
 
-    await store.dispatch('test/refresh', {})
+    await store.dispatch('test/refresh', { includeFieldOptions: true })
     expect(store.getters['test/getRows'].length).toBe(0)
     expect(store.getters['test/getVisibleRange']).toStrictEqual({
       startIndex: 0,
       endIndex: 0,
+    })
+    expect(store.getters['test/getAllFieldOptions']).toEqual({
+      5: { hidden: false },
+      6: { hidden: true },
     })
   })
 
