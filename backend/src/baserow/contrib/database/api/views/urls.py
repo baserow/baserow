@@ -12,6 +12,7 @@ from .views import (
     PublicViewGetRowView,
     PublicViewInfoView,
     PublicViewLinkRowFieldLookupView,
+    PublicViewRowEditLinkView,
     RotateViewSlugView,
     ViewDecorationsView,
     ViewDecorationView,
@@ -132,6 +133,11 @@ urlpatterns = view_type_registry.api_urls + [
         r"(?P<slug>[-\w]+)/public/info/$",
         PublicViewInfoView.as_view(),
         name="public_info",
+    ),
+    re_path(
+        r"(?P<slug>[-\w]+)/public/row-edit-link/$",
+        PublicViewRowEditLinkView.as_view(),
+        name="public_row_edit_link",
     ),
     re_path(
         r"(?P<slug>[-\w]+)/row/(?P<row_id>[0-9]+)/$",

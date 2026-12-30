@@ -2,7 +2,16 @@
   <div ref="cell" class="grid-view__cell active">
     <div class="grid-field-button">
       <Button
-        v-if="value"
+        v-if="isPublicView"
+        type="secondary"
+        size="tiny"
+        :loading="openingPublicEditLink"
+        @click="openPublicEditLink"
+      >
+        {{ $t('editRowLink.editRow') }}
+      </Button>
+      <Button
+        v-else-if="value"
         tag="a"
         type="secondary"
         size="tiny"
@@ -21,9 +30,10 @@
 <script>
 import gridField from '@baserow/modules/database/mixins/gridField'
 import gridFieldInput from '@baserow/modules/database/mixins/gridFieldInput'
+import formViewEditRowField from '@baserow/modules/database/mixins/formViewEditRowField'
 
 export default {
   name: 'GridViewFieldFormViewEditRow',
-  mixins: [gridField, gridFieldInput],
+  mixins: [gridField, gridFieldInput, formViewEditRowField],
 }
 </script>

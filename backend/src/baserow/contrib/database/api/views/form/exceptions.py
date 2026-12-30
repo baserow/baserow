@@ -11,3 +11,10 @@ class FormViewFieldOptionsConditionGroupDoesNotExist(Exception):
 
 class InvalidEditRowTokenError(Exception):
     """Raised when the provided edit row token is invalid or does not match."""
+
+
+class ExpiredEditRowTokenError(Exception):
+    """
+    Raised when the edit row token of a public view ran out, or the view no longer
+    gives access to the row.
+    """

@@ -1,6 +1,15 @@
 <template>
   <div class="control__elements">
-    <template v-if="value">
+    <Button
+      v-if="isPublicView"
+      size="tiny"
+      type="secondary"
+      :loading="openingPublicEditLink"
+      @click="openPublicEditLink"
+    >
+      {{ $t('editRowLink.editRow') }}
+    </Button>
+    <template v-else-if="value">
       <Button
         v-if="value"
         tag="a"
@@ -29,10 +38,11 @@
 <script>
 import rowEditField from '@baserow/modules/database/mixins/rowEditField'
 import { copyToClipboard } from '@baserow/modules/database/utils/clipboard'
+import formViewEditRowField from '@baserow/modules/database/mixins/formViewEditRowField'
 
 export default {
   name: 'RowEditFieldFormViewEditRowLink',
-  mixins: [rowEditField],
+  mixins: [rowEditField, formViewEditRowField],
   methods: {
     copyToClipboard(value) {
       copyToClipboard(value)

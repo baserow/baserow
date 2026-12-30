@@ -1312,6 +1312,7 @@ class DatabaseConfig(AppConfig):
             CreateRowsHistoryProvider,
             DeleteRowHistoryProvider,
             DeleteRowsHistoryProvider,
+            EditFormRowHistoryProvider,
             RestoreFromTrashHistoryProvider,
             UpdateRowsHistoryProvider,
         )
@@ -1325,6 +1326,7 @@ class DatabaseConfig(AppConfig):
         row_history_provider_registry.register(DeleteRowHistoryProvider())
         row_history_provider_registry.register(UpdateRowsHistoryProvider())
         row_history_provider_registry.register(RestoreFromTrashHistoryProvider())
+        row_history_provider_registry.register(EditFormRowHistoryProvider())
 
         from baserow.core.search.registries import workspace_search_registry
 
