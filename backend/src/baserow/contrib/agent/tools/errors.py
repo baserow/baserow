@@ -11,6 +11,7 @@ from baserow.contrib.agent.action_tools.exceptions import (
     AgentActionLimitReached,
     AgentActionTypeNotAvailable,
 )
+from baserow.contrib.agent.channels.exceptions import AgentChannelTypeNotAvailable
 from baserow.contrib.agent.exceptions import (
     AgentNotReady,
     AgentRunAsSubjectDoesNotExist,
@@ -46,6 +47,10 @@ _REFUSALS: dict[type[Exception], tuple[str, str]] = {
         "The Agent's identity can't read what this trigger watches.",
         "Run the Agent as an identity with access to the table, or watch a table it "
         "can read.",
+    ),
+    AgentChannelTypeNotAvailable: (
+        "This workspace can't use this type of channel.",
+        _LOCKED_TYPE_HINT,
     ),
     ChatRunLimitReached: (
         "The user or the workspace already has as many replies running as allowed.",

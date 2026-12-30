@@ -286,19 +286,22 @@ class CoreHTTPRequestServiceType(CoreServiceType):
                 default=HTTP_METHOD.GET,
             ),
             "url": FormulaSerializerField(
-                help_text=CoreHTTPRequestService._meta.get_field("url").help_text,
+                help_text="The full URL to send the request to, starting with `http://` "
+                "or `https://`. With an HTTP authentication integration it must be on "
+                "the integration's base URL, or be a path such as `/users`, which is "
+                "added to that base URL.",
                 default="",
             ),
             "body_type": serializers.ChoiceField(
                 choices=BODY_TYPE.choices,
-                help_text=CoreHTTPRequestService._meta.get_field("body_type").help_text,
+                help_text="What the request sends as its body: `json` and `raw` send "
+                "`body_content`, `form` sends `form_data` and `none` sends nothing.",
                 required=False,
                 default=BODY_TYPE.NONE,
             ),
             "body_content": FormulaSerializerField(
-                help_text=CoreHTTPRequestService._meta.get_field(
-                    "body_content"
-                ).help_text,
+                help_text="The body of the request when `body_type` is `json`, which "
+                "needs valid JSON, or `raw`, which sends the text as it is.",
                 default="",
             ),
             "headers": HTTPHeaderSerializer(
@@ -314,13 +317,14 @@ class CoreHTTPRequestServiceType(CoreServiceType):
             "form_data": HTTPFormDataSerializer(
                 many=True,
                 required=False,
-                help_text="The form data for the request.",
+                help_text="The form fields to send as the body, only when `body_type` "
+                "is `form`.",
             ),
             "timeout": serializers.IntegerField(
                 required=False,
                 min_value=1,
                 max_value=120,
-                help_text=CoreHTTPRequestService._meta.get_field("timeout").help_text,
+                help_text="How many seconds to wait for the response, from 1 to 120.",
             ),
         }
 
@@ -1727,9 +1731,9 @@ class CoreSMTPEmailServiceType(CoreServiceType):
             "use_instance_smtp_settings": serializers.BooleanField(
                 required=False,
                 default=self.instance_smtp_is_available(),
-                help_text=CoreSMTPEmailService._meta.get_field(
-                    "use_instance_smtp_settings"
-                ).help_text,
+                help_text="Whether to send with the mail server and sender address of "
+                "this Baserow instance. When false, the email is sent with the SMTP "
+                "integration of the service and needs `from_email`.",
             ),
             "integration_id": serializers.IntegerField(
                 required=False,
@@ -1740,10 +1744,12 @@ class CoreSMTPEmailServiceType(CoreServiceType):
                 help_text="Whether the instance SMTP configuration can be used and should be the default option in the UI.",
             ),
             "from_email": FormulaSerializerField(
-                help_text=CoreSMTPEmailService._meta.get_field("from_email").help_text,
+                help_text="The sender's email address. Ignored when "
+                "`use_instance_smtp_settings` is true.",
             ),
             "from_name": FormulaSerializerField(
-                help_text=CoreSMTPEmailService._meta.get_field("from_name").help_text,
+                help_text="The sender's name. Ignored when "
+                "`use_instance_smtp_settings` is true.",
             ),
             "to_emails": FormulaSerializerField(
                 help_text=CoreSMTPEmailService._meta.get_field("to_emails").help_text,

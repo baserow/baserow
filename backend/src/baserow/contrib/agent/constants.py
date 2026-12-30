@@ -1,7 +1,10 @@
 from enum import StrEnum
 from uuid import UUID
 
-from baserow.core.generative_ai.constants import WEB_SEARCH_MAX_PER_REPLY
+from baserow.core.generative_ai.constants import (
+    WEB_SEARCH_MAX_PER_REPLY,
+    ReasoningEffort,
+)
 from baserow.core.subjects import UserSubjectType
 
 AGENT_ACTION_SOURCE = "agent"
@@ -31,6 +34,7 @@ class AgentRunAsState(StrEnum):
     MISSING = "missing"
 
 
+REASONING_EFFORT_CHOICES = [effort.value for effort in ReasoningEffort]
 AGENT_RUN_TYPE = "agent"
 # Only identity users of that type, never people: see AgentHandler.resolve_run_as_subject.
 RUN_AS_SUBJECT_TYPES = [UserSubjectType.type]

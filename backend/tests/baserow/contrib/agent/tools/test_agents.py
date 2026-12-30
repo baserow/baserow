@@ -6,7 +6,8 @@ from django.test.utils import CaptureQueriesContext
 import pytest
 
 from baserow.contrib.agent.models import AgentAllowedTool, AgentApplication
-from baserow.contrib.agent.tools.agents import get_agent, list_agents
+from baserow.contrib.agent.tools.agents import apply_agent_setup, get_agent, list_agents
+from baserow.contrib.agent.tools.types import AgentSetup
 from baserow.core.exceptions import PermissionException
 from baserow.core.models import User, UserProfile
 from baserow.core.tools.errors import ToolInputError
@@ -20,7 +21,7 @@ ACTION_TYPES = (
 
 
 @pytest.fixture
-def add_agent(agent_setup, configured_agent, data_fixture):
+def add_agent(agent_setup, configured_agent, data_fixture, channel_type):
     """Adds an Agent that has something of everything list_agents returns."""
 
     workspace = agent_setup.ctx.workspace
@@ -37,6 +38,7 @@ def add_agent(agent_setup, configured_agent, data_fixture):
             data_fixture.create_agent_trigger(agent=agent, enabled=enabled)
         for action_type in ACTION_TYPES:
             data_fixture.create_agent_action(agent=agent, action_type=action_type)
+        data_fixture.create_agent_channel(agent=agent)
         return agent
 
     return add
@@ -49,10 +51,12 @@ def test_an_agent_is_listed_with_what_tells_it_apart(
     agent = add_agent()
     data_fixture.create_agent_trigger(agent=agent, trashed=True)
     data_fixture.create_agent_action(agent=agent, trashed=True)
+    data_fixture.create_agent_channel(agent=agent, trashed=True)
 
     listed = {a["agent_id"]: a for a in list_agents(agent_setup.ctx)["agents"]}
 
     assert listed.keys() == {agent_setup.agent.id, agent.id}
+    [channel] = agent.channels.all()
     assert listed[agent.id] == {
         "agent_id": agent.id,
         "name": agent.name,
@@ -69,6 +73,7 @@ def test_an_agent_is_listed_with_what_tells_it_apart(
             for trigger in agent.triggers.all()
         ],
         "actions": [action.name for action in agent.actions.all()],
+        "channels": [{"channel_id": channel.id, "type": "base", "enabled": True}],
     }
     assert len(listed[agent.id]["actions"]) == len(ACTION_TYPES)
 
@@ -127,3 +132,18 @@ def test_a_change_whose_result_cant_be_read_is_not_saved(agent_setup, monkeypatc
         agent_setup.apply(name="New")
 
     assert agent_setup.read() == before
+
+
+@pytest.mark.django_db
+def test_a_new_identity_can_do_what_the_actions_of_the_same_call_need(agent_setup):
+    service = {"table_id": agent_setup.table.id}
+    action = {"type": "local_baserow_create_row", "name": "add", "service": service}
+    setup = AgentSetup(
+        name="Orders", new_identity={"name": "Reader"}, add_actions=[action]
+    )
+
+    result = apply_agent_setup(agent_setup.ctx, setup)
+
+    assert result["setup"]["run_as"]["role"] == "MEMBER"
+    [added] = result["setup"]["actions"]
+    assert (added["enabled"], added["missing"]) == (True, {})

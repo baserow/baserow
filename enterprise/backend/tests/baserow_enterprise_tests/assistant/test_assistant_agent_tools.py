@@ -462,33 +462,47 @@ def test_tools_are_granted_and_revoked_one_by_one(data_fixture):
 
 @pytest.mark.django_db
 @pytest.mark.parametrize(
-    "tools,needed",
+    "tools,actions,needed",
     [
-        (["list_tables"], "VIEWER"),
-        ([*ROW_READS, "update_rows"], "EDITOR"),
-        ([*ROW_READS, "update_rows", "create_fields"], "BUILDER"),
+        (["list_tables"], [], "VIEWER"),
+        ([*ROW_READS, "update_rows"], [], "EDITOR"),
+        ([*ROW_READS, "update_rows", "create_fields"], [], "BUILDER"),
         # Reading comments needs the same role as writing them.
-        ([*ROW_READS, "list_row_comments"], "COMMENTER"),
-        ([*ROW_READS, "create_row_comments"], "COMMENTER"),
+        ([*ROW_READS, "list_row_comments"], [], "COMMENTER"),
+        ([*ROW_READS, "create_row_comments"], [], "COMMENTER"),
+        ([], ["local_baserow_create_row"], "EDITOR"),
+        (["list_tables"], ["local_baserow_list_rows", "http_request"], "VIEWER"),
     ],
 )
-def test_a_new_identity_gets_the_lowest_role_that_covers_the_tools(
-    enable_enterprise, synced_roles, data_fixture, tools, needed
+def test_a_new_identity_gets_the_lowest_role_that_covers_tools_and_actions(
+    enable_enterprise, synced_roles, data_fixture, tools, actions, needed
 ):
     user = data_fixture.create_user()
     workspace = data_fixture.create_workspace(user=user)
 
     result = _apply(
         _ctx(user, workspace),
-        {"name": "Bot", "new_identity": {"name": "Bot"}, "grant_tools": tools},
+        {
+            "name": "Bot",
+            "new_identity": {"name": "Bot"},
+            "grant_tools": tools,
+            "add_actions": [{"type": type, "name": type} for type in actions],
+        },
     )
 
     assert result["setup"]["run_as"]["role"] == needed
 
 
 @pytest.mark.django_db
-def test_kuma_says_when_the_identitys_role_is_below_the_tools(
-    enable_enterprise, synced_roles, data_fixture
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"grant_tools": [*ROW_READS, "update_rows"]},
+        {"add_actions": [{"type": "local_baserow_create_row", "name": "add"}]},
+    ],
+)
+def test_kuma_says_when_the_identitys_role_is_below_what_the_agent_needs(
+    enable_enterprise, synced_roles, data_fixture, change
 ):
     user = data_fixture.create_user()
     workspace = data_fixture.create_workspace(user=user)
@@ -502,7 +516,7 @@ def test_kuma_says_when_the_identitys_role_is_below_the_tools(
         },
     )["setup"]["agent_id"]
 
-    result = _apply(ctx, {"grant_tools": [*ROW_READS, "update_rows"]}, agent_id)
+    result = _apply(ctx, change, agent_id)
 
     assert "has the VIEWER role" in result["next_steps"]
     assert "need EDITOR" in result["next_steps"]
@@ -698,23 +712,6 @@ def test_a_new_identity_covers_the_tools_the_agent_already_has(
 
     assert result["setup"]["run_as"]["name"] == "Its own"
     assert result["setup"]["run_as"]["role"] == "EDITOR"
-
-
-@pytest.mark.django_db
-def test_without_the_roles_licence_a_new_identity_is_a_member(data_fixture):
-    user = data_fixture.create_user()
-    workspace = data_fixture.create_workspace(user=user)
-
-    result = _apply(
-        _ctx(user, workspace),
-        {
-            "name": "Bot",
-            "new_identity": {"name": "Bot"},
-            "grant_tools": ["list_tables"],
-        },
-    )
-
-    assert result["setup"]["run_as"]["role"] == "MEMBER"
 
 
 @pytest.mark.django_db
@@ -950,19 +947,3 @@ def test_a_change_saved_while_kuma_waits_for_the_agent_is_kept(data_fixture, moc
     agent.refresh_from_db()
     assert (agent.name, agent.instructions) == ("Renamed", "New")
     assert agent.web_fetch_enabled is False
-
-
-@pytest.mark.django_db
-def test_kuma_reads_the_type_of_actions_that_share_a_service_type(data_fixture):
-    user = data_fixture.create_user()
-    workspace = data_fixture.create_workspace(user=user)
-    agent = data_fixture.create_agent_application(user=user, workspace=workspace)
-    for action_type in ("local_baserow_create_row", "local_baserow_update_row"):
-        data_fixture.create_agent_action(agent=agent, action_type=action_type)
-
-    actions = get_agent(_ctx(user, workspace), agent.id, thought="t")["actions"]
-
-    assert [action["type"] for action in actions] == [
-        "local_baserow_create_row",
-        "local_baserow_update_row",
-    ]

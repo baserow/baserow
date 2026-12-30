@@ -224,12 +224,22 @@ class LocalBaserowTableServiceFieldMappingListSerializer(serializers.ListSeriali
 
 class LocalBaserowTableServiceFieldMappingSerializer(serializers.Serializer):
     field_id = serializers.IntegerField(
-        help_text="The primary key of the associated database table field."
+        help_text="The ID of the field to write, one of the fields of the table."
     )
     enabled = serializers.BooleanField(
-        help_text="Indicates whether the field mapping is enabled or not."
+        help_text="Whether the value is written. A mapping set to false is ignored."
     )
-    value = FormulaSerializerField()
+    value = FormulaSerializerField(
+        help_text="The value to write, as the field's type takes it: text, a number, "
+        "`true` or `false`, a date like `2024-05-01`, a select option or linked row by "
+        "its name, or a collaborator by their user ID. A date with a time is read as "
+        "UTC, whatever timezone the field shows, unless it ends with an offset, like "
+        "`2024-05-01 10:30+02:00`. Write a duration like `1h 30m`: a plain number "
+        "counts as seconds, and what `1:30` means depends on the field's format. "
+        "Separate several linked rows, options or collaborators with commas, and put "
+        "a name that has a comma in it in double quotes. A single select takes one "
+        "name, written as it is and never in quotes."
+    )
     trashed = serializers.BooleanField(
         source="field.trashed",
         read_only=True,

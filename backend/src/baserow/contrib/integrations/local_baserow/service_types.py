@@ -1255,7 +1255,8 @@ class LocalBaserowViewServiceType(LocalBaserowTableServiceType):
             "view_id": serializers.IntegerField(
                 required=False,
                 allow_null=True,
-                help_text="The id of the Baserow view we want the data for.",
+                help_text="The ID of a view of the table, to use only the rows it "
+                "shows, or null for all of them.",
             ),
         }
 
@@ -1577,6 +1578,15 @@ class LocalBaserowListRowsUserServiceType(
             **LocalBaserowTableServiceFilterableMixin.mixin_serializer_field_overrides,
         }
 
+    @property
+    def serializer_field_extra_kwargs(self) -> dict[str, dict[str, Any]]:
+        return {
+            "default_result_count": {
+                "help_text": "How many rows to return at once, 20 when not set and at "
+                f"most {settings.INTEGRATION_LOCAL_BASEROW_PAGE_SIZE_LIMIT}."
+            }
+        }
+
     class SerializedDict(
         LocalBaserowViewServiceType.SerializedDict,
         LocalBaserowTableServiceSortableMixin.SerializedDict,
@@ -1893,8 +1903,23 @@ class LocalBaserowAggregateRowsUserServiceType(
             "field_id": serializers.IntegerField(
                 required=False,
                 allow_null=True,
-                help_text="The id of the Baserow field we want to aggregate on.",
+                help_text="The ID of the field to summarise, one of the fields of the "
+                "table.",
             ),
+        }
+
+    @property
+    def serializer_field_extra_kwargs(self) -> dict[str, dict[str, Any]]:
+        names = ", ".join(
+            f"`{name}`" for name in field_aggregation_registry.get_types()
+        )
+        return {
+            "aggregation_type": {
+                "help_text": f"How to summarise the field: {names}. Each works with "
+                "some types of field only, for example `sum` with numbers, `max_date` "
+                "with dates and `checked_count` with booleans. Send it together with "
+                "`field_id`."
+            }
         }
 
     class SerializedDict(
@@ -2225,6 +2250,10 @@ class LocalBaserowGetRowUserServiceType(
             **LocalBaserowTableServiceFilterableMixin.mixin_serializer_field_overrides,
             **LocalBaserowTableServiceSearchableMixin.mixin_serializer_field_overrides,
             **LocalBaserowTableServiceSpecificRowMixin.mixin_serializer_field_overrides,
+            "row_id": FormulaSerializerField(
+                help_text="The ID of the row to get. Empty gets the first row that "
+                "the view, filters and search leave.",
+            ),
         }
 
     class SerializedDict(
@@ -2399,9 +2428,14 @@ class LocalBaserowUpsertRowServiceType(
             "field_mappings": LocalBaserowTableServiceFieldMappingSerializer(
                 many=True,
                 required=False,
-                help_text="The field mapping associated with this service.",
+                help_text="The value to write in each field, as one mapping per field. "
+                "Only mappings with `enabled` set to true are written: any other field "
+                "keeps its value, or gets its default in a new row.",
             ),
             **LocalBaserowTableServiceSpecificRowMixin.mixin_serializer_field_overrides,
+            "row_id": FormulaSerializerField(
+                help_text="The ID of the row to update.",
+            ),
         }
 
     class SerializedDict(
@@ -3378,6 +3412,10 @@ class LocalBaserowDeleteRowServiceType(
         return {
             **super().serializer_field_overrides,
             **LocalBaserowTableServiceSpecificRowMixin.mixin_serializer_field_overrides,
+            "row_id": FormulaSerializerField(
+                help_text="The ID of the row to delete, or a list of IDs such as "
+                "`[1, 2]` to delete several.",
+            ),
         }
 
     class SerializedDict(

@@ -25,29 +25,51 @@ def _as_setup(read: dict[str, Any]) -> dict[str, Any]:
     """What get_agent returned, in the form apply_agent_setup takes."""
 
     only_read = ("agent_id", "readiness", "readiness_errors", "run_as")
-    by_name = ("allowed_tools", "ask_first_tools", "triggers", "actions")
+    by_name = ("allowed_tools", "ask_first_tools", "triggers", "actions", "channels")
+    told = ("type", "ask_first", "missing", "warnings")
     return {
-        **_without(read, *only_read, *by_name),
+        **_without(read, *only_read, *by_name, "connected_apps"),
         "update_triggers": [_without(t, "type", "enabled") for t in read["triggers"]],
+        "update_actions": [_without(action, *told) for action in read["actions"]],
     }
 
 
 @pytest.mark.django_db
-def test_a_whole_setup_is_sent_back_unchanged_and_put_back_by_a_revert(agent_setup):
+@pytest.mark.parametrize(
+    "reasoning_effort, suggested_messages",
+    [("default", []), ("low", ["What's new?", "Hi"])],
+)
+def test_a_whole_setup_is_sent_back_unchanged_and_put_back_by_a_revert(
+    agent_setup, reasoning_effort, suggested_messages
+):
     agent_setup.add_live_trigger(interval="DAY")
+    agent_setup.add_action()
+    configuration = {
+        "reasoning_effort": reasoning_effort,
+        "suggested_messages": suggested_messages,
+    }
+    agent_setup.apply(**configuration)
     before = agent_setup.read()
+    assert configuration.items() <= before.items()
 
     assert agent_setup.apply(**_as_setup(before))["changed"] is False
 
     result = agent_setup.apply(
         name="New",
         instructions="New",
+        reasoning_effort="high",
+        suggested_messages=[" New "],
         web_search_enabled=True,
         update_triggers=[
             {"trigger_id": before["triggers"][0]["trigger_id"], "name": "New"}
         ],
+        update_actions=[
+            {"action_id": before["actions"][0]["action_id"], "description": "New"}
+        ],
     )
     assert result["changed"] is True
+    assert result["setup"]["reasoning_effort"] == "high"
+    assert result["setup"]["suggested_messages"] == ["New"]
     # A client that cuts a long result short would lose the revert at its end.
     assert result["previous_setup"] == _without(before, "instructions")
     assert result["revert"]["setup"]["instructions"] == before["instructions"]
@@ -60,6 +82,10 @@ def test_a_whole_setup_is_sent_back_unchanged_and_put_back_by_a_revert(agent_set
 @pytest.mark.parametrize(
     "name, value",
     [
+        ("reasoning_effort", "max"),
+        ("suggested_messages", ["Hi"] * 5),
+        ("suggested_messages", ["x" * 201]),
+        ("suggested_messages", ["Hi", " "]),
         ("instructions", "Hi\x00"),
     ],
 )
@@ -224,6 +250,9 @@ def test_a_trigger_that_cant_be_saved_is_refused(agent_setup, trigger, message):
         ({"update_triggers": [{"trigger_id": 0, "name": "New"}]}, "trigger"),
         ({"turn_off_triggers": [0]}, "trigger"),
         ({"remove_triggers": [0]}, "trigger"),
+        ({"update_actions": [{"action_id": 0}]}, "action"),
+        ({"update_channels": [{"channel_id": 0, "values": {}}]}, "channel"),
+        ({"connected_tools": [{"server_id": 0}]}, "connected app"),
     ],
 )
 def test_an_item_the_agent_doesnt_have_is_refused(agent_setup, setup, item):
@@ -258,10 +287,23 @@ def test_the_addresses_of_a_trigger_never_pass_through_a_tool(
     "setup",
     [
         {"update_triggers": [{"trigger_id": 1}], "remove_triggers": [1]},
+        {"update_actions": [{"action_id": 1}], "remove_actions": [1]},
+        {
+            "update_channels": [{"channel_id": 1, "values": {}}],
+            "remove_channels": [1],
+        },
+        {"connected_tools": [{"server_id": 1}, {"server_id": 1}]},
+        {
+            "connected_tools": [
+                {"server_id": 5, "turn_on": ["search"], "turn_off": ["search"]}
+            ]
+        },
     ],
 )
 def test_an_item_is_changed_once_and_not_also_removed(setup):
-    with pytest.raises(ValidationError, match="trigger 1"):
+    with pytest.raises(
+        ValidationError, match="(trigger|action|channel|app) 1|search is in"
+    ):
         AgentSetup(**setup)
 
 
@@ -270,6 +312,10 @@ def test_an_item_is_changed_once_and_not_also_removed(setup):
     [
         ({"add_triggers": [{"type": "x", "enabled": True}]}, "turns a trigger on"),
         ({"update_triggers": [{"trigger_id": 1, "enabled": True}]}, "a trigger on"),
+        ({"add_actions": [{"type": "x", "ask_first": False}]}, "changes ask_first"),
+        ({"update_actions": [{"action_id": 1, "ask_first": False}]}, "ask_first"),
+        ({"add_channels": [{"type": "x", "enabled": True}]}, "turns a channel on"),
+        ({"update_channels": [{"channel_id": 1, "enabled": True}]}, "a channel on"),
     ],
 )
 def test_what_only_a_person_sets_is_refused_saying_so(setup, who):

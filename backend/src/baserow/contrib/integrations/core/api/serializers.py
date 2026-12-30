@@ -58,9 +58,13 @@ class HTTPFormDataSerializer(serializers.ModelSerializer):
     """
 
     key = serializers.CharField(
-        allow_blank=True, max_length=255, validators=[validate_form_data_key]
+        allow_blank=True,
+        max_length=255,
+        validators=[validate_form_data_key],
+        help_text="The name of the form field: letters, digits, dashes, dots and "
+        "underscores only.",
     )
-    value = FormulaSerializerField()
+    value = FormulaSerializerField(help_text="The value of the form field.")
 
     class Meta:
         model = HTTPFormData
@@ -73,9 +77,13 @@ class HTTPHeaderSerializer(serializers.ModelSerializer):
     """
 
     key = serializers.CharField(
-        allow_blank=True, max_length=255, validators=[validate_param_or_header_name]
+        allow_blank=True,
+        max_length=255,
+        validators=[validate_param_or_header_name],
+        help_text="The name of the header, such as `Authorization`: letters, digits, "
+        "dashes and underscores only, starting with a letter or digit.",
     )
-    value = FormulaSerializerField()
+    value = FormulaSerializerField(help_text="The value of the header.")
 
     class Meta:
         model = HTTPHeader
@@ -88,9 +96,13 @@ class HTTPQueryParamSerializer(serializers.ModelSerializer):
     """
 
     key = serializers.CharField(
-        allow_blank=True, max_length=255, validators=[validate_param_or_header_name]
+        allow_blank=True,
+        max_length=255,
+        validators=[validate_param_or_header_name],
+        help_text="The name of the query parameter: letters, digits, dashes "
+        "and underscores only, starting with a letter or digit.",
     )
-    value = FormulaSerializerField()
+    value = FormulaSerializerField(help_text="The value of the query parameter.")
 
     class Meta:
         model = HTTPQueryParam

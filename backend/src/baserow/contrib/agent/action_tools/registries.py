@@ -5,6 +5,7 @@ from pydantic_core import to_jsonable_python
 
 from baserow.contrib.agent.constants import ACTION_MAX_RESULT_CHARACTERS
 from baserow.contrib.agent.models import AgentAction
+from baserow.contrib.agent.registries import AgentToolNeeds
 from baserow.core.formula.types import BaserowFormulaObject
 from baserow.core.models import Workspace
 from baserow.core.registry import Instance, Registry
@@ -49,6 +50,32 @@ class AgentActionType(Instance, ABC):
     workspace tools, instead of through an integration, which it then never has.
     """
 
+    destination_fields: tuple[str, ...] = ()
+    """
+    The service fields that decide where the calls go. A client that can't read the
+    credentials of an action can't change them while the action keeps one.
+    """
+
+    routing_headers: tuple[str, ...] = ()
+    """The headers a server or proxy may pick the site a request reaches by."""
+
+    unused_service_fields: tuple[str, ...] = ()
+    """
+    The service fields that mean nothing for this type, or would make it do what
+    another type sharing the service does. Tools don't offer them.
+    """
+
+    @property
+    def needs(self) -> AgentToolNeeds | None:
+        """
+        :return: What the run identity has to be allowed to do, or None for a type
+            that doesn't act as it.
+        """
+
+        if not self.acts_as_run_identity:
+            return None
+        return AgentToolNeeds.CHANGE_ROWS if self.changes_data else AgentToolNeeds.READ
+
     @property
     def service_type(self) -> ServiceType:
         """
@@ -89,6 +116,18 @@ class AgentActionType(Instance, ABC):
         """
 
         return resolved_values
+
+    def get_hidden_values(self, action: AgentAction) -> dict[str, str]:
+        """
+        Select the stored values that may hold a credential, for a client that reads
+        the configuration but may not learn them.
+
+        :param action: The action, with its agent, workspace and specific service.
+        :return: What to show in place of each, with `HIDDEN_VALUE` in it, by its
+            path in the service, such as `url` or `headers.0.value`. None by default.
+        """
+
+        return {}
 
     def get_configuration_errors(
         self, action: AgentAction, identity: Subject | None = None

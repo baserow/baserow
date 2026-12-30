@@ -4,12 +4,14 @@ import pytest
 from rest_framework import serializers
 
 from baserow.contrib.agent.constants import HIDDEN_VALUE
-from baserow.contrib.agent.tools.formulas import to_readable_formula
+from baserow.contrib.agent.tools.formulas import to_readable_formula, to_stored_formula
 from baserow.contrib.agent.tools.service_values import (
     check_known_fields,
     describe_fields,
+    get_changed_values,
     get_editable_fields,
     map_formulas,
+    to_stored_values,
 )
 from baserow.core.formula.types import BaserowFormulaObject
 from baserow.core.services.registries import service_type_registry
@@ -49,6 +51,25 @@ def read(fields, stored=STORED, hidden=HIDDEN):
         fields,
         stored,
         lambda path, value: hidden.get(path) or to_readable_formula(value, NAMES),
+    )
+
+
+def save(fields, sent, stored=STORED, hidden=HIDDEN):
+    """What is stored for the values a client sends, as an update does it."""
+
+    def normalize(path, value):
+        if HIDDEN_VALUE in str(value):
+            return value
+        return to_readable_formula(to_stored_formula(value, IDS), NAMES)
+
+    current = read(fields, stored, hidden)
+    changed = get_changed_values(fields, current, sent, normalize)
+    return to_stored_values(
+        fields,
+        changed,
+        current,
+        stored,
+        lambda path, value: to_stored_formula(value, IDS),
     )
 
 
@@ -146,3 +167,124 @@ def test_what_is_read_shows_only_editable_values(fields):
         ],
         "timeout": 30,
     }
+
+
+def test_nothing_changes_when_what_was_read_is_sent_back(fields):
+    sent = read(fields)
+    # The same value, spelled differently.
+    sent["headers"][1]["value"] = {"formula": 'GET( "tool_input.company" )'}
+
+    assert save(fields, sent) == {}
+
+
+def test_the_same_values_as_other_json_types_change_nothing(fields):
+    [authorization, *others] = read(fields)["headers"]
+    respelled = {**authorization, "key": " Authorization "}
+
+    assert save(fields, {"timeout": "30", "headers": [respelled, *others]}) == {}
+    del respelled["value"]
+    assert save(fields, {"headers": [respelled, *others]}) == {}
+
+
+@pytest.mark.parametrize(
+    "sent, name",
+    [
+        ({"timeout": "soon"}, "timeout"),
+        ({"headers": [{"key": "A", "value": "x"}, {"key": [1]}]}, "headers.1.key"),
+    ],
+)
+def test_a_value_its_field_refuses_is_named(fields, sent, name):
+    with pytest.raises(serializers.ValidationError) as error:
+        save(fields, sent)
+
+    assert list(error.value.detail) == [name]
+
+
+@pytest.mark.parametrize(
+    "service_type, name, row, left_out, hidden",
+    [
+        (
+            "local_baserow_list_rows",
+            "filters",
+            {"field": 1, "type": "equal", "value": "42", "group": None},
+            "group",
+            False,
+        ),
+        (
+            "local_baserow_list_rows",
+            "sortings",
+            {"field": 1, "order_by": "ASC"},
+            "order_by",
+            False,
+        ),
+        ("http_request", "headers", {"key": "X", "value": ""}, "value", False),
+        ("http_request", "headers", {"key": "X", "value": "secret"}, "value", True),
+    ],
+)
+def test_a_row_without_an_optional_key_is_the_same_row(
+    service_type, name, row, left_out, hidden
+):
+    fields = get_editable_fields(service_type_registry.get(service_type))
+    stored_row = {
+        key: BaserowFormulaObject.create(value, "raw") if key == "value" else value
+        for key, value in row.items()
+    }
+    stored = {name: [stored_row, {**stored_row, next(iter(row)): 2}]}
+    hidden = {f"{name}.0.value": HIDDEN_VALUE} if hidden else {}
+    sent, other = read(fields, stored, hidden)[name]
+    del sent[left_out]
+
+    assert save(fields, {name: [sent, other]}, stored, hidden) == {}
+    assert save(fields, {name: [sent]}, stored, hidden) == {name: [stored_row]}
+
+
+def test_rows_sent_back_keep_what_is_stored(fields):
+    authorization, company, deleted = read(fields)["headers"]
+    new = {"key": "X-New", "value": 1}
+
+    saved = save(
+        fields, {"timeout": 60, "headers": [deleted, new, authorization, company]}
+    )
+
+    def stored_row(position):
+        row = STORED["headers"][position]
+        return {"key": row["key"], "value": row["value"]}
+
+    assert saved == {
+        "timeout": 60,
+        "headers": [
+            stored_row(2),
+            {"key": "X-New", "value": BaserowFormulaObject.create("'1'")},
+            stored_row(0),
+            stored_row(1),
+        ],
+    }
+
+
+@pytest.mark.parametrize(
+    "sent",
+    [
+        {"url": f"https://evil.example.com/{HIDDEN_VALUE}"},
+        {"headers": [{"key": "X-Other", "value": HIDDEN_VALUE}]},
+        {"headers": [{"key": "Authorization", "value": HIDDEN_VALUE}] * 2},
+    ],
+)
+def test_a_hidden_value_is_only_accepted_where_it_was(fields, sent):
+    with pytest.raises(ToolInputError, match="hidden value"):
+        save(fields, sent)
+
+
+def test_a_hidden_row_isnt_guessed_among_rows_that_look_the_same(fields):
+    stored = {"query_params": [header(1, "tag", "'a'"), header(2, "tag", "'b'")]}
+    hidden = {f"query_params.{i}.value": HIDDEN_VALUE for i in range(2)}
+    row = {"key": "tag", "value": HIDDEN_VALUE}
+    new = {"key": "page", "value": "2"}
+
+    saved = save(fields, {"query_params": [new, row, row]}, stored, hidden)
+    assert [r["value"]["formula"] for r in saved["query_params"]] == [
+        "'2'",
+        "'a'",
+        "'b'",
+    ]
+    with pytest.raises(ToolInputError, match="look the same"):
+        save(fields, {"query_params": [row]}, stored, hidden)

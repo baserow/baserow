@@ -10,7 +10,7 @@ from baserow.contrib.agent.constants import HIDDEN_VALUE
 from baserow.core.formula.serializers import FormulaSerializerField
 from baserow.core.tools.errors import ToolInputError
 
-from .formulas import to_readable_formula
+from .formulas import refuse_hidden_value, to_readable_formula
 
 Fields = dict[str, serializers.Field]
 
@@ -307,3 +307,91 @@ def _fill_row(
         if hidden and {**filled, **hidden} == known_row:
             return known_row
     return filled
+
+
+def to_stored_values(
+    fields: Fields,
+    changed: dict[str, Any],
+    current: dict[str, Any],
+    stored: dict[str, Any],
+    convert: Callable[[str, Any], Any],
+) -> dict[str, Any]:
+    """
+    A row sent back as it was read keeps its stored value, hidden or not.
+
+    :param fields: The fields of the type.
+    :param changed: What `get_changed_values` returned.
+    :param current: The values as they are read now.
+    :param stored: The same values as they are stored, with their rows in the same
+        order.
+    :param convert: Gives the formula to store, given its path and readable value.
+    :raises ToolInputError: When a hidden value is anywhere else than where it was.
+    :return: The values to store.
+    """
+
+    result = {}
+    for name, value in changed.items():
+        rows = _get_row_fields(fields[name])
+        if rows is None:
+            refuse_hidden_value(value)
+            result[name] = map_formulas(fields, {name: value}, convert)[name]
+        else:
+            result[name] = _to_stored_rows(
+                name,
+                rows,
+                value or [],
+                current.get(name) or [],
+                map_formulas(fields, {name: stored.get(name)}, lambda _, v: v)[name],
+                convert,
+            )
+    return result
+
+
+def _to_stored_rows(
+    name: str,
+    row_fields: Fields,
+    sent: list[dict[str, Any]],
+    current: list[dict[str, Any]],
+    stored: list[dict[str, Any]] | None,
+    convert: Callable[[str, Any], Any],
+) -> list[dict[str, Any]]:
+    """
+    :param name: The field that holds the rows, such as `headers`.
+    :param row_fields: The fields of a row.
+    :param sent: The rows a client sent.
+    :param current: The rows as a client reads them now.
+    :param stored: The same rows as they are stored, in the same order, or None.
+    :param convert: Converts one formula, given its path and value.
+    :raises ToolInputError: When a hidden value was sent in a row that isn't there.
+    :return: The rows to save: a row sent as it reads now stays as it is stored, and
+        any other is converted.
+    """
+
+    result = []
+    for position, row in enumerate(sent):
+        matches = [stored[i] for i, known in enumerate(current) if known == row]
+        already_used = sent[:position].count(row)
+        if already_used < len(matches):
+            _check_same_row(name, row, sent.count(row), matches)
+            result.append(matches[already_used])
+        else:
+            refuse_hidden_value(row)
+            result.append(map_formulas(row_fields, row, convert, f"{name}.{position}."))
+    return result
+
+
+def _check_same_row(
+    name: str, row: dict[str, Any], sent_count: int, matches: list[dict[str, Any]]
+) -> None:
+    """
+    :param matches: The stored rows that read as this one.
+    :raises ToolInputError: When fewer are sent back than there are and they hide a
+        value. Also when all are equal, as accepting that would tell that they are.
+    """
+
+    if HIDDEN_VALUE in str(row) and sent_count < len(matches):
+        raise ToolInputError(
+            f"Several rows of {name} look the same because their values are hidden, "
+            "so which of them to keep isn't known.",
+            hint="Send all of them back, or send the whole new value of each.",
+        )
