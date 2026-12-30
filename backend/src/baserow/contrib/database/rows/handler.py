@@ -52,6 +52,7 @@ from baserow.contrib.database.fields.operations import WriteFieldValuesOperation
 from baserow.contrib.database.fields.registries import FieldType, field_type_registry
 from baserow.contrib.database.fields.utils import get_field_id_from_field_key
 from baserow.contrib.database.search.handler import SearchHandler
+from baserow.contrib.database.table.cache import clear_local_table_models
 from baserow.contrib.database.table.constants import (
     CREATED_BY_COLUMN_NAME,
     LAST_MODIFIED_BY_COLUMN_NAME,
@@ -1364,11 +1365,13 @@ class RowHandler:
         unique_orders = self.get_unique_orders_before_row(
             before_row, model, amount=len(rows_values)
         )
-        # Inserts fill the columns of trashed fields, so they can be restored with a
-        # value. If the trash cleanup dropped one after the model was built, the
-        # insert must use a model built without it. The local and model caches
-        # can still hold the old model.
-        if model.get_names_of_purged_trashed_fields():
+        # The query above waits for a request that is changing the table's columns, so
+        # the model can be older than the table. The insert must fill the columns of
+        # fields created in the meantime, and leave out those of trashed fields that
+        # the trash cleanup dropped. The local and model caches can still hold the
+        # old model.
+        if model.has_outdated_fields():
+            clear_local_table_models()
             model = table.get_model(use_cache=False)
 
         report = {}
@@ -2943,9 +2946,14 @@ class RowHandler:
 
         # The cascade also changed fields on the updated rows themselves (e.g. a
         # self-link display), so report them alongside the directly edited fields.
-        updated_field_ids.update(
+        dependant_field_ids = {
             field.id for field in dependant_fields if field.table_id == table.id
-        )
+        }
+        updated_field_ids.update(dependant_field_ids)
+        # Another request can create a formula after the model was built. Its cells
+        # are updated above, so the rows below must be loaded with that field.
+        if not all(model.has_field(field_id) for field_id in dependant_field_ids):
+            model = table.get_model()
 
         from baserow.contrib.database.views.handler import ViewHandler
 

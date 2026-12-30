@@ -4,6 +4,8 @@ from typing import Optional, Type
 from django.core.exceptions import ObjectDoesNotExist
 from django.db.models import Model
 
+from baserow.contrib.database.table.cache import clear_local_table_models
+
 
 class FieldCache:
     """
@@ -46,6 +48,13 @@ class FieldCache:
         table_id = table.id
         if table_id not in self._model_cache:
             model = table.get_model()
+            if any(
+                not model.has_field(field.id)
+                for field in self._cached_field_by_name_per_table[table_id].values()
+            ):
+                # The request remembers a model from before the field was created.
+                clear_local_table_models()
+                model = table.get_model()
             self._model_cache[table_id] = model
             # Immediately cache the model fields because they're already in the most
             # specific form, and they might be needed later. This reduces the number
@@ -72,6 +81,13 @@ class FieldCache:
                 return None
 
             cached_fields[field.name] = specific_field
+
+            # Another request can create a field after the model was built. Updating
+            # its cells needs a model that has it, so let `get_model` build a new one.
+            model = self._model_cache.get(field.table_id)
+            if model is not None and not model.has_field(field.id):
+                del self._model_cache[field.table_id]
+
             return specific_field
         else:
             return None
