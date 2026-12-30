@@ -1,3 +1,5 @@
+from django.test.utils import override_settings
+
 import pytest
 
 from baserow.contrib.database.views.handler import ViewHandler
@@ -47,6 +49,7 @@ def test_trash_restore_view(
 @pytest.mark.django_db
 @pytest.mark.view_ownership
 @pytest.mark.parametrize("has_license", [True, False])
+@override_settings(DEBUG=True)
 def test_trash_contents_list_a_personal_view_for_its_owner_only(
     data_fixture, premium_data_fixture, has_license
 ):
