@@ -215,6 +215,88 @@ export const parseNumberValue = (field, value, roundDecimals = true) => {
       : parsedNumber
 }
 
+// Accept currency symbols, ISO codes and common unit symbols around pasted
+// amounts, without stripping arbitrary text (for example, "1e3" or "1a2").
+const currencyCodes = new Set(Intl.supportedValuesOf?.('currency'))
+const unitSymbol = /^(?:%|[µcmk]?[mgLl]|[mkM]?W|[kMGT]?B|ms|s|min|h|°[CF])$/
+
+function isCurrency(text) {
+  return /^\p{Sc}$/u.test(text) || currencyCodes.has(text)
+}
+
+/**
+ * The import parser tolerates stray characters. For a row edit, validate the
+ * whole draft instead: an invalid number must report NaN to the field validator,
+ * and only an intentional clear may produce null.
+ */
+export const parseNumberEdit = (field, draft) => {
+  if (draft === '') {
+    return null
+  }
+
+  const { numberPrefix, numberSuffix, decimalSeparator, allowNegative } =
+    getNumberFormatOptions(field)
+  const prefix = numberPrefix.trimStart()
+  const suffix = numberSuffix.trimEnd()
+  let text = draft.trim()
+
+  // Formatting puts the sign before the prefix. A prefix of "-" therefore
+  // displays a positive 42 as "-42" and a negative 42 as "--42".
+  const sign = text[0]
+  const hasSign =
+    (sign === '-' || sign === '+') &&
+    (!text.startsWith(prefix) || text.startsWith(sign + prefix))
+  const negative = hasSign && sign === '-'
+  if (negative && !allowNegative) {
+    return new BigNumber(NaN)
+  }
+  if (hasSign) {
+    text = text.slice(1).trimStart()
+  }
+
+  // Configured affixes can include digits. A bare affix is never an amount,
+  // even if trimming the pasted text removed its surrounding spaces.
+  if (text === prefix.trimEnd() || text === suffix.trimStart()) {
+    return new BigNumber(NaN)
+  }
+  if (prefix && text.startsWith(prefix)) {
+    text = text.slice(prefix.length)
+  }
+  if (suffix && text.endsWith(suffix)) {
+    text = text.slice(0, -suffix.length)
+  }
+
+  const parts = text
+    .trim()
+    .match(/^([^\d.,]*)([\d.,][\d., \u00a0\u202f]*)([^\d.,]*)$/)
+  if (!parts) {
+    return new BigNumber(NaN)
+  }
+  const before = parts[1].trim()
+  const after = parts[3].trim()
+  if (
+    (before && !isCurrency(before)) ||
+    (after && !isCurrency(after) && !unitSymbol.test(after))
+  ) {
+    return new BigNumber(NaN)
+  }
+
+  // Only the field's decimal separator can start a fraction. A different
+  // separator must group thousands consistently, never turn 12,34 into 1234.
+  const amount = parts[2].trim().replace(/[\u00a0\u202f]/g, ' ')
+  const [integer, fraction = '', extra] = amount.split(decimalSeparator)
+  const groupedInteger = /^\d{1,3}([., ])\d{3}(?:\1\d{3})*$/
+  if (
+    extra !== undefined ||
+    !/^\d*$/.test(fraction) ||
+    (!/^\d*$/.test(integer) && !groupedInteger.test(integer))
+  ) {
+    return new BigNumber(NaN)
+  }
+  const value = new BigNumber(integer.replace(/[., ]/g, '') + '.' + fraction)
+  return parseNumberValue(field, negative ? value.negated() : value)
+}
+
 /**
  * Formats a decimal number sent from the backend according to the field's number
  * format.

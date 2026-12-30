@@ -331,22 +331,21 @@ test('closes only the results on escape while they are open', async () => {
     { attachTo: document.body }
   )
   const reachedWindow = vi.fn()
-  window.addEventListener('keyup', reachedWindow)
+  window.addEventListener('keydown', reachedWindow)
   try {
     const input = wrapper.find('input')
     await input.trigger('focus')
     expect(resultsOpen(wrapper)).toBe(true)
 
-    // The modal around it listens for the key going up on the window.
-    await input.trigger('keyup', { key: 'Escape' })
+    await input.trigger('keydown', { key: 'Escape' })
     expect(resultsOpen(wrapper)).toBe(false)
     expect(reachedWindow).not.toHaveBeenCalled()
 
     // Without results open, escape is left to the modal.
-    await input.trigger('keyup', { key: 'Escape' })
+    await input.trigger('keydown', { key: 'Escape' })
     expect(reachedWindow).toHaveBeenCalledTimes(1)
   } finally {
-    window.removeEventListener('keyup', reachedWindow)
+    window.removeEventListener('keydown', reachedWindow)
     wrapper.unmount()
   }
 })

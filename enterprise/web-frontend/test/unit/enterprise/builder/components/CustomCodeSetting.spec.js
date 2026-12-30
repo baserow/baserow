@@ -81,6 +81,62 @@ test('autosaves and clears HTML independently of the CSS and script forms', asyn
   expect(builder.custom_code.css).toBe('body {}')
 })
 
+test('saves pending CSS and JavaScript when the settings close', async () => {
+  const { builder, dispatch, wrapper } = await mountSetting()
+  const css = 'body { color: red; }'
+  const js = 'const value = 1'
+  await wrapper.get('textarea[data-language="css"]').setValue(css)
+  await wrapper.get('textarea[data-language="javascript"]').setValue(js)
+  expect(dispatch).not.toHaveBeenCalled()
+  wrapper.unmount()
+  await flushPromises()
+
+  expect(dispatch).toHaveBeenCalledExactlyOnceWith('application/update', {
+    application: builder,
+    values: { custom_code: { css, js }, scripts: [] },
+  })
+})
+
+test('closing the settings still validates pending scripts', async () => {
+  const { wrapper, dispatch } = await mountSetting()
+  await wrapper.get('.custom-code__add-script button').trigger('click')
+  await wrapper
+    .get('input[placeholder="customCodeSettingScriptForm.urlPlaceholder"]')
+    .setValue('invalid')
+  wrapper.unmount()
+  await flushPromises()
+  expect(dispatch).not.toHaveBeenCalled()
+})
+
+test('reopening before a save finishes keeps the CSS with the next JavaScript edit', async () => {
+  const first = await mountSetting()
+  let finishSave
+  first.dispatch.mockImplementationOnce(async (...args) => {
+    await new Promise((resolve) => {
+      finishSave = resolve
+    })
+    await first.applyUpdate(...args)
+  })
+  const css = 'body { margin: 0; }'
+  const js = 'const theme = "dark"'
+  await first.wrapper.get('textarea[data-language="css"]').setValue(css)
+  first.wrapper.unmount()
+  await flushPromises()
+
+  const second = await mountSetting(first)
+  expect(
+    second.wrapper.get('textarea[data-language="css"]').element.value
+  ).toBe(css)
+  await second.wrapper.get('textarea[data-language="javascript"]').setValue(js)
+  second.wrapper.unmount()
+  await flushPromises()
+  expect(first.dispatch).toHaveBeenCalledOnce()
+
+  finishSave()
+  await flushPromises()
+  expect(first.builder.custom_code).toEqual({ css, js })
+})
+
 test('keeps HTML when an earlier CSS response arrives later', async () => {
   const { builder, dispatch, applyUpdate, wrapper, html } = await mountSetting()
   let finishAutosave

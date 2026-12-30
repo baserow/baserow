@@ -32,8 +32,7 @@ describe('RowCreateModal', () => {
     ].map((field) => populateField(field, registry))
   }
 
-  const mountModal = async () => {
-    const fields = buildFields()
+  const mountModal = async (fields = buildFields()) => {
     const wrapper = await testApp.mount(RowCreateModal, {
       props: {
         database,
@@ -55,6 +54,29 @@ describe('RowCreateModal', () => {
     wrapper
       .findAllComponents({ name: 'RowEditModalField' })
       .find((component) => component.props('field').type === type)
+
+  test('Enter edits a number without creating a row with its old value', async () => {
+    const field = populateField(
+      { id: 1, name: 'Budget', type: 'number', number_default: '12' },
+      testApp.getRegistry()
+    )
+    const { wrapper } = await mountModal([field])
+    const input = getModalField(wrapper, 'number').get('input')
+    input.element.focus()
+    await input.setValue('34')
+    const enter = new KeyboardEvent('keydown', {
+      key: 'Enter',
+      bubbles: true,
+      cancelable: true,
+    })
+    input.element.dispatchEvent(enter)
+    await input.trigger('keyup', { key: 'Enter' })
+    expect(enter.defaultPrevented).toBe(true)
+    expect(wrapper.emitted('created')).toBeUndefined()
+
+    await wrapper.get('form').trigger('submit')
+    expect(wrapper.emitted('created')[0][0].row.field_1.toString()).toBe('34')
+  })
 
   test('does not pre-validate fields when the modal is opened', async () => {
     const { wrapper } = await mountModal()

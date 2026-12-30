@@ -202,7 +202,7 @@ export default {
         this.hide()
       }
     },
-    keyup(event) {
+    onModalKeyup(event) {
       // When we are renaming we want the arrow keys to be available to move the
       // cursor.
       if (this.renaming) {
@@ -217,7 +217,6 @@ export default {
       if (event.key === 'ArrowRight') {
         this.next()
       }
-      return baseModal.methods.keyup.call(this, event)
     },
     outside(event) {
       const isControl = () =>

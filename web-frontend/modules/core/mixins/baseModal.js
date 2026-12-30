@@ -1,7 +1,10 @@
 import { getModalTeleportedElement } from '@baserow/modules/core/utils/dom'
+import { listenForPopupKeys } from '@baserow/modules/core/utils/popupKeyboard'
+
+// Keep scrolling locked until the last modal closes.
+const openModals = new Map()
 
 export default {
-  mixins: [],
   provide() {
     return {
       registerChild: this.registerChild,
@@ -35,7 +38,6 @@ export default {
       type: Boolean,
       default: true,
       required: false,
-      mouseDownEvent: null,
     },
   },
   mounted() {
@@ -46,7 +48,7 @@ export default {
   },
   beforeUnmount() {
     this.$bus.$off('close-modals', this.hide)
-    window.removeEventListener('keyup', this.keyup)
+    this.removeModalListeners()
     if (this.parentUnregisterModal) {
       this.parentUnregisterModal(this)
     }
@@ -76,56 +78,65 @@ export default {
      * Show the modal.
      */
     show() {
-      this.open = true
-      this.$emit('show')
-      window.addEventListener('keyup', this.keyup)
-      document.body.classList.add('prevent-scroll')
-      const mouseDownEvent = (event) => {
-        this.downElement = event.target
+      if (openModals.has(this)) {
+        return
       }
-      document.body.addEventListener('mousedown', mouseDownEvent)
 
-      // store the handler for later removal
-      this.mouseDownEvent = mouseDownEvent
+      this.open = true
+      const stopListening = listenForPopupKeys(window, {
+        keydown: this.onModalKeydown,
+        keyup: this.onModalKeyup,
+      })
+      openModals.set(this, stopListening)
+      document.body.classList.add('prevent-scroll')
+      document.body.addEventListener('mousedown', this.onBodyMousedown)
+      this.$emit('show')
+    },
+    onModalKeydown(event) {
+      if (event.key === 'Escape' && this.canClose) {
+        event.preventDefault()
+        this.hide()
+      }
+    },
+    onBodyMousedown(event) {
+      this.downElement = event.target
     },
     /**
      * Hide the modal.
      */
     hide(emit = true) {
-      if (!this.open) {
+      if (!openModals.has(this)) {
         return
       }
 
-      const hasOpenChild = this.children.some((child) => child.open === true)
-
-      // When the `esc` key is pressed and multiple modals are open, then we don't
-      // want to close them all. Only last opened modal should close. This will make
-      // sure that if there is an open child (modal or context), it will not hide
-      // the parent modal.
-      if (hasOpenChild) {
+      // A child context or modal may be teleported outside the parent.
+      if (this.children.some((child) => child.open === true)) {
         return
       }
 
-      // This is a temporary fix. What happens is the modal is opened by a context menu
-      // item and the user closes the modal, the element is first deleted and then the
-      // click outside event of the context is fired. It then checks if the click was
-      // inside one of his children, but because the modal element doesn't exists
-      // anymore it thinks it was outside, so is closes the context menu which we don't
-      // want automatically.
+      // Leave the DOM in place until the parent context's outside click
+      // handler has checked whether the click was inside this modal.
       setTimeout(() => {
-        this.open = false
+        if (!openModals.has(this)) {
+          this.open = false
+        }
       })
 
-      // cleanup
-      if (this.mouseDownEvent) {
-        document.body.removeEventListener('mousedown', this.mouseDownEvent)
-        this.mouseDownEvent = null
-      }
-      document.body.classList.remove('prevent-scroll')
-      window.removeEventListener('keyup', this.keyup)
-
+      this.removeModalListeners()
       if (emit) {
         this.$emit('hidden')
+      }
+    },
+    removeModalListeners() {
+      const stopListening = openModals.get(this)
+      if (!stopListening) {
+        return
+      }
+      stopListening()
+      openModals.delete(this)
+      document.body.removeEventListener('mousedown', this.onBodyMousedown)
+      if (openModals.size === 0) {
+        document.body.classList.remove('prevent-scroll')
       }
     },
     registerChild(child) {
@@ -143,14 +154,6 @@ export default {
      */
     outside() {
       if (this.downElement === this.$refs.modalEl && this.canClose) {
-        this.hide()
-      }
-    },
-    /**
-     * When the escape key is pressed the modal needs to be hidden.
-     */
-    keyup(event) {
-      if (event.key === 'Escape' && this.canClose) {
         this.hide()
       }
     },

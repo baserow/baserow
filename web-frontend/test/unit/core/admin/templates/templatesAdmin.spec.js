@@ -129,7 +129,7 @@ describe('TemplatesAdminTable', () => {
   }
 
   const escape = async () => {
-    window.dispatchEvent(new KeyboardEvent('keyup', { key: 'Escape' }))
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
     await flushPromises()
     await new Promise((resolve) => setTimeout(resolve))
   }

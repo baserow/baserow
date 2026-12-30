@@ -166,7 +166,10 @@ export default {
         } else {
           this.hideSuggestions()
         }
-      } else if (event.key === 'Escape' || event.key === 'Tab') {
+      } else if (event.key === 'Escape' && this.contextOpen) {
+        event.preventDefault()
+        this.hideSuggestions()
+      } else if (event.key === 'Tab') {
         this.hideSuggestions()
       }
     },

@@ -15,6 +15,30 @@ describe('FieldRichTextModal', () => {
     await testApp.afterEach()
   })
 
+  test('Escape in the editor closes the expanded cell only when valid', async () => {
+    const wrapper = await testApp.mount(FieldRichTextModal, {
+      props: {
+        field: { id: 1, name: 'Notes' },
+        modelValue: 'Text',
+        error: 'Too long',
+      },
+      global: { stubs: { Teleport: false } },
+    })
+    wrapper.vm.toggle()
+    await flushPromises()
+    const input = testApp.body.get('.rich-text-modal .tiptap')
+    input.element.focus()
+    const escape = () =>
+      input.trigger('keydown', { key: 'Escape', keyCode: 27 })
+    await escape()
+    expect(wrapper.emitted('hidden')).toBeUndefined()
+    expect(document.activeElement).toBe(input.element)
+
+    await wrapper.setProps({ error: null })
+    await escape()
+    expect(wrapper.emitted('hidden')).toHaveLength(1)
+  })
+
   test('appends the editor menu to the body, not inside the modal', async () => {
     const wrapper = await testApp.mount(FieldRichTextModal, {
       props: {

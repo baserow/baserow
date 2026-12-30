@@ -32,6 +32,35 @@ test.describe("Builder page test suite", () => {
     await expect(page.locator(".box__title").getByText("Page")).toBeVisible();
   });
 
+  test("Escape closes the domain type list before either modal", async ({
+    page,
+  }) => {
+    await page.getByRole("button", { name: "Publish" }).click();
+    await page.getByText("Add domain", { exact: true }).click();
+
+    const name = page.getByRole("textbox", { name: "Domain name" });
+    const type = page.locator(".domain-settings__domain-type");
+    const choices = type.locator(".dropdown__items");
+    await name.fill("demo.example.org");
+    await name.press("Shift+Tab");
+    await expect(choices).toBeVisible();
+
+    await page.keyboard.press("Escape");
+    await expect(choices).toBeHidden();
+    // Wait for the control to be stable, as modal removal is deferred.
+    await type.click({ trial: true });
+    await expect(type).toBeFocused();
+    await expect(name).toHaveValue("demo.example.org");
+
+    await page.keyboard.press("Escape");
+    await expect(name).toBeHidden();
+    const publish = page.getByRole("heading", { name: "Publish" });
+    await expect(publish).toBeVisible();
+
+    await page.keyboard.press("Escape");
+    await expect(publish).toBeHidden();
+  });
+
   test("Can change page settings", async ({ page }) => {
     await page.getByText("Page settings").click();
 

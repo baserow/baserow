@@ -180,14 +180,13 @@ export default {
         this.select(this.selected - 1)
       }
     },
-    keyup(event) {
+    onModalKeyup(event) {
       if (event.key === 'ArrowLeft') {
         this.previous()
       }
       if (event.key === 'ArrowRight') {
         this.next()
       }
-      return baseModal.methods.keyup.call(this, event)
     },
     outside() {
       // The `downElement` of the mixin is used instead of the click target because

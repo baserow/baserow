@@ -37,7 +37,7 @@
           @focus="open = true"
           @blur="blur"
           @keydown.enter.prevent="pickEmails(query)"
-          @keyup.escape="escape"
+          @keydown.escape="escape"
           @keydown.delete="removeLastWhenEmpty"
           @paste="paste"
         />
@@ -504,9 +504,7 @@ export default {
       this.$refs.results.show(row, 'bottom', 'left', 8)
     },
     /**
-     * Escape closes the results when they are open, and only them: the modal
-     * around the input closes on the key going up as well, so it must not
-     * reach it then.
+     * Only let Escape reach the modal when the results are already closed.
      */
     escape(event) {
       if (this.showResults) {

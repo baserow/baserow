@@ -60,7 +60,12 @@ export default ({ users }) => ({
 
       onKeyDown(props) {
         if (props.event.key === 'Escape') {
-          popup[0].hide()
+          // Tiptap keeps the query active even when there are no matches.
+          if (component.ref?.filteredUsers.length) {
+            props.event.preventDefault()
+            props.event.stopPropagation()
+          }
+          popup?.[0].hide()
 
           return true
         }

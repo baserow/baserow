@@ -124,6 +124,7 @@
 <script>
 import { posToDOMRect } from '@tiptap/core'
 import { BubbleMenu } from '@tiptap/vue-3/menus'
+import { listenForEditorMenuEscape } from '@baserow/modules/core/editor/richTextKeyboard'
 import { isRichTextSelectionVisible } from '@baserow/modules/core/editor/richTextMenuPosition'
 import { isElement } from '@baserow/modules/core/utils/dom'
 
@@ -172,6 +173,9 @@ export default {
         flip: false,
         duration: 0,
         onUpdate: this.updateScrollVisibility,
+        onHide: () => {
+          this.expanded = false
+        },
       }
       if (this.scrollTarget) {
         opts.scrollTarget = this.scrollTarget
@@ -218,6 +222,15 @@ export default {
       }
     },
   },
+  watch: {
+    expanded(open, _, onCleanup) {
+      if (open) {
+        onCleanup(
+          listenForEditorMenuEscape(this.editor, this.$el, this.collapse)
+        )
+      }
+    },
+  },
   methods: {
     updateScrollVisibility() {
       this.$el.style.visibility = isRichTextSelectionVisible(
@@ -253,6 +266,8 @@ export default {
     expand() {
       this.open = true
       this.expanded = true
+      // Expanding replaces the toggle button. Keep focus in the editor.
+      this.editor.view.focus()
       this.triggerPositionUpdate()
     },
     collapse() {
