@@ -1,0 +1,9 @@
+{
+    "type": "bug",
+    "message": "The trash only lists deleted items of the databases, tables and views that a member has access to",
+    "issue_origin": "github",
+    "issue_number": null,
+    "domain": "core",
+    "bullet_points": [],
+    "created_at": "2026-12-30"
+}

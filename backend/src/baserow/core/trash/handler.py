@@ -5,7 +5,8 @@ from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import AbstractUser
 from django.db import IntegrityError, OperationalError, transaction
-from django.db.models import Q, QuerySet
+from django.db.models import F, IntegerField, Q, QuerySet, Value
+from django.db.models.functions import Coalesce
 
 from loguru import logger
 
@@ -17,6 +18,8 @@ from baserow.core.exceptions import (
     is_max_lock_exceeded_exception,
 )
 from baserow.core.models import Application, TrashEntry, Workspace
+from baserow.core.operations import ReadApplicationOperationType
+from baserow.core.registries import operation_type_registry
 from baserow.core.trash.exceptions import (
     CannotDeleteAlreadyDeletedItem,
     CannotRestoreChildBeforeParent,
@@ -33,10 +36,12 @@ from baserow.core.trash.operations import (
 )
 from baserow.core.trash.registries import (
     TrashableItemType,
+    TrashEntryReadRule,
     trash_item_type_registry,
     trash_operation_type_registry,
 )
 from baserow.core.trash.signals import before_permanently_deleted, permanently_deleted
+from baserow.core.types import PermissionCheck
 
 User = get_user_model()
 
@@ -527,7 +532,7 @@ class TrashHandler:
             not in the requested workspace.
         :raises UserNotInWorkspace: If the user does not belong to the workspace.
         :return: a queryset of the trash items in the workspace optionally filtered by
-            the provided application.
+            the provided application, without the items the user can't read.
         """
 
         workspace = _get_workspace(workspace_id)
@@ -569,6 +574,7 @@ class TrashHandler:
 
         if application:
             trash_contents = trash_contents.filter(application=application)
+        trash_contents = _filter_readable_entries(user, workspace, trash_contents)
         return trash_contents.select_related("user_who_trashed").order_by("-trashed_at")
 
     @staticmethod
@@ -598,6 +604,73 @@ class TrashHandler:
             else:
                 item = parent
                 trash_item_type = trash_item_type_registry.get_by_model(item)
+
+
+def _filter_readable_entries(
+    user: AbstractUser, workspace: Workspace, trash_entries: QuerySet[TrashEntry]
+) -> QuerySet[TrashEntry]:
+    """
+    Keeps only the trash entries of items the user can read. Every application, table
+    or other context the entries belong to is checked once, all in one batch, instead
+    of checking every entry.
+
+    :param user: The user to filter the entries for.
+    :param workspace: The workspace all the entries belong to.
+    :param trash_entries: The entries to filter.
+    :return: The filtered queryset.
+    """
+
+    from baserow.core.handler import CoreHandler
+
+    listed_types = set(
+        trash_entries.order_by().values_list("trash_item_type", flat=True).distinct()
+    )
+    rules = [TrashEntryReadRule(ReadApplicationOperationType.type, F("application_id"))]
+    for item_type in trash_item_type_registry.get_all():
+        if item_type.type in listed_types:
+            rules += [
+                rule._replace(entries=Q(trash_item_type=item_type.type) & rule.entries)
+                for rule in item_type.get_read_rules()
+            ]
+
+    checks_per_rule = []
+    for rule in rules:
+        context_ids = (
+            trash_entries.filter(rule.entries)
+            .annotate(read_context_id=rule.context_id)
+            .values("read_context_id")
+        )
+        # An item can be in the trash together with its table or application, so these
+        # have to be checked when they are trashed too.
+        contexts = (
+            operation_type_registry.get(rule.operation_name)
+            .context_scope.get_enhanced_queryset(include_trash=True)
+            .filter(id__in=context_ids)
+        )
+        checks_per_rule.append(
+            [
+                PermissionCheck(user, rule.operation_name, context)
+                for context in contexts
+            ]
+        )
+
+    allowed = CoreHandler().check_multiple_permissions(
+        [check for checks in checks_per_rule for check in checks],
+        workspace=workspace,
+        include_trash=True,
+    )
+
+    for index, (rule, checks) in enumerate(zip(rules, checks_per_rule, strict=True)):
+        denied_ids = [check.context.id for check in checks if not allowed[check]]
+        if denied_ids:
+            # Without the default, a null context would exclude the entry.
+            context_id = Coalesce(
+                rule.context_id, Value(0), output_field=IntegerField()
+            )
+            trash_entries = trash_entries.alias(
+                **{f"read_context_id_{index}": context_id}
+            ).exclude(rule.entries & Q(**{f"read_context_id_{index}__in": denied_ids}))
+    return trash_entries
 
 
 def _get_workspace(workspace_id):

@@ -1,5 +1,8 @@
 from abc import ABC, abstractmethod
-from typing import TYPE_CHECKING, Any, Dict, Optional
+from typing import TYPE_CHECKING, Any, Dict, List, NamedTuple, Optional
+
+from django.db.models import Q
+from django.db.models.expressions import Combinable
 
 from baserow.core.exceptions import TrashItemDoesNotExist
 from baserow.core.registry import (
@@ -13,6 +16,29 @@ if TYPE_CHECKING:
     from django.contrib.auth.models import AbstractUser
 
     from baserow.core.models import TrashEntry
+
+
+class TrashEntryReadRule(NamedTuple):
+    """
+    Says which operation a user needs to see trash entries in a listing, and on which
+    object. The objects are looked up and checked in bulk.
+    """
+
+    operation_name: str
+    """
+    The operation to check. Its context scope says which model the context is.
+    """
+
+    context_id: Combinable
+    """
+    An expression on `TrashEntry` that gives the id of the context to check. An entry
+    for which it is null is not restricted by the rule.
+    """
+
+    entries: Q = Q()
+    """
+    The entries the rule applies to.
+    """
 
 
 class TrashableItemType(ModelInstanceMixin, Instance, ABC):
@@ -185,6 +211,17 @@ class TrashableItemType(ModelInstanceMixin, Instance, ABC):
         """
 
         return trashed_item
+
+    def get_read_rules(self) -> List[TrashEntryReadRule]:
+        """
+        Returns what a user must be able to read to see the entries of this type in
+        the trash. The application of an entry is always checked, so override this
+        only when access can be given on something lower, like a table.
+
+        :return: The rules, which apply to the entries of this type only.
+        """
+
+        return []
 
     def get_owner(self, trashed_item: Any) -> Optional["AbstractUser"]:
         return None

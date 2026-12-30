@@ -3,6 +3,7 @@ from typing import Any, Dict, List, Optional
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import AbstractUser
 from django.db import IntegrityError, connection, router
+from django.db.models import F, OuterRef, Q, Subquery
 
 from baserow.contrib.database.db.schema import safe_django_schema_editor
 from baserow.contrib.database.fields.dependencies.handler import (
@@ -36,13 +37,17 @@ from baserow.core.exceptions import TrashItemDoesNotExist
 from baserow.core.models import TrashEntry
 from baserow.core.psycopg import is_unique_violation_error
 from baserow.core.trash.exceptions import RelatedTableTrashedException
-from baserow.core.trash.registries import TrashableItemType
+from baserow.core.trash.registries import TrashableItemType, TrashEntryReadRule
 
-from ..fields.operations import RestoreFieldOperationType
+from ..fields.operations import ListFieldsOperationType, RestoreFieldOperationType
 from ..rows.operations import RestoreDatabaseRowOperationType
 from ..search.handler import SearchHandler
-from ..table.operations import RestoreDatabaseTableOperationType
-from ..views.operations import RestoreViewOperationType
+from ..table.operations import (
+    ListRowsDatabaseTableOperationType,
+    ReadDatabaseTableOperationType,
+    RestoreDatabaseTableOperationType,
+)
+from ..views.operations import ReadViewOperationType, RestoreViewOperationType
 from .models import TrashedRows
 
 User = get_user_model()
@@ -264,6 +269,11 @@ class TableTrashableItemType(TrashableItemType):
     def get_restore_operation_type(self) -> str:
         return RestoreDatabaseTableOperationType.type
 
+    def get_read_rules(self) -> List[TrashEntryReadRule]:
+        return [
+            TrashEntryReadRule(ReadDatabaseTableOperationType.type, F("trash_item_id"))
+        ]
+
 
 class FieldTrashableItemType(TrashableItemType):
     type = "field"
@@ -319,6 +329,14 @@ class FieldTrashableItemType(TrashableItemType):
 
     def get_restore_operation_type(self) -> str:
         return RestoreFieldOperationType.type
+
+    def get_read_rules(self) -> List[TrashEntryReadRule]:
+        field = Field.objects_and_trash.filter(id=OuterRef("trash_item_id"))
+        return [
+            TrashEntryReadRule(
+                ListFieldsOperationType.type, Subquery(field.values("table_id"))
+            )
+        ]
 
 
 class RowTrashableItemType(TrashableItemType):
@@ -434,6 +452,13 @@ class RowTrashableItemType(TrashableItemType):
 
     def get_restore_operation_type(self) -> str:
         return RestoreDatabaseRowOperationType.type
+
+    def get_read_rules(self) -> List[TrashEntryReadRule]:
+        return [
+            TrashEntryReadRule(
+                ListRowsDatabaseTableOperationType.type, F("parent_trash_item_id")
+            )
+        ]
 
     def get_restore_operation_context(self, trashed_entry, trashed_item) -> str:
         return self._get_table(trashed_entry.parent_trash_item_id)
@@ -556,6 +581,13 @@ class RowsTrashableItemType(TrashableItemType):
     def get_restore_operation_type(self) -> str:
         return RestoreDatabaseRowOperationType.type
 
+    def get_read_rules(self) -> List[TrashEntryReadRule]:
+        return [
+            TrashEntryReadRule(
+                ListRowsDatabaseTableOperationType.type, F("parent_trash_item_id")
+            )
+        ]
+
     def get_restore_operation_context(self, trashed_entry, trashed_item) -> str:
         return trashed_item.table
 
@@ -598,3 +630,21 @@ class ViewTrashableItemType(TrashableItemType):
 
     def get_restore_operation_type(self) -> str:
         return RestoreViewOperationType.type
+
+    def get_read_rules(self) -> List[TrashEntryReadRule]:
+        view = View.objects_and_trash.filter(id=OuterRef("trash_item_id"))
+        return [
+            TrashEntryReadRule(
+                ReadViewOperationType.type,
+                F("trash_item_id"),
+                Q(trash_item_owner__isnull=True),
+            ),
+            # A view with an owner is only listed for that owner. It doesn't need more
+            # than access to the table, also when the owner can't open it because the
+            # license is no longer active.
+            TrashEntryReadRule(
+                ListFieldsOperationType.type,
+                Subquery(view.values("table_id")),
+                Q(trash_item_owner__isnull=False),
+            ),
+        ]
