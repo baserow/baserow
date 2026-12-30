@@ -10,11 +10,15 @@ from freezegun import freeze_time
 from rest_framework.status import HTTP_200_OK, HTTP_400_BAD_REQUEST, HTTP_404_NOT_FOUND
 
 from baserow.contrib.database.export.models import ExportJob
-from baserow.core.jobs.constants import JOB_CANCELLED
+from baserow.core.jobs.constants import JOB_CANCELLED, JOB_FINISHED
 from baserow.core.jobs.models import Job
 from baserow.core.jobs.registries import JobType
 from baserow.core.jobs.tasks import run_async_job
-from baserow.core.models import InstallTemplateJob
+from baserow.core.models import (
+    DuplicateApplicationJob,
+    InstallTemplateJob,
+    WorkspaceUser,
+)
 from baserow.test_utils.helpers import is_dict_subset
 
 
@@ -712,3 +716,151 @@ def test_list_install_template_jobs_query_count_is_constant(data_fixture, api_cl
     assert len(list_jobs(jobs).captured_queries) == len(
         list_jobs([job_of_root]).captured_queries
     )
+
+
+def _get_job_from_item_and_list(api_client, token, job):
+    """
+    Returns the job as the item endpoint returns it, after checking that the list
+    endpoint returns the same.
+    """
+
+    headers = {"HTTP_AUTHORIZATION": f"JWT {token}"}
+    item_response = api_client.get(
+        reverse("api:jobs:item", kwargs={"job_id": job.id}), **headers
+    )
+    assert item_response.status_code == HTTP_200_OK
+    list_response = api_client.get(
+        f"{reverse('api:jobs:list')}?job_ids={job.id}", **headers
+    )
+    assert list_response.status_code == HTTP_200_OK
+    assert list_response.json()["jobs"] == [item_response.json()]
+    return item_response.json()
+
+
+@pytest.mark.django_db
+def test_duplicate_application_job_returns_applications_of_workspace_members(
+    data_fixture, api_client
+):
+    user, token = data_fixture.create_user_and_token()
+    workspace = data_fixture.create_workspace(user=user)
+    original = data_fixture.create_database_application(workspace=workspace)
+    duplicated = data_fixture.create_database_application(workspace=workspace)
+    table = data_fixture.create_database_table(database=duplicated)
+    job = DuplicateApplicationJob.objects.create(
+        user=user,
+        state=JOB_FINISHED,
+        original_application=original,
+        duplicated_application=duplicated,
+    )
+
+    job_response = _get_job_from_item_and_list(api_client, token, job)
+    assert job_response["original_application"]["id"] == original.id
+    assert job_response["original_application"]["tables"] == []
+    assert job_response["duplicated_application"]["id"] == duplicated.id
+    assert [t["id"] for t in job_response["duplicated_application"]["tables"]] == [
+        table.id
+    ]
+
+    WorkspaceUser.objects.filter(user=user, workspace=workspace).delete()
+
+    job_response = _get_job_from_item_and_list(api_client, token, job)
+    assert job_response["state"] == JOB_FINISHED
+    assert job_response["original_application"] is None
+    assert job_response["duplicated_application"] is None
+
+
+@pytest.mark.django_db
+def test_install_template_job_returns_applications_of_workspace_members(
+    data_fixture, api_client
+):
+    user, token = data_fixture.create_user_and_token()
+    workspace = data_fixture.create_workspace(user=user)
+    database = data_fixture.create_database_application(workspace=workspace, order=1)
+    table = data_fixture.create_database_table(database=database)
+    builder = data_fixture.create_builder_application(workspace=workspace, order=2)
+    job = InstallTemplateJob.objects.create(
+        user=user, workspace=workspace, template=data_fixture.create_template()
+    )
+
+    job_response = _get_job_from_item_and_list(api_client, token, job)
+    assert job_response["installed_applications"] is None
+
+    job.state = JOB_FINISHED
+    job.installed_applications = [database.id, builder.id]
+    job.save()
+
+    job_response = _get_job_from_item_and_list(api_client, token, job)
+    installed_database, installed_builder = job_response["installed_applications"]
+    assert installed_database["id"] == database.id
+    assert [t["id"] for t in installed_database["tables"]] == [table.id]
+    assert installed_builder["id"] == builder.id
+
+    WorkspaceUser.objects.filter(user=user, workspace=workspace).delete()
+
+    job_response = _get_job_from_item_and_list(api_client, token, job)
+    assert job_response["state"] == JOB_FINISHED
+    assert job_response["installed_applications"] == []
+
+
+@pytest.mark.django_db
+def test_list_jobs_with_applications_query_count_is_constant(data_fixture, api_client):
+    user, token = data_fixture.create_user_and_token()
+    template = data_fixture.create_template()
+    install_workspace = data_fixture.create_workspace(user=user)
+
+    def create_jobs():
+        duplicate_workspace = data_fixture.create_workspace(user=user)
+        original, duplicated, installed = [
+            data_fixture.create_database_application(workspace=workspace)
+            for workspace in [
+                duplicate_workspace,
+                duplicate_workspace,
+                install_workspace,
+            ]
+        ]
+        for database in [original, duplicated, installed]:
+            data_fixture.create_database_table(database=database)
+        duplicate_job = DuplicateApplicationJob.objects.create(
+            user=user,
+            state=JOB_FINISHED,
+            original_application=original,
+            duplicated_application=duplicated,
+        )
+        install_job = InstallTemplateJob.objects.create(
+            user=user,
+            state=JOB_FINISHED,
+            workspace=install_workspace,
+            template=template,
+            installed_applications=[installed.id],
+        )
+        return {
+            duplicate_job.id: [original.id, duplicated.id],
+            install_job.id: [installed.id],
+        }
+
+    def list_jobs(expected):
+        job_ids = ",".join(str(job_id) for job_id in expected)
+        with CaptureQueriesContext(connection) as queries:
+            response = api_client.get(
+                f"{reverse('api:jobs:list')}?job_ids={job_ids}",
+                HTTP_AUTHORIZATION=f"JWT {token}",
+            )
+        assert response.status_code == HTTP_200_OK
+        returned = {}
+        for job in response.json()["jobs"]:
+            applications = job.get("installed_applications") or [
+                job["original_application"],
+                job["duplicated_application"],
+            ]
+            assert all(len(app["tables"]) == 1 for app in applications)
+            returned[job["id"]] = [app["id"] for app in applications]
+        assert returned == expected
+        return len(queries.captured_queries)
+
+    first_jobs = create_jobs()
+    all_jobs = {**first_jobs, **create_jobs(), **create_jobs()}
+
+    # The first request fills the caches that the others find filled.
+    list_jobs(first_jobs)
+
+    assert list_jobs(all_jobs) == list_jobs(first_jobs)

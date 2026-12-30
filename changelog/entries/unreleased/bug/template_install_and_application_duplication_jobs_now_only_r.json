@@ -1,0 +1,9 @@
+{
+    "type": "bug",
+    "message": "Template install and application duplication jobs now only return the applications the user currently has access to.",
+    "issue_origin": "github",
+    "issue_number": null,
+    "domain": "core",
+    "bullet_points": [],
+    "created_at": "2026-12-30"
+}

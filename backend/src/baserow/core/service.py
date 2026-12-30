@@ -109,20 +109,44 @@ class CoreService:
         :return: A queryset of applications ordered by workspace id, then order and id.
         """
 
-        application_qs = self.handler.list_applications_in_workspaces(
-            workspaces, base_queryset
+        return self.filter_applications_in_workspaces(
+            user,
+            workspaces,
+            self.handler.list_applications_in_workspaces(workspaces, base_queryset),
+            specific=specific,
         )
 
-        application_qs = self.handler.filter_queryset_for_workspaces(
+    def filter_applications_in_workspaces(
+        self,
+        user: AbstractUser,
+        workspaces: List[Workspace],
+        queryset: QuerySet[Application],
+        specific: bool = True,
+    ) -> QuerySet[Application]:
+        """
+        Filters a queryset of applications on those that the user can list. Contrary to
+        `list_applications_in_workspaces`, this only reads, so it can also be used
+        inside a long transaction.
+
+        :param user: The user trying to access the applications.
+        :param workspaces: The workspaces that all the applications of the queryset
+            belong to. See `list_applications_in_workspaces`.
+        :param queryset: The applications to filter.
+        :param specific: If True the specific applications will be returned instead of
+            the base applications.
+        :return: The filtered queryset, in the same order.
+        """
+
+        queryset = self.handler.filter_queryset_for_workspaces(
             user,
             ListApplicationsWorkspaceOperationType.type,
-            application_qs,
+            queryset,
             workspaces,
         )
 
         if specific:
-            application_qs = self.handler.filter_specific_applications(
-                application_qs,
+            queryset = self.handler.filter_specific_applications(
+                queryset,
                 per_content_type_queryset_hook=(
                     self._enhance_and_filter_application_queryset_for_workspaces(
                         user, workspaces
@@ -130,7 +154,7 @@ class CoreService:
                 ),
             )
 
-        return application_qs
+        return queryset
 
     def get_application(
         self,
