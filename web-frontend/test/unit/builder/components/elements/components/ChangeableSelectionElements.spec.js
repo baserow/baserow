@@ -456,6 +456,83 @@ describe('Selection change workflows', () => {
     })
   })
 
+  test.each([250, 600])(
+    'fetches fresh records once when first opened %i ms after a reset',
+    async (delay) => {
+      const { wrapper, element } = await mountSelection('record_selector')
+      vi.useFakeTimers()
+      await testApp.store.dispatch(
+        'elementContent/triggerElementContentReset',
+        {
+          element,
+        }
+      )
+      await vi.advanceTimersByTimeAsync(delay)
+      expect(testApp.mock.history.post).toHaveLength(0)
+
+      await open(wrapper)
+      await vi.advanceTimersByTimeAsync(600)
+      expect(testApp.mock.history.post).toHaveLength(1)
+      await close(wrapper)
+      await open(wrapper)
+      expect(testApp.mock.history.post).toHaveLength(1)
+    }
+  )
+
+  test('does not keep loading when the selector has no data source', async () => {
+    const { wrapper } = await mountSelection('record_selector', {
+      mode: 'editing',
+      elementValues: { data_source_id: null },
+    })
+    await wrapper.get('.ab-dropdown__selected').trigger('click')
+    await flushPromises()
+
+    expect(wrapper.find('.loading').exists()).toBe(false)
+    expect(testApp.mock.history.post).toHaveLength(0)
+  })
+
+  test('replaces cached records when the source was reset before opening', async () => {
+    const { wrapper, element } = await mountSelection('record_selector')
+    testApp.store.commit('elementContent/SET_CONTENT', {
+      element,
+      value: [
+        { id: 1, name: 'Old Alpha' },
+        { id: 2, name: 'Old Beta' },
+      ],
+    })
+    testApp.store.commit('elementContent/SET_HAS_MORE_PAGE', {
+      element,
+      value: false,
+    })
+    await testApp.store.dispatch('elementContent/triggerElementContentReset', {
+      element,
+    })
+    await open(wrapper)
+
+    expect(
+      wrapper
+        .findAll('.ab-dropdownitem__item-link')
+        .map((option) => option.text())
+    ).toEqual(['Alpha', 'Beta'])
+  })
+
+  test('resolves each option suffix from the selector data source inside a Repeat', async () => {
+    const { wrapper } = await mountSelection('record_selector', {
+      withRepeat: true,
+      elementValues: {
+        option_name_suffix: { formula: "get('current_record.name')" },
+      },
+    })
+
+    await open(wrapper)
+
+    expect(
+      wrapper
+        .findAll('.ab-dropdownitem__item-link')
+        .map((option) => option.text())
+    ).toEqual(['Alpha - Alpha', 'Beta - Beta'])
+  })
+
   test('does not fire when a required dropdown option is selected again', async () => {
     const { wrapper } = await mountSelection('choice', {
       elementValues: {
