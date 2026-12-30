@@ -252,6 +252,53 @@ class AutomationConfig(AppConfig):
         automation_node_type_registry.register(AIAgentActionNodeType())
         automation_node_type_registry.register(SlackWriteMessageActionNodeType())
         automation_node_type_registry.register(GoogleGmailSendEmailActionNodeType())
+        from baserow.contrib.automation.nodes.node_types import (
+            GoogleSheetsAppendRowsActionNodeType,
+            GoogleSheetsBatchUpdateValuesActionNodeType,
+            GoogleSheetsClearRangeActionNodeType,
+            GoogleSheetsCreateSpreadsheetActionNodeType,
+            GoogleSheetsCreateWorksheetActionNodeType,
+            GoogleSheetsDeleteRowsActionNodeType,
+            GoogleSheetsDeleteWorksheetActionNodeType,
+            GoogleSheetsFindRowsActionNodeType,
+            GoogleSheetsGetSpreadsheetActionNodeType,
+            GoogleSheetsInsertRowsActionNodeType,
+            GoogleSheetsListRowsActionNodeType,
+            GoogleSheetsListWorksheetsActionNodeType,
+            GoogleSheetsReadRangeActionNodeType,
+            GoogleSheetsRenameWorksheetActionNodeType,
+            GoogleSheetsUpdateRangeActionNodeType,
+        )
+
+        automation_node_type_registry.register(
+            GoogleSheetsCreateSpreadsheetActionNodeType()
+        )
+        automation_node_type_registry.register(
+            GoogleSheetsGetSpreadsheetActionNodeType()
+        )
+        automation_node_type_registry.register(
+            GoogleSheetsListWorksheetsActionNodeType()
+        )
+        automation_node_type_registry.register(
+            GoogleSheetsCreateWorksheetActionNodeType()
+        )
+        automation_node_type_registry.register(
+            GoogleSheetsRenameWorksheetActionNodeType()
+        )
+        automation_node_type_registry.register(
+            GoogleSheetsDeleteWorksheetActionNodeType()
+        )
+        automation_node_type_registry.register(GoogleSheetsReadRangeActionNodeType())
+        automation_node_type_registry.register(GoogleSheetsListRowsActionNodeType())
+        automation_node_type_registry.register(GoogleSheetsFindRowsActionNodeType())
+        automation_node_type_registry.register(GoogleSheetsAppendRowsActionNodeType())
+        automation_node_type_registry.register(GoogleSheetsUpdateRangeActionNodeType())
+        automation_node_type_registry.register(
+            GoogleSheetsBatchUpdateValuesActionNodeType()
+        )
+        automation_node_type_registry.register(GoogleSheetsClearRangeActionNodeType())
+        automation_node_type_registry.register(GoogleSheetsInsertRowsActionNodeType())
+        automation_node_type_registry.register(GoogleSheetsDeleteRowsActionNodeType())
 
         from baserow.core.trash.registries import trash_operation_type_registry
 

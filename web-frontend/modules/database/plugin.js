@@ -1,3 +1,24 @@
+import {
+  GoogleSheetsCreateSpreadsheetWorkflowActionType,
+  GoogleSheetsCreateWorksheetWorkflowActionType,
+  GoogleSheetsRenameWorksheetWorkflowActionType,
+  GoogleSheetsDeleteWorksheetWorkflowActionType,
+  GoogleSheetsAppendRowsWorkflowActionType,
+  GoogleSheetsUpdateRangeWorkflowActionType,
+  GoogleSheetsBatchUpdateValuesWorkflowActionType,
+  GoogleSheetsClearRangeWorkflowActionType,
+  GoogleSheetsInsertRowsWorkflowActionType,
+  GoogleSheetsDeleteRowsWorkflowActionType,
+  GoogleGmailSendEmailWorkflowActionType,
+  OpenUrlWorkflowActionType,
+  LocalBaserowCreateRowWorkflowActionType,
+  LocalBaserowUpdateRowWorkflowActionType,
+  LocalBaserowDeleteRowWorkflowActionType,
+  CoreHTTPRequestWorkflowActionType,
+  CoreSMTPEmailWorkflowActionType,
+  SlackWriteMessageWorkflowActionType,
+  CoreStartWorkflowWorkflowActionType,
+} from '@baserow/modules/database/workflowActionTypes'
 import { defineNuxtPlugin } from '#app'
 import { DatabaseViewsAdminType } from '@baserow/modules/database/adminTypes'
 import { DatabaseApplicationType } from '@baserow/modules/database/applicationTypes'
@@ -387,17 +408,6 @@ import {
   DatabaseRowSearchType,
 } from '@baserow/modules/database/searchTypes'
 import { searchTypeRegistry } from '@baserow/modules/core/search/types/registry'
-import {
-  GoogleGmailSendEmailWorkflowActionType,
-  OpenUrlWorkflowActionType,
-  LocalBaserowCreateRowWorkflowActionType,
-  LocalBaserowUpdateRowWorkflowActionType,
-  LocalBaserowDeleteRowWorkflowActionType,
-  CoreHTTPRequestWorkflowActionType,
-  CoreSMTPEmailWorkflowActionType,
-  SlackWriteMessageWorkflowActionType,
-  CoreStartWorkflowWorkflowActionType,
-} from '@baserow/modules/database/workflowActionTypes'
 
 export default defineNuxtPlugin({
   name: 'database',
@@ -1190,6 +1200,46 @@ export default defineNuxtPlugin({
     $registry.register(
       'databaseWorkflowActionType',
       new GoogleGmailSendEmailWorkflowActionType(context)
+    )
+    $registry.register(
+      'databaseWorkflowActionType',
+      new GoogleSheetsCreateSpreadsheetWorkflowActionType(context)
+    )
+    $registry.register(
+      'databaseWorkflowActionType',
+      new GoogleSheetsCreateWorksheetWorkflowActionType(context)
+    )
+    $registry.register(
+      'databaseWorkflowActionType',
+      new GoogleSheetsRenameWorksheetWorkflowActionType(context)
+    )
+    $registry.register(
+      'databaseWorkflowActionType',
+      new GoogleSheetsDeleteWorksheetWorkflowActionType(context)
+    )
+    $registry.register(
+      'databaseWorkflowActionType',
+      new GoogleSheetsAppendRowsWorkflowActionType(context)
+    )
+    $registry.register(
+      'databaseWorkflowActionType',
+      new GoogleSheetsUpdateRangeWorkflowActionType(context)
+    )
+    $registry.register(
+      'databaseWorkflowActionType',
+      new GoogleSheetsBatchUpdateValuesWorkflowActionType(context)
+    )
+    $registry.register(
+      'databaseWorkflowActionType',
+      new GoogleSheetsClearRangeWorkflowActionType(context)
+    )
+    $registry.register(
+      'databaseWorkflowActionType',
+      new GoogleSheetsInsertRowsWorkflowActionType(context)
+    )
+    $registry.register(
+      'databaseWorkflowActionType',
+      new GoogleSheetsDeleteRowsWorkflowActionType(context)
     )
     $registry.register(
       'databaseWorkflowActionType',

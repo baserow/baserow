@@ -10,6 +10,14 @@ export class GoogleIntegrationType extends OAuthAccountIntegrationType {
   isEnabled() {
     return this.app.$featureFlagIsEnabled(FF_GOOGLE_INTEGRATION)
   }
+  /** Sheets write consent includes read access without an additional grant. */
+  getMissingScopes(integration, service) {
+    const scopes = [...(integration?.scopes || [])]
+    if (scopes.includes('https://www.googleapis.com/auth/spreadsheets')) {
+      scopes.push('https://www.googleapis.com/auth/spreadsheets.readonly')
+    }
+    return super.getMissingScopes({ ...integration, scopes }, service)
+  }
   get providerName() {
     return 'Google'
   }
