@@ -128,7 +128,11 @@ describe.each([
             values: { untrusted_content: false },
           }
     )
-    expect(wrapper.find('[role="alert"]').exists()).toBe(false)
+    // The modal owns an empty alert region until its deferred close completes.
+    expect(wrapper.find('.header__alert').exists()).toBe(false)
+    await vi.waitFor(() => {
+      expect(wrapper.find('[role="alert"]').exists()).toBe(false)
+    })
     wrapper.unmount()
   })
 })

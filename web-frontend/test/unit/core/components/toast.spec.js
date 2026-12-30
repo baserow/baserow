@@ -38,8 +38,11 @@ describe('Toast.vue', () => {
     const closeButton = true
     const wrapper = shallowMount(Toast, {
       propsData: { closeButton },
+      global: { mocks: { $t: (key) => key } },
     })
-    wrapper.find('.toast__close').trigger('click')
+    const button = wrapper.get('.toast__close')
+    expect(button.attributes('aria-label')).toBe('action.close')
+    button.trigger('click')
     expect(wrapper.emitted().close).toBeTruthy()
   })
 })

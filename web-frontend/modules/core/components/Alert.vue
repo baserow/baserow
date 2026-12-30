@@ -10,17 +10,25 @@
       ></i>
 
       <div class="alert__content">
-        <div v-if="hasTitleSlot" class="alert__title">
+        <div v-if="hasTitleSlot" ref="title" class="alert__title">
           <slot name="title" />
         </div>
-        <div v-if="hasDefaultSlot" class="alert__message"><slot /></div>
+        <div v-if="hasDefaultSlot" ref="message" class="alert__message">
+          <slot />
+        </div>
 
         <div v-if="hasActionsSlot" class="alert__actions">
           <slot name="actions" />
         </div>
       </div>
 
-      <button v-if="closeButton" class="alert__close" @click="close">
+      <button
+        v-if="closeButton"
+        type="button"
+        :aria-label="$t('action.close')"
+        class="alert__close"
+        @click="close"
+      >
         <i class="iconoir-xmark"></i>
       </button>
     </div>
@@ -28,7 +36,10 @@
 </template>
 
 <script>
+import announceNotification from '@baserow/modules/core/mixins/announceNotification'
+
 export default {
+  mixins: [announceNotification],
   props: {
     /** Compact icon and message without the surrounding alert box. */
     appearance: {
@@ -92,6 +103,10 @@ export default {
   },
   emits: ['close'],
   computed: {
+    defaultAnnouncement() {
+      // Static hints and warnings are part of the page, not action results.
+      return this.isSuccessAlert || this.isErrorAlert ? 'polite' : 'off'
+    },
     hasDefaultSlot() {
       return !!this.$slots.default
     },

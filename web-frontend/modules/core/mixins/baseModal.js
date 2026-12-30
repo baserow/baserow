@@ -4,6 +4,8 @@ export default {
   mixins: [],
   provide() {
     return {
+      // Vue preserves injection through Teleport, including nested field menus.
+      announcementScope: Symbol('modal'),
       registerChild: this.registerChild,
       unregisterChild: this.unregisterChild,
     }

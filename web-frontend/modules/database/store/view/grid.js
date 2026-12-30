@@ -26,6 +26,7 @@ import {
   canRowsBeOptimisticallyUpdatedInView,
   viewHasRulesThatCanMoveOrHideRows,
   reportHiddenRows,
+  reportRowSave,
 } from '@baserow/modules/database/utils/view'
 import { RefreshCancelledError } from '@baserow/modules/core/errors'
 import {
@@ -133,6 +134,33 @@ function isGroupByRequestStale(getters, state, generation, signal = null) {
     !getters.isGroupByMode ||
     (state.groupBy.generation || 0) !== generation
   )
+}
+
+// A grouped refresh builds a replacement tree off-screen. Track both local
+// writes and realtime changes against the live tree until the swap, without
+// putting promises in Vuex or sharing them across grids.
+const groupByChanges = new WeakMap()
+
+function getGroupByChanges(groupBy) {
+  if (!groupByChanges.has(groupBy)) {
+    groupByChanges.set(groupBy, { revision: 0, pending: new Set() })
+  }
+  return groupByChanges.get(groupBy)
+}
+
+function trackGroupByChange(action) {
+  return function (context, payload) {
+    if (!context.getters.isGroupByMode) {
+      return action.call(this, context, payload)
+    }
+    const changes = getGroupByChanges(context.state.groupBy)
+    const operation = action.call(this, context, payload)
+    changes.pending.add(operation)
+    return operation.finally(() => {
+      changes.pending.delete(operation)
+      changes.revision++
+    })
+  }
 }
 
 function getEmptyGroupByState() {
@@ -3074,7 +3102,11 @@ export const actions = {
       })
     return lastRefreshRequest
   },
-  abortRefresh() {
+  abortRefresh({ commit, getters }) {
+    if (getters.isGroupByMode) {
+      commit('INVALIDATE_GROUP_BY_REQUESTS')
+      return
+    }
     if (lastRefreshRequestController !== null) {
       lastRefreshRequestController.abort()
     }
@@ -3087,6 +3119,7 @@ export const actions = {
       scrollTop,
       includeFieldOptions = false,
       preserveScroll = false,
+      canRetry = true,
     }
   ) {
     // preserveScroll reuses this atomic fetch-then-swap for a plain refresh
@@ -3157,12 +3190,31 @@ export const actions = {
       (groupByCollapse.mode === 'expand' && groupByCollapse.paths.length === 0)
 
     commit('INVALIDATE_GROUP_BY_REQUESTS')
+    const changes = getGroupByChanges(state.groupBy)
+    const revision = changes.revision
     const groupByGeneration = state.groupBy.generation || 0
+    const cancelled = () => {
+      // The table carries search/filter callbacks over to a replacement
+      // refresh. Direct grouping changes retain their handled/skip contract.
+      if (preserveScroll) {
+        throw new RefreshCancelledError()
+      }
+      return true
+    }
     const snapshot = {
       ...getEmptyGroupByState(),
       generation: groupByGeneration,
       collapse: groupByCollapse,
       collapseInitialized: true,
+    }
+
+    const query = {
+      gridId,
+      search: getters.getServerSearchTerm,
+      searchMode: getDefaultSearchModeFromEnv($config),
+      publicUrl: rootGetters['page/view/public/getIsPublic'],
+      publicAuthToken: rootGetters['page/view/public/getAuthToken'],
+      filters: getFilters(view, getters.getAdhocFiltering),
     }
 
     // With no collapsed exceptions, rows render in sorted order from offset 0, so the
@@ -3172,17 +3224,12 @@ export const actions = {
       scrollTop === 0 && effectiveExpandAll
         ? GridService($client).fetchRowsInChunks({
             chunkSize: $config.public.baserowRowPageSizeLimit,
-            gridId,
+            ...query,
             offset: 0,
             limit: getters.getBufferRequestSize,
             includeFieldOptions,
-            search: getters.getServerSearchTerm,
-            searchMode: getDefaultSearchModeFromEnv($config),
-            publicUrl: rootGetters['page/view/public/getIsPublic'],
-            publicAuthToken: rootGetters['page/view/public/getAuthToken'],
             groupBy: getGroupBy(rootGetters, gridId, getters.getAdhocGrouping),
             orderBy: getOrderBy(view, getters.getAdhocSorting),
-            filters: getFilters(view, getters.getAdhocFiltering),
             excludeCount: getters.canExcludeCount,
           })
         : null
@@ -3191,12 +3238,7 @@ export const actions = {
     }
 
     const { data: groupByData } = await GridService($client).fetchGroupByData({
-      gridId,
-      search: getters.getServerSearchTerm,
-      searchMode: getDefaultSearchModeFromEnv($config),
-      publicUrl: rootGetters['page/view/public/getIsPublic'],
-      publicAuthToken: rootGetters['page/view/public/getAuthToken'],
-      filters: getFilters(view, getters.getAdhocFiltering),
+      ...query,
       offset: 0,
       limit: getters.getBufferRequestSize,
       includeDescendants:
@@ -3206,18 +3248,9 @@ export const actions = {
       groupBy: getGroupBy(rootGetters, gridId, getters.getAdhocGrouping),
       includeTotals: true,
     })
-    if ((state.groupBy.generation || 0) !== groupByGeneration) {
-      return true
+    if (state.groupBy.generation !== groupByGeneration) {
+      return cancelled()
     }
-    for (const [fieldKey, value] of Object.entries(
-      groupByData.aggregations || {}
-    )) {
-      const fieldId = parseInt(fieldKey.replace('field_', ''), 10)
-      if (!isNaN(fieldId)) {
-        commit('SET_FIELD_AGGREGATION_DATA', { fieldId, value })
-      }
-    }
-
     for (const page of groupByData.pages || []) {
       mergeGroupByDataPageInto(snapshot, {
         data: page,
@@ -3277,8 +3310,8 @@ export const actions = {
           throw error
         }
       }
-      if ((state.groupBy.generation || 0) !== groupByGeneration) {
-        return true
+      if (state.groupBy.generation !== groupByGeneration) {
+        return cancelled()
       }
       if (response) {
         rowData = response.data
@@ -3293,23 +3326,18 @@ export const actions = {
         windows.map(({ offset, limit }, index) =>
           GridService($client).fetchRowsInChunks({
             chunkSize: $config.public.baserowRowPageSizeLimit,
-            gridId,
+            ...query,
             offset,
             limit,
             includeFieldOptions: includeFieldOptions && index === 0,
-            search: getters.getServerSearchTerm,
-            searchMode: getDefaultSearchModeFromEnv($config),
-            publicUrl: rootGetters['page/view/public/getIsPublic'],
-            publicAuthToken: rootGetters['page/view/public/getAuthToken'],
             groupBy: getGroupBy(rootGetters, gridId, getters.getAdhocGrouping),
             orderBy: getOrderBy(view, getters.getAdhocSorting),
-            filters: getFilters(view, getters.getAdhocFiltering),
             excludeCount: index > 0 || getters.canExcludeCount,
           })
         )
       )
-      if ((state.groupBy.generation || 0) !== groupByGeneration) {
-        return true
+      if (state.groupBy.generation !== groupByGeneration) {
+        return cancelled()
       }
       responses.forEach(({ data }, index) => {
         placeSnapshotRows(data, windows[index].offset)
@@ -3317,11 +3345,62 @@ export const actions = {
       rowData = responses[0]?.data ?? null
     }
 
+    // A refresh can change the total even when rows omit it or all groups
+    // are collapsed. Only a complete root page counts each matching row once.
+    let count = rowData?.count
+    if (count == null) {
+      const root = groupByData.pages?.find(
+        (page) => Object.keys(page.parent).length === 0
+      )
+      if (
+        root &&
+        root.offset === 0 &&
+        root.groups.length === root.group_count &&
+        root.groups.every((group) => Number.isInteger(group.row_count))
+      ) {
+        count = root.groups.reduce((sum, group) => sum + group.row_count, 0)
+      } else if (preserveScroll) {
+        const { data } = await GridService($client).fetchCount(query)
+        if (state.groupBy.generation !== groupByGeneration) {
+          return cancelled()
+        }
+        count = data.count
+      }
+    }
+    // An edit may change group membership, order and the filtered total.
+    // Let optimistic writes finish (including rollbacks), then fetch once
+    // more. Never publish stale rows or signal success under continuous edits.
+    if (changes.pending.size || changes.revision !== revision) {
+      if (!canRetry) {
+        return cancelled()
+      }
+      await Promise.allSettled(changes.pending)
+      if (state.groupBy.generation !== groupByGeneration) {
+        return cancelled()
+      }
+      return dispatch('refreshActiveGroupBys', {
+        view,
+        fields,
+        scrollTop: getters.getScrollTop,
+        includeFieldOptions,
+        preserveScroll,
+        canRetry: false,
+      })
+    }
     commit('APPLY_GROUP_BY_STATE', {
       activeGroupBys: nextGroupBys,
       groupBy: snapshot,
-      count: rowData?.count,
+      count,
     })
+    for (const [fieldKey, value] of Object.entries(
+      groupByData.aggregations || {}
+    )) {
+      const fieldId = parseInt(fieldKey.replace('field_', ''), 10)
+      if (!isNaN(fieldId)) {
+        commit('SET_FIELD_AGGREGATION_DATA', { fieldId, value })
+      }
+    }
+
     if (includeFieldOptions && rowData?.field_options) {
       if (rootGetters['page/view/public/getIsPublic']) {
         commit('REPLACE_PUBLIC_FIELD_OPTIONS', rowData.field_options)
@@ -3341,6 +3420,9 @@ export const actions = {
         scrollTop: clampedScrollTop,
         includeFieldOptions: includeFieldOptions && rowData === null,
       })
+      if (state.groupBy.generation !== groupByGeneration) {
+        return cancelled()
+      }
     }
     return true
   },
@@ -4336,7 +4418,7 @@ export const actions = {
       skipFetchByScrollTop,
     })
   },
-  async createNewRows(
+  createNewRows: trackGroupByChange(async function (
     { commit, getters, dispatch, state },
     {
       view,
@@ -4754,7 +4836,7 @@ export const actions = {
         fields,
       })
     }
-  },
+  }),
   /** Unlike `createNewRow`, inserts the row only once the backend confirms it. */
   async createNewRowConfirmed(
     { dispatch, getters },
@@ -4795,7 +4877,7 @@ export const actions = {
    * another channel. It will only add the row if it belongs inside the views and it
    * also makes sure that row will be inserted at the correct position.
    */
-  async createdNewRow(
+  createdNewRow: trackGroupByChange(async function (
     { commit, getters, dispatch, state },
     { view, fields, values, metadata, populate = true }
   ) {
@@ -4870,13 +4952,13 @@ export const actions = {
       },
       row,
     })
-  },
+  }),
   /**
    * Moves an existing row to the position before the provided before row. It will
    * update the order and makes sure that the row is inserted in the correct place.
    * A call to the backend will also be made to update the order persistent.
    */
-  async moveRow(
+  moveRow: trackGroupByChange(async function (
     { commit, dispatch, getters },
     {
       table,
@@ -5104,13 +5186,13 @@ export const actions = {
       view: grid,
       clearGroupByAggregationLoadingPaths: crossesGroup,
     })
-  },
+  }),
   /**
    * Updates a grid view field value. It will immediately be updated in the store
    * and only if the change request fails it will revert to give a faster
    * experience for the user.
    */
-  async updateRowValue(
+  updateRowValue: trackGroupByChange(async function (
     { commit, dispatch, getters, state },
     {
       table,
@@ -5123,7 +5205,7 @@ export const actions = {
       isRowOpenedInModal = undefined,
     }
   ) {
-    const { $registry, $client, $i18n, $config } = this
+    const { $registry, $client, $config } = this
     // Closing the row modal clears its store entry, so a late blur-save gets an empty row.
     if (row?.id === undefined) {
       return
@@ -5320,11 +5402,10 @@ export const actions = {
           field.id,
         ])
 
-        const hiddenRowIds = reportHiddenRows(batchResponse.data, {
+        const hiddenRowIds = reportRowSave(batchResponse.data, {
           dispatch,
-          i18n: $i18n,
+          app: this.app,
           tableId: table.id,
-          created: false,
         })
         // Covers a row edited outside the buffer, e.g. opened from a link.
         if (hiddenRowIds.has(row.id)) {
@@ -5426,7 +5507,7 @@ export const actions = {
       }
     }, row._.persistentId)
     await taskQueue.waitFor(taskId)
-  },
+  }),
   /**
    * Set the multiple select indexes using the row and field head and tail indexes.
    */
@@ -5502,7 +5583,7 @@ export const actions = {
    * multiple values. It figures out which cells need to be changed, makes a request
    * to the backend and updates the affected rows in the store.
    */
-  async updateDataIntoCells(
+  updateDataIntoCells: trackGroupByChange(async function (
     { getters, commit, dispatch },
     {
       table,
@@ -5749,13 +5830,13 @@ export const actions = {
       view,
       fieldId: writeFields.map((f) => f.id),
     })
-  },
+  }),
   /**
    * Called after an existing row has been updated, which could be by the user or
    * via another channel. It will make sure that the row has the correct position or
    * that is will be deleted or created depending if was already in the view.
    */
-  async updatedExistingRow(
+  updatedExistingRow: trackGroupByChange(async function (
     { commit, getters, dispatch, state },
     {
       view,
@@ -6153,11 +6234,11 @@ export const actions = {
     })
 
     clearPendingFieldOperations()
-  },
+  }),
   /**
    * Called when the user wants to delete an existing row in the table.
    */
-  async deleteExistingRow(
+  deleteExistingRow: trackGroupByChange(async function (
     { commit, dispatch, getters },
     { table, view, row, fields, getScrollTop }
   ) {
@@ -6199,11 +6280,11 @@ export const actions = {
       )
       throw error
     }
-  },
+  }),
   /**
    * Attempt to delete all multi-selected rows.
    */
-  async deleteSelectedRows(
+  deleteSelectedRows: trackGroupByChange(async function (
     { commit, dispatch, getters },
     { table, view, fields, getScrollTop }
   ) {
@@ -6267,12 +6348,12 @@ export const actions = {
         : null,
       clearGroupByAggregationLoadingPaths: true,
     })
-  },
+  }),
   /**
    * Called after an existing row has been deleted, which could be by the user or
    * via another channel.
    */
-  async deletedExistingRow(
+  deletedExistingRow: trackGroupByChange(async function (
     { commit, getters, dispatch, state },
     {
       view,
@@ -6380,7 +6461,7 @@ export const actions = {
       },
       row,
     })
-  },
+  }),
   /**
    * Triggered when a row has been changed, or has a pending change in the provided
    * overrides.

@@ -22,12 +22,15 @@
           :tooltip-duration="0.2"
         />
       </span>
-      <i
+      <button
         v-if="!readOnly && canModifyFields"
         ref="contextLink"
+        type="button"
+        :data-field-menu="field.id"
+        :aria-label="$t('fieldContext.options', { field: field.name })"
         class="control__context baserow-icon-more-vertical"
         @click="$refs.context.toggle($refs.contextLink, 'bottom', 'left', 0)"
-      ></i>
+      ></button>
     </div>
     <FieldContext
       ref="context"

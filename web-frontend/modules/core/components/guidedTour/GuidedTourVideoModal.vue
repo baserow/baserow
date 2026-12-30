@@ -79,12 +79,14 @@
             >{{ $t('academy.learnMore') }}</a
           >
         </div>
+        <LiveRegion />
       </div>
     </div>
   </Teleport>
 </template>
 
 <script>
+import LiveRegion from '@baserow/modules/core/components/LiveRegion'
 import baseModal from '@baserow/modules/core/mixins/baseModal'
 import {
   isElement,
@@ -98,6 +100,7 @@ import {
 
 export default {
   name: 'GuidedTourVideoModal',
+  components: { LiveRegion },
   mixins: [baseModal],
   inheritAttrs: false,
   props: {

@@ -1,5 +1,5 @@
 <template>
-  <Alert v-if="error.visible" type="error">
+  <Alert v-if="error.visible" type="error" announcement="assertive">
     <template #title>{{ error.title }}</template>
     <p>{{ error.message }}</p>
     <template v-if="$slots.actions" #actions>

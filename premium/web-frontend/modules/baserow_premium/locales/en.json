@@ -21,6 +21,7 @@
     "viewPricing": "View pricing"
   },
   "rowCommentSidebar": {
+    "added": "Comment added.",
     "onlyPremium": "Row comments are available in the premium version.",
     "readOnlyNoComment": "No comments for this row.",
     "noComment": "No comments for this row yet. Use the form below to add a comment.",
@@ -120,6 +121,8 @@
     "tryAgain": "Try again"
   },
   "calendarViewType": {
+    "searchResults": "No results in the visible period. | One result in the visible period. | {count} results in the visible period.",
+    "filterResults": "Filters updated. No rows in the visible period. | Filters updated. One row in the visible period. | Filters updated. {count} rows in the visible period.",
     "sharedViewText": "Allow anyone to see the data in this view or sync events to your external calendar.",
     "sharedViewEnableSyncToExternalCalendar": "Sync to an external calendar",
     "sharedViewDisableSyncToExternalCalendar": "Disable external sync",

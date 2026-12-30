@@ -296,6 +296,9 @@ describe('ViewFilterForm can add/update/remove filters and filter groups', () =>
     await flushPromises()
 
     expect(view.filters.length).toBe(0)
+    expect(document.activeElement).toBe(
+      wrapper.get('.context__footer button').element
+    )
 
     expect(wrapper.emitted('changed')).toBeTruthy()
   })

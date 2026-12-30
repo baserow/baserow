@@ -325,6 +325,15 @@ export class CalendarViewType extends PremiumViewType {
     return $i18n.t('premium.viewType.calendar')
   }
 
+  // Calendar counts only cover the date stacks in the displayed period.
+  getSearchResultMessage(count) {
+    return this.app.$i18n.t('calendarViewType.searchResults', { count }, count)
+  }
+
+  getFilterResultMessage(count) {
+    return this.app.$i18n.t('calendarViewType.filterResults', { count }, count)
+  }
+
   canFilter() {
     return true
   }

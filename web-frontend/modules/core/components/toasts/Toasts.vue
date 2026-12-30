@@ -1,6 +1,10 @@
 <template>
-  <div>
-    <div class="toasts__container-top">
+  <Teleport :to="activeDialog || 'body'" :disabled="!activeDialog">
+    <div
+      class="toasts__container-top"
+      @mousedown="stopDialogClick"
+      @click="stopDialogClick"
+    >
       <PermissionsUpdatedToast v-if="permissionsUpdated" />
       <UserSessionExpiredToast
         v-if="isUserSessionExpired"
@@ -35,7 +39,11 @@
       </Toast>
     </div>
 
-    <div class="toasts__container-bottom">
+    <div
+      class="toasts__container-bottom"
+      @mousedown="stopDialogClick"
+      @click="stopDialogClick"
+    >
       <UndoRedoToast
         v-if="undoRedoIsNotHidden"
         :state="undoRedoState"
@@ -49,7 +57,7 @@
         :toast="toast"
       ></RestoreToast>
     </div>
-  </div>
+  </Teleport>
 </template>
 
 <script>
@@ -92,6 +100,9 @@ export default {
     UserPasswordChangedToast,
   },
   computed: {
+    activeDialog() {
+      return this.$announcer.activeDialog.value
+    },
     undoRedoIsNotHidden() {
       return this.undoRedoState !== UNDO_REDO_STATES.HIDDEN
     },
@@ -134,6 +145,13 @@ export default {
     },
   },
   methods: {
+    stopDialogClick(event) {
+      // A teleported toast is inside the dialog's backdrop. On the page,
+      // outside-click listeners need the event to commit active cell edits.
+      if (this.activeDialog) {
+        event.stopPropagation()
+      }
+    },
     toastIcon(toastType) {
       switch (toastType) {
         case 'warning':

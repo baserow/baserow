@@ -91,14 +91,16 @@
         "
         class="context__menu-item context__menu-item--with-separator"
       >
-        <a
+        <button
+          type="button"
+          :aria-disabled="deleteLoading"
           :class="{ 'context__menu-item-link--loading': deleteLoading }"
           class="context__menu-item-link context__menu-item-link--delete"
-          @click="deleteField()"
+          @click="deleteField($event)"
         >
           <i class="context__menu-item-icon iconoir-bin"></i>
           {{ $t('fieldContext.deleteField') }}
-        </a>
+        </button>
       </li>
     </ul>
   </Context>
@@ -180,12 +182,39 @@ export default {
       const fieldType = this.$registry.get('field', field.type)
       return fieldType.isReadOnly || field.read_only
     },
-    async deleteField() {
+    // The opener disappears after deletion. Restore is the next action, then
+    // return to the next visible field (or the previous one at the end).
+    getReturnFocus() {
+      const context = this.getRootContext()
+      const opener = context?.opener
+      const scope = opener?.closest('.modal__box, .grid-view')
+      const active = document.activeElement
+      if (
+        !scope ||
+        (active !== document.body &&
+          active !== opener &&
+          !context.getTeleportedElement()?.contains(active))
+      ) {
+        return null
+      }
+      const menus = [...scope.querySelectorAll('[data-field-menu]')]
+      const index = menus.indexOf(opener)
+      if (index === -1) {
+        return null
+      }
+      const next = menus[index + 1] ?? menus[index - 1]
+      return next ? `[data-field-menu="${next.dataset.fieldMenu}"]` : null
+    },
+    async deleteField(event) {
+      if (this.deleteLoading) {
+        return
+      }
       this.deleteLoading = true
       const { field } = this
 
       try {
         const { data } = await this.$store.dispatch('field/deleteCall', field)
+        const target = this.getReturnFocus()
         this.$emit('delete')
         this.hide()
         this.deleteLoading = false
@@ -194,6 +223,10 @@ export default {
           fields: data.related_fields,
         })
         await this.$store.dispatch('toast/restore', {
+          // A pointer deletion can still be followed by a keyboard restore.
+          returnFocus: target
+            ? { target, focusOnMount: event.detail === 0 }
+            : null,
           trash_item_type: 'field',
           trash_item_id: field.id,
         })

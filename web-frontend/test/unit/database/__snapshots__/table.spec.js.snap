@@ -206,7 +206,7 @@ exports[`Table Component Tests > Adding a row to a table increases the row count
                     <!--v-if-->
                   </div>
                   <div class="grid-view__description-name" title="Name"><span>Name</span></div>
-                  <!--v-if--><span class="grid-view__description-options"><!--v-if--><!--v-if--><a class="grid-view__description-icon-trigger"><i class="iconoir-nav-arrow-down"></i></a></span>
+                  <!--v-if--><span class="grid-view__description-options"><!--v-if--><!--v-if--><button type="button" data-field-menu="1" aria-label="fieldContext.options" class="grid-view__description-icon-trigger"><i class="iconoir-nav-arrow-down"></i></button></span>
                   <teleport-stub to="body">
                     <div class="context visibility-hidden context--overflow-scroll">
                       <!--v-if-->
@@ -221,7 +221,7 @@ exports[`Table Component Tests > Adding a row to a table increases the row count
                     <!--v-if-->
                   </div>
                   <div class="grid-view__description-name" title="Last name"><span>Last name</span></div>
-                  <!--v-if--><span class="grid-view__description-options"><!--v-if--><!--v-if--><a class="grid-view__description-icon-trigger"><i class="iconoir-nav-arrow-down"></i></a></span>
+                  <!--v-if--><span class="grid-view__description-options"><!--v-if--><!--v-if--><button type="button" data-field-menu="2" aria-label="fieldContext.options" class="grid-view__description-icon-trigger"><i class="iconoir-nav-arrow-down"></i></button></span>
                   <teleport-stub to="body">
                     <div class="context visibility-hidden context--overflow-scroll">
                       <!--v-if-->
@@ -236,7 +236,7 @@ exports[`Table Component Tests > Adding a row to a table increases the row count
                     <!--v-if-->
                   </div>
                   <div class="grid-view__description-name" title="Notes"><span>Notes</span></div>
-                  <!--v-if--><span class="grid-view__description-options"><!--v-if--><!--v-if--><a class="grid-view__description-icon-trigger"><i class="iconoir-nav-arrow-down"></i></a></span>
+                  <!--v-if--><span class="grid-view__description-options"><!--v-if--><!--v-if--><button type="button" data-field-menu="3" aria-label="fieldContext.options" class="grid-view__description-icon-trigger"><i class="iconoir-nav-arrow-down"></i></button></span>
                   <teleport-stub to="body">
                     <div class="context visibility-hidden context--overflow-scroll">
                       <!--v-if-->
@@ -558,7 +558,7 @@ exports[`Table Component Tests > Adding a row to a table increases the row count
                     <!--v-if-->
                   </div>
                   <div class="grid-view__description-name" title="Name"><span>Name</span></div>
-                  <!--v-if--><span class="grid-view__description-options"><!--v-if--><!--v-if--><a class="grid-view__description-icon-trigger"><i class="iconoir-nav-arrow-down"></i></a></span>
+                  <!--v-if--><span class="grid-view__description-options"><!--v-if--><!--v-if--><button type="button" data-field-menu="1" aria-label="fieldContext.options" class="grid-view__description-icon-trigger"><i class="iconoir-nav-arrow-down"></i></button></span>
                   <teleport-stub to="body">
                     <div class="context visibility-hidden context--overflow-scroll">
                       <!--v-if-->
@@ -573,7 +573,7 @@ exports[`Table Component Tests > Adding a row to a table increases the row count
                     <!--v-if-->
                   </div>
                   <div class="grid-view__description-name" title="Last name"><span>Last name</span></div>
-                  <!--v-if--><span class="grid-view__description-options"><!--v-if--><!--v-if--><a class="grid-view__description-icon-trigger"><i class="iconoir-nav-arrow-down"></i></a></span>
+                  <!--v-if--><span class="grid-view__description-options"><!--v-if--><!--v-if--><button type="button" data-field-menu="2" aria-label="fieldContext.options" class="grid-view__description-icon-trigger"><i class="iconoir-nav-arrow-down"></i></button></span>
                   <teleport-stub to="body">
                     <div class="context visibility-hidden context--overflow-scroll">
                       <!--v-if-->
@@ -588,7 +588,7 @@ exports[`Table Component Tests > Adding a row to a table increases the row count
                     <!--v-if-->
                   </div>
                   <div class="grid-view__description-name" title="Notes"><span>Notes</span></div>
-                  <!--v-if--><span class="grid-view__description-options"><!--v-if--><!--v-if--><a class="grid-view__description-icon-trigger"><i class="iconoir-nav-arrow-down"></i></a></span>
+                  <!--v-if--><span class="grid-view__description-options"><!--v-if--><!--v-if--><button type="button" data-field-menu="3" aria-label="fieldContext.options" class="grid-view__description-icon-trigger"><i class="iconoir-nav-arrow-down"></i></button></span>
                   <teleport-stub to="body">
                     <div class="context visibility-hidden context--overflow-scroll">
                       <!--v-if-->

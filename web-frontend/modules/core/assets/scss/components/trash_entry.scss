@@ -87,9 +87,18 @@
 }
 
 .trash-entry__action {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: $palette-blue-700;
+  cursor: pointer;
   position: relative;
   font-size: 13px;
   width: 48px;
+
+  &:focus-visible {
+    outline: 2px solid $palette-blue-900;
+  }
 
   &:not(:last-child) {
     margin-right: 8px;

@@ -2,7 +2,10 @@
 
 exports[`Public View Page Tests > Can see a publicly shared grid view 1`] = `
 <div>
-  <div>
+  <teleport-stub
+    disabled="true"
+    to="body"
+  >
     <div
       class="toasts__container-top"
     >
@@ -30,7 +33,7 @@ exports[`Public View Page Tests > Can see a publicly shared grid view 1`] = `
       
       
     </div>
-  </div>
+  </teleport-stub>
   <div
     class="public-view__table"
   >

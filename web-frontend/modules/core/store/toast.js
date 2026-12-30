@@ -76,13 +76,17 @@ export const actions = {
   /**
    * Shows a toast message to the user.
    */
-  add({ commit }, { type, title = null, message = null, data = null }) {
+  add(
+    { commit },
+    { type, title = null, message = null, data = null, returnFocus = null }
+  ) {
     commit('ADD', {
       id: uuid(),
       type,
       title,
       message,
       data,
+      returnFocus,
     })
   },
   info({ dispatch }, { title, message }) {
@@ -97,9 +101,10 @@ export const actions = {
   success({ dispatch }, { title, message }) {
     dispatch('add', { type: 'success', title, message })
   },
-  restore({ dispatch }, restoreData) {
+  restore({ dispatch }, { returnFocus, ...restoreData }) {
     dispatch('add', {
       type: 'restore',
+      returnFocus,
       data: restoreData,
     })
   },

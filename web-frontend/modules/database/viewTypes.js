@@ -57,6 +57,16 @@ export class ViewType extends Registerable {
     return null
   }
 
+  getSearchResultMessage(count) {
+    return this.app.$i18n.t('viewSearchContext.results', { count }, count)
+  }
+
+  getFilterResultMessage(count) {
+    return count == null
+      ? this.app.$i18n.t('viewFilter.updated')
+      : this.app.$i18n.t('viewFilter.results', { count }, count)
+  }
+
   /**
    * Indicates whether it is possible to filter the rows. If true the filter context
    * menu is added to the header.
