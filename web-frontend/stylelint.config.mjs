@@ -1,22 +1,3 @@
-import { Document } from 'postcss'
-import postcssHtml from 'postcss-html'
-
-// postcss-html also parses style attributes in templates. Share just the style
-// blocks with Stylelint, but keep the full document for writing fixes.
-const vueStyleBlocks = {
-  parse(source, options) {
-    const html = postcssHtml.parse(source, options)
-    const blocks = new Document({ source: html.source, raws: { html } })
-    blocks.nodes = html.nodes.filter(
-      (root) => !root.source.inline && root.nodes.length > 0
-    )
-    return blocks
-  },
-  stringify(blocks, builder) {
-    postcssHtml.stringify(blocks.raws.html, builder)
-  },
-}
-
 export default {
   extends: ['stylelint-config-standard-scss'],
   plugins: ['stylelint-selector-bem-pattern'],
@@ -24,9 +5,9 @@ export default {
     { files: ['**/*.scss'], customSyntax: 'postcss-scss' },
     {
       files: ['**/*.vue'],
-      customSyntax: vueStyleBlocks,
+      customSyntax: import.meta.resolve('./config/vueStyleBlocks.mjs'),
       rules: {
-        // ESLint requires scoped blocks. Global SCSS still uses BEM.
+        // Only scoped blocks reach these rules. Global SCSS still uses BEM.
         'selector-class-pattern': null,
         'plugin/selector-bem-pattern': null,
       },
