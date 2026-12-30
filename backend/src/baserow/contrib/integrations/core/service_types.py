@@ -2022,7 +2022,8 @@ class CoreSMTPEmailServiceType(CoreServiceType):
             }
         except SMTPAddressNotAllowed as e:
             raise ServiceImproperlyConfiguredDispatchException(
-                "Check that the SMTP server name resolves to a public address."
+                "Check that the SMTP server resolves to a public address or is "
+                "allowed by this instance."
             ) from e
         except SMTPNotSupportedError as e:
             # The server was reached and answered, so the click is charged for

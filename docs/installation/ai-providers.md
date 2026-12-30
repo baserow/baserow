@@ -98,9 +98,10 @@ and the **Host** of Ollama. Who sets the URL decides where it can point:
 
 Ollama usually runs on a private address. To let workspaces and AI integrations
 point to one, set `BASEROW_INTEGRATIONS_ALLOW_PRIVATE_ADDRESS=true`. This turns the
-address checks off for every workspace on the instance, and also for the HTTP
-request service and MCP servers, see [Configuration](./configuration.md). To offer a
-private Ollama server without that setting, add it as an instance provider instead.
+address checks off for every workspace on the instance, including for the HTTP
+request service, MCP servers and SMTP integrations. See [Configuration](./configuration.md).
+To offer a private Ollama server without that setting, add it as an instance
+provider instead.
 
 ## Upgrading to Baserow 2.4
 

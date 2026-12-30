@@ -4,11 +4,24 @@ from contextlib import suppress
 from django.conf import settings
 from django.core.mail.backends.smtp import EmailBackend
 
-from baserow.core.utils import resolve_and_validate_hostname
+from baserow.core.utils import is_hostname_safe, resolve_and_validate_hostname
 
 
 class SMTPAddressNotAllowed(Exception):
     """The integration's SMTP server did not resolve to public addresses."""
+
+
+def _allows_private_addresses(host: str) -> bool:
+    return (
+        settings.INTEGRATIONS_ALLOW_PRIVATE_ADDRESS is True
+        or host.lower() in settings.INTEGRATIONS_ALLOWED_SMTP_HOSTS
+    )
+
+
+def is_smtp_host_allowed(host: str) -> bool:
+    """Check a workflow before it starts. The connection checks the host again."""
+
+    return _allows_private_addresses(host) or is_hostname_safe(host)
 
 
 class _PublicSMTP(smtplib.SMTP):
@@ -39,6 +52,6 @@ class IntegrationEmailBackend(EmailBackend):
 
     @property
     def connection_class(self):
-        if settings.INTEGRATIONS_ALLOW_PRIVATE_ADDRESS is True:
+        if _allows_private_addresses(self.host):
             return super().connection_class
         return _PublicSMTPSSL if self.use_ssl else _PublicSMTP

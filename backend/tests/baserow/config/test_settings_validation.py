@@ -5,6 +5,33 @@ import sys
 import pytest
 
 
+@pytest.mark.parametrize(
+    "hosts,expected",
+    [("", []), (" Postfix, 10.0.0.5, ,POSTFIX,", ["10.0.0.5", "postfix"])],
+)
+def test_allowed_smtp_hosts_leave_the_general_address_setting_off(hosts, expected):
+    env = {
+        **os.environ,
+        "PYTHONPATH": os.pathsep.join(sys.path),
+        "BASEROW_INTEGRATIONS_ALLOWED_SMTP_HOSTS": hosts,
+    }
+    env.pop("BASEROW_INTEGRATIONS_ALLOW_PRIVATE_ADDRESS", None)
+    result = subprocess.run(  # noqa: S603 - run the test interpreter with fixed code.
+        [
+            sys.executable,
+            "-c",
+            "from baserow.config.settings import base; "
+            "print(base.INTEGRATIONS_ALLOW_PRIVATE_ADDRESS, "
+            "sorted(base.INTEGRATIONS_ALLOWED_SMTP_HOSTS))",
+        ],
+        env=env,
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    assert result.stdout.strip().splitlines()[-1] == f"False {expected}"
+
+
 def _import_base_settings(retention_hours: str) -> subprocess.CompletedProcess[str]:
     env = {
         **os.environ,

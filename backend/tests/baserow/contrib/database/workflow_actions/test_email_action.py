@@ -18,24 +18,9 @@ from baserow.contrib.database.workflow_actions.service import (
 )
 from baserow.core.exceptions import PermissionException
 from baserow.core.integrations.service import IntegrationService
-from baserow.core.utils import is_hostname_safe
 
 SMTP_BACKEND = "django.core.mail.backends.smtp.EmailBackend"
 CONSOLE_BACKEND = "django.core.mail.backends.console.EmailBackend"
-HOSTNAME_CHECK = (
-    "baserow.contrib.database.workflow_actions.workflow_action_types.is_hostname_safe"
-)
-
-
-@pytest.fixture(autouse=True)
-def public_smtp_hosts():
-    """
-    The fixtures' SMTP hosts are made up, so resolving them would depend on
-    the network. The check itself is exercised where it is the subject.
-    """
-
-    with patch(HOSTNAME_CHECK, return_value=True):
-        yield
 
 
 def _instance_can_send(settings):
@@ -372,6 +357,7 @@ def test_a_click_sends_through_the_integration(data_fixture, settings):
     row = button_field.table.get_model().objects.create()
 
     with (
+        patch("baserow.core.utils.get_all_ips", return_value=["1.1.1.1"]),
         patch(
             "baserow.contrib.integrations.core.service_types.get_connection"
         ) as get_connection,
@@ -616,6 +602,7 @@ def test_a_click_through_a_non_public_smtp_host_runs_nothing(
 
     _instance_turned_off(settings)
     settings.INTEGRATIONS_ALLOW_PRIVATE_ADDRESS = False
+    settings.INTEGRATIONS_ALLOWED_SMTP_HOSTS = {"postfix"}
     user = data_fixture.create_user()
     button_field = _button(data_fixture, user)
     smtp = data_fixture.create_smtp_integration(
@@ -627,15 +614,14 @@ def test_a_click_through_a_non_public_smtp_host_runs_nothing(
     row = model.objects.create()
 
     with (
-        patch(HOSTNAME_CHECK, wraps=is_hostname_safe),
         patch(
             "baserow.contrib.integrations.core.service_types.get_connection"
         ) as get_connection,
+        pytest.raises(WorkflowActionDispatchError) as raised,
     ):
-        with pytest.raises(WorkflowActionDispatchError) as raised:
-            DatabaseWorkflowActionService().dispatch_workflow_actions(
-                user, button_field, row
-            )
+        DatabaseWorkflowActionService().dispatch_workflow_actions(
+            user, button_field, row
+        )
 
     assert "may not send to" in str(raised.value)
     assert host not in str(raised.value)
@@ -644,21 +630,26 @@ def test_a_click_through_a_non_public_smtp_host_runs_nothing(
 
 
 @pytest.mark.django_db
+@pytest.mark.parametrize(
+    "allow_private,host",
+    [(True, "10.0.0.5"), (False, "10.0.0.6"), (False, "Postfix")],
+)
 def test_private_smtp_hosts_are_allowed_when_the_instance_allows_them(
-    data_fixture, settings
+    data_fixture, settings, allow_private, host
 ):
     _instance_turned_off(settings)
-    settings.INTEGRATIONS_ALLOW_PRIVATE_ADDRESS = True
+    settings.INTEGRATIONS_ALLOW_PRIVATE_ADDRESS = allow_private
+    settings.INTEGRATIONS_ALLOWED_SMTP_HOSTS = {"postfix", "10.0.0.6"}
     user = data_fixture.create_user()
     button_field = _button(data_fixture, user)
     smtp = data_fixture.create_smtp_integration(
-        application=button_field.table.database, user=user, host="10.0.0.5"
+        application=button_field.table.database, user=user, host=host
     )
     action = _create(
         user, button_field, integration_id=smtp.id, from_email="'from@example.com'"
     )
 
-    with patch(HOSTNAME_CHECK, wraps=is_hostname_safe) as check:
+    with patch("baserow.core.utils.get_all_ips", return_value=["10.0.0.6"]) as check:
         _email_type().raise_if_misconfigured(action)
 
     check.assert_not_called()

@@ -17,16 +17,10 @@ from baserow.core.services.exceptions import (
 from baserow.test_utils.pytest_conftest import FakeDispatchContext
 
 
-@pytest.mark.django_db
-@pytest.mark.parametrize("surface", ["builder", "automation"])
-def test_email_action_respects_the_instance_address_setting(
-    data_fixture, settings, surface
-):
-    settings.INTEGRATIONS_ALLOW_PRIVATE_ADDRESS = False
-
+def _email_action(data_fixture, surface, host):
     def email_service(application):
         integration = data_fixture.create_smtp_integration(
-            application=application, host="smtp.example.com"
+            application=application, host=host, port=2525, use_tls=False
         )
         return data_fixture.create_core_smtp_email_service(integration=integration)
 
@@ -45,6 +39,18 @@ def test_email_action_respects_the_instance_address_setting(
         )
         context = AutomationDispatchContext(workflow, None)
 
+    return action, context
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("surface", ["builder", "automation"])
+def test_email_action_requires_a_public_address_for_unlisted_hosts(
+    data_fixture, settings, surface
+):
+    settings.INTEGRATIONS_ALLOW_PRIVATE_ADDRESS = False
+    settings.INTEGRATIONS_ALLOWED_SMTP_HOSTS = {"smtp.example.com"}
+    action, context = _email_action(data_fixture, surface, "other.smtp.example.com")
+
     with (
         patch("baserow.core.utils.get_all_ips", return_value=["10.0.0.5"]) as resolve,
         patch("socket.create_connection", side_effect=AssertionError) as connect,
@@ -54,7 +60,7 @@ def test_email_action_respects_the_instance_address_setting(
     ):
         action.get_type().dispatch(action, context)
 
-    resolve.assert_called_once_with("smtp.example.com")
+    resolve.assert_called_once_with("other.smtp.example.com")
     connect.assert_not_called()
 
 
@@ -76,15 +82,19 @@ def test_smtp_integration_requires_its_own_host(data_fixture, settings):
 
 
 @pytest.mark.django_db
-def test_smtp_uses_the_configured_host_when_private_addresses_are_allowed(
-    data_fixture, settings
+@pytest.mark.parametrize("surface", ["builder", "automation"])
+@pytest.mark.parametrize(
+    "allow_private,host", [(True, "10.0.0.5"), (False, "SMTP.example.com")]
+)
+def test_email_action_sends_through_an_allowed_host(
+    data_fixture, settings, surface, allow_private, host
 ):
-    settings.INTEGRATIONS_ALLOW_PRIVATE_ADDRESS = True
-    integration = data_fixture.create_smtp_integration(
-        host="10.0.0.5", port=2525, use_tls=False
-    )
-    service = data_fixture.create_core_smtp_email_service(integration=integration)
+    settings.INTEGRATIONS_ALLOW_PRIVATE_ADDRESS = allow_private
+    settings.INTEGRATIONS_ALLOWED_SMTP_HOSTS = {"smtp.example.com"}
+    action, context = _email_action(data_fixture, surface, host)
+
     with (
+        patch("baserow.core.utils.get_all_ips", return_value=["10.0.0.5"]),
         patch("socket.create_connection") as connect,
         patch("smtplib.SMTP.sendmail") as sendmail,
     ):
@@ -92,8 +102,8 @@ def test_smtp_uses_the_configured_host_when_private_addresses_are_allowed(
             b"220 Ready\r\n",
             b"221 Bye\r\n",
         ]
-        result = service.get_type().dispatch(service, FakeDispatchContext())
+        result = action.get_type().dispatch(action, context)
 
-    assert connect.call_args.args[0] == ("10.0.0.5", 2525)
+    assert connect.call_args.args[0] == (host, 2525)
     sendmail.assert_called_once()
     assert result.data == {"success": 1}

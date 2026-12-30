@@ -1755,6 +1755,11 @@ OAUTH_BACKEND_URL = os.getenv("BASEROW_OAUTH_BACKEND_URL") or PUBLIC_BACKEND_URL
 INTEGRATIONS_ALLOW_PRIVATE_ADDRESS = str_to_bool(
     os.getenv("BASEROW_INTEGRATIONS_ALLOW_PRIVATE_ADDRESS") or "false"
 )
+INTEGRATIONS_ALLOWED_SMTP_HOSTS = {
+    host.strip().lower()
+    for host in os.getenv("BASEROW_INTEGRATIONS_ALLOWED_SMTP_HOSTS", "").split(",")
+    if host.strip()
+}
 BASEROW_DATA_SYNC_ALLOW_PRIVATE_ADDRESS = str_to_bool(
     os.getenv("BASEROW_DATA_SYNC_ALLOW_PRIVATE_ADDRESS") or "true"
 )

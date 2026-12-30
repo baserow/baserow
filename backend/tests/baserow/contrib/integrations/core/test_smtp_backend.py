@@ -41,6 +41,7 @@ def test_smtp_uses_checked_addresses_and_the_configured_tls_name(
     settings, implicit_tls
 ):
     settings.INTEGRATIONS_ALLOW_PRIVATE_ADDRESS = False
+    settings.INTEGRATIONS_ALLOWED_SMTP_HOSTS = {"postfix"}
     host = "smtp.example.com"
     port = 465 if implicit_tls else 587
     backend = _backend(implicit_tls)
