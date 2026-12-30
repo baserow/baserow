@@ -16,13 +16,13 @@
     "test:enterprise": "NODE_OPTIONS=\"--max-old-space-size=8192\" vitest $EXTRA_VITEST_PARAMS --config ../enterprise/web-frontend/vitest.config.ts",
     "test:coverage": "EXTRA_VITEST_PARAMS=\"$EXTRA_VITEST_PARAMS --coverage\" yarn test",
     "lint": "yarn eslint && yarn stylelint && yarn prettier",
-    "fix": "yarn eslint:fix && yarn prettier:fix && yarn stylelint:fix",
+    "fix": "yarn eslint:fix && yarn prettier:fix && yarn stylelint:fix && yarn prettier:fix",
     "eslint": "[ -f .nuxt/eslint.config.mjs ] || yarn postinstall && cd .. && web-frontend/node_modules/.bin/eslint --cache --cache-location=web-frontend/.cache/eslint web-frontend premium/web-frontend enterprise/web-frontend",
     "eslint:fix": "yarn eslint --fix",
     "stylelint": "stylelint --cache --cache-location=.cache/stylelint '**/*.{scss,vue}' '../{premium,enterprise}/web-frontend/**/*.{scss,vue}' '!../**/node_modules/**'",
     "stylelint:fix": "yarn stylelint --fix",
     "prettier": "prettier --check --log-level=warn --cache --cache-location=.cache/prettier . ../premium/web-frontend ../enterprise/web-frontend",
-    "prettier:fix": "prettier --write --log-level=warn . ../premium/web-frontend ../enterprise/web-frontend"
+    "prettier:fix": "prettier --write --log-level=warn --cache --cache-location=.cache/prettier . ../premium/web-frontend ../enterprise/web-frontend"
   },
   "resolutions": {
     "**/@microsoft/tsdoc-config/ajv": "6.14.0",

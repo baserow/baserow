@@ -121,11 +121,14 @@ check *ARGS:
         [ -f .nuxt/eslint.config.mjs ] || yarn postinstall
         (cd .. && web-frontend/node_modules/.bin/eslint --no-warn-ignored --cache --cache-location=web-frontend/.cache/eslint "${JS_FILES[@]}")
     fi
+    # Keep the Stylelint and Prettier caches for full runs. A partial run can
+    # refresh cache entries for changed files it didn't check, including other
+    # pre-commit batches.
     if [ ${#STYLE_FILES[@]} -gt 0 ]; then
-        ./node_modules/.bin/stylelint --cache --cache-location=.cache/stylelint "${STYLE_FILES[@]}"
+        ./node_modules/.bin/stylelint "${STYLE_FILES[@]}"
     fi
     if [ ${#PRETTIER_FILES[@]} -gt 0 ]; then
-        ./node_modules/.bin/prettier --check --log-level=warn --cache --cache-location=.cache/prettier "${PRETTIER_FILES[@]}"
+        ./node_modules/.bin/prettier --check --log-level=warn "${PRETTIER_FILES[@]}"
     fi
 
 alias lint := check
@@ -166,12 +169,15 @@ fix *ARGS:
         [ -f .nuxt/eslint.config.mjs ] || yarn postinstall
         (cd .. && web-frontend/node_modules/.bin/eslint --no-warn-ignored --cache --cache-location=web-frontend/.cache/eslint --fix "${JS_FILES[@]}")
     fi
-    # Format first, since Stylelint reports but cannot fix unspaced operators.
-    if [ ${#PRETTIER_FILES[@]} -gt 0 ]; then
-        ./node_modules/.bin/prettier --write --log-level=warn --cache --cache-location=.cache/prettier "${PRETTIER_FILES[@]}"
-    fi
+    # Match yarn fix. Prettier spaces operators that Stylelint cannot fix,
+    # then formats Stylelint's edits (e.g. quotes around URLs).
+    prettier=(./node_modules/.bin/prettier --write --log-level=warn)
     if [ ${#STYLE_FILES[@]} -gt 0 ]; then
-        ./node_modules/.bin/stylelint --cache --cache-location=.cache/stylelint --fix "${STYLE_FILES[@]}"
+        "${prettier[@]}" "${STYLE_FILES[@]}"
+        ./node_modules/.bin/stylelint --fix "${STYLE_FILES[@]}"
+    fi
+    if [ ${#PRETTIER_FILES[@]} -gt 0 ]; then
+        "${prettier[@]}" "${PRETTIER_FILES[@]}"
     fi
 
 alias format := fix
