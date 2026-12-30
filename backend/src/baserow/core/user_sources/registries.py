@@ -113,7 +113,8 @@ class UserSourceType(
     ):
         """
         Responsible for re-creating `auth_providers` if they are updated, and also
-        updating the user count if necessary.
+        updating the user count if necessary. The secrets that the new `auth_providers`
+        leave out are kept.
 
         :param user: The user on whose behalf the change is made.
         :param user_source: The user source that has been updated.
@@ -122,8 +123,21 @@ class UserSourceType(
         """
 
         if "auth_providers" in values:
+            stored = list(
+                AppAuthProviderHandler.list_app_auth_providers_for_user_source(
+                    user_source
+                )
+            )
+            auth_providers = [
+                app_auth_provider_type_registry.get(ap["type"]).keep_stored_secrets(
+                    ap, stored
+                )
+                for ap in values["auth_providers"]
+            ]
             user_source.auth_providers.all().delete()
-            self.after_create(user, user_source, values)
+            self.after_create(
+                user, user_source, {**values, "auth_providers": auth_providers}
+            )
 
         if trigger_user_count_update:
             from baserow.core.user_sources.handler import UserSourceHandler

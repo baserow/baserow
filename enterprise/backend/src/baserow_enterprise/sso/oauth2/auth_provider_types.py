@@ -632,12 +632,12 @@ class OpenIdConnectAuthProviderTypeMixin:
 
     def create(self, **values):
         urls = self.get_wellknown_urls(values["base_url"])
-        return super().create(**values, **asdict(urls))
+        return super().create(**{**values, **asdict(urls)})
 
     def update(self, provider, **values):
         if values.get("base_url"):
             urls = self.get_wellknown_urls(values["base_url"])
-            return super().update(provider, **values, **asdict(urls))
+            return super().update(provider, **{**values, **asdict(urls)})
         return super().update(provider, **values)
 
     def get_base_url(self, instance: AuthProviderModel) -> str:

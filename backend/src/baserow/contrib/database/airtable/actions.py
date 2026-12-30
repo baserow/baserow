@@ -40,8 +40,6 @@ class ImportDatabaseFromAirtableActionType(ActionType):
         workspace_id: int
         workspace_name: str
         skip_files: bool
-        session: Optional[str]
-        session_signature: Optional[str]
 
     @classmethod
     def do(
@@ -82,8 +80,6 @@ class ImportDatabaseFromAirtableActionType(ActionType):
             workspace.id,
             workspace.name,
             skip_files,
-            session,
-            session_signature,
         )
         cls.register_action(user, params, cls.scope(workspace.id), workspace)
 

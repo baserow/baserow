@@ -2,6 +2,7 @@ from typing import Dict, List, Optional
 
 from django.contrib.auth.models import AbstractUser
 
+from baserow.core.app_auth_providers.registries import app_auth_provider_type_registry
 from baserow.core.exceptions import CannotCalculateIntermediateOrder
 from baserow.core.handler import CoreHandler
 from baserow.core.models import Application
@@ -250,7 +251,10 @@ class UserSourceService:
             original_values["auth_providers"] = user_source_type.export_auth_providers(
                 user_source
             )
-            new_values["auth_providers"] = kwargs["auth_providers"]
+            new_values["auth_providers"] = [
+                app_auth_provider_type_registry.get(ap["type"]).exclude_secrets(ap)
+                for ap in kwargs["auth_providers"]
+            ]
 
         kwargs = user_source_type.resolve_integration(user_source.application, kwargs)
         prepared_values = user_source_type.prepare_values(kwargs, user, user_source)
