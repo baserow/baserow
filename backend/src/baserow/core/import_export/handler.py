@@ -32,6 +32,7 @@ from opentelemetry import trace
 from baserow.config.settings.base import BASEROW_DEFAULT_ZIP_COMPRESS_LEVEL
 from baserow.contrib.database.constants import EXPORT_WORKSPACE_CREATE_ARCHIVE
 from baserow.core.deferred_callbacks import deferred_callback_context
+from baserow.core.fields import is_unreadable_secret
 from baserow.core.handler import CoreHandler
 from baserow.core.identities.import_export import (
     WORKSPACE_OBJECTS,
@@ -44,6 +45,7 @@ from baserow.core.import_export.exceptions import (
     ImportExportResourceInBeingImported,
     ImportExportResourceInvalidFile,
     ImportExportResourceUntrustedSignature,
+    ImportExportSigningKeyUnreadable,
 )
 from baserow.core.import_export.id_mapping import seed_id_mappings
 from baserow.core.import_export.utils import json_chunk_generator
@@ -365,8 +367,12 @@ class ImportExportHandler:
 
         :param trusted_source: The trusted source to get the keys from.
         :return: A tuple containing the private key and public key (pem).
+        :raises ImportExportSigningKeyUnreadable: When the private key can't be
+            decrypted.
         """
 
+        if is_unreadable_secret(trusted_source.private_key):
+            raise ImportExportSigningKeyUnreadable()
         private_key = serialization.load_pem_private_key(
             trusted_source.private_key.encode("utf-8"),
             password=None,
@@ -413,32 +419,30 @@ class ImportExportHandler:
         This method first attempts to retrieve an existing key pair from the
         `ImportExportTrustedSource` model. If no key pair is found, a new RSA
         key pair is generated, and the private and public keys are serialized
-        and stored in the `ImportExportTrustedSource` model.
+        and stored in the `ImportExportTrustedSource` model. A key pair that can't
+        be read isn't replaced, because other instances may trust it.
 
         :return: A tuple containing the private key and public key (pem).
+        :raises ImportExportSigningKeyUnreadable: When the stored private key can't
+            be decrypted.
         """
 
-        try:
-            trusted_source = (
-                ImportExportTrustedSource.objects.filter(private_key__isnull=False)
-                .exclude(private_key="")
-                .get()
-            )
-            private_key, public_key_pem = self._get_keys(trusted_source)
-        except ImportExportTrustedSource.DoesNotExist:
+        signing_sources = [
+            source
+            for source in ImportExportTrustedSource.objects.order_by("id")
+            if source.private_key
+        ]
+        if len(signing_sources) > 1:
+            logger.error("Multiple trusted sources found, using the first one.")
+
+        if signing_sources:
+            private_key, public_key_pem = self._get_keys(signing_sources[0])
+        else:
             private_key, public_key_pem, private_key_pem = self._create_keys()
             ImportExportTrustedSource.objects.create(
                 private_key=private_key_pem.decode("utf-8"),
                 public_key=public_key_pem.decode("utf-8"),
             )
-        except ImportExportTrustedSource.MultipleObjectsReturned:
-            logger.error("Multiple trusted sources found, using the first one.")
-            trusted_source = (
-                ImportExportTrustedSource.objects.filter(private_key__isnull=False)
-                .order_by("id")
-                .first()
-            )
-            private_key, public_key_pem = self._get_keys(trusted_source)
 
         return private_key, public_key_pem
 
@@ -446,6 +450,7 @@ class ImportExportHandler:
         self,
         manifest_data: Dict,
         zip_file: ExportZipFile,
+        keys: Tuple[rsa.RSAPrivateKey, bytes],
     ):
         """
         Signs the manifest file for the exported applications.
@@ -457,6 +462,7 @@ class ImportExportHandler:
         :param manifest_data: The manifest data to be signed.
         :param zip_file: The ExportZipFile instance where manifest signature
             will be added.
+        :param keys: The key pair from `get_or_create_key_pair`.
         """
 
         manifest_bytes = json.dumps(manifest_data, sort_keys=True).encode()
@@ -464,7 +470,7 @@ class ImportExportHandler:
         digest.update(manifest_bytes)
         manifest_hash = digest.finalize()
 
-        private_key, public_key_pem = self.get_or_create_key_pair()
+        private_key, public_key_pem = keys
         signature = private_key.sign(
             manifest_hash,
             padding.PSS(
@@ -547,8 +553,11 @@ class ImportExportHandler:
         :param file_path: The path of the zip file in the storage.
         :param storage: The storage where the zip file is written.
         :param progress_builder: A progress builder that allows for publishing progress.
+        :raises ImportExportSigningKeyUnreadable: Before anything is exported, when the
+            key that signs the manifest can't be decrypted.
         """
 
+        signing_keys = self.get_or_create_key_pair()
         zip_file = ExportZipFile(
             compress_level=BASEROW_DEFAULT_ZIP_COMPRESS_LEVEL,
             compress_type=zipstream.ZIP_DEFLATED,
@@ -572,7 +581,7 @@ class ImportExportHandler:
             exported_applications, zip_file, import_export_config, storage
         )
 
-        self.create_manifest_signature(manifest_data, zip_file)
+        self.create_manifest_signature(manifest_data, zip_file, signing_keys)
 
         progress.set_progress(100, state=EXPORT_WORKSPACE_CREATE_ARCHIVE)
         with _create_storage_dir_if_missing_and_open(

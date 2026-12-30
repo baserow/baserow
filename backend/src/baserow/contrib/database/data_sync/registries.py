@@ -10,13 +10,20 @@ from loguru import logger
 from baserow.contrib.database.data_sync.constants import (
     BASE_DATA_SYNC_ALLOWED_FIELDS,
 )
-from baserow.contrib.database.data_sync.exceptions import SyncError
+from baserow.contrib.database.data_sync.exceptions import (
+    SyncError,
+    UnreadableDataSyncSecret,
+)
 from baserow.contrib.database.data_sync.export_serialized import (
     DataSyncExportSerializedStructure,
 )
 from baserow.contrib.database.data_sync.models import DataSync, DataSyncSyncedProperty
-from baserow.contrib.database.data_sync.utils import DATA_SYNC_NOT_CONNECTED_ERROR
+from baserow.contrib.database.data_sync.utils import (
+    DATA_SYNC_NOT_CONNECTED_ERROR,
+    DATA_SYNC_UNREADABLE_SECRET_ERROR,
+)
 from baserow.contrib.database.fields.models import Field
+from baserow.core.fields import is_unreadable_secret
 from baserow.core.registries import ImportExportConfig
 from baserow.core.registry import (
     CustomFieldsInstanceMixin,
@@ -305,14 +312,19 @@ class DataSyncType(
     def raise_if_not_connected(self, instance: "DataSync"):
         """
         Stops a sync before anything is contacted when a connection setting it needs
-        is empty, like in an installed copy of a user template. Secrets and settings
-        that may stay empty aren't checked.
+        is empty, like in an installed copy of a user template, or is a secret that
+        can't be read. Empty secrets and settings that may stay empty aren't checked.
 
         :param instance: The data sync instance.
+        :raises UnreadableDataSyncSecret: When a secret can't be read.
         :raises SyncError: When a needed connection setting is empty.
         """
 
-        for name in self.get_connection_fields():
+        names = self.get_connection_fields()
+        if any(is_unreadable_secret(getattr(instance, name)) for name in names):
+            raise UnreadableDataSyncSecret(DATA_SYNC_UNREADABLE_SECRET_ERROR)
+
+        for name in names:
             if name in self.sensitive_fields:
                 continue
             if self.model_class._meta.get_field(name).blank:
@@ -335,14 +347,14 @@ class DataSyncType(
             import_export_config, "exclude_sensitive_data", True
         )
         is_user_template = getattr(import_export_config, "is_user_template", False)
-        connection_fields = self.get_connection_fields() if is_user_template else []
+        left_out = set(self.get_connection_fields()) if is_user_template else set()
+        if exclude_sensitive:
+            left_out.update(self.sensitive_fields)
 
         properties = instance.synced_properties.filter(field__trashed=False)
         type_specific = {}
         for field in BASE_DATA_SYNC_ALLOWED_FIELDS + self.allowed_fields:
-            if exclude_sensitive and field in self.sensitive_fields:
-                type_specific[field] = None
-            elif field in connection_fields:
+            if field in left_out:
                 type_specific[field] = self.model_class._meta.get_field(
                     field
                 ).get_default()

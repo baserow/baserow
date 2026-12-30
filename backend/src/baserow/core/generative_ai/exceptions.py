@@ -32,6 +32,16 @@ class GenerativeAIPromptError(Exception):
     """Raised when an error occurs while prompting the model."""
 
 
+class UnreadableAIProviderSecret(GenerativeAIPromptError):
+    """Raised when a stored provider credential can't be decrypted."""
+
+    def __init__(self):
+        super().__init__(
+            "The stored API key of this AI provider can't be read. Enter it again in "
+            "the provider settings."
+        )
+
+
 def get_provider_api_error_types() -> tuple[type[Exception], ...]:
     """
     The errors raised when a request fails at the provider, for the provider SDKs

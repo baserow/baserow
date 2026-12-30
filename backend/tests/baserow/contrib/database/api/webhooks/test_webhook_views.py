@@ -14,6 +14,7 @@ from rest_framework.status import (
 
 from baserow.contrib.database.webhooks.models import TableWebhook, TableWebhookEvent
 from baserow.core.utils import truncate_middle
+from baserow.test_utils.helpers import unreadable_secret
 
 
 @pytest.fixture(autouse=True)
@@ -489,6 +490,64 @@ def test_update_webhook(api_client, data_fixture):
     assert response_json["error"] == "ERROR_REQUEST_BODY_VALIDATION"
     assert response_json["detail"]["headers"][0]["code"] == "invalid_http_header_name"
     assert response_json["detail"]["events"]["0"][0]["code"] == "invalid_choice"
+
+
+@pytest.mark.django_db
+def test_an_unreadable_header_is_null_and_kept_when_sent_back(api_client, data_fixture):
+    user, jwt_token = data_fixture.create_user_and_token()
+    table = data_fixture.create_database_table(user=user)
+    secret = unreadable_secret()
+    webhook = data_fixture.create_table_webhook(
+        table=table, headers={"Authorization": secret, "X-Other": "1"}
+    )
+    url = reverse("api:database:webhooks:item", kwargs={"webhook_id": webhook.id})
+    auth = {"format": "json", "HTTP_AUTHORIZATION": f"JWT {jwt_token}"}
+
+    returned = api_client.get(url, **auth).json()
+    assert returned["headers"] == {"Authorization": None, "X-Other": "1"}
+    assert returned["unreadable_secrets"] == ["Authorization"]
+
+    body = {"name": "Renamed", "headers": returned["headers"]}
+    response = api_client.patch(url, body, **auth)
+    assert response.status_code == HTTP_200_OK
+    assert response.json()["unreadable_secrets"] == ["Authorization"]
+    header = webhook.headers.get(name="Authorization")
+    assert header.value.stored == secret.stored
+
+    response = api_client.patch(url, {"headers": {"X-Renamed": None}}, **auth)
+    assert response.status_code == HTTP_400_BAD_REQUEST
+    assert response.json()["error"] == "ERROR_TABLE_WEBHOOK_HEADER_DOES_NOT_EXIST"
+    assert webhook.headers.count() == 2
+
+    entered_again = {"Authorization": "Bearer 2"}
+    returned = api_client.patch(url, {"headers": entered_again}, **auth).json()
+    assert returned["headers"] == entered_again
+    assert returned["unreadable_secrets"] == []
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("url_name", ["list", "test"])
+def test_a_header_without_a_value_to_keep_is_refused(
+    api_client, data_fixture, url_name
+):
+    user, jwt_token = data_fixture.create_user_and_token()
+    table = data_fixture.create_database_table(user=user)
+
+    response = api_client.post(
+        reverse(f"api:database:webhooks:{url_name}", kwargs={"table_id": table.id}),
+        {
+            "name": "Webhook",
+            "url": "https://mydomain.com/endpoint",
+            "event_type": "rows.created",
+            "headers": {"Authorization": None},
+        },
+        format="json",
+        HTTP_AUTHORIZATION=f"JWT {jwt_token}",
+    )
+    assert response.status_code == HTTP_400_BAD_REQUEST
+    assert response.json()["detail"]["headers"][0]["code"] == (
+        "missing_http_header_value"
+    )
 
 
 @pytest.mark.django_db

@@ -47,6 +47,9 @@ error(){
   echo -e "${RED}[PLUGIN][${plugin_name:-SETUP}] ERROR: $*${NC}"
 }
 
+clear_backend_keys(){
+  unset BASEROW_ENCRYPTION_KEY{,_FILE,_FALLBACKS} SECRET_KEY{,_FILE,_FALLBACKS}
+}
 
 startup_plugin_setup(){
   if [[ -z "${BASEROW_PLUGIN_SETUP_ALREADY_RUN:-}" ]]; then

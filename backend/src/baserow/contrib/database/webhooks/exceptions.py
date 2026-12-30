@@ -30,6 +30,16 @@ class TableWebhookEventConfigViewNotInTable(Exception):
         )
 
 
+class TableWebhookHeaderDoesNotExist(Exception):
+    """Raised when asked to keep the value of a header the webhook doesn't have."""
+
+    def __init__(self, name: str, *args, **kwargs):
+        self.name = name
+        super().__init__(
+            f"The webhook has no header {name} to keep the value of.", *args, **kwargs
+        )
+
+
 class SkipWebhookCall(Exception):
     """Raised when the webhook call must be skipped"""
 

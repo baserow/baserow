@@ -1,7 +1,7 @@
 import json
 import time
 import uuid
-from typing import TYPE_CHECKING, List, Optional
+from typing import TYPE_CHECKING, Iterable, List, Optional
 
 from django.conf import settings
 from django.contrib.auth.models import User as DjangoUser
@@ -21,6 +21,7 @@ from .exceptions import (
     TableWebhookDoesNotExist,
     TableWebhookEventConfigFieldNotInTable,
     TableWebhookEventConfigViewNotInTable,
+    TableWebhookHeaderDoesNotExist,
     TableWebhookMaxAllowedCountExceeded,
 )
 from .models import (
@@ -43,6 +44,7 @@ from .validators import get_advocate_address_validator
 
 WEBHOOK_CALL_LOG_MAX_BODY_BYTES = 5 * 1024 * 1024
 WEBHOOK_CALL_LOG_TRUNCATED_MARKER = "\n[truncated at 5 MB]"
+WEBHOOK_CALL_LOG_HIDDEN_HEADER_VALUE = "[hidden]"
 
 if TYPE_CHECKING:
     from baserow.contrib.database.webhooks.registries import WebhookEventType
@@ -278,7 +280,7 @@ class WebhookHandler:
         webhook: TableWebhook,
         events: Optional[List[str]] = None,
         event_config: Optional[List[EventConfigItem]] = None,
-        headers: Optional[List[dict]] = None,
+        headers: Optional[dict[str, Optional[str]]] = None,
         **kwargs: dict,
     ) -> TableWebhook:
         """
@@ -292,7 +294,9 @@ class WebhookHandler:
             used to select the related fields, for example.
         :param headers: An object containing the additional headers that must be sent
             when the webhook triggers. The key is the name and the value the value.
+            `None` keeps the stored value, and a header that's left out is deleted.
         :param kwargs: Additional arguments passed along to the webhook object.
+        :raises TableWebhookHeaderDoesNotExist: When the value to keep doesn't exist.
         :return: The updated webhook object.
         """
 
@@ -369,18 +373,24 @@ class WebhookHandler:
 
             headers_to_create = []
             for name, value in headers.items():
-                try:
-                    header = next(
-                        existing_header
-                        for existing_header in existing_headers
-                        if existing_header.name == name
-                    )
-                    header.value = value
-                    header.save()
-                except StopIteration:
+                header = next(
+                    (
+                        existing
+                        for existing in existing_headers
+                        if existing.name == name
+                    ),
+                    None,
+                )
+                if value is None:
+                    if header is None:
+                        raise TableWebhookHeaderDoesNotExist(name)
+                elif header is None:
                     headers_to_create.append(
                         TableWebhookHeader(webhook=webhook, name=name, value=value)
                     )
+                else:
+                    header.value = value
+                    header.save()
 
             if len(headers_to_create) > 0:
                 TableWebhookHeader.objects.bulk_create(headers_to_create)
@@ -526,10 +536,24 @@ class WebhookHandler:
 
         return self.make_request(webhook.request_method, webhook.url, headers, payload)
 
-    def format_request(self, request: PreparedRequest) -> str:
+    def format_request(
+        self, request: PreparedRequest, hidden_headers: Iterable[str] = ()
+    ) -> str:
         """
         Helper function, which will format a requests request object.
+
+        :param request: The request that must be formatted.
+        :param hidden_headers: The names of the headers whose value is left out.
+        :return: The method, URL, headers and body as text.
         """
+
+        hidden_names = {name.lower() for name in hidden_headers}
+        headers = {
+            name: WEBHOOK_CALL_LOG_HIDDEN_HEADER_VALUE
+            if name.lower() in hidden_names
+            else value
+            for name, value in request.headers.items()
+        }
 
         body = request.body or "{}"
         if len(body) > WEBHOOK_CALL_LOG_MAX_BODY_BYTES:
@@ -543,7 +567,7 @@ class WebhookHandler:
 
         return "{}\r\n{}\r\n\r\n{}".format(
             request.method + " " + request.url,
-            "\r\n".join("{}: {}".format(k, v) for k, v in request.headers.items()),
+            "\r\n".join("{}: {}".format(k, v) for k, v in headers.items()),
             body,
         )
 

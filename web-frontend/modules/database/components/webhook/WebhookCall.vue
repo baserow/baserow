@@ -25,6 +25,9 @@
       </div>
     </div>
     <div class="webhook__call-body">
+      <Alert v-if="call.error" type="error" class="webhook__call-error">
+        <p>{{ call.error }}</p>
+      </Alert>
       <div class="webhook__call-body-content">
         <div class="webhook__call-body-label">{{ $t('webhook.request') }}</div>
         <div

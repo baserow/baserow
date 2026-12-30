@@ -8,7 +8,8 @@
 import? 'local.just'
 
 # Note: just doesn't support dynamic dotenv-filename, so we handle env loading in recipes
-_load_env := 'if [ -f "../.env.local" ]; then set -a; source "../.env.local"; set +a; fi'
+_clear_backend_keys := 'unset BASEROW_ENCRYPTION_KEY{,_FILE,_FALLBACKS} SECRET_KEY{,_FILE,_FALLBACKS}'
+_load_env := 'if [ -f "../.env.local" ]; then set -a; source "../.env.local"; set +a; fi; ' + _clear_backend_keys
 
 # Default recipe - show help
 default:
@@ -220,6 +221,9 @@ storybook:
 # Build Nuxt for production
 [group('5 - build')]
 build-nuxt:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    {{ _clear_backend_keys }}
     yarn run build
 
 # =============================================================================

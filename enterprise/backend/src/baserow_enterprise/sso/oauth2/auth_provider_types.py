@@ -22,6 +22,7 @@ from baserow.core.auth_provider.auth_provider_types import AuthProviderType
 from baserow.core.auth_provider.models import AuthProviderModel
 from baserow.core.auth_provider.types import UserInfo
 from baserow.core.cache import global_cache
+from baserow.core.fields import is_unreadable_secret
 from baserow.core.user.utils import normalize_email_address
 from baserow_enterprise.api.sso.oauth2.errors import ERROR_INVALID_PROVIDER_URL
 from baserow_enterprise.sso.exceptions import AuthFlowError, InvalidProviderUrl
@@ -247,6 +248,14 @@ class BaseOAuth2AuthProviderMixin:
     def get_oauth_token_and_response(
         self, instance: GoogleAuthProviderModel, code: str
     ) -> Tuple[str, Dict[str, Any]]:
+        if is_unreadable_secret(instance.secret):
+            logger.error(
+                "The secret of {} provider {} can't be read. Enter it again.",
+                self.type,
+                instance.id,
+            )
+            raise AuthFlowError("The secret of this provider can't be read.")
+
         try:
             oauth = self.get_oauth_session(instance)
             self.before_fetch_token(oauth)

@@ -20,6 +20,7 @@ from baserow.core.formula.validator import ensure_string
 from baserow.core.generative_ai.exceptions import (
     GenerativeAIPromptError,
     GenerativeAITypeDoesNotExist,
+    UnreadableAIProviderSecret,
 )
 from baserow.core.generative_ai.registries import (
     GenerativeAIModelType,
@@ -319,7 +320,8 @@ class AIAgentServiceType(ServiceType):
         :returns: The provider response under the result key.
         :raises ServiceImproperlyConfiguredDispatchException: If required input,
             workspace context, provider registration, or model availability is
-            missing, or choice output has no non-empty options.
+            missing, the stored API key can't be read, or choice output has no
+            non-empty options.
         :raises RuntimeDispatchException: If the provider raises a prompt error,
             e.g. because it is overloaded or rate limited.
         """
@@ -426,6 +428,8 @@ class AIAgentServiceType(ServiceType):
             # Not a `RuntimeDispatchException`, because a retry is refused too. The
             # message of the refusal is meant for the user, so it's passed on as is.
             raise UnexpectedDispatchException(str(e)) from e
+        except UnreadableAIProviderSecret as e:
+            raise ServiceImproperlyConfiguredDispatchException(str(e)) from e
         except GenerativeAIPromptError as e:
             raise RuntimeDispatchException(
                 f"AI prompt execution failed: {str(e)}"

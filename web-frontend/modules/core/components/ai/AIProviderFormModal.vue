@@ -36,7 +36,7 @@
       required
       class="margin-bottom-2"
     >
-      <template v-if="provider && !apiKeyEditing">
+      <template v-if="provider && !apiKeyInputShown">
         <div class="ai-provider-form__secret-status">
           <Button type="secondary" size="small" @click="apiKeyEditing = true">
             {{ secretFieldText.change }}
@@ -50,7 +50,11 @@
           autocomplete="off"
         />
         <div v-if="provider" class="ai-provider-form__hint">
-          {{ secretFieldText.updateHint }}
+          {{
+            addressChanged && !apiKeyEditing
+              ? $t('aiProviderAdmin.apiKeyAddressHint')
+              : secretFieldText.updateHint
+          }}
         </div>
       </template>
       <template v-if="settingDescription('api_key')" #helper>
@@ -290,6 +294,20 @@ export default {
         }
       )
     },
+    addressChanged() {
+      if (!this.provider || !this.selectedType?.uses_api_key) {
+        return false
+      }
+      return (this.selectedType.extra_fields || []).some(
+        (field) =>
+          field.is_address &&
+          (this.extraSettings[field.name] || '').trim() !==
+            (this.provider.extra_settings?.[field.name] || '').trim()
+      )
+    },
+    apiKeyInputShown() {
+      return !this.provider || this.apiKeyEditing || this.addressChanged
+    },
     discoveryUnavailable() {
       return this.discoveryFailed || !this.discoverySupported
     },
@@ -298,8 +316,7 @@ export default {
         return false
       }
       const apiKeyRequired =
-        this.selectedType?.uses_api_key &&
-        (!this.provider || this.apiKeyEditing)
+        this.selectedType?.uses_api_key && this.apiKeyInputShown
       const requiredExtraSettingsPresent = (
         this.selectedType?.extra_fields || []
       ).every(
@@ -419,7 +436,7 @@ export default {
         )
       }
       if (this.provider) {
-        if (this.apiKeyEditing) values.api_key = this.values.api_key
+        if (this.apiKeyInputShown) values.api_key = this.values.api_key
       } else {
         values.provider_type = this.values.provider_type
         if (this.selectedType?.uses_api_key)
