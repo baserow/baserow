@@ -9,6 +9,7 @@ from django.conf import settings
 
 from django_redis import get_redis_connection
 from loguru import logger
+from redis.exceptions import RedisError
 from rest_framework.throttling import BaseThrottle, SimpleRateThrottle
 
 from baserow.api.exceptions import ThrottledAPIException
@@ -562,12 +563,20 @@ def limit_failed_attempts(
 
     def release():
         for throttle in throttles:
-            throttle.release()
+            try:
+                throttle.release()
+            except RedisError:
+                # The slot expires by itself, so this must not change the response.
+                logger.warning(
+                    "Could not give back the attempt for scope={scope}",
+                    scope=throttle.scope,
+                )
 
     try:
         for throttle in throttles:
             throttle.allow_request(request, None)
-    except ThrottledAPIException:
+    except Exception:
+        # The check didn't run, so nothing counts.
         release()
         raise
 

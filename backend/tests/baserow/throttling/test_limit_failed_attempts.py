@@ -1,13 +1,16 @@
 from concurrent.futures import ThreadPoolExecutor
 from threading import Barrier
+from unittest.mock import patch
 
 from django.test import RequestFactory
 from django.test.utils import override_settings
 
+import pytest
 from freezegun import freeze_time
+from redis.exceptions import RedisError
 
 from baserow.api.exceptions import ThrottledAPIException
-from baserow.throttling.handler import limit_failed_attempts
+from baserow.throttling.handler import FailedAttemptsThrottle, limit_failed_attempts
 from baserow.throttling.types import RateLimit
 
 ONE_PER_MINUTE = (RateLimit(period_in_seconds=60, number_of_calls=1),)
@@ -92,3 +95,28 @@ def test_attempt_counts_while_the_check_is_running():
     )
     assert during_check == ["refused"]
     assert attempt(True) == "succeeded"
+
+
+@freeze_time("2024-01-01 12:00:00")
+@override_settings(BASEROW_THROTTLE_IP_ENABLED=True)
+def test_nothing_counts_when_the_attempt_could_not_be_counted():
+    limits = {"ip_rate_limits": ONE_PER_MINUTE}
+    allow_request = FailedAttemptsThrottle.allow_request
+
+    def fail_after_ip(self, request, view):
+        if self.scope == "scope":
+            raise RedisError()
+        return allow_request(self, request, view)
+
+    with patch.object(FailedAttemptsThrottle, "allow_request", fail_after_ip):
+        with pytest.raises(RedisError):
+            attempt(True, **limits)
+
+    assert attempt(True, **limits) == "succeeded"
+
+
+@freeze_time("2024-01-01 12:00:00")
+def test_failing_to_give_the_attempt_back_does_not_change_the_result():
+    with patch.object(FailedAttemptsThrottle, "release", side_effect=RedisError()):
+        assert attempt(True) == "succeeded"
+        assert attempt(True) == "refused"
