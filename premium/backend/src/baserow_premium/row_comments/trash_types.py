@@ -1,12 +1,16 @@
-from typing import Any, Dict, Optional
+from typing import Any, Dict, List, Optional
 
 from django.contrib.auth.models import AbstractUser
+from django.db.models import OuterRef, Subquery
 
 from baserow.contrib.database.table.models import Table
 from baserow.core.exceptions import TrashItemDoesNotExist
-from baserow.core.trash.registries import TrashableItemType
+from baserow.core.trash.registries import TrashableItemType, TrashEntryReadRule
 from baserow_premium.row_comments.models import RowComment
-from baserow_premium.row_comments.operations import RestoreRowCommentOperationType
+from baserow_premium.row_comments.operations import (
+    ReadRowCommentsOperationType,
+    RestoreRowCommentOperationType,
+)
 from baserow_premium.row_comments.signals import row_comment_restored
 
 
@@ -66,3 +70,12 @@ class RowCommentTrashableItemType(TrashableItemType):
 
     def get_restore_operation_context(self, trashed_entry, trashed_item) -> str:
         return trashed_item.table
+
+    def get_read_rules(self) -> List[TrashEntryReadRule]:
+        comment = RowComment.objects_and_trash.filter(id=OuterRef("trash_item_id"))
+        return [
+            TrashEntryReadRule(
+                ReadRowCommentsOperationType.type,
+                Subquery(comment.values("table_id")),
+            )
+        ]

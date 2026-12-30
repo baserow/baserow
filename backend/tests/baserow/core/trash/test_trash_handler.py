@@ -1,4 +1,5 @@
 from datetime import datetime, timedelta, timezone
+from unittest.mock import patch
 
 from django.db import OperationalError, connection
 
@@ -15,6 +16,7 @@ from baserow.core.exceptions import (
 )
 from baserow.core.handler import CoreHandler
 from baserow.core.models import Application, TrashEntry, Workspace
+from baserow.core.operations import ReadApplicationOperationType
 from baserow.core.trash.exceptions import (
     CannotDeleteAlreadyDeletedItem,
     CannotRestoreChildBeforeParent,
@@ -638,3 +640,27 @@ def test_restoring_checks_every_operation_its_item_type_needs(data_fixture, mock
     assert [
         (call.args[2], call.kwargs["include_trash"]) for call in checks.call_args_list
     ] == [("application.restore", True), ("application.update", True)]
+
+
+@pytest.mark.django_db
+def test_trash_contents_only_list_entries_of_readable_applications(data_fixture):
+    user = data_fixture.create_user()
+    workspace = data_fixture.create_workspace(user=user)
+    entries = {}
+    for name in ["readable", "not_readable"]:
+        database = data_fixture.create_database_application(workspace=workspace)
+        tables = [data_fixture.create_database_table(database=database) for _ in "ab"]
+        for table in tables:
+            TrashHandler.trash(user, workspace, database, table)
+        entries[name] = (database, {table.id for table in tables})
+    not_readable_database, _ = entries["not_readable"]
+
+    def check(self, checks, *args, **kwargs):
+        denied = (ReadApplicationOperationType.type, not_readable_database.id)
+        return {c: (c.operation_name, c.context.id) != denied for c in checks}
+
+    with patch.object(CoreHandler, "check_multiple_permissions", check):
+        contents = list(TrashHandler.get_trash_contents(user, workspace.id, None))
+
+    _, readable_table_ids = entries["readable"]
+    assert {entry.trash_item_id for entry in contents} == readable_table_ids

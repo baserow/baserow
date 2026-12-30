@@ -1,14 +1,19 @@
-from typing import Any, Optional
+from typing import Any, List, Optional
+
+from django.db.models import OuterRef, Subquery
 
 from baserow.contrib.database.fields.models import ButtonField
-from baserow.contrib.database.fields.operations import UpdateFieldOperationType
+from baserow.contrib.database.fields.operations import (
+    ListFieldsOperationType,
+    UpdateFieldOperationType,
+)
 from baserow.contrib.database.workflow_actions.models import DatabaseWorkflowAction
 from baserow.contrib.database.workflow_actions.signals import (
     workflow_action_created,
     workflow_action_deleted,
 )
 from baserow.core.models import TrashEntry
-from baserow.core.trash.registries import TrashableItemType
+from baserow.core.trash.registries import TrashableItemType, TrashEntryReadRule
 
 
 class DatabaseWorkflowActionTrashableItemType(TrashableItemType):
@@ -71,3 +76,14 @@ class DatabaseWorkflowActionTrashableItemType(TrashableItemType):
         self, trash_entry: TrashEntry, trashed_item: DatabaseWorkflowAction
     ) -> ButtonField:
         return trashed_item.field
+
+    def get_read_rules(self) -> List[TrashEntryReadRule]:
+        action = DatabaseWorkflowAction.objects_and_trash.filter(
+            id=OuterRef("trash_item_id")
+        )
+        return [
+            TrashEntryReadRule(
+                ListFieldsOperationType.type,
+                Subquery(action.values("field__table_id")),
+            )
+        ]
