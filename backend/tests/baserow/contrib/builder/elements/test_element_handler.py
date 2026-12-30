@@ -592,6 +592,54 @@ def test_duplicate_element_workflow_action_keeps_reference_to_outside_input(
 
 
 @pytest.mark.django_db
+def test_duplicate_element_formula_uses_input_duplicated_later(data_fixture):
+    page = data_fixture.create_builder_page()
+    form = data_fixture.create_builder_form_container_element(page=page)
+    heading = data_fixture.create_builder_heading_element(
+        page=page,
+        position=GraphPointPosition.CHILD,
+        reference_element=form,
+    )
+    name_input = data_fixture.create_builder_input_text_element(
+        page=page,
+        position=GraphPointPosition.SOUTH,
+        reference_element=heading,
+    )
+    heading.value = f"get('form_data.{name_input.id}')"
+    heading.save()
+
+    result = ElementHandler().duplicate_element(form)
+
+    [heading_duplicated] = [
+        e for e in result["elements"] if isinstance(e, HeadingElement)
+    ]
+    [input_duplicated] = [
+        e for e in result["elements"] if isinstance(e, InputTextElement)
+    ]
+    assert input_duplicated.id != name_input.id
+    heading_duplicated.refresh_from_db()
+    assert heading_duplicated.value["formula"] == (
+        f"get('form_data.{input_duplicated.id}')"
+    )
+
+
+@pytest.mark.django_db
+def test_duplicate_element_formula_keeps_reference_to_outside_input(data_fixture):
+    page = data_fixture.create_builder_page()
+    name_input = data_fixture.create_builder_input_text_element(page=page)
+    heading = data_fixture.create_builder_heading_element(
+        page=page, value=f"get('form_data.{name_input.id}')"
+    )
+
+    result = ElementHandler().duplicate_element(heading)
+
+    [heading_duplicated] = result["elements"]
+    assert heading_duplicated.id != heading.id
+    heading_duplicated.refresh_from_db()
+    assert heading_duplicated.value["formula"] == (f"get('form_data.{name_input.id}')")
+
+
+@pytest.mark.django_db
 def test_get_ancestors(data_fixture, django_assert_num_queries):
     page = data_fixture.create_builder_page()
     great_grandparent = data_fixture.create_builder_column_element(
