@@ -14,6 +14,9 @@ from baserow_enterprise.assistant.types import (
     AssistantMessageType,
     AssistantMessageUnion,
 )
+from baserow_premium.views.serializers import (
+    ConditionalColorValueProviderConfColorSerializer,
+)
 
 
 class AssistantChatsRequestSerializer(serializers.Serializer):
@@ -494,21 +497,43 @@ class ServiceFiltersRequestSerializer(serializers.Serializer):
         self.fields["kind"].choices = service_filter_target_type_registry.get_types()
 
 
+class DraftTurnSerializer(serializers.Serializer):
+    message = serializers.CharField(max_length=2000)
+    summary = serializers.CharField(max_length=2000, allow_blank=True)
+
+
+class ViewActionParameters(serializers.Serializer):
+    view_id = serializers.IntegerField(min_value=1)
+    previous_turns = DraftTurnSerializer(many=True, max_length=4, required=False)
+
+
+class RowColorActionParameters(ViewActionParameters):
+    colors = ConditionalColorValueProviderConfColorSerializer(
+        many=True,
+        help_text="The decoration's current color rules, in the order they apply.",
+    )
+
+
+ACTION_PARAMETERS = {
+    "update_service_filters": ServiceFiltersRequestSerializer,
+    "edit_view_filters": ViewActionParameters,
+    "edit_row_colors": RowColorActionParameters,
+}
+
+
 class AssistantActionRequestSerializer(serializers.Serializer):
     """Validate the common envelope and the selected action's parameters."""
 
-    action = serializers.ChoiceField(choices=["update_service_filters"])
+    action = serializers.ChoiceField(choices=list(ACTION_PARAMETERS))
     prompt = serializers.CharField(max_length=2000)
     parameters = serializers.DictField()
 
     def validate(self, attrs):
-        # Explicit dispatch keeps this small without introducing another registry.
-        if attrs["action"] == "update_service_filters":
-            serializer = ServiceFiltersRequestSerializer(
-                data={**attrs["parameters"], "prompt": attrs["prompt"]}
-            )
-            serializer.is_valid(raise_exception=True)
-            attrs["parameters"] = serializer.validated_data
+        serializer = ACTION_PARAMETERS[attrs["action"]](
+            data={**attrs["parameters"], "prompt": attrs["prompt"]}
+        )
+        serializer.is_valid(raise_exception=True)
+        attrs["parameters"] = serializer.validated_data
         return attrs
 
 

@@ -1,5 +1,5 @@
 <template>
-  <div class="filters__content">
+  <div data-editor-prompt-host class="filters__content">
     <div
       v-if="view.filters.length === 0"
       v-auto-overflow-scroll
@@ -43,7 +43,7 @@
         :read-only="readOnly"
       />
     </ViewFieldConditionsForm>
-    <div v-if="!disableFilter" class="context__footer">
+    <div v-if="!disableFilter" class="context__footer filters__footer">
       <ButtonText icon="iconoir-plus" @click.prevent="addFilter()">
         {{ $t('viewFilterContext.addFilter') }}</ButtonText
       >
@@ -63,13 +63,37 @@
         {{ $t('viewFilterContext.copyFromView') }}</ButtonText
       >
 
-      <div v-if="view.filters.length > 0" class="margin-left-auto">
+      <div class="filters__footer-end">
         <SwitchInput
+          v-if="view.filters.length > 0"
           small
           :value="view.filters_disabled"
           @input="updateView(view, { filters_disabled: $event })"
           >{{ $t('viewFilterContext.disableAllFilters') }}</SwitchInput
         >
+        <EditorPrompt
+          v-if="
+            !readOnly &&
+            !isPublicView &&
+            $hasPermission(
+              'database.table.view.create_filter',
+              view,
+              database.workspace.id
+            )
+          "
+          :key="view.id"
+          :label="view.name"
+          action="edit_view_filters"
+          :link-label="$t('viewEditor.filtersTooltip')"
+          :title="$t('viewEditor.filters')"
+          :placeholder="$t('viewEditor.filtersPlaceholder')"
+          :suggestions="suggestions"
+          :workspace-id="database.workspace.id"
+          :parameters="{ view_id: view.id }"
+          :describe-result="describeChanges"
+          @active="$event && (highlightedFilterIds = [])"
+          @completed="filtersApplied"
+        />
       </div>
     </div>
     <CopyViewConfigurationModal
@@ -81,6 +105,14 @@
 </template>
 
 <script>
+import { computed } from 'vue'
+import {
+  canSwitchFilterOperator,
+  createSampler,
+  viewConditionSuggestions,
+  undoableViewSuggestion,
+} from '@baserow/modules/database/utils/fieldSuggestions'
+import EditorPrompt from '@baserow/modules/core/components/EditorPrompt'
 import { notifyIf } from '@baserow/modules/core/utils/error'
 import { ulid } from 'ulid'
 import ViewFieldConditionsForm from '@baserow/modules/database/components/view/ViewFieldConditionsForm'
@@ -92,10 +124,18 @@ import viewFilterTypes from '@baserow/modules/database/mixins/viewFilterTypes'
 export default {
   name: 'ViewFilterForm',
   components: {
+    EditorPrompt,
     ViewFieldConditionsForm,
     CopyViewConfigurationModal,
   },
   mixins: [viewFilterTypes],
+  provide() {
+    return {
+      highlightedViewFilters: computed(
+        () => new Set(this.highlightedFilterIds)
+      ),
+    }
+  },
   props: {
     fields: {
       type: Array,
@@ -124,7 +164,86 @@ export default {
     },
   },
   emits: ['changed'],
+  data() {
+    return { highlightedFilterIds: [] }
+  },
   computed: {
+    suggestions() {
+      const { view, fields, filterTypes, $t, $store } = this
+      const examples = viewConditionSuggestions(
+        fields,
+        view.filters,
+        filterTypes,
+        $t,
+        this.pickSuggestion
+      ).map(({ label, field, values }) =>
+        undoableViewSuggestion(
+          label,
+          $t('viewEditor.filterAdded', { field: field.name }),
+          async (undoRedoActionGroupId) => {
+            const { filter } = await $store.dispatch('view/createFilter', {
+              view,
+              field,
+              values: { ...values },
+              emitEvent: false,
+              focus: false,
+              undoRedoActionGroupId,
+            })
+            return { changed_filter_ids: [filter.id] }
+          }
+        )
+      )
+      const workspaceId = this.database.workspace.id
+      if (
+        canSwitchFilterOperator(view) &&
+        this.$hasPermission('database.table.view.update', view, workspaceId)
+      ) {
+        const operator = view.filter_type === 'OR' ? 'AND' : 'OR'
+        examples.unshift(
+          undoableViewSuggestion(
+            $t(
+              operator === 'AND'
+                ? 'fieldSuggestions.matchAll'
+                : 'fieldSuggestions.matchAny'
+            ),
+            $t('viewEditor.operatorChanged', { operator }),
+            (undoRedoActionGroupId) =>
+              $store.dispatch('view/update', {
+                view,
+                values: { filter_type: operator },
+                undoRedoActionGroupId,
+              })
+          )
+        )
+      } else if (view.filters.length === 1) {
+        const [filter] = view.filters
+        const field = fields.find((field) => field.id === filter.field)
+        if (
+          field &&
+          !filter.group &&
+          !filter._?.loading &&
+          this.$hasPermission(
+            'database.table.view.filter.delete',
+            filter,
+            workspaceId
+          )
+        ) {
+          examples.push(
+            undoableViewSuggestion(
+              $t('fieldSuggestions.removeFilter', { field: field.name }),
+              $t('viewEditor.filterRemoved', { field: field.name }),
+              (undoRedoActionGroupId) =>
+                $store.dispatch('view/deleteFilter', {
+                  view,
+                  filter,
+                  undoRedoActionGroupId,
+                })
+            )
+          )
+        }
+      }
+      return examples.slice(0, 3)
+    },
     canCopyConfiguration() {
       return (
         !this.readOnly &&
@@ -151,8 +270,29 @@ export default {
       return ownershipType.getFilterContextComponent(this.view, this.database)
     },
   },
+  created() {
+    this.pickSuggestion = createSampler()
+  },
   methods: {
     sortableUid: ulid,
+    describeChanges({ filter_changes: changes }) {
+      if (!changes) return ''
+      const { added, updated, removed, operator } = changes
+      return [
+        added && this.$t('viewEditor.filtersAdded', { count: added }, added),
+        updated &&
+          this.$t('viewEditor.filtersUpdated', { count: updated }, updated),
+        removed &&
+          this.$t('viewEditor.filtersRemoved', { count: removed }, removed),
+        operator && this.$t('viewEditor.operatorChanged', { operator }),
+      ]
+        .filter(Boolean)
+        .join(' ')
+    },
+    filtersApplied(result) {
+      this.highlightedFilterIds = result.changed_filter_ids || []
+      this.$emit('changed')
+    },
     async addFilter({ filterGroupId = null, parentGroupId = null } = {}) {
       try {
         const field = this.getFirstCompatibleField(this.fields)

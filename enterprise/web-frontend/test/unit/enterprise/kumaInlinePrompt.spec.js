@@ -30,7 +30,8 @@ vi.mock('vuex', async (importOriginal) => ({
   }),
 }))
 
-vi.mock('@baserow_enterprise/utils/assistant', () => ({
+vi.mock('@baserow_enterprise/utils/assistant', async (importOriginal) => ({
+  ...(await importOriginal()),
   isAssistantAvailable: () => mocks.available,
 }))
 
@@ -98,9 +99,54 @@ describe('KumaInlinePrompt', () => {
     expect(wrapper.find('textarea').element.value).toBe('A date field')
   })
 
+  test('applies a checked suggestion without sending a prompt and guards Undo', async () => {
+    mocks.dispatch = vi.fn()
+    const apply = vi.fn().mockResolvedValue({
+      summary: 'Switched to OR.',
+      changed: true,
+      actionGroupId: 'switch',
+    })
+    const wrapper = await mount({
+      suggestions: [{ label: 'Switch AND → OR', apply }],
+    })
+    await wrapper.find('.kuma-inline-prompt__link').trigger('click')
+    await wrapper
+      .get('.kuma-inline-prompt__suggestion .iconoir-check')
+      .trigger('click')
+    await flushPromises()
+    expect(apply).toHaveBeenCalledOnce()
+    expect(mocks.runAction).not.toHaveBeenCalled()
+    expect(wrapper.get('[role="status"]').text()).toContain('Switched to OR.')
+    await wrapper
+      .get('.kuma-inline-prompt__done-actions button')
+      .trigger('click')
+    expect(mocks.dispatch).toHaveBeenCalledWith('undoRedo/undo', {
+      showLoadingToast: true,
+      untilActionGroupId: 'switch',
+    })
+  })
+
+  test('submits the chosen suggestion', async () => {
+    mocks.runAction.mockResolvedValue({ changed: false, summary: 'Updated.' })
+    const wrapper = await mount({
+      suggestions: ['A date field'],
+    })
+    await wrapper.find('.kuma-inline-prompt__link').trigger('click')
+
+    const suggestions = wrapper.findAll('.kuma-inline-prompt__suggestion')
+    expect(suggestions.map((s) => s.text())).toEqual(['A date field'])
+    await suggestions[0].trigger('click')
+    expect(mocks.runAction).toHaveBeenCalledWith(
+      'create_field',
+      'A date field',
+      { table_id: 3 }
+    )
+  })
+
   test('sends the request and shows the summary', async () => {
     mocks.runAction.mockResolvedValue({
       changed: true,
+      actionGroupId: 'reply-group',
       summary: 'Added a Due date field.',
     })
     const wrapper = await mount()
@@ -120,10 +166,14 @@ describe('KumaInlinePrompt', () => {
     )
   })
 
-  test('undoes the change', async () => {
-    mocks.dispatch = vi.fn()
+  test('keeps offering Undo until its own change is undone', async () => {
+    mocks.dispatch = vi
+      .fn()
+      .mockResolvedValueOnce({ actions: [{ action_group: 'newer' }] })
+      .mockResolvedValueOnce({ actions: [{ action_group: 'reply-group' }] })
     mocks.runAction.mockResolvedValue({
       changed: true,
+      actionGroupId: 'reply-group',
       summary: 'Added a field.',
     })
     const wrapper = await mount()
@@ -131,14 +181,54 @@ describe('KumaInlinePrompt', () => {
     await submitButton(wrapper).trigger('click')
     await flushPromises()
 
-    await wrapper
-      .find('.kuma-inline-prompt__done-actions button')
-      .trigger('click')
-
+    for (const isStillOffered of [true, false]) {
+      await wrapper
+        .find('.kuma-inline-prompt__done-actions button')
+        .trigger('click')
+      await flushPromises()
+      expect(wrapper.find('.kuma-inline-prompt__done').exists()).toBe(
+        isStillOffered
+      )
+    }
     expect(mocks.dispatch).toHaveBeenCalledWith('undoRedo/undo', {
       showLoadingToast: true,
+      untilActionGroupId: 'reply-group',
     })
+  })
+
+  test('waits for the editor to save a prepared result and undoes that save', async () => {
+    mocks.dispatch = vi.fn()
+    const result = { color_rule: { id: 'new' } }
+    mocks.runAction.mockResolvedValue({
+      changed: false,
+      summary: 'Prepared a color rule.',
+      actionGroupId: 'generation',
+      result,
+    })
+    const save = Promise.withResolvers()
+    const saveResult = vi.fn(() => save.promise)
+    const wrapper = await mount({ saveResult })
+    await openAndType(wrapper, 'highlight urgent rows')
+    await submitButton(wrapper).trigger('click')
+    await flushPromises()
+    expect(saveResult).toHaveBeenCalledWith(result, { table_id: 3 })
     expect(wrapper.find('.kuma-inline-prompt__done').exists()).toBe(false)
+    save.resolve({
+      changed: true,
+      actionGroupId: 'save',
+      summary: 'Added a color rule.',
+    })
+    await flushPromises()
+    expect(wrapper.get('[role="status"]').text()).toContain(
+      'Added a color rule.'
+    )
+    await wrapper
+      .get('.kuma-inline-prompt__done-actions button')
+      .trigger('click')
+    expect(mocks.dispatch).toHaveBeenCalledWith('undoRedo/undo', {
+      showLoadingToast: true,
+      untilActionGroupId: 'save',
+    })
   })
 
   test('offers no undo when nothing changed', async () => {
@@ -156,9 +246,34 @@ describe('KumaInlinePrompt', () => {
     )
   })
 
+  test.each([
+    [true, 'Added 1 filter.'],
+    [false, 'Kuma wrote this.'],
+  ])(
+    'lets the host word a change only (changed: %s)',
+    async (changed, shown) => {
+      mocks.runAction.mockResolvedValue({
+        changed,
+        summary: 'Kuma wrote this.',
+        result: { added: 1 },
+      })
+      const wrapper = await mount({
+        describeResult: ({ added }) => `Added ${added} filter.`,
+      })
+      await openAndType(wrapper, 'only open tasks')
+      await submitButton(wrapper).trigger('click')
+      await flushPromises()
+
+      expect(wrapper.find('.kuma-inline-prompt__done-summary').text()).toBe(
+        shown
+      )
+    }
+  )
+
   test('the host can dismiss the summary', async () => {
     mocks.runAction.mockResolvedValue({
       changed: true,
+      actionGroupId: 'reply-group',
       summary: 'Added a field.',
     })
     const wrapper = await mount()

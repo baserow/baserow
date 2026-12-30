@@ -78,6 +78,15 @@ def get_undo_request_serializer() -> Type[serializers.Serializer]:
     return UndoRedoRequestSerializer
 
 
+class UndoQuerySerializer(serializers.Serializer):
+    until_group_id = serializers.UUIDField(
+        required=False,
+        help_text="Only undo while this action group is still to be undone in the "
+        "requested scopes. Repeated requests undo newer actions first, then the "
+        "group itself, and never anything older.",
+    )
+
+
 @extend_schema_field(OpenApiTypes.STR)
 class UndoRedoResultCodeField(serializers.Field):
     # Please keep code values in sync with
@@ -127,10 +136,15 @@ class UndoRedoActionSerializer(serializers.ModelSerializer):
         help_text="If an action was undone/redone/skipped due to an error this field "
         "will contain the scope of the action that was undone/redone.",
     )
+    action_group = serializers.UUIDField(
+        required=False,
+        allow_null=True,
+        help_text="The group the undone/redone action belongs to, if any.",
+    )
 
     class Meta:
         model = Action
-        fields = ("action_type", "action_scope")
+        fields = ("action_type", "action_scope", "action_group")
 
 
 class UndoRedoResponseSerializer(serializers.Serializer):

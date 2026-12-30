@@ -7,7 +7,8 @@
 .decorator-context__list {
   padding: 12px 24px;
   overflow-y: scroll;
-  min-width: 540px;
+  min-width: min(540px, calc(100vw - 16px));
+  max-width: calc(100vw - 16px);
 }
 
 .decorator-context__decorator {
