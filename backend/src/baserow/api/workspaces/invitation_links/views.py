@@ -37,6 +37,7 @@ from baserow.core.exceptions import (
     WorkspaceInvitationLinkSignupsDisabled,
 )
 from baserow.core.handler import CoreHandler
+from baserow.throttling.handler import limit_failed_shared_link_passwords
 
 from .errors import (
     ERROR_WORKSPACE_INVITATION_LINK_DOES_NOT_EXIST,
@@ -476,6 +477,7 @@ class InvitationLinkAuthView(APIView):
             200: InvitationLinkAuthResponseSerializer,
             401: {"description": "The password provided for this link is incorrect"},
             404: get_error_schema(["ERROR_WORKSPACE_INVITATION_LINK_DOES_NOT_EXIST"]),
+            429: {"description": "Too many failed attempts. Try again later."},
         },
     )
     @validate_body(InvitationLinkAuthRequestSerializer)
@@ -492,10 +494,14 @@ class InvitationLinkAuthView(APIView):
             slug, check_password=False
         )
 
-        if not invitation_link.has_password or not invitation_link.check_password(
-            data["password"]
-        ):
+        if not invitation_link.has_password:
             raise AuthenticationFailed()
+
+        with limit_failed_shared_link_passwords(
+            request, "workspace_invitation_link", invitation_link.id
+        ):
+            if not invitation_link.check_password(data["password"]):
+                raise AuthenticationFailed()
 
         return Response(
             InvitationLinkAuthResponseSerializer(

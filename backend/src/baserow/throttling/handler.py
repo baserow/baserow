@@ -1,6 +1,6 @@
 import time
 from collections.abc import Iterable, Iterator
-from contextlib import contextmanager
+from contextlib import AbstractContextManager, contextmanager
 from functools import wraps
 from math import ceil
 from uuid import uuid4
@@ -582,6 +582,29 @@ def limit_failed_attempts(
 
     yield
     release()
+
+
+def limit_failed_shared_link_passwords(
+    request, scope: str, object_id: int
+) -> AbstractContextManager[None]:
+    """
+    Applies `limit_failed_attempts` to the password of a shared link. Everybody who
+    opens the link uses the same password, so they also share the limit. Only wrap
+    the password check, so that a token that was already handed out keeps working.
+
+    :param request: The request that makes the attempt.
+    :param scope: Identifies the kind of shared object, for example `public_view`.
+    :param object_id: The id of the shared object.
+    :return: The context manager to run the password check in.
+    """
+
+    return limit_failed_attempts(
+        request,
+        scope=scope,
+        ident=str(object_id),
+        rate_limits=settings.BASEROW_SHARED_LINK_FAILED_ATTEMPTS_RATE_LIMITS,
+        ip_rate_limits=settings.BASEROW_SHARED_LINK_FAILED_ATTEMPTS_IP_RATE_LIMITS,
+    )
 
 
 def consume_rate_limit(rate: RateLimit, name: str, key: str) -> bool:

@@ -7,6 +7,7 @@ from django.urls import reverse
 from django.utils.timezone import now
 
 import pytest
+from freezegun import freeze_time
 from rest_framework.status import (
     HTTP_200_OK,
     HTTP_400_BAD_REQUEST,
@@ -22,6 +23,7 @@ from baserow.core.user_sources.handler import UserSourceHandler
 from baserow.core.user_sources.registries import user_source_type_registry
 from baserow.core.user_sources.service import UserSourceService
 from baserow.core.utils import MirrorDict
+from baserow.throttling.types import RateLimit
 from baserow_enterprise.application_users.usage import get_over_limit_cache_key
 from baserow_enterprise.integrations.local_baserow.models import (
     LocalBaserowPasswordAppAuthProvider,
@@ -594,3 +596,82 @@ def test_import_local_baserow_password_app_auth_provider_without_database(data_f
     )
 
     assert imported_instance.auth_providers.first().specific.password_field_id is None
+
+
+@pytest.mark.django_db
+@override_settings(
+    BASEROW_LOGIN_FAILED_ATTEMPTS_RATE_LIMITS=(RateLimit.from_string("2/m"),)
+)
+def test_local_baserow_token_auth_limits_repeated_failed_logins(
+    api_client, data_fixture
+):
+    user_source = populate_local_baserow_test_data(data_fixture)["user_source"]
+    other_user_source = populate_local_baserow_test_data(data_fixture)["user_source"]
+
+    def login(email, password, user_source=user_source):
+        return api_client.post(
+            reverse(
+                "api:user_sources:token_auth",
+                kwargs={"user_source_id": user_source.id},
+            ),
+            {"email": email, "password": password},
+            format="json",
+        )
+
+    with freeze_time("2020-01-01 12:00:00"):
+        response = login("test@baserow.io", "super not secret")
+        assert response.status_code == HTTP_200_OK
+        refresh_token = response.json()["refresh_token"]
+
+        # The limit treats emails as equal when the login does, like the dotless i.
+        assert login("TEST@baserow.io", "wrong").status_code == 401
+        assert login("test@baserow.\u0131o", "wrong").status_code == 401
+        response = login("test@baserow.io", "super not secret")
+        assert response.status_code == 429
+        assert response.headers["Retry-After"] == "60"
+
+        # An unknown email address has the same limit.
+        statuses = [login("no@baserow.io", "wrong").status_code for _ in range(3)]
+        assert statuses == [401, 401, 429]
+
+        # Every user source has its own limit.
+        response = login("test@baserow.io", "super not secret", other_user_source)
+        assert response.status_code == HTTP_200_OK
+
+        # Users who are already logged in stay logged in.
+        response = api_client.post(
+            reverse("api:user_sources:token_refresh"),
+            {"refresh_token": refresh_token},
+            format="json",
+        )
+        assert response.status_code == HTTP_200_OK
+
+    with freeze_time("2020-01-01 12:01:01"):
+        response = login("test@baserow.io", "super not secret")
+        assert response.status_code == HTTP_200_OK
+
+
+@pytest.mark.django_db
+@override_settings(
+    BASEROW_THROTTLE_IP_ENABLED=True,
+    BASEROW_LOGIN_FAILED_ATTEMPTS_IP_RATE_LIMITS=(RateLimit.from_string("2/m"),),
+)
+def test_local_baserow_token_auth_limits_failed_logins_per_ip(api_client, data_fixture):
+    user_source = populate_local_baserow_test_data(data_fixture)["user_source"]
+
+    def login(email, password, ip):
+        return api_client.post(
+            reverse(
+                "api:user_sources:token_auth",
+                kwargs={"user_source_id": user_source.id},
+            ),
+            {"email": email, "password": password},
+            format="json",
+            HTTP_X_FORWARDED_FOR=ip,
+        ).status_code
+
+    with freeze_time("2020-01-01 12:00"):
+        assert login("a@baserow.io", "wrong", "1.1.1.1") == 401
+        assert login("b@baserow.io", "wrong", "1.1.1.1") == 401
+        assert login("test@baserow.io", "super not secret", "1.1.1.1") == 429
+        assert login("test@baserow.io", "super not secret", "2.2.2.2") == 200

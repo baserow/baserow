@@ -45,6 +45,7 @@ from baserow.core.services.exceptions import (
     DoesNotExist,
     ServiceImproperlyConfiguredDispatchException,
 )
+from baserow.throttling.handler import limit_failed_shared_link_passwords
 
 from .serializers import (
     PublicDashboardAuthInfoSerializer,
@@ -166,6 +167,7 @@ class PublicDashboardAuthView(APIView):
                 "description": "The password provided for this dashboard is incorrect"
             },
             404: get_error_schema(["ERROR_DASHBOARD_DOES_NOT_EXIST"]),
+            429: {"description": "Too many failed attempts. Try again later."},
         },
     )
     @validate_body(PublicDashboardAuthRequestSerializer)
@@ -180,8 +182,11 @@ class PublicDashboardAuthView(APIView):
             request.user, slug, raise_authorization_error=False
         )
 
-        if not dashboard.check_public_password(data["password"]):
-            raise AuthenticationFailed()
+        with limit_failed_shared_link_passwords(
+            request, "public_dashboard", dashboard.id
+        ):
+            if not dashboard.check_public_password(data["password"]):
+                raise AuthenticationFailed()
 
         access_token = handler.encode_public_access_token(dashboard)
         return Response(

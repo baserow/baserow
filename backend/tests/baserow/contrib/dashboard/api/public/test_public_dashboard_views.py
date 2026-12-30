@@ -1,16 +1,21 @@
+from django.test import override_settings
+
 import pytest
+from freezegun import freeze_time
 from rest_framework.reverse import reverse
 from rest_framework.status import (
     HTTP_200_OK,
     HTTP_400_BAD_REQUEST,
     HTTP_401_UNAUTHORIZED,
     HTTP_404_NOT_FOUND,
+    HTTP_429_TOO_MANY_REQUESTS,
 )
 
 from baserow.contrib.dashboard.widgets.models import DateFilterWidget
 from baserow.contrib.database.api.constants import PUBLIC_PLACEHOLDER_ENTITY_ID
 from baserow.contrib.database.rows.handler import RowHandler
 from baserow.core.handler import CoreHandler
+from baserow.throttling.types import RateLimit
 
 PASSWORD = "12345678"  # nosec b105
 
@@ -713,3 +718,37 @@ def test_get_public_dashboard_info_keeps_the_result_when_a_filter_uses_its_optio
         for option in public_data_source["context_data"][region.db_column]
     ] == ["Europe"]
     assert hidden.db_column not in public_data_source["context_data"]
+
+
+@pytest.mark.django_db
+@override_settings(
+    BASEROW_SHARED_LINK_FAILED_ATTEMPTS_RATE_LIMITS=(RateLimit.from_string("2/m"),)
+)
+def test_public_dashboard_auth_limits_repeated_failed_attempts(
+    api_client, data_fixture
+):
+    user = data_fixture.create_user()
+    dashboard, _, _ = create_shared_dashboard(data_fixture, user, public=True)
+    other_dashboard, _, _ = create_shared_dashboard(data_fixture, user, public=True)
+    protect_with_password(dashboard)
+    protect_with_password(other_dashboard)
+
+    def auth(dashboard, password):
+        return api_client.post(
+            public_auth_url(dashboard.slug), {"password": password}, format="json"
+        ).status_code
+
+    with freeze_time("2020-01-01 12:00"):
+        access_token = get_public_access_token(api_client, dashboard.slug)
+
+        assert auth(dashboard, "wrong-password") == HTTP_401_UNAUTHORIZED
+        assert auth(dashboard, "wrong-password") == HTTP_401_UNAUTHORIZED
+        assert auth(dashboard, PASSWORD) == HTTP_429_TOO_MANY_REQUESTS
+        assert auth(other_dashboard, PASSWORD) == HTTP_200_OK
+
+        # Visitors who already have a token keep their access.
+        response = api_client.get(
+            public_info_url(dashboard.slug),
+            HTTP_BASEROW_DASHBOARD_AUTHORIZATION=f"JWT {access_token}",
+        )
+        assert response.status_code == HTTP_200_OK

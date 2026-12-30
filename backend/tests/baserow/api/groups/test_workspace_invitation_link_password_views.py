@@ -1,15 +1,19 @@
 from django.contrib.auth import get_user_model
 from django.shortcuts import reverse
+from django.test import override_settings
 
 import pytest
+from freezegun import freeze_time
 from rest_framework.status import (
     HTTP_200_OK,
     HTTP_400_BAD_REQUEST,
     HTTP_401_UNAUTHORIZED,
     HTTP_404_NOT_FOUND,
+    HTTP_429_TOO_MANY_REQUESTS,
 )
 
 from baserow.core.models import WorkspaceInvitationLink, WorkspaceUser
+from baserow.throttling.types import RateLimit
 
 User = get_user_model()
 
@@ -267,3 +271,39 @@ def test_invitation_link_password_db_default(data_fixture):
     invitation_link = data_fixture.create_workspace_invitation_link()
     assert WorkspaceInvitationLink.objects.get(id=invitation_link.id).password == ""
     assert not invitation_link.has_password
+
+
+@pytest.mark.django_db
+@override_settings(
+    BASEROW_SHARED_LINK_FAILED_ATTEMPTS_RATE_LIMITS=(RateLimit.from_string("2/m"),)
+)
+def test_invitation_link_auth_limits_repeated_failed_attempts(api_client, data_fixture):
+    invitation_link, other_link = [
+        data_fixture.create_workspace_invitation_link() for _ in range(2)
+    ]
+    for link in [invitation_link, other_link]:
+        link.set_password(LINK_PASSWORD)
+        link.save()
+
+    with freeze_time("2020-01-01 12:00"):
+        response = _auth(api_client, invitation_link, LINK_PASSWORD)
+        assert response.status_code == HTTP_200_OK
+        access_token = response.json()["access_token"]
+
+        for expected_status, link, password in [
+            (HTTP_401_UNAUTHORIZED, invitation_link, "wrong password"),
+            (HTTP_401_UNAUTHORIZED, invitation_link, "wrong password"),
+            (HTTP_429_TOO_MANY_REQUESTS, invitation_link, LINK_PASSWORD),
+            (HTTP_200_OK, other_link, LINK_PASSWORD),
+        ]:
+            assert _auth(api_client, link, password).status_code == expected_status
+
+        # People who already have a token can still use the link.
+        response = api_client.get(
+            reverse(
+                "api:workspaces:invitation_links:slug",
+                kwargs={"slug": invitation_link.slug},
+            ),
+            **_link_header(access_token),
+        )
+        assert response.status_code == HTTP_200_OK

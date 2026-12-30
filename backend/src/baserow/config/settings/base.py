@@ -1670,6 +1670,37 @@ except ValueError as exc:
         f"separated list of rate limits, for example '30/m'. {exc}"
     ) from exc
 
+# The same for the password of a shared link, per shared object, and per client IP when
+# BASEROW_THROTTLE_IP_ENABLED is set. Everybody who opens the link shares its limit, so
+# it's higher than the one of an account. The one per IP is lower, so that where it
+# applies one client doesn't use up the limit of the link.
+try:
+    BASEROW_SHARED_LINK_FAILED_ATTEMPTS_RATE_LIMITS = tuple(
+        RateLimit.from_string(value.strip())
+        for value in (
+            os.getenv("BASEROW_SHARED_LINK_FAILED_ATTEMPTS_RATE_LIMITS") or "30/m"
+        ).split(",")
+        if value.strip()
+    )
+except ValueError as exc:
+    raise ImproperlyConfigured(
+        f"BASEROW_SHARED_LINK_FAILED_ATTEMPTS_RATE_LIMITS is invalid. It must be a "
+        f"comma separated list of rate limits, for example '30/m'. {exc}"
+    ) from exc
+try:
+    BASEROW_SHARED_LINK_FAILED_ATTEMPTS_IP_RATE_LIMITS = tuple(
+        RateLimit.from_string(value.strip())
+        for value in (
+            os.getenv("BASEROW_SHARED_LINK_FAILED_ATTEMPTS_IP_RATE_LIMITS") or "10/m"
+        ).split(",")
+        if value.strip()
+    )
+except ValueError as exc:
+    raise ImproperlyConfigured(
+        f"BASEROW_SHARED_LINK_FAILED_ATTEMPTS_IP_RATE_LIMITS is invalid. It must be a "
+        f"comma separated list of rate limits, for example '10/m'. {exc}"
+    ) from exc
+
 login_action_limit_from_env = os.getenv("BASEROW_LOGIN_ACTION_LOG_LIMIT")
 BASEROW_LOGIN_ACTION_LOG_LIMIT = (
     RateLimit.from_string(login_action_limit_from_env)

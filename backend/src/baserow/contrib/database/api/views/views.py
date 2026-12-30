@@ -147,6 +147,7 @@ from baserow.contrib.database.views.registries import (
 from baserow.core.action.registries import action_type_registry
 from baserow.core.exceptions import UserNotInWorkspace
 from baserow.core.handler import CoreHandler
+from baserow.throttling.handler import limit_failed_shared_link_passwords
 
 from ..constants import SEARCH_MODE_API_PARAM
 from .errors import (
@@ -2227,6 +2228,7 @@ class PublicViewAuthView(APIView):
             200: PublicViewAuthResponseSerializer,
             401: {"description": "The password provided for this view is incorrect"},
             404: get_error_schema(["ERROR_VIEW_DOES_NOT_EXIST"]),
+            429: {"description": "Too many failed attempts. Try again later."},
         },
     )
     @validate_body(PublicViewAuthRequestSerializer)
@@ -2251,8 +2253,9 @@ class PublicViewAuthView(APIView):
             request.user, slug, raise_authorization_error=False
         )
 
-        if not view.check_public_view_password(data["password"]):
-            raise AuthenticationFailed()
+        with limit_failed_shared_link_passwords(request, "public_view", view.id):
+            if not view.check_public_view_password(data["password"]):
+                raise AuthenticationFailed()
 
         access_token = handler.encode_public_view_token(view)
         serializer = PublicViewAuthResponseSerializer({"access_token": access_token})

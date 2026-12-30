@@ -8,12 +8,14 @@ from django.test import override_settings
 from django.test.utils import CaptureQueriesContext
 
 import pytest
+from freezegun import freeze_time
 from rest_framework.status import (
     HTTP_200_OK,
     HTTP_204_NO_CONTENT,
     HTTP_400_BAD_REQUEST,
     HTTP_401_UNAUTHORIZED,
     HTTP_404_NOT_FOUND,
+    HTTP_429_TOO_MANY_REQUESTS,
 )
 
 from baserow.contrib.database.api.constants import PUBLIC_PLACEHOLDER_ENTITY_ID
@@ -35,6 +37,7 @@ from baserow.contrib.database.views.registries import view_type_registry
 from baserow.contrib.database.views.view_types import GridViewType
 from baserow.core.trash.handler import TrashHandler
 from baserow.test_utils.helpers import AnyStr, setup_interesting_test_table
+from baserow.throttling.types import RateLimit
 
 
 @pytest.fixture(autouse=True)
@@ -1882,3 +1885,80 @@ def test_patch_default_values_invalid_single_select_option(api_client, data_fixt
     assert response.status_code == HTTP_400_BAD_REQUEST
     response_json = response.json()
     assert response_json["error"] == "ERROR_REQUEST_BODY_VALIDATION"
+
+
+@pytest.mark.django_db
+@override_settings(
+    BASEROW_SHARED_LINK_FAILED_ATTEMPTS_RATE_LIMITS=(RateLimit.from_string("2/m"),)
+)
+def test_public_view_auth_limits_repeated_failed_attempts(api_client, data_fixture):
+    user = data_fixture.create_user()
+    view, other_view = [
+        data_fixture.create_grid_view(
+            user=user, public=True, public_view_password=View.make_password("12345678")
+        )
+        for _ in range(2)
+    ]
+
+    def auth(view, password):
+        return api_client.post(
+            reverse("api:database:views:public_auth", kwargs={"slug": view.slug}),
+            {"password": password},
+            format="json",
+        )
+
+    def info(**headers):
+        return api_client.get(
+            reverse("api:database:views:public_info", kwargs={"slug": view.slug}),
+            **headers,
+        ).status_code
+
+    with freeze_time("2020-01-01 12:00:00"):
+        response = auth(view, "12345678")
+        assert response.status_code == HTTP_200_OK
+        access_token = response.json()["access_token"]
+
+        assert auth(view, "wrong").status_code == HTTP_401_UNAUTHORIZED
+        assert auth(view, "wrong").status_code == HTTP_401_UNAUTHORIZED
+        response = auth(view, "12345678")
+        assert response.status_code == HTTP_429_TOO_MANY_REQUESTS
+        assert response.headers["Retry-After"] == "60"
+
+        # Other views have their own limit.
+        assert auth(other_view, "12345678").status_code == HTTP_200_OK
+
+        # Visitors who already have a token and members keep their access.
+        header = f"JWT {access_token}"
+        assert info(HTTP_BASEROW_VIEW_AUTHORIZATION=header) == HTTP_200_OK
+        user_token = data_fixture.generate_token(user)
+        assert info(HTTP_AUTHORIZATION=f"JWT {user_token}") == HTTP_200_OK
+
+    with freeze_time("2020-01-01 12:01:01"):
+        assert auth(view, "12345678").status_code == HTTP_200_OK
+
+
+@pytest.mark.django_db
+@override_settings(
+    BASEROW_THROTTLE_IP_ENABLED=True,
+    BASEROW_SHARED_LINK_FAILED_ATTEMPTS_RATE_LIMITS=(RateLimit.from_string("3/m"),),
+    BASEROW_SHARED_LINK_FAILED_ATTEMPTS_IP_RATE_LIMITS=(RateLimit.from_string("2/m"),),
+)
+def test_public_view_auth_limits_failed_attempts_per_ip(api_client, data_fixture):
+    view = data_fixture.create_grid_view(
+        public=True, public_view_password=View.make_password("12345678")
+    )
+
+    def auth(password, ip):
+        return api_client.post(
+            reverse("api:database:views:public_auth", kwargs={"slug": view.slug}),
+            {"password": password},
+            format="json",
+            HTTP_X_FORWARDED_FOR=ip,
+        ).status_code
+
+    with freeze_time("2020-01-01 12:00"):
+        assert auth("wrong", "1.1.1.1") == HTTP_401_UNAUTHORIZED
+        assert auth("wrong", "1.1.1.1") == HTTP_401_UNAUTHORIZED
+        assert auth("wrong", "1.1.1.1") == HTTP_429_TOO_MANY_REQUESTS
+        # The other visitors can still open the view.
+        assert auth("12345678", "2.2.2.2") == HTTP_200_OK
