@@ -1,6 +1,7 @@
 import json
 from unittest.mock import MagicMock, Mock, patch
 
+from django.contrib.auth.models import AnonymousUser
 from django.http import HttpRequest
 
 import pytest
@@ -13,6 +14,7 @@ from baserow.contrib.builder.data_sources.exceptions import (
     DataSourceRefinementForbidden,
 )
 from baserow.contrib.builder.elements.element_types import collection_element_types
+from baserow.contrib.builder.handler import BuilderHandler
 from baserow.core.services.utils import ServiceAdhocRefinements
 from baserow.core.user_sources.user_source_user import UserSourceUser
 
@@ -500,6 +502,44 @@ def test_builder_dispatch_context_public_allowed_properties_is_cached(
     with django_assert_num_queries(0):
         result = dispatch_context.public_allowed_properties
         assert result == expected_results
+
+
+@pytest.mark.django_db
+def test_public_allowed_properties_are_computed_once_when_edited_during_the_request(
+    data_fixture,
+):
+    """
+    An edit of the application invalidates the properties. A request that is already
+    running keeps those it started with, also in the contexts cloned for each data
+    source, instead of computing them again. The next request sees the edit.
+    """
+
+    user = data_fixture.create_user()
+    builder = data_fixture.create_builder_application(user=user)
+    page = data_fixture.create_builder_page(user=user, builder=builder)
+
+    def compute(*args):
+        # Another process edits the application while the properties are computed.
+        BuilderHandler.invalidate_builder_public_properties_cache(builder)
+        return {"all": {}, "external": {}, "internal": {}}
+
+    def create_context():
+        request = Request(HttpRequest())
+        request.user_source_user = AnonymousUser()
+        return BuilderDispatchContext(request, page)
+
+    with patch(
+        "baserow.contrib.builder.handler.get_builder_used_property_names",
+        side_effect=compute,
+    ) as mock_compute:
+        dispatch_context = create_context()
+        for _ in range(3):
+            assert dispatch_context.public_allowed_properties is not None
+            assert dispatch_context.clone().public_allowed_properties is not None
+        assert mock_compute.call_count == 1
+
+        assert create_context().public_allowed_properties is not None
+        assert mock_compute.call_count == 2
 
 
 @pytest.mark.django_db

@@ -92,6 +92,7 @@ from baserow.contrib.builder.workflow_actions.models import (
     BuilderWorkflowAction,
     EventTypes,
 )
+from baserow.core.cache import local_cache
 from baserow.core.constants import (
     DATE_FORMAT,
     DATE_FORMAT_CHOICES,
@@ -692,23 +693,38 @@ class RecordSelectorElementType(
 
         properties = super().extract_properties(instance, **kwargs)
 
-        if instance.data_source_id and instance.data_source.service_id:
-            service = instance.data_source.service.specific
+        data_source = None
+        if instance.data_source_id:
+            try:
+                # The data sources of the builder are already loaded in this cache, so
+                # a page with many record selectors doesn't query them one by one.
+                data_source = DataSourceHandler().get_data_source(
+                    instance.data_source_id, with_cache=True
+                )
+            except DataSourceDoesNotExist:
+                # The data source has been trashed, so there is nothing to expose.
+                pass
+
+        if data_source and data_source.service_id:
+            service = data_source.service.specific
+            service_properties = properties.setdefault(service.id, [])
 
             # We need the id for the element
             id_property = service.get_type().get_id_property(service)
-            if id_property not in properties.setdefault(
-                instance.data_source.service_id, []
-            ):
-                properties[instance.data_source.service_id].append(id_property)
+            if id_property not in service_properties:
+                service_properties.append(id_property)
 
-            primary_property = service.get_type().get_name_property(service)
+            # And we also need at least the name that identifies the row. It's the
+            # same for every record selector that uses this data source.
+            primary_property = local_cache.get(
+                f"ab_service_name_property_{service.id}",
+                lambda: service.get_type().get_name_property(service),
+            )
             if (
                 primary_property is not None
-                and primary_property not in properties[instance.data_source.service_id]
+                and primary_property not in service_properties
             ):
-                # And we also need at least the name that identifies the row
-                properties[instance.data_source.service_id].append(primary_property)
+                service_properties.append(primary_property)
 
             try:
                 # Beside the id and the name field, the record selector also requires
