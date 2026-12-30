@@ -21,6 +21,7 @@ import {
   updateGroupByDataPageForPath,
   updateGroupByDataPagesForPath,
   isGroupByDataPageLoaded,
+  mergeGroupByDataPageInto,
   getMissingGroupBySectionRanges,
   placeAbsoluteRowsIntoSections,
   getGroupByAbsoluteRangesForVisibleRange,
@@ -933,58 +934,154 @@ describe('gridGroupBy paged tree maintenance', () => {
       expect(paths).toContain('B')
     })
 
-    test('inserts a new node without densifying sparse loaded windows', () => {
-      const page = {
+    const sparsePage = () => {
+      const node = (path, siblingIndex, rowOffset) => ({
+        path: { field_1: path },
+        depth: 0,
+        row_count: 1,
+        sibling_index: siblingIndex,
+        row_offset: rowOffset,
+      })
+      return {
         nodes: {
-          0: {
-            path: { field_1: 'A' },
-            depth: 0,
-            row_count: 2,
-            sibling_index: 0,
-            row_offset: 0,
-          },
-          40: {
-            path: { field_1: 'M' },
-            depth: 0,
-            row_count: 3,
-            sibling_index: 40,
-            row_offset: 200,
-          },
-          80: {
-            path: { field_1: 'Z' },
-            depth: 0,
-            row_count: 4,
-            sibling_index: 80,
-            row_offset: 400,
-          },
+          0: node('A', 0, 0),
+          40: node('M', 40, 200),
+          41: node('P', 41, 201),
+          80: node('Z', 80, 400),
         },
         totalSiblingCount: 120,
         rowOffset: 0,
       }
+    }
+    const summary = (page) =>
+      Object.entries(page.nodes).map(([index, node]) => [
+        Number(index),
+        node.sibling_index,
+        node.path.field_1,
+        node.row_offset,
+      ])
+
+    test('inserts a new node between loaded siblings without densifying the windows', () => {
       const result = updateGroupByDataPageForPath({
-        page,
-        path: { field_1: 'F' },
+        page: sparsePage(),
+        path: { field_1: 'N' },
         fields,
         depth: 0,
         delta: 1,
         groupBys,
         registry,
       })
-      // The new group slots in at M's sibling index; M and Z keep their real (sparse)
-      // keys shifted by one rather than being compacted to 0..2.
-      expect(
-        Object.keys(result.nodes)
-          .map(Number)
-          .sort((a, b) => a - b)
-      ).toEqual([0, 40, 41, 81])
-      expect(result.nodes[0].path.field_1).toBe('A')
-      expect(result.nodes[40].path.field_1).toBe('F')
-      expect(result.nodes[41].path.field_1).toBe('M')
-      expect(result.nodes[81].path.field_1).toBe('Z')
-      expect(result.nodes[40].row_offset).toBe(200)
-      expect(result.nodes[41].row_offset).toBe(201)
-      expect(result.nodes[81].row_offset).toBe(401)
+      // N can only be new, because its neighbours M and P are both loaded. P and Z keep
+      // their real (sparse) keys shifted by one rather than being compacted.
+      expect(summary(result)).toEqual([
+        [0, 0, 'A', 0],
+        [40, 40, 'M', 200],
+        [41, 41, 'N', 201],
+        [42, 42, 'P', 202],
+        [81, 81, 'Z', 401],
+      ])
       expect(result.totalSiblingCount).toBe(121)
+    })
+
+    test.each([
+      ['F', 1, [0, 201, 202, 401]],
+      ['F', -1, [0, 199, 200, 399]],
+      ['ZZ', 1, [0, 200, 201, 400]],
+    ])(
+      'only shifts the offsets when %s may be in the unloaded part (delta %i)',
+      (group, delta, offsets) => {
+        const result = updateGroupByDataPageForPath({
+          page: sparsePage(),
+          path: { field_1: group },
+          fields,
+          depth: 0,
+          delta,
+          groupBys,
+          registry,
+        })
+        expect(summary(result)).toEqual([
+          [0, 0, 'A', offsets[0]],
+          [40, 40, 'M', offsets[1]],
+          [41, 41, 'P', offsets[2]],
+          [80, 80, 'Z', offsets[3]],
+        ])
+        expect(result.totalSiblingCount).toBe(120)
+      }
+    )
+
+    test('sorts a new node under a parent that has a display value', () => {
+      const compare = (name) => (a, b) => {
+        const text = (row) =>
+          Array.isArray(row[name]) ? (row[name][0].value ?? '') : row[name]
+        return text(a).localeCompare(text(b))
+      }
+      const linkRegistry = makeRegistry({
+        getSortTypes: () => ({ default: { function: compare } }),
+        getRowValueFromGroupValue: (_field, value) =>
+          Array.isArray(value) ? value.map((id) => ({ id })) : value,
+      })
+      const node = (value, siblingIndex) => ({
+        path: { field_1: [7], field_2: value },
+        display: { field_1: [{ id: 7, value: 'Parent' }] },
+        depth: 1,
+        row_count: 1,
+        sibling_index: siblingIndex,
+        row_offset: siblingIndex,
+      })
+      const result = updateGroupByDataPageForPath({
+        page: {
+          nodes: { 0: node('a', 0), 1: node('c', 1), 2: node('e', 2) },
+          totalSiblingCount: 3,
+          rowOffset: 0,
+        },
+        path: { field_1: [7], field_2: 'd' },
+        fields: [textField(1), textField(2)],
+        depth: 1,
+        delta: 1,
+        groupBys: [
+          { field: 1, order: 'ASC', type: 'default' },
+          { field: 2, order: 'ASC', type: 'default' },
+        ],
+        registry: linkRegistry,
+        display: { field_1: [{ id: 7, value: 'Parent' }] },
+      })
+      expect(
+        Object.values(result.nodes).map(({ path }) => path.field_2)
+      ).toEqual(['a', 'c', 'd', 'e'])
+    })
+
+    test('sorts a new node by its display value when the path only has ids', () => {
+      const compare = (name) => (a, b) =>
+        (a[name][0].value ?? '').localeCompare(b[name][0].value ?? '')
+      const linkRegistry = makeRegistry({
+        getSortTypes: () => ({ default: { function: compare } }),
+        getRowValueFromGroupValue: (_field, ids) => ids.map((id) => ({ id })),
+      })
+      const node = (id, value, siblingIndex) => ({
+        path: { field_1: [id] },
+        display: { field_1: [{ id, value }] },
+        depth: 0,
+        row_count: 1,
+        sibling_index: siblingIndex,
+        row_offset: siblingIndex,
+      })
+      const result = updateGroupByDataPageForPath({
+        page: {
+          nodes: { 0: node(9, 'A', 0), 1: node(1, 'C', 1) },
+          totalSiblingCount: 2,
+          rowOffset: 0,
+        },
+        path: { field_1: [5] },
+        fields,
+        depth: 0,
+        delta: 1,
+        groupBys,
+        registry: linkRegistry,
+        display: { field_1: [{ id: 5, value: 'B' }] },
+      })
+      expect(
+        Object.values(result.nodes).map(({ path }) => path.field_1[0])
+      ).toEqual([9, 5, 1])
     })
 
     test('returns the page unchanged when inserting a missing node with non-positive delta', () => {
@@ -1087,6 +1184,45 @@ describe('gridGroupBy paged tree maintenance', () => {
       })
     })
 
+    test.each([
+      ['the group is loaded but its child groups are not', 'A', 6],
+      ['the group itself is not loaded', 'M', 5],
+    ])('does not create a child page when %s', (_name, group, rowCount) => {
+      const twoFields = [textField(1), textField(2)]
+      const topKey = pathKey({}, twoFields)
+      const pages = {
+        [topKey]: {
+          parentPath: {},
+          nodes: {
+            0: {
+              path: { field_1: 'A' },
+              depth: 0,
+              row_count: 5,
+              children_count: 5,
+              sibling_index: 0,
+              row_offset: 0,
+            },
+          },
+          totalSiblingCount: 100,
+        },
+      }
+      const result = updateGroupByDataPagesForPath(
+        pages,
+        { field_1: group, field_2: 'X' },
+        twoFields,
+        1,
+        [
+          { field: 1, order: 'ASC', type: 'default' },
+          { field: 2, order: 'ASC', type: 'default' },
+        ],
+        registry
+      )
+      expect(Object.keys(result)).toEqual([topKey])
+      expect(Object.keys(result[topKey].nodes)).toEqual(['0'])
+      expect(result[topKey].nodes[0].row_count).toBe(rowCount)
+      expect(result[topKey].totalSiblingCount).toBe(100)
+    })
+
     test('skips a missing page when the delta is non-positive', () => {
       const result = updateGroupByDataPagesForPath(
         {},
@@ -1097,6 +1233,91 @@ describe('gridGroupBy paged tree maintenance', () => {
         registry
       )
       expect(result).toEqual({})
+    })
+  })
+
+  describe('mergeGroupByDataPageInto', () => {
+    const node = (name, siblingIndex) => ({
+      path: { field_1: name },
+      depth: 0,
+      row_count: 1,
+      sibling_index: siblingIndex,
+      row_offset: siblingIndex,
+    })
+    const merge = (groupCount, groups) => {
+      const target = {
+        pages: {
+          [pathKey({}, fields)]: {
+            parentPath: {},
+            nodes: { 0: node('A', 0), 2: node('M', 2), 3: node('Z', 3) },
+            totalSiblingCount: 4,
+          },
+        },
+      }
+      mergeGroupByDataPageInto(target, {
+        data: { offset: 1, group_count: groupCount, groups },
+        parentPath: {},
+        fields,
+      })
+      return target.treeNodes.map((n) => [n.sibling_index, n.path.field_1])
+    }
+
+    test('keeps the loaded groups when the number of groups is the same', () => {
+      expect(merge(4, [node('F', 1)])).toEqual([
+        [0, 'A'],
+        [1, 'F'],
+        [2, 'M'],
+        [3, 'Z'],
+      ])
+    })
+
+    test('drops the later groups when the number of groups changed', () => {
+      expect(merge(5, [node('F', 1), node('G', 2)])).toEqual([
+        [0, 'A'],
+        [1, 'F'],
+        [2, 'G'],
+      ])
+    })
+
+    test('removes an outdated copy of a fetched group', () => {
+      expect(merge(4, [node('M', 1)])).toEqual([
+        [0, 'A'],
+        [1, 'M'],
+        [3, 'Z'],
+      ])
+      expect(merge(5, [node('A', 1)])).toEqual([[1, 'A']])
+    })
+
+    test('closes the hole of an emptied group so the moved group is fetched', () => {
+      const target = {
+        pages: {
+          [pathKey({}, fields)]: {
+            parentPath: {},
+            nodes: {
+              0: node('A', 0),
+              1: { ...node('B', 1), row_count: 0 },
+              2: node('C', 2),
+            },
+            totalSiblingCount: 5,
+          },
+        },
+      }
+      // Without B the server has A, C, D, E, so D moved from index 3 to 2.
+      mergeGroupByDataPageInto(target, {
+        data: { offset: 3, group_count: 4, groups: [node('E', 3)] },
+        parentPath: {},
+        fields,
+      })
+      expect(
+        target.treeNodes.map((n) => [n.sibling_index, n.path.field_1])
+      ).toEqual([
+        [0, 'A'],
+        [1, 'C'],
+        [3, 'E'],
+      ])
+      expect(isGroupByDataPageLoaded(target.pages, {}, 0, 3, fields)).toBe(
+        false
+      )
     })
   })
 

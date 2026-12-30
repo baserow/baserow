@@ -4678,7 +4678,7 @@ class ViewHandler:
                     # Compared in SQL, so it needs the grouped values. The filter
                     # built from the parent paths converts the values itself.
                     level_path = {
-                        field.db_column: self._get_group_by_data_grouped_value(
+                        field.db_column: self.get_group_by_data_grouped_value(
                             field, path[field.db_column]
                         )
                         for field in fields[: depth + 1]
@@ -4711,7 +4711,7 @@ class ViewHandler:
 
         return [row_offsets.get(path_key, 0) for path_key in path_keys]
 
-    def _get_group_by_data_grouped_value(self, field: Field, value: Any) -> Any:
+    def get_group_by_data_grouped_value(self, field: Field, value: Any) -> Any:
         """
         Converts a group path value to the value the grouped query returns for it, so
         that both can be compared in SQL. A date-time loses its seconds, for example.
@@ -4721,8 +4721,6 @@ class ViewHandler:
         :return: The value to compare the grouped column with.
         """
 
-        if value is None:
-            return None
         field_type = field_type_registry.get_by_model(field.specific_class)
         unique_value = field_type.get_group_by_field_unique_value(
             field, field.db_column, value

@@ -4457,9 +4457,11 @@ export const actions = {
             0
         }
 
+        const display = groupDisplayFromRow(row, groupByFields)
         optimisticGroupByTreePaths.push({
           path: rowPath,
           fields: groupByFields,
+          display,
         })
         markGroupAggregationPathsLoading({ commit, getters }, [
           { path: rowPath, fields: groupByFields },
@@ -4469,7 +4471,7 @@ export const actions = {
           fields: groupByFields,
           delta: 1,
           registry: $registry,
-          display: groupDisplayFromRow(row, groupByFields),
+          display,
         })
         commit('INSERT_ROW_AT_LOCATION', {
           sectionKey,
@@ -4700,12 +4702,13 @@ export const actions = {
           const rowStillInBuffer = getters.getRow(rowsPopulated[0].id)
           if (rowStillInBuffer && optimisticGroupByTreePaths.length > 0) {
             optimisticGroupByTreePaths.forEach(
-              ({ path, fields: groupByFields }) => {
+              ({ path, fields: groupByFields, display }) => {
                 commit('UPDATE_GROUP_BY_TREE_PATH_COUNT', {
                   path,
                   fields: groupByFields,
                   delta: -1,
                   registry: $registry,
+                  display,
                 })
               }
             )
@@ -4836,6 +4839,7 @@ export const actions = {
               fields: groupByFields,
               delta: 1,
               registry: $registry,
+              display: groupDisplayFromRow(row, groupByFields),
             })
             commit('INSERT_ROW_AT_LOCATION', {
               sectionKey: location.sectionKey,
@@ -5929,6 +5933,7 @@ export const actions = {
           fields: groupByFields,
           delta: -1,
           registry: $registry,
+          display: groupDisplayFromRow(oldRow, groupByFields),
         })
         commit('UPDATE_GROUP_BY_TREE_PATH_COUNT', {
           path: newGroupByPath,
@@ -6314,6 +6319,7 @@ export const actions = {
           fields: groupByFields,
           delta: -1,
           registry: $registry,
+          display: groupDisplayFromRow(row, groupByFields),
         })
       }
 
