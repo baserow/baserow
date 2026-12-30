@@ -68,3 +68,77 @@ class GoogleGmailSendEmailService(Service):
         choices=[("plain", "Plain text"), ("html", "HTML")],
         default="plain",
     )
+
+
+class GoogleCalendarEventService(Service):
+    """Formula-based calendar selection shared by event operations."""
+
+    calendar_id = FormulaField(help_text="Calendar ID; defaults to primary when unset.")
+
+    class Meta:
+        abstract = True
+
+
+class GoogleCalendarEventWriteService(GoogleCalendarEventService):
+    """Unset formulas are omitted from event patches; empty values clear fields."""
+
+    summary = FormulaField()
+    description = FormulaField()
+    start = FormulaField(help_text="RFC3339 timestamp or all-day YYYY-MM-DD date.")
+    end = FormulaField(help_text="Exclusive event end.")
+    time_zone = FormulaField(help_text="IANA time zone, e.g. Europe/Paris.")
+    location = FormulaField()
+    attendees = FormulaField(help_text="Array of email addresses; replaces attendees.")
+    recurrence = FormulaField(help_text="Array of RFC5545 recurrence lines.")
+    all_day = models.BooleanField(default=False, db_default=False)
+    send_updates = models.CharField(
+        max_length=12,
+        default="all",
+        db_default="all",
+        choices=[
+            ("all", "All guests"),
+            ("externalOnly", "External guests"),
+            ("none", "None"),
+        ],
+    )
+
+    class Meta:
+        abstract = True
+
+
+class GoogleCalendarCreateEventService(GoogleCalendarEventWriteService): ...
+
+
+class GoogleCalendarUpdateEventService(GoogleCalendarEventWriteService):
+    event_id = FormulaField()
+
+
+class GoogleCalendarGetEventService(GoogleCalendarEventService):
+    event_id = FormulaField()
+
+
+class GoogleCalendarDeleteEventService(GoogleCalendarEventService):
+    event_id = FormulaField()
+    send_updates = models.CharField(
+        max_length=12,
+        default="all",
+        db_default="all",
+        choices=[
+            ("all", "All guests"),
+            ("externalOnly", "External guests"),
+            ("none", "None"),
+        ],
+    )
+
+
+class GoogleCalendarListEventsService(GoogleCalendarEventService):
+    time_min = FormulaField()
+    time_max = FormulaField()
+    page_token = FormulaField()
+    page_size = models.PositiveIntegerField(default=100, db_default=100)
+    single_events = models.BooleanField(default=True, db_default=True)
+
+
+class GoogleCalendarListCalendarsService(Service):
+    page_token = FormulaField()
+    page_size = models.PositiveIntegerField(default=100, db_default=100)

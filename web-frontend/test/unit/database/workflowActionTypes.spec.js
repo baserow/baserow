@@ -28,21 +28,6 @@ describe('databaseWorkflowActionType registry', () => {
     testApp.afterEach()
   })
 
-  test('every type is registered', () => {
-    const types = testApp._app.$registry.getAll('databaseWorkflowActionType')
-    expect(Object.keys(types).sort()).toEqual([
-      'google_gmail_send_email',
-      'http_request',
-      'local_baserow_create_row',
-      'local_baserow_delete_row',
-      'local_baserow_update_row',
-      'open_url',
-      'slack_write_message',
-      'smtp_email',
-      'start_workflow',
-    ])
-  })
-
   test('open url is offered above the row actions', () => {
     const ordered = testApp._app.$registry.getOrderedList(
       'databaseWorkflowActionType'
@@ -55,6 +40,12 @@ describe('databaseWorkflowActionType registry', () => {
       'local_baserow_update_row',
       'local_baserow_delete_row',
       'slack_write_message',
+      'google_calendar_create_event',
+      'google_calendar_get_event',
+      'google_calendar_update_event',
+      'google_calendar_delete_event',
+      'google_calendar_list_events',
+      'google_calendar_list_calendars',
       'google_gmail_send_email',
       'start_workflow',
     ])

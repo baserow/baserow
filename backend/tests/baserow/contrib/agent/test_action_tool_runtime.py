@@ -152,11 +152,13 @@ def test_approved_smtp_failure_is_private_to_the_builder_history(
     for private in (
         "SMTP_SECRET_CANARY",
         integration.host,
-        str(integration.port),
         diagnosis,
     ):
         if private:
             assert private not in public
+    # Port digits inside a longer number (such as timestamp microseconds) are
+    # not a disclosure of the configured port.
+    assert not re.search(rf"(?<![0-9]){integration.port}(?![0-9])", public)
     api_client.force_authenticate(user)
     response = api_client.get(
         agent_url(agent, "messages", conversation_uuid=reply.conversation.uuid)

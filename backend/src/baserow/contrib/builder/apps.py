@@ -381,6 +381,12 @@ class BuilderConfig(AppConfig):
             CoreStartWorkflowActionType,
             CreateRowWorkflowActionType,
             DeleteRowWorkflowActionType,
+            GoogleCalendarCreateEventWorkflowActionType,
+            GoogleCalendarDeleteEventWorkflowActionType,
+            GoogleCalendarGetEventWorkflowActionType,
+            GoogleCalendarListCalendarsWorkflowActionType,
+            GoogleCalendarListEventsWorkflowActionType,
+            GoogleCalendarUpdateEventWorkflowActionType,
             GoogleGmailSendEmailWorkflowActionType,
             LocalBaserowCreateRowsWorkflowActionType,
             LocalBaserowUpdateRowsWorkflowActionType,
@@ -415,6 +421,24 @@ class BuilderConfig(AppConfig):
         builder_workflow_action_type_registry.register(AIAgentWorkflowActionType())
         builder_workflow_action_type_registry.register(
             SlackWriteMessageWorkflowActionType()
+        )
+        builder_workflow_action_type_registry.register(
+            GoogleCalendarCreateEventWorkflowActionType()
+        )
+        builder_workflow_action_type_registry.register(
+            GoogleCalendarGetEventWorkflowActionType()
+        )
+        builder_workflow_action_type_registry.register(
+            GoogleCalendarUpdateEventWorkflowActionType()
+        )
+        builder_workflow_action_type_registry.register(
+            GoogleCalendarDeleteEventWorkflowActionType()
+        )
+        builder_workflow_action_type_registry.register(
+            GoogleCalendarListEventsWorkflowActionType()
+        )
+        builder_workflow_action_type_registry.register(
+            GoogleCalendarListCalendarsWorkflowActionType()
         )
         builder_workflow_action_type_registry.register(
             GoogleGmailSendEmailWorkflowActionType()

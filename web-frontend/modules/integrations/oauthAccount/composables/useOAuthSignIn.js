@@ -109,7 +109,10 @@ export function useOAuthSignIn(integrationType) {
     if (result.error || !result.integration) {
       throw new OAuthSignInError(result.error?.code, result.error?.detail)
     }
-    await keep(result.integration, result.created, application)
+    // The application list can be refreshed while the OAuth popup is open.
+    const current =
+      store.getters['application/get'](application.id) ?? application
+    await keep(result.integration, result.created, current)
     return { created: result.created, integration: result.integration }
   }
 

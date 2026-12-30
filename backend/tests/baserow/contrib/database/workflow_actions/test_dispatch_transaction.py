@@ -192,6 +192,12 @@ def test_only_services_that_reach_outside_are_external():
     }
 
     assert external == {
+        "google_calendar_create_event",
+        "google_calendar_get_event",
+        "google_calendar_update_event",
+        "google_calendar_delete_event",
+        "google_calendar_list_events",
+        "google_calendar_list_calendars",
         "google_gmail_send_email",
         "http_request",
         "http_get",
