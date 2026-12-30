@@ -1,3 +1,4 @@
+import json
 import os
 import subprocess
 import sys
@@ -20,16 +21,18 @@ def test_allowed_smtp_hosts_leave_the_general_address_setting_off(hosts, expecte
         [
             sys.executable,
             "-c",
-            "from baserow.config.settings import base; "
-            "print(base.INTEGRATIONS_ALLOW_PRIVATE_ADDRESS, "
-            "sorted(base.INTEGRATIONS_ALLOWED_SMTP_HOSTS))",
+            "import json; from baserow.config.settings import base; "
+            "print(json.dumps([base.INTEGRATIONS_ALLOW_PRIVATE_ADDRESS, "
+            "sorted(base.INTEGRATIONS_ALLOWED_SMTP_HOSTS)]))",
         ],
         env=env,
         check=True,
         capture_output=True,
         text=True,
     )
-    assert result.stdout.strip().splitlines()[-1] == f"False {expected}"
+    allow_private, allowed_hosts = json.loads(result.stdout.splitlines()[-1])
+    assert allow_private is False
+    assert allowed_hosts == expected
 
 
 def _import_base_settings(retention_hours: str) -> subprocess.CompletedProcess[str]:

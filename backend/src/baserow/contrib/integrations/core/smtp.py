@@ -4,6 +4,12 @@ from contextlib import suppress
 from django.conf import settings
 from django.core.mail.backends.smtp import EmailBackend
 
+from baserow.contrib.integrations.core.constants import SMTP_EMAIL_TIMEOUT
+from baserow.contrib.integrations.core.models import SMTPIntegration
+from baserow.core.fields import is_unreadable_secret
+from baserow.core.services.exceptions import (
+    ServiceImproperlyConfiguredDispatchException,
+)
 from baserow.core.utils import is_hostname_safe, resolve_and_validate_hostname
 
 
@@ -48,7 +54,29 @@ class _PublicSMTPSSL(smtplib.SMTP_SSL, _PublicSMTP):
 
 
 class IntegrationEmailBackend(EmailBackend):
-    """Apply the instance's address policy to user-configured SMTP servers."""
+    """Send through an integration without inheriting the instance's SMTP account."""
+
+    def __init__(self, integration: SMTPIntegration):
+        # Django substitutes the instance's mail host for an empty host and
+        # the instance's credentials for a None username or password.
+        if not integration.host:
+            raise ServiceImproperlyConfiguredDispatchException(
+                "Choose a server for this SMTP integration."
+            )
+        if is_unreadable_secret(integration.password):
+            raise ServiceImproperlyConfiguredDispatchException(
+                "The password of this SMTP server can't be read. Enter it again in "
+                "the integration."
+            )
+        super().__init__(
+            host=integration.host,
+            port=integration.port,
+            username=integration.username or "",
+            password=integration.password or "",
+            use_tls=integration.use_tls,
+            use_ssl=integration.use_ssl,
+            timeout=SMTP_EMAIL_TIMEOUT,
+        )
 
     @property
     def connection_class(self):

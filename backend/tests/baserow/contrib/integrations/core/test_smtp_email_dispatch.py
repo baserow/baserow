@@ -1,3 +1,4 @@
+from io import BytesIO
 from unittest.mock import patch
 
 from django.http import HttpRequest
@@ -48,7 +49,8 @@ def test_email_action_requires_a_public_address_for_unlisted_hosts(
     data_fixture, settings, surface
 ):
     settings.INTEGRATIONS_ALLOW_PRIVATE_ADDRESS = False
-    settings.INTEGRATIONS_ALLOWED_SMTP_HOSTS = {"smtp.example.com"}
+    # Only a configured host matches, not its subdomains or their resolved IPs.
+    settings.INTEGRATIONS_ALLOWED_SMTP_HOSTS = {"smtp.example.com", "10.0.0.5"}
     action, context = _email_action(data_fixture, surface, "other.smtp.example.com")
 
     with (
@@ -67,13 +69,12 @@ def test_email_action_requires_a_public_address_for_unlisted_hosts(
 @pytest.mark.django_db
 def test_smtp_integration_requires_its_own_host(data_fixture, settings):
     settings.EMAIL_HOST = "instance.example.com"
+    settings.INTEGRATIONS_ALLOW_PRIVATE_ADDRESS = True
     integration = data_fixture.create_smtp_integration(host="")
     service = data_fixture.create_core_smtp_email_service(integration=integration)
 
     with (
-        patch(
-            "baserow.contrib.integrations.core.service_types.get_connection"
-        ) as connect,
+        patch("socket.create_connection", side_effect=AssertionError) as connect,
         pytest.raises(ServiceImproperlyConfiguredDispatchException),
     ):
         service.get_type().dispatch(service, FakeDispatchContext())
@@ -83,14 +84,10 @@ def test_smtp_integration_requires_its_own_host(data_fixture, settings):
 
 @pytest.mark.django_db
 @pytest.mark.parametrize("surface", ["builder", "automation"])
-@pytest.mark.parametrize(
-    "allow_private,host", [(True, "10.0.0.5"), (False, "SMTP.example.com")]
-)
-def test_email_action_sends_through_an_allowed_host(
-    data_fixture, settings, surface, allow_private, host
-):
-    settings.INTEGRATIONS_ALLOW_PRIVATE_ADDRESS = allow_private
+def test_email_action_sends_through_an_allowed_host(data_fixture, settings, surface):
+    settings.INTEGRATIONS_ALLOW_PRIVATE_ADDRESS = False
     settings.INTEGRATIONS_ALLOWED_SMTP_HOSTS = {"smtp.example.com"}
+    host = "SMTP.example.com"
     action, context = _email_action(data_fixture, surface, host)
 
     with (
@@ -98,10 +95,9 @@ def test_email_action_sends_through_an_allowed_host(
         patch("socket.create_connection") as connect,
         patch("smtplib.SMTP.sendmail") as sendmail,
     ):
-        connect.return_value.makefile.return_value.readline.side_effect = [
-            b"220 Ready\r\n",
-            b"221 Bye\r\n",
-        ]
+        connect.return_value.makefile.return_value = BytesIO(
+            b"220 Ready\r\n221 Bye\r\n"
+        )
         result = action.get_type().dispatch(action, context)
 
     assert connect.call_args.args[0] == (host, 2525)

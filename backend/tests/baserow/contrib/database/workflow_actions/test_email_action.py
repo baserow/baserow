@@ -1,3 +1,4 @@
+from io import BytesIO
 from unittest.mock import patch
 
 import pytest
@@ -334,15 +335,29 @@ def test_an_edit_while_the_instance_is_off_keeps_the_instance_choice(
 
 
 @pytest.mark.django_db
-def test_a_click_sends_through_the_integration(data_fixture, settings):
+@pytest.mark.parametrize(
+    "allow_private,host,public_ips,expected_target",
+    [
+        (False, "mail.example.org", ["1.1.1.1"], "1.1.1.1"),
+        (False, "Postfix", [], "Postfix"),
+        (False, "10.0.0.6", [], "10.0.0.6"),
+        (True, "10.0.0.5", [], "10.0.0.5"),
+    ],
+)
+def test_a_click_sends_through_the_integration(
+    data_fixture, settings, allow_private, host, public_ips, expected_target
+):
     _instance_turned_off(settings)
+    settings.INTEGRATIONS_ALLOW_PRIVATE_ADDRESS = allow_private
+    settings.INTEGRATIONS_ALLOWED_SMTP_HOSTS = {"postfix", "10.0.0.6"}
     user = data_fixture.create_user()
     button_field = _button(data_fixture, user)
     smtp = data_fixture.create_smtp_integration(
         application=button_field.table.database,
         user=user,
-        host="mail.example.org",
+        host=host,
         port=2525,
+        use_tls=False,
         username="mailer",
         password="secret",  # nosec B106
     )
@@ -357,25 +372,21 @@ def test_a_click_sends_through_the_integration(data_fixture, settings):
     row = button_field.table.get_model().objects.create()
 
     with (
-        patch("baserow.core.utils.get_all_ips", return_value=["1.1.1.1"]),
-        patch(
-            "baserow.contrib.integrations.core.service_types.get_connection"
-        ) as get_connection,
-        patch(
-            "baserow.contrib.integrations.core.service_types.EmailMultiAlternatives"
-        ) as message,
+        patch("baserow.core.utils.get_all_ips", return_value=public_ips),
+        patch("socket.create_connection") as connect,
+        patch("smtplib.SMTP.login") as login,
+        patch("smtplib.SMTP.sendmail") as sendmail,
     ):
-        message.return_value.send.return_value = 1
+        connect.return_value.makefile.return_value = BytesIO(
+            b"220 Ready\r\n221 Bye\r\n"
+        )
         DatabaseWorkflowActionService().dispatch_workflow_actions(
             user, button_field, row
         )
 
-    kwargs = get_connection.call_args.kwargs
-    assert kwargs["host"] == "mail.example.org"
-    assert kwargs["port"] == 2525
-    assert kwargs["username"] == "mailer"
-    assert kwargs["password"] == "secret"  # nosec B105
-    message.return_value.send.assert_called_once()
+    assert connect.call_args.args[0] == (expected_target, 2525)
+    login.assert_called_once_with("mailer", "secret")
+    sendmail.assert_called_once()
 
 
 @pytest.mark.django_db
@@ -614,9 +625,7 @@ def test_a_click_through_a_non_public_smtp_host_runs_nothing(
     row = model.objects.create()
 
     with (
-        patch(
-            "baserow.contrib.integrations.core.service_types.get_connection"
-        ) as get_connection,
+        patch("socket.create_connection", side_effect=AssertionError) as connect,
         pytest.raises(WorkflowActionDispatchError) as raised,
     ):
         DatabaseWorkflowActionService().dispatch_workflow_actions(
@@ -626,30 +635,4 @@ def test_a_click_through_a_non_public_smtp_host_runs_nothing(
     assert "may not send to" in str(raised.value)
     assert host not in str(raised.value)
     assert model.objects.count() == 1
-    get_connection.assert_not_called()
-
-
-@pytest.mark.django_db
-@pytest.mark.parametrize(
-    "allow_private,host",
-    [(True, "10.0.0.5"), (False, "10.0.0.6"), (False, "Postfix")],
-)
-def test_private_smtp_hosts_are_allowed_when_the_instance_allows_them(
-    data_fixture, settings, allow_private, host
-):
-    _instance_turned_off(settings)
-    settings.INTEGRATIONS_ALLOW_PRIVATE_ADDRESS = allow_private
-    settings.INTEGRATIONS_ALLOWED_SMTP_HOSTS = {"postfix", "10.0.0.6"}
-    user = data_fixture.create_user()
-    button_field = _button(data_fixture, user)
-    smtp = data_fixture.create_smtp_integration(
-        application=button_field.table.database, user=user, host=host
-    )
-    action = _create(
-        user, button_field, integration_id=smtp.id, from_email="'from@example.com'"
-    )
-
-    with patch("baserow.core.utils.get_all_ips", return_value=["10.0.0.6"]) as check:
-        _email_type().raise_if_misconfigured(action)
-
-    check.assert_not_called()
+    connect.assert_not_called()
