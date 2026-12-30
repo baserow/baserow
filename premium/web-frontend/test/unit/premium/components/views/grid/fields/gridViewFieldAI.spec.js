@@ -84,12 +84,11 @@ describe('GridViewFieldAI component', () => {
 
     // Selecting an empty cell and pressing Enter triggers `generate()`; the
     // broken prompt guard must stop it before any request is made.
-    wrapper.vm.select()
+    await wrapper.setProps({ selected: true })
     document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }))
     await wrapper.vm.$nextTick()
 
     expect(testApp.mock.history.post).toHaveLength(0)
-    wrapper.vm.beforeUnSelect()
   })
 
   test.each([

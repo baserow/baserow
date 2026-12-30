@@ -1,3 +1,5 @@
+import json
+import time
 from unittest.mock import MagicMock, patch
 
 from django.db import transaction
@@ -5,8 +7,11 @@ from django.test import override_settings
 
 import pytest
 import responses
-from celery.exceptions import Retry
+from celery.exceptions import Retry, SoftTimeLimitExceeded
+from requests.exceptions import ReadTimeout
 
+from baserow.config.celery import _TaskRun
+from baserow.contrib.database.webhooks.handler import WebhookHandler
 from baserow.contrib.database.webhooks.models import TableWebhook, TableWebhookCall
 from baserow.contrib.database.webhooks.notification_types import (
     WebhookDeactivatedNotificationType,
@@ -21,6 +26,7 @@ from baserow.contrib.database.webhooks.tasks import (
 from baserow.core.models import WorkspaceUser
 from baserow.core.notifications.models import Notification
 from baserow.core.redis import WebhookRedisQueue
+from tests.baserow.core.test_http_client import local_server, trickle
 
 
 @pytest.mark.django_db(transaction=True)
@@ -56,7 +62,7 @@ def test_call_webhook_webhook_does_not_exist(mock_clear_queue):
 @patch("baserow.contrib.database.webhooks.tasks.RedisQueue", WebhookRedisQueue)
 @patch("baserow.contrib.database.webhooks.tasks.cache", MagicMock())
 def test_call_webhook_webhook_url_cannot_be_reached(data_fixture):
-    webhook = data_fixture.create_table_webhook()
+    webhook = data_fixture.create_table_webhook(url="http://localhost/")
 
     # failed because http://localhost/ can't be reached.
     with pytest.raises(Retry):
@@ -89,6 +95,56 @@ def test_call_webhook_webhook_url_cannot_be_reached(data_fixture):
 
 @pytest.mark.django_db(transaction=True)
 @responses.activate
+@patch("baserow.contrib.database.webhooks.tasks.RedisQueue", WebhookRedisQueue)
+@patch("baserow.contrib.database.webhooks.tasks.cache", MagicMock())
+def test_legacy_call_uses_the_scheduled_headers(data_fixture):
+    webhook = data_fixture.create_table_webhook(
+        url="http://localhost/", headers={"Authorization": "Bearer new"}
+    )
+    responses.add(responses.POST, webhook.url, json={})
+    call_webhook.run(
+        webhook.id,
+        "00000000-0000-0000-0000-000000000000",
+        "rows.created",
+        "POST",
+        webhook.url,
+        {"Authorization": "Bearer old"},
+        {"type": "rows.created"},
+    )
+
+    assert responses.calls[0].request.headers["Authorization"] == "Bearer old"
+    logged = TableWebhookCall.objects.get()
+    assert "Authorization: [hidden]" in logged.request
+    assert "Bearer old" not in logged.request
+
+
+@pytest.mark.django_db(transaction=True)
+@responses.activate
+@patch("baserow.contrib.database.webhooks.tasks.RedisQueue", WebhookRedisQueue)
+@patch("baserow.contrib.database.webhooks.tasks.cache", MagicMock())
+def test_call_webhook_doesnt_log_an_invalid_header_value(data_fixture):
+    webhook = data_fixture.create_table_webhook(
+        url="http://localhost/", headers={"Authorization": " secret"}
+    )
+
+    with pytest.raises(Retry):
+        call_webhook.run(
+            webhook_id=webhook.id,
+            event_id="00000000-0000-0000-0000-000000000000",
+            event_type="rows.created",
+            method="POST",
+            url="http://localhost/",
+            headers={"Authorization": " secret"},
+            payload={"type": "rows.created"},
+        )
+
+    failed_call = TableWebhookCall.objects.get()
+    assert "value of a header is invalid" in failed_call.error
+    assert "secret" not in failed_call.error
+
+
+@pytest.mark.django_db(transaction=True)
+@responses.activate
 @override_settings(
     BASEROW_WEBHOOKS_MAX_RETRIES_PER_CALL=1,
     BASEROW_WEBHOOKS_MAX_CONSECUTIVE_TRIGGER_FAILURES=1,
@@ -96,7 +152,9 @@ def test_call_webhook_webhook_url_cannot_be_reached(data_fixture):
 @patch("baserow.contrib.database.webhooks.tasks.RedisQueue", WebhookRedisQueue)
 @patch("baserow.contrib.database.webhooks.tasks.cache", MagicMock())
 def test_call_webhook_becomes_inactive_max_failed_reached(data_fixture):
-    webhook = data_fixture.create_table_webhook(active=True, failed_triggers=1)
+    webhook = data_fixture.create_table_webhook(
+        url="http://localhost/", active=True, failed_triggers=1
+    )
 
     call_webhook.push_request(retries=1)
     call_webhook.run(
@@ -124,7 +182,9 @@ def test_call_webhook_becomes_inactive_max_failed_reached(data_fixture):
 @patch("baserow.contrib.database.webhooks.tasks.RedisQueue", WebhookRedisQueue)
 @patch("baserow.contrib.database.webhooks.tasks.cache", MagicMock())
 def test_call_webhook_skipped_because_not_active(data_fixture):
-    webhook = data_fixture.create_table_webhook(active=False, failed_triggers=1)
+    webhook = data_fixture.create_table_webhook(
+        url="http://localhost/", active=False, failed_triggers=1
+    )
 
     call_webhook.run(
         webhook_id=webhook.id,
@@ -151,7 +211,9 @@ def test_call_webhook_skipped_because_not_active(data_fixture):
 @patch("baserow.contrib.database.webhooks.tasks.RedisQueue", WebhookRedisQueue)
 @patch("baserow.contrib.database.webhooks.tasks.cache", MagicMock())
 def test_call_webhook_reset_after_success_call(data_fixture):
-    webhook = data_fixture.create_table_webhook(failed_triggers=1)
+    webhook = data_fixture.create_table_webhook(
+        url="http://localhost/", failed_triggers=1
+    )
     responses.add(responses.POST, "http://localhost/", json={}, status=200)
 
     call_webhook.push_request(retries=0)
@@ -179,7 +241,7 @@ def test_call_webhook_reset_after_success_call(data_fixture):
 @patch("baserow.contrib.database.webhooks.tasks.RedisQueue", WebhookRedisQueue)
 @patch("baserow.contrib.database.webhooks.tasks.cache", MagicMock())
 def test_call_webhook(data_fixture):
-    webhook = data_fixture.create_table_webhook()
+    webhook = data_fixture.create_table_webhook(url="http://localhost/")
     responses.add(responses.POST, "http://localhost/", json={}, status=200)
 
     call_webhook.push_request(retries=0)
@@ -209,6 +271,8 @@ def test_call_webhook(data_fixture):
     assert webhook.failed_triggers == 0
 
     responses.add(responses.POST, "http://localhost2/", json={}, status=400)
+    webhook.url = "http://localhost2/"
+    webhook.save(update_fields=["url"])
     call_webhook.push_request(retries=0)
 
     with pytest.raises(Retry):
@@ -241,7 +305,7 @@ def test_call_webhook(data_fixture):
 def test_call_webhook_concurrent_task_moved_to_queue(data_fixture):
     from baserow.contrib.database.webhooks.tasks import get_queue
 
-    webhook = data_fixture.create_table_webhook()
+    webhook = data_fixture.create_table_webhook(url="http://localhost/")
     responses.add(responses.POST, "http://localhost/", json={}, status=200)
 
     with transaction.atomic(using="default-copy"):
@@ -269,7 +333,7 @@ def test_call_webhook_concurrent_task_moved_to_queue(data_fixture):
 @patch("baserow.contrib.database.webhooks.tasks.cache", MagicMock())
 @patch("baserow.contrib.database.webhooks.tasks.schedule_next_task_in_queue")
 def test_call_webhook_next_item_scheduled(mock_schedule, data_fixture):
-    webhook = data_fixture.create_table_webhook()
+    webhook = data_fixture.create_table_webhook(url="http://localhost/")
     responses.add(responses.POST, "http://localhost/", json={}, status=200)
 
     call_webhook(
@@ -296,7 +360,7 @@ def test_call_webhook_next_item_scheduled(mock_schedule, data_fixture):
 def test_cant_call_webhook_to_localhost_when_private_addresses_not_allowed(
     data_fixture,
 ):
-    webhook = data_fixture.create_table_webhook()
+    webhook = data_fixture.create_table_webhook(url="http://127.0.0.1")
 
     assert webhook.active
     call_webhook.run(
@@ -331,7 +395,7 @@ def test_can_call_webhook_to_localhost_when_private_addresses_allowed(
         "http://127.0.0.1",
         status=201,
     )
-    webhook = data_fixture.create_table_webhook()
+    webhook = data_fixture.create_table_webhook(url="http://127.0.0.1")
 
     assert webhook.active
     call_webhook.run(
@@ -384,7 +448,7 @@ def test_call_webhook_failed_reached_notification_send(
     database = data_fixture.create_database_application(workspace=workspace)
     table = data_fixture.create_database_table(database=database)
     webhook = data_fixture.create_table_webhook(
-        table=table, active=True, failed_triggers=1
+        url="http://localhost/", table=table, active=True, failed_triggers=1
     )
 
     call_webhook.push_request(retries=1)
@@ -439,7 +503,7 @@ def test_webhook_with_paginated_payload(
 ):
     mutable_webhook_event_type_registry.register(PaginatedWebhookEventType())
 
-    webhook = data_fixture.create_table_webhook()
+    webhook = data_fixture.create_table_webhook(url="http://localhost/")
     responses.add(responses.POST, "http://localhost/", json={}, status=200)
     event_id = "00000000-0000-0000-0000-000000000002"
     expected_payload = (
@@ -531,7 +595,9 @@ def test_call_webhook_payload_too_large_send_notification(
     table = data_fixture.create_database_table(database=database)
 
     mutable_webhook_event_type_registry.register(PaginatedWebhookEventType())
-    webhook = data_fixture.create_table_webhook(table=table, active=True)
+    webhook = data_fixture.create_table_webhook(
+        url="http://localhost/", table=table, active=True
+    )
     responses.add(responses.POST, "http://localhost/", json={}, status=200)
     event_id = "00000000-0000-0000-0000-000000000002"
     expected_payload = (
@@ -603,3 +669,100 @@ def test_call_webhook_payload_too_large_send_notification(
         mock.assert_not_called()  # nothing else has been scheduled.
 
     assert TableWebhookCall.objects.all().count() == 1
+
+
+@pytest.mark.django_db(transaction=True)
+@override_settings(
+    BASEROW_WEBHOOKS_ALLOW_PRIVATE_ADDRESS=True,
+    BASEROW_WEBHOOKS_REQUEST_TIMEOUT_SECONDS=0.5,
+    BASEROW_WEBHOOKS_MAX_RETRIES_PER_CALL=3,
+)
+def test_successful_webhook_with_a_trickling_log_body_is_not_replayed(
+    data_fixture, mocker
+):
+    webhook = data_fixture.create_table_webhook(failed_triggers=1)
+    advance = mocker.patch(
+        "baserow.contrib.database.webhooks.tasks.schedule_next_task_in_queue"
+    )
+    retry = mocker.patch.object(call_webhook, "retry")
+    with local_server({"/": trickle(status=201, length=50)}) as (base, seen):
+        started = time.monotonic()
+        call_webhook.run(
+            webhook.id,
+            "00000000-0000-0000-0000-000000000057",
+            "rows.created",
+            "POST",
+            base + "/",
+            {},
+            {"type": "rows.created"},
+        )
+        assert time.monotonic() - started < 3
+    assert seen == [("POST", "/")]
+    call = TableWebhookCall.objects.get(webhook=webhook)
+    assert call.response_status == 201
+    assert "[incomplete response]" in call.response
+    webhook.refresh_from_db()
+    assert webhook.failed_triggers == 0
+    retry.assert_not_called()
+    advance.assert_called_once_with(webhook.id)
+
+
+@pytest.mark.django_db(transaction=True)
+@responses.activate
+@override_settings(BASEROW_WEBHOOKS_MAX_RETRIES_PER_CALL=1)
+def test_webhook_retry_before_headers_keeps_delivery_and_batch_ids(
+    data_fixture, mocker
+):
+    webhook = data_fixture.create_table_webhook()
+    mocker.patch("baserow.contrib.database.webhooks.tasks.schedule_next_task_in_queue")
+    event_id = "00000000-0000-0000-0000-000000000058"
+    url = "https://example.com/receiver"
+    responses.add(responses.POST, url, body=ReadTimeout("no status"))
+    responses.add(responses.POST, url, status=200, body="ok")
+
+    call_webhook.apply(
+        kwargs={
+            "webhook_id": webhook.id,
+            "event_id": event_id,
+            "event_type": "rows.created",
+            "method": "POST",
+            "url": url,
+            "headers": WebhookHandler().get_headers("rows.created", event_id),
+            "payload": {"type": "rows.created", "batch_id": 2},
+        },
+        throw=False,
+    ).get()
+
+    assert len(responses.calls) == 2
+    for call in responses.calls:
+        assert call.request.headers["X-Baserow-Delivery"] == event_id
+        assert json.loads(call.request.body)["batch_id"] == 2
+    assert TableWebhookCall.objects.get(webhook=webhook).response_status == 200
+
+
+@pytest.mark.django_db(transaction=True)
+@override_settings(BASEROW_WEBHOOKS_ALLOW_PRIVATE_ADDRESS=True)
+def test_webhook_task_limit_releases_the_queue_without_retry(data_fixture, mocker):
+    webhook = data_fixture.create_table_webhook()
+    advance = mocker.patch(
+        "baserow.contrib.database.webhooks.tasks.schedule_next_task_in_queue"
+    )
+    retry = mocker.patch.object(call_webhook, "retry")
+    run = _TaskRun("webhook")
+    with local_server({"/": trickle(length=50)}) as (base, seen):
+        run.set_time_limits(0.5, 5, None)
+        with pytest.raises(SoftTimeLimitExceeded):
+            run.call(
+                call_webhook.run,
+                webhook.id,
+                "00000000-0000-0000-0000-000000000059",
+                "rows.created",
+                "POST",
+                base + "/",
+                {},
+                {"type": "rows.created"},
+            )
+    assert seen == [("POST", "/")]
+    retry.assert_not_called()
+    advance.assert_called_once_with(webhook.id)
+    assert not TableWebhookCall.objects.filter(webhook=webhook).exists()

@@ -1,17 +1,19 @@
 import math
 from collections import defaultdict
+from contextlib import contextmanager
 from datetime import datetime, timedelta
-from typing import Any, Dict, Iterable, List, Optional, Type, Union
+from typing import Any, Dict, Iterable, Iterator, List, Optional, Type, Union
 
 from django.conf import settings
 from django.core.cache import cache
 from django.core.exceptions import ValidationError
 from django.core.files.storage import Storage
-from django.db import transaction
+from django.db import DatabaseError, transaction
 from django.db.models import QuerySet
 from django.utils import timezone
 
 from celery.canvas import Signature, chain, group
+from celery.exceptions import SoftTimeLimitExceeded, TimeLimitExceeded
 from loguru import logger
 from opentelemetry import trace
 
@@ -91,6 +93,31 @@ from baserow.core.telemetry.utils import baserow_trace, baserow_trace_handler
 from baserow.core.utils import ChildProgressBuilder, MirrorDict, extract_allowed
 
 tracer = trace.get_tracer(__name__)
+
+
+@contextmanager
+def _dispatch_savepoint() -> Iterator[None]:
+    """
+    Keeps the transaction usable after a failed dispatch, so that the failure can
+    still be recorded. What the dispatch wrote is only undone when the transaction
+    was aborted, for example by a query cancelled at the task limit.
+
+    :raises Exception: Whatever the dispatch raised.
+    """
+
+    failure = None
+    try:
+        with transaction.atomic():
+            try:
+                yield
+            except Exception as exc:
+                failure = exc
+    except DatabaseError:
+        # Leaving the savepoint of an aborted transaction fails after undoing it.
+        if failure is None:
+            raise
+    if failure is not None:
+        raise failure
 
 
 @baserow_trace_handler
@@ -937,14 +964,15 @@ class AutomationNodeHandler:
 
         try:
             self._before_node_dispatch(node, workflow_history)
-            dispatch_result = node_type.dispatch(node, dispatch_context)
-            if dispatch_result.pending is not None and simulate_until_node:
-                # A simulation never waits, whatever the service did. A service
-                # is expected to answer at once when it uses sample data; this
-                # is the backstop, resuming it right away.
-                dispatch_result = node_type.resume_dispatch(
-                    node, dispatch_result.pending.state, dispatch_context
-                )
+            with _dispatch_savepoint():
+                dispatch_result = node_type.dispatch(node, dispatch_context)
+                if dispatch_result.pending is not None and simulate_until_node:
+                    # A simulation never waits, whatever the service did. A service
+                    # is expected to answer at once when it uses sample data; this
+                    # is the backstop, resuming it right away.
+                    dispatch_result = node_type.resume_dispatch(
+                        node, dispatch_result.pending.state, dispatch_context
+                    )
             if (
                 dispatch_result.destination_service_id is not None
                 and not simulate_until_node
@@ -1004,6 +1032,24 @@ class AutomationNodeHandler:
             error = (
                 f"Error while running workflow {original_workflow.id}. Error: {str(e)}"
             )
+            logger.warning(error)
+            return self._handle_dispatch_failure(
+                node,
+                node_history,
+                workflow_history,
+                simulate_until_node,
+                iteration_path,
+                attempt,
+                error,
+                retryable=False,
+            )
+        except (SoftTimeLimitExceeded, TimeLimitExceeded):
+            original_workflow = node.workflow.get_original()
+            error = (
+                f"Workflow {original_workflow.id} was stopped because this node "
+                "ran out of time."
+            )
+            # No traceback: loguru prints frame values, here the resolved request.
             logger.warning(error)
             return self._handle_dispatch_failure(
                 node,
@@ -1543,9 +1589,10 @@ class AutomationNodeHandler:
         node_type: Type[AutomationActionNodeType] = node.get_type()
 
         try:
-            dispatch_result = node_type.resume_dispatch(
-                node, resume_state.get("state") or {}, dispatch_context
-            )
+            with _dispatch_savepoint():
+                dispatch_result = node_type.resume_dispatch(
+                    node, resume_state.get("state") or {}, dispatch_context
+                )
         except Exception as e:
             original_workflow = node.workflow.get_original()
             error = (

@@ -26,8 +26,16 @@
         style="flex: 1"
       />
       <div class="user-source-settings__user-source-actions">
-        <ButtonIcon icon="iconoir-edit" @click="displayForm(userSource)" />
-        <ButtonIcon icon="iconoir-bin" @click="deleteUserSource(userSource)" />
+        <ButtonIcon
+          :aria-label="$t('action.edit')"
+          icon="iconoir-edit"
+          @click="displayForm(userSource)"
+        />
+        <ButtonIcon
+          :aria-label="$t('action.delete')"
+          icon="iconoir-bin"
+          @click="deleteUserSource(userSource)"
+        />
       </div>
     </div>
     <p v-if="!error.visible && userSources.length === 0" class="margin-top-3">

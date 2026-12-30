@@ -20,6 +20,7 @@
     <div class="image-input__image-delete">
       <ButtonIcon
         v-if="hasImage"
+        :aria-label="$t('action.delete')"
         icon="iconoir-bin"
         @click="$emit('update:modelValue', null)"
       />

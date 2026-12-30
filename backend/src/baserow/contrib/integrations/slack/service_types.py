@@ -4,6 +4,7 @@ from typing import Any, Dict, List, Optional
 from django.conf import settings
 from django.utils.translation import gettext as _
 
+from celery.exceptions import SoftTimeLimitExceeded, TimeLimitExceeded
 from loguru import logger
 from requests import exceptions as request_exceptions
 from rest_framework import serializers
@@ -16,6 +17,7 @@ from baserow.contrib.integrations.slack.constants import (
 from baserow.contrib.integrations.slack.integration_types import SlackBotIntegrationType
 from baserow.contrib.integrations.slack.models import SlackWriteMessageService
 from baserow.contrib.integrations.utils import send_http_request
+from baserow.core.fields import is_unreadable_secret
 from baserow.core.formula import BaserowFormulaObject
 from baserow.core.formula.validator import ensure_string
 from baserow.core.services.dispatch_context import DispatchContext
@@ -116,14 +118,14 @@ class SlackWriteMessageServiceType(ServiceType):
         :param dispatch_context: The context in which the dispatch is occurring.
         :return: A dictionary containing the response data from the Slack API.
         :raises ServiceImproperlyConfiguredDispatchException: If the integration is
-            not a Slack bot, or is one with no token.
+            not a Slack bot, or is one with no token or one that can't be read.
         :raises RuntimeDispatchException: If the request to Slack failed on the way.
         :raises UnexpectedDispatchException: If there's an error after the HTTP request.
         :raises RemoteRefusedDispatchException: If Slack refused the message.
         :raises RemoteBusyDispatchException: If Slack asked for it to be sent later.
         """
 
-        # Both refused before the request, so the click is not charged for them.
+        # Refused before the request, so the click is not charged for it.
         if service.integration.get_type().type != self.integration_type:
             raise ServiceImproperlyConfiguredDispatchException(
                 "The integration of this action is not a Slack bot."
@@ -133,6 +135,11 @@ class SlackWriteMessageServiceType(ServiceType):
             raise ServiceImproperlyConfiguredDispatchException(
                 "This Slack bot has no token. Add a new bot with its token, or "
                 "paste one into this bot, before this action can post."
+            )
+        if is_unreadable_secret(token):
+            raise ServiceImproperlyConfiguredDispatchException(
+                "The token of this Slack bot can't be read. Enter it again in the "
+                "integration."
             )
 
         # One deadline for the whole exchange, the body included, so a slow
@@ -175,6 +182,8 @@ class SlackWriteMessageServiceType(ServiceType):
                 f"The request to {settings.INTEGRATIONS_SLACK_API_URL} failed: "
                 f"{type(e).__name__}."
             ) from e
+        except (SoftTimeLimitExceeded, TimeLimitExceeded):
+            raise
         except Exception as e:
             # Not `logger.exception`: loguru prints the frame locals, and this
             # frame holds the bot token.

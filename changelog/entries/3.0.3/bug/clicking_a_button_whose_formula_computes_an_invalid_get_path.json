@@ -1,0 +1,9 @@
+{
+    "type": "bug",
+    "message": "Clicking a button whose formula computes an invalid path for the get function now says which field's formula is wrong instead of failing with an unknown error",
+    "issue_origin": "github",
+    "issue_number": null,
+    "domain": "database",
+    "bullet_points": [],
+    "created_at": "2026-12-28"
+}

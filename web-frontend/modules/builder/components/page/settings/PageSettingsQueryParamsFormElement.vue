@@ -12,12 +12,15 @@
     >
       <FormInput
         :value="queryParam.name"
+        :aria-label="$t('httpKeyValueList.paramName', { number: index + 1 })"
         class="page-settings-query-params__name"
         @input="updateQueryParamName(index, $event)"
       ></FormInput>
       <div class="page-settings-query-params__dropdown">
         <Dropdown
           :value="queryParam.type"
+          :aria-label="$t('pageForm.queryParamType', { number: index + 1 })"
+          :error="false"
           :disabled="disabled"
           @input="updateQueryParamType(index, $event)"
         >
@@ -30,7 +33,7 @@
         </Dropdown>
       </div>
       <ButtonIcon
-        tag="a"
+        :aria-label="$t('action.delete')"
         class="filters__remove page-settings-query-params__remove"
         icon="iconoir-bin"
         @click="deleteQueryParam(index)"

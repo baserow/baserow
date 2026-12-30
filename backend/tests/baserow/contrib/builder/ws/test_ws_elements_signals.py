@@ -189,6 +189,28 @@ def test_element_moved_cross_page_includes_workflow_actions(
 
 @pytest.mark.django_db(transaction=True)
 @patch("baserow.contrib.builder.ws.element.signals.broadcast_to_permitted_users")
+def test_element_moved_cross_page_only_includes_workflow_actions_of_its_page(
+    mock_broadcast_to_permitted_users, data_fixture
+):
+    user = data_fixture.create_user()
+    page1 = data_fixture.create_builder_page(user=user)
+    page2 = data_fixture.create_builder_page(builder=page1.builder)
+    button = data_fixture.create_builder_button_element(page=page1)
+    own_action = data_fixture.create_notification_workflow_action(element=button)
+    data_fixture.create_notification_workflow_action(
+        element=button, page=data_fixture.create_builder_page()
+    )
+
+    ElementService().move_element(
+        user, page2, button, "", None, GraphPointPosition.SOUTH
+    )
+
+    payload = mock_broadcast_to_permitted_users.delay.call_args[0][4]
+    assert [wa["id"] for wa in payload["workflow_actions"]] == [own_action.id]
+
+
+@pytest.mark.django_db(transaction=True)
+@patch("baserow.contrib.builder.ws.element.signals.broadcast_to_permitted_users")
 def test_elements_created_includes_workflow_actions(
     mock_broadcast_to_permitted_users, data_fixture
 ):

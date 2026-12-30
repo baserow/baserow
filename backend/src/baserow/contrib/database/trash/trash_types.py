@@ -2,7 +2,7 @@ from typing import Any, Dict, List, Optional
 
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import AbstractUser
-from django.db import connection, router
+from django.db import IntegrityError, connection, router
 
 from baserow.contrib.database.db.schema import safe_django_schema_editor
 from baserow.contrib.database.fields.dependencies.handler import (
@@ -34,6 +34,7 @@ from baserow.contrib.database.views.registries import (
 from baserow.contrib.database.views.signals import view_created
 from baserow.core.exceptions import TrashItemDoesNotExist
 from baserow.core.models import TrashEntry
+from baserow.core.psycopg import is_unique_violation_error
 from baserow.core.trash.exceptions import RelatedTableTrashedException
 from baserow.core.trash.registries import TrashableItemType
 
@@ -353,8 +354,10 @@ class RowTrashableItemType(TrashableItemType):
     def restore(self, trashed_item, trash_entry: TrashEntry):
         try:
             super().restore(trashed_item, trash_entry)
-        except Exception:
-            raise FieldDataConstraintException()
+        except IntegrityError as exc:
+            if is_unique_violation_error(exc):
+                raise FieldDataConstraintException()
+            raise
 
         table = self.get_parent(trashed_item)
         model = table.get_model()
@@ -481,7 +484,12 @@ class RowsTrashableItemType(TrashableItemType):
         rows_to_restore_queryset = model.objects_and_trash.filter(
             id__in=trashed_item.row_ids
         )
-        rows_to_restore_queryset.update(trashed=False)
+        try:
+            rows_to_restore_queryset.update(trashed=False)
+        except IntegrityError as exc:
+            if is_unique_violation_error(exc):
+                raise FieldDataConstraintException()
+            raise
         rows_to_restore = rows_to_restore_queryset.enhance_by_fields()
         trashed_item.delete()
 

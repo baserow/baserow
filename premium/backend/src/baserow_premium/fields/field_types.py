@@ -1,3 +1,4 @@
+from collections import defaultdict
 from typing import TYPE_CHECKING, Any, List, Optional
 
 from django.contrib.auth import get_user_model
@@ -309,6 +310,18 @@ class AIFieldType(CollationSortMixin, SelectOptionBaseFieldType):
     def valid_for_bulk_update(self, field):
         baserow_field_type = self.get_baserow_field_type(field)
         return baserow_field_type.valid_for_bulk_update(field)
+
+    def resolve_values_of_fields(
+        self, values_by_field: list[tuple[AIField, dict[Any, Any]]]
+    ) -> None:
+        # Only a choice output holds select options, a text output keeps its text.
+        by_baserow_field_type = defaultdict(list)
+        for field, values_by_row in values_by_field:
+            by_baserow_field_type[self.get_baserow_field_type(field)].append(
+                (field, values_by_row)
+            )
+        for baserow_field_type, items in by_baserow_field_type.items():
+            baserow_field_type.resolve_values_of_fields(items)
 
     def prepare_value_for_db(self, instance: AIField, value: Any) -> Any:
         output_type = ai_field_output_registry.get(instance.ai_output_type)

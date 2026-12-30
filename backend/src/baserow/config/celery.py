@@ -11,12 +11,14 @@ from celery import Celery, signals
 from celery.concurrency import prefork, thread
 from celery.concurrency.base import apply_target
 from celery.exceptions import SoftTimeLimitExceeded, TimeLimitExceeded
+from kombu.asynchronous import Hub
 from loguru import logger
 from opentelemetry import metrics
 from opentelemetry.metrics import CallbackOptions, Observation
 
 from baserow.config.helpers import check_lazy_loaded_libraries
 from baserow.core.psycopg import is_query_canceled_error, is_savepoint_sql
+from baserow.core.task_limits import _bind_checkpoint
 from baserow.core.telemetry.tasks import BaserowTelemetryTask
 
 app = Celery("baserow")
@@ -39,18 +41,20 @@ task_time_limit_counter = metrics.get_meter("baserow.celery").create_counter(
 
 class _TaskRun:
     """
-    A task running in a pool thread. Its time limits are raised by the task's own
-    next query, like a database error, and never from another thread: an exception
+    A task running in a pool thread. Its time limits are raised at the task's own
+    queries or explicit checkpoints, never from another thread: an exception
     raised from outside can land after a lock is taken and before the code that
     releases it, which would block every thread of the worker.
     """
 
     def __init__(self, task_name: str) -> None:
         self._task_name = task_name
+        self._thread = threading.current_thread()
         self._databases = connections.all(initialized_only=False)
-        self._lock = threading.Lock()
+        self._lock = threading.RLock()
         self._running = True
         self._overdue_at: float | None = None
+        self._expired_timeout: float | None = None
         self._limits: list[tuple[float, Callable[[], None]]] = []
         self._reached_limit: SoftTimeLimitExceeded | TimeLimitExceeded | None = None
 
@@ -61,11 +65,10 @@ class _TaskRun:
         timeout_callback: Callable[[bool, float], None] | None,
     ) -> None:
         """
-        :param soft_timeout: Seconds after which the task's next query raises
+        :param soft_timeout: Seconds after which the next query or checkpoint raises
             `SoftTimeLimitExceeded`. Ignored unless earlier than the hard limit.
         :param timeout: Seconds after which the task's running query is cancelled
-            and it, or the next one, raises `TimeLimitExceeded`. A task that runs no
-            query isn't stopped, and is reported a while later instead.
+            and it, the next query or a checkpoint raises `TimeLimitExceeded`.
         :param timeout_callback: Celery's callback, which logs the soft limit.
         """
 
@@ -73,15 +76,17 @@ class _TaskRun:
             self._count("soft")
             if timeout_callback:
                 timeout_callback(True, soft_timeout)
-            self._raise_at_next_query(SoftTimeLimitExceeded())
+            self._reached_limit = SoftTimeLimitExceeded()
 
         def on_timeout() -> None:
             self._count("hard")
             logger.error(
                 f"Hard time limit ({timeout}s) exceeded for {self._task_name}."
             )
-            self._raise_at_next_query(TimeLimitExceeded(timeout))
-            self.cancel_queries()
+            self._expired_timeout = timeout
+            self._reached_limit = TimeLimitExceeded(timeout)
+            if threading.current_thread() is not self._thread:
+                self.cancel_queries()
 
         started = time.monotonic()
         if soft_timeout and (not timeout or soft_timeout < timeout):
@@ -100,25 +105,34 @@ class _TaskRun:
 
     def check_time_limits(self, now: float) -> None:
         """
-        Acts on the limits reached by now, in order. Only the pool's watchdog thread
-        calls it.
+        Serialize the watchdog and explicit checkpoints so each limit fires once.
         """
 
         with self._lock:
             if not self._running:
                 return
-        while self._limits and self._limits[0][0] <= now:
-            _, act = self._limits.pop(0)
-            act()
+            while self._limits and self._limits[0][0] <= now:
+                _, act = self._limits.pop(0)
+                act()
+
+    def checkpoint(self, now: float) -> float | None:
+        with self._lock:
+            self.check_time_limits(now)
+            if limit := self._take_reached_limit():
+                raise limit
+            # Keep rejecting new waits even after a cleanup query consumed the limit.
+            if self._expired_timeout is not None:
+                raise TimeLimitExceeded(self._expired_timeout)
+            return self._limits[0][0] if self._limits else None
 
     def call(self, target: Callable[..., Any], *args: Any, **kwargs: Any) -> Any:
         """
-        Calls the task in its thread with the time limits raised at its queries,
-        and ends them as it returns, before Celery's callbacks run.
+        Bind limits to this thread until the task returns, before Celery's callbacks.
         """
 
         try:
             with contextlib.ExitStack() as stack:
+                stack.enter_context(_bind_checkpoint(self.checkpoint))
                 for database in self._databases:
                     stack.enter_context(
                         database.execute_wrapper(self._raise_reached_limit)
@@ -149,13 +163,6 @@ class _TaskRun:
             if is_query_canceled_error(exc) and (limit := self._take_reached_limit()):
                 raise limit from exc
             raise
-
-    def _raise_at_next_query(
-        self, limit: SoftTimeLimitExceeded | TimeLimitExceeded
-    ) -> None:
-        with self._lock:
-            if self._running:
-                self._reached_limit = limit
 
     def _take_reached_limit(
         self,
@@ -214,6 +221,10 @@ class _TaskRun:
             self._reached_limit = None
 
 
+def _do_nothing() -> None:
+    pass
+
+
 class _TimeLimitWatchdog:
     """
     One thread that checks the time limits of every running task of a pool, like
@@ -260,7 +271,7 @@ class _TimeLimitWatchdog:
 class ThreadsPool(thread.TaskPool):
     """
     Celery's threads pool, with the soft and hard time limits that Celery's own
-    threads pool ignores, raised at the task's queries. It also sends
+    threads pool ignores, raised at queries and task checkpoints. It also sends
     ``worker_process_init`` like the solo pool does, so the per-process setup
     (telemetry, lazy import checks) runs in the single worker process. Select it
     with ``-P custom`` and
@@ -270,7 +281,11 @@ class ThreadsPool(thread.TaskPool):
     def __init__(self, *args, **kwargs) -> None:
         super().__init__(*args, **kwargs)
         self._watchdog = _TimeLimitWatchdog()
+        self._hub: Hub | None = None
         signals.worker_process_init.send(sender=None)
+
+    def register_with_event_loop(self, loop: Hub) -> None:
+        self._hub = loop
 
     def on_stop(self) -> None:
         # Stopped last, so the limits still reach the tasks it waits for.
@@ -327,6 +342,12 @@ class ThreadsPool(thread.TaskPool):
             )
         finally:
             self._watchdog.remove(run)
+            self._wake_event_loop()
+
+    def _wake_event_loop(self) -> None:
+        # Without prefetch, an idle loop refills a freed slot up to a second late.
+        if self._hub is not None:
+            self._hub.call_soon(_do_nothing)
 
 
 _worker = None

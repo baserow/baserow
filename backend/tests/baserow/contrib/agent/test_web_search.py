@@ -653,6 +653,28 @@ def test_step_starts_when_the_search_does_and_learns_the_query_when_it_arrives()
     assert journal.emit.call_args.args[1]["input"] == {"queries": ["baserow"]}
 
 
+def test_channel_answer_progress_counts_even_when_text_is_withheld():
+    journal = Mock()
+    responder = AgentResponder(
+        Mock(
+            allowed_tool_names=[],
+            action_tools=[],
+            mcp_servers=(),
+            resume=None,
+            started_by_channel=True,
+            web_fetch_enabled=True,
+        ),
+        journal,
+        Mock(),
+        {},
+    )
+    responder._on_event(PartStartEvent(index=0, part=TextPart("Answer")))
+    responder._on_event(PartStartEvent(index=0, part=TextPart("Answer")))
+    responder._on_event(PartDeltaEvent(index=0, delta=TextPartDelta(content_delta=" ")))
+    journal.emit_text.assert_not_called()
+    journal.record_progress.assert_called_once_with()
+
+
 def test_text_before_a_search_leaves_the_stream_once_the_answer_starts():
     journal = Mock()
     responder = AgentResponder(

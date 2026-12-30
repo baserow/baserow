@@ -184,7 +184,11 @@ test("copies the first template while filtering multiple tables", async ({
   await expect(
     conditions.locator(".filters__condition-item--misconfigured"),
   ).toHaveCount(0);
-  await conditions.getByRole("button", { name: "Close", exact: true }).click();
+  await conditions
+    .locator(".dashboard-widget-filters__footer")
+    .getByRole("button", { name: "Close", exact: true })
+    .click();
+  await expect(conditions).toBeHidden();
   await page.getByRole("button", { name: "Done editing", exact: true }).click();
   const filterInput = page
     .getByTestId(`dashboard-widget-${filter.id}`)

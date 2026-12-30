@@ -143,6 +143,10 @@ test('applies both range endpoints together and retains the last valid range whi
   const selection = () =>
     store.getters['dashboardApplication/getWidgetValues'][widget.id]
   await wrapper.get('button[aria-haspopup="dialog"]').trigger('click')
+  const trigger = wrapper.get('button[aria-haspopup="dialog"]')
+  expect(trigger.attributes('aria-labelledby')).toBe(
+    wrapper.get('label span').attributes('id')
+  )
   const dialog = new DOMWrapper(document.body).get(
     '[role=dialog].dashboard-date-range__context'
   )
@@ -154,6 +158,11 @@ test('applies both range endpoints together and retains the last valid range whi
   ).toBe(true)
   expect(selection()).toBe('')
   await end.setValue('28/02/2024')
+  expect(start.attributes('aria-invalid')).toBeUndefined()
+  expect(end.attributes('aria-invalid')).toBe('true')
+  expect(end.attributes('aria-describedby')).toBe(
+    dialog.get('.control__messages--error').attributes('id')
+  )
   expect(selection()).toBe('')
   await end.setValue('29/02/2024')
   expect(selection()).toEqual({ start: '2024-02-29', end: '2024-02-29' })

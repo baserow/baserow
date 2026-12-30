@@ -1,6 +1,7 @@
 <template>
   <div class="filters__multi-value">
     <Dropdown
+      :aria-label="ariaLabel"
       class="filters__multi-value-operator"
       :disabled="disabled"
       :value="operatorValue"
@@ -28,6 +29,7 @@
       v-if="selectedOperator?.hasNrInputValue"
       ref="input"
       v-model="copy"
+      :aria-label="valueLabel"
       class="filters__combined-value-input filters__value-input--small"
       :disabled="disabled"
       @input="setValue($event)"
@@ -40,6 +42,7 @@
         <FormInput
           v-if="selectedOperator?.hasDateInputValue"
           v-model="dateString"
+          :aria-label="valueLabel"
           type="text"
           class="filters__value-input input--small"
           :error="!isInputValid()"
@@ -87,6 +90,9 @@ import { useDatePickerLanguage } from '@baserow/modules/core/composables/useDate
 export default {
   name: 'ViewFilterTypeMultiStepDate',
   mixins: [filterTypeMultiStepDateInput],
+  props: {
+    ariaLabel: { type: String, default: undefined },
+  },
   setup(...args) {
     return {
       ...(filterTypeMultiStepDateInput.setup?.(...args) ?? {}),
@@ -102,6 +108,11 @@ export default {
     }
   },
   computed: {
+    valueLabel() {
+      return [this.ariaLabel, this.selectedOperatorLabel]
+        .filter(Boolean)
+        .join(' ')
+    },
     selectedOperator() {
       return this.filterType
         .getCompatibleOperators()

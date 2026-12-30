@@ -1,0 +1,9 @@
+{
+    "type": "bug",
+    "message": "Updating a row is faster when formulas in many linked tables depend on it.",
+    "issue_origin": "github",
+    "issue_number": null,
+    "domain": "database",
+    "bullet_points": [],
+    "created_at": "2026-12-27"
+}

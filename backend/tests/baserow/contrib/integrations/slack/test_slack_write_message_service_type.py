@@ -7,6 +7,7 @@ from django.test import override_settings
 from django.utils import timezone
 
 import pytest
+from celery.exceptions import TimeLimitExceeded
 from requests import exceptions as request_exceptions
 from rest_framework.exceptions import ValidationError as DRFValidationError
 
@@ -36,7 +37,7 @@ from baserow.core.services.exceptions import (
     UnexpectedDispatchException,
 )
 from baserow.core.services.handler import ServiceHandler
-from baserow.test_utils.helpers import AnyInt
+from baserow.test_utils.helpers import AnyInt, unreadable_secret
 from baserow.test_utils.pytest_conftest import FakeDispatchContext
 
 
@@ -622,6 +623,27 @@ def test_slack_write_message_without_a_token_is_not_sent(data_fixture):
 
 
 @pytest.mark.django_db
+def test_slack_write_message_with_an_unreadable_token_is_not_sent(data_fixture):
+    integration = data_fixture.create_slack_bot_integration(token=unreadable_secret())
+    service = data_fixture.create_slack_write_message_service(
+        integration=integration, channel="general", text="'hi'"
+    )
+    sends = Mock()
+
+    with (
+        patch(
+            "baserow.contrib.integrations.slack.service_types.send_http_request",
+            new=sends,
+        ),
+        pytest.raises(ServiceImproperlyConfiguredDispatchException) as exc,
+    ):
+        service.get_type().dispatch(service, FakeDispatchContext())
+
+    assert "can't be read" in str(exc.value)
+    sends.assert_not_called()
+
+
+@pytest.mark.django_db
 def test_slack_write_message_with_an_integration_of_another_type(data_fixture):
     """
     `prepare_values` checks an integration's application but not its type, so
@@ -903,3 +925,18 @@ def test_slack_write_message_answer_that_is_not_json(data_fixture):
             service.get_type().dispatch(service, FakeDispatchContext())
 
     assert "shape Slack replies with" in str(raised.value)
+
+
+@pytest.mark.django_db
+def test_slack_propagates_task_limit_without_repeating_the_write(data_fixture):
+    service = data_fixture.create_slack_write_message_service(
+        integration=data_fixture.create_integration(SlackBotIntegration, token="test"),
+        channel="general",
+        text="'hi'",
+    )
+    with patch.object(
+        service_types_module, "send_http_request", side_effect=TimeLimitExceeded(1)
+    ) as send:
+        with pytest.raises(TimeLimitExceeded):
+            service.get_type().dispatch(service, FakeDispatchContext())
+    send.assert_called_once()

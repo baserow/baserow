@@ -6,7 +6,7 @@ set -euo pipefail
 # ENVIRONMENT VARIABLES USED DIRECTLY BY THIS ENTRYPOINT
 # ======================================================
 
-export BASEROW_VERSION="3.0.2"
+export BASEROW_VERSION="3.0.3"
 
 # Used by docker-entrypoint.sh to start the dev server
 # If not configured you'll receive this: CommandError: "0.0.0.0:" is not a valid port number or address:port pair.
@@ -392,6 +392,10 @@ case "$1" in
         exec just check-migrations
     ;;
     celery-worker)
+      # Leave waiting tasks in Redis for another worker when all threads are busy.
+      if [[ "$BASEROW_CELERY_POOL" == "threads" ]]; then
+        set -- "$@" --disable-prefetch
+      fi
       if runs_single_celery_worker; then
         export OTEL_SERVICE_NAME="celery-worker-combined"
         echo "Starting combined celery and export worker..."

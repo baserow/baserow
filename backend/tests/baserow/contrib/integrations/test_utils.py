@@ -3,19 +3,15 @@ import gzip
 import ipaddress
 import json
 import os
-import secrets
 import signal
 import socket
 import threading
 import time
 import weakref
-from contextlib import contextmanager
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from unittest.mock import Mock, patch
 
 import pytest
 import requests
-from loguru import logger
 from requests import exceptions as request_exceptions
 from urllib3.exceptions import SSLError
 
@@ -25,181 +21,35 @@ except ImportError:
     zstd = None
 
 import advocate
-import baserow.contrib.integrations.utils as utils_module
+import baserow.core.http_client as http_client_module
 from advocate import AddrValidator
 from advocate.connection import UnacceptableAddressException
 from baserow.contrib.integrations.utils import (
-    DEADLINE_WATCHDOG_THREAD_NAME,
     MAX_REDIRECTS,
     _check_redirect_stays_on_host,
-    _pending_deadlines,
     _read_body,
-    _RequestDeadline,
-    _watchdog,
     send_http_request,
+)
+from baserow.core.http_client import (
+    DEADLINE_WATCHDOG_THREAD_NAME,
+    RequestDeadline,
+    _pending_deadlines,
+    _watchdog,
 )
 from baserow.core.services.exceptions import (
     RedirectNotAllowedDispatchException,
     ResponseTooLargeDispatchException,
 )
-
-
-class _QuietServer(ThreadingHTTPServer):
-    daemon_threads = True
-
-    def handle_error(self, request, client_address):
-        # A client hanging up mid answer is what these tests provoke.
-        pass
-
-
-@contextmanager
-def local_server(routes):
-    """
-    Serves `routes`, a dict of path to handler function, on a free port on
-    127.0.0.1. Yields the base URL and the list of (method, path) it was asked
-    for, in order.
-
-    A real socket rather than a mock: how long a read blocks is decided inside
-    urllib3, and a mock handing over tiny chunks hides exactly that.
-    """
-
-    seen = []
-
-    class Handler(BaseHTTPRequestHandler):
-        protocol_version = "HTTP/1.1"
-
-        def _route(self):
-            seen.append((self.command, self.path))
-            length = int(self.headers.get("Content-Length") or 0)
-            if length:
-                self.rfile.read(length)
-            routes[self.path](self)
-
-        do_GET = _route
-        do_POST = _route
-
-        def log_message(self, *args):
-            pass
-
-    server = _QuietServer(("127.0.0.1", 0), Handler)
-    threading.Thread(target=server.serve_forever, daemon=True).start()
-    try:
-        yield f"http://127.0.0.1:{server.server_address[1]}", seen
-    finally:
-        server.shutdown()
-        server.server_close()
-
-
-def answer(body=b"{}", headers=None, status=200):
-    def handle(handler):
-        handler.send_response(status)
-        for key, value in (headers or {}).items():
-            handler.send_header(key, value)
-        handler.send_header("Content-Length", str(len(body)))
-        handler.end_headers()
-        handler.wfile.write(body)
-
-    return handle
-
-
-def redirect(to, delay=0.0, status=302):
-    def handle(handler):
-        time.sleep(delay)
-        handler.send_response(status)
-        handler.send_header("Location", to)
-        handler.send_header("Content-Length", "0")
-        handler.end_headers()
-
-    return handle
-
-
-def trickle(status=200, headers=None, length=100):
-    """A byte every 0.1 seconds, so `length` bytes take `length / 10` seconds."""
-
-    def handle(handler):
-        handler.send_response(status)
-        for key, value in (headers or {}).items():
-            handler.send_header(key, value)
-        handler.send_header("Content-Length", str(length))
-        handler.end_headers()
-        try:
-            for _ in range(length):
-                handler.wfile.write(b"x")
-                handler.wfile.flush()
-                time.sleep(0.1)
-        except OSError:
-            pass
-
-    return handle
-
-
-def stall(length=10, seconds=10.0):
-    """Headers, then nothing at all."""
-
-    def handle(handler):
-        handler.send_response(200)
-        handler.send_header("Content-Length", str(length))
-        handler.end_headers()
-        handler.wfile.flush()
-        time.sleep(seconds)
-
-    return handle
-
-
-def chunked(parts):
-    def handle(handler):
-        handler.send_response(200)
-        handler.send_header("Transfer-Encoding", "chunked")
-        handler.end_headers()
-        for part in parts:
-            handler.wfile.write(f"{len(part):x}\r\n".encode() + part + b"\r\n")
-        handler.wfile.write(b"0\r\n\r\n")
-
-    return handle
-
-
-def compressed_trickle(encoding, compress):
-    """
-    A compressed body with no length, so the client reads until the connection
-    closes, sent a byte every 0.1 seconds and taking well over 10 seconds.
-    """
-
-    body = compress(json.dumps({"title": secrets.token_hex(1024)}).encode())
-
-    def handle(handler):
-        handler.send_response(200)
-        handler.send_header("Content-Encoding", encoding)
-        handler.send_header("Connection", "close")
-        handler.end_headers()
-        try:
-            for byte in body:
-                handler.wfile.write(bytes([byte]))
-                handler.wfile.flush()
-                time.sleep(0.1)
-        except OSError:
-            pass
-
-    return handle
-
-
-def header_trickle(length=50, delay=0.2):
-    """
-    A status line straight to the socket, then one header byte every `delay`
-    seconds, so the headers alone take `length * delay` seconds to arrive and
-    are never completed.
-    """
-
-    def handle(handler):
-        handler.wfile.write(b"HTTP/1.1 200 OK\r\n")
-        try:
-            for _ in range(length):
-                handler.wfile.write(b"x")
-                handler.wfile.flush()
-                time.sleep(delay)
-        except OSError:
-            pass
-
-    return handle
+from tests.baserow.core.test_http_client import (
+    answer,
+    chunked,
+    compressed_trickle,
+    header_trickle,
+    local_server,
+    redirect,
+    stall,
+    trickle,
+)
 
 
 class _Unanswered(socket.socket):
@@ -336,7 +186,7 @@ def test_a_broken_tls_read_is_reported_as_an_ssl_error():
 
     deadline = time.monotonic() + 5
     with pytest.raises(request_exceptions.SSLError):
-        _read_body(response, _RequestDeadline(deadline))
+        _read_body(response, RequestDeadline(deadline))
 
 
 def test_a_broken_tls_read_past_the_deadline_is_reported_as_a_timeout():
@@ -346,7 +196,7 @@ def test_a_broken_tls_read_past_the_deadline_is_reported_as_a_timeout():
 
     deadline = time.monotonic() - 1
     with pytest.raises(request_exceptions.Timeout):
-        _read_body(response, _RequestDeadline(deadline))
+        _read_body(response, RequestDeadline(deadline))
 
 
 def test_a_redirect_chain_is_given_up_on_at_the_deadline(settings):
@@ -680,7 +530,7 @@ def test_a_hang_up_that_raises_does_not_stop_the_watchdog(settings):
     settings.INTEGRATIONS_ALLOW_PRIVATE_ADDRESS = True
     # Handed to the watchdog directly rather than sent, so no request has to
     # finish before this deadline passes on a busy runner.
-    broken = _RequestDeadline(time.monotonic())
+    broken = RequestDeadline(time.monotonic())
     failed = threading.Event()
 
     def hang_up():
@@ -698,69 +548,6 @@ def test_a_hang_up_that_raises_does_not_stop_the_watchdog(settings):
         elapsed = time.monotonic() - started
 
     assert elapsed < 5
-
-
-def test_a_failed_hang_up_does_not_log_the_address(settings):
-    settings.INTEGRATIONS_ALLOW_PRIVATE_ADDRESS = True
-
-    class FailingClose(socket.socket):
-        # Named like a real socket, so its repr is as short as one: loguru
-        # cuts a long repr off before the address it would otherwise show.
-        __module__ = "socket"
-        __qualname__ = "socket"
-
-        def shutdown(self, how):
-            # Left connected: on Linux a shut down socket still names its
-            # peer, which macOS forgets as soon as it is shut down.
-            pass
-
-        def close(self):
-            # Not an `OSError`, which the hang-up shrugs off per socket.
-            raise RuntimeError("boom")
-
-    written = []
-    sink_id = logger.add(written.append, level="DEBUG", diagnose=True, backtrace=True)
-    try:
-        with local_server({}) as (base, _):
-            host, port = base.removeprefix("http://").split(":")
-            connected = socket.create_connection((host, int(port)))
-            failing = FailingClose(fileno=os.dup(connected.fileno()))
-            request_deadline = _RequestDeadline(time.monotonic())
-            request_deadline._sockets.append(failing)
-            _watchdog.watch(request_deadline)
-            for _ in range(50):
-                if written:
-                    break
-                time.sleep(0.1)
-
-            socket.socket.close(failing)
-            connected.close()
-    finally:
-        logger.remove(sink_id)
-
-    logged = "".join(written)
-    assert "RuntimeError" in logged
-    assert "raddr" not in logged
-    assert port not in logged
-
-
-def test_a_socket_that_fails_to_close_does_not_stop_the_hang_up():
-    """
-    The sockets after one that fails to close are still shut down, rather than
-    left open for as long as the server likes.
-    """
-
-    failing = Mock(spec=socket.socket)
-    failing.close.side_effect = OSError("boom")
-    after = Mock(spec=socket.socket)
-    request_deadline = _RequestDeadline(time.monotonic())
-    request_deadline._sockets.extend([failing, after])
-
-    request_deadline.hang_up()
-
-    after.shutdown.assert_called_once_with(socket.SHUT_RDWR)
-    after.close.assert_called_once_with()
-    assert request_deadline._sockets == []
 
 
 def _hung_up_in_a_forked_child(base):
@@ -802,7 +589,7 @@ def test_a_forked_child_enforces_deadlines_with_its_own_watchdog(settings):
     """
 
     settings.INTEGRATIONS_ALLOW_PRIVATE_ADDRESS = True
-    parents = _RequestDeadline(time.monotonic() + 60)
+    parents = RequestDeadline(time.monotonic() + 60)
     _watchdog.watch(parents)
     holding, release = threading.Event(), threading.Event()
 
@@ -901,7 +688,7 @@ def test_a_connection_that_opens_after_the_deadline_is_hung_up_on(settings):
     """
 
     settings.INTEGRATIONS_ALLOW_PRIVATE_ADDRESS = True
-    real_create_connection = utils_module._create_connection
+    real_create_connection = http_client_module._create_connection
     connected = []
 
     def slow_create_connection(*args, **kwargs):
@@ -913,7 +700,7 @@ def test_a_connection_that_opens_after_the_deadline_is_hung_up_on(settings):
 
     with local_server({"/": header_trickle()}) as (base, _):
         with patch.object(
-            utils_module, "_create_connection", side_effect=slow_create_connection
+            http_client_module, "_create_connection", side_effect=slow_create_connection
         ):
             started = time.monotonic()
             with pytest.raises(request_exceptions.Timeout):

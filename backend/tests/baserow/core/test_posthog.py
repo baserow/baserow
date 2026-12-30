@@ -1,3 +1,4 @@
+from threading import Thread
 from unittest.mock import MagicMock, patch
 
 from django.contrib.auth.models import AnonymousUser
@@ -57,7 +58,7 @@ def test_not_capture_event_if_not_enabled(data_fixture):
 
 
 @pytest.mark.django_db
-@override_settings(POSTHOG_ENABLED=True)
+@override_settings(POSTHOG_ENABLED=True, POSTHOG_PROJECT_API_KEY="test")
 def test_capture_event_if_enabled(data_fixture):
     posthog = get_posthog_client()
 
@@ -202,7 +203,7 @@ def test_capture_event_action_done_sends_an_identity_without_a_person_profile(
 
 
 @pytest.mark.django_db
-@override_settings(POSTHOG_ENABLED=True)
+@override_settings(POSTHOG_ENABLED=True, POSTHOG_PROJECT_API_KEY="test")
 def test_capture_event_without_a_person_profile_leaves_out_the_email(data_fixture):
     posthog = get_posthog_client()
     posthog.capture = MagicMock()
@@ -406,3 +407,34 @@ def test_capture_application_event_keeps_an_unpublished_copy_without_workspace(
         capture_application_event(orphan, None, "test", {})
 
     assert events.one("test").properties["application_id"] == orphan.id
+
+
+@override_settings(POSTHOG_ENABLED=False, POSTHOG_PROJECT_API_KEY="")
+def test_disabled_client_does_not_log_an_error_about_the_missing_key(caplog):
+    assert get_posthog_client().disabled is True
+    assert caplog.records == []
+
+
+@override_settings(POSTHOG_ENABLED=True, POSTHOG_PROJECT_API_KEY="test")
+def test_flush_is_not_stuck_on_an_event_the_client_drops_for_its_size():
+    """Kuma flushes at the end of every run, so a stuck flush would hang the run."""
+
+    with patch("posthog.consumer.batch_post") as mock_post:
+        client = get_posthog_client()
+        client.capture(
+            distinct_id="1", event="oversized", properties={"text": "a" * 1_000_000}
+        )
+        client.capture(distinct_id="1", event="small", properties={})
+        # In a thread, and with less patience than the client's own timeout, so that
+        # an event that is never marked as done fails the test.
+        flush = Thread(target=client.flush, daemon=True)
+        flush.start()
+        flush.join(timeout=5)
+        assert not flush.is_alive(), "flush() is stuck on the dropped event"
+
+    sent = [
+        event["event"]
+        for call in mock_post.call_args_list
+        for event in call.kwargs["batch"]
+    ]
+    assert sent == ["small"]

@@ -432,6 +432,19 @@ class FieldType(
 
         return value
 
+    def resolve_values_of_fields(
+        self, values_by_field: List[Tuple[Field, Dict[Any, Any]]]
+    ) -> None:
+        """
+        Called before the values of several fields of this type are prepared one field
+        at a time. Field types that need a query to prepare a value can override this
+        to do the lookups of all the fields together. Values that can't be resolved
+        must be left as they are, so that preparing them raises the right error.
+
+        :param values_by_field: The fields with their values, indexed by row. The dicts
+            with values can be modified in place, but the values themselves can't.
+        """
+
     def prepare_value_for_db_in_bulk(
         self,
         instance: Field,
@@ -1510,7 +1523,9 @@ class FieldType(
         :param field_name: The name of the field that must be exported.
         :param cache: An in memory dictionary that is shared between all fields while
             exporting the table. This is for example used by the link row field type
-            to prefetch all relations.
+            to prefetch all relations. When it has a `row_ids` entry, those are the
+            only rows that will be exported with this cache, so nothing has to be
+            prefetched for other rows.
         :param files_zip: A zip file buffer where the files related to the template
             must be copied into.
         :param storage: The storage where the files can be loaded from.

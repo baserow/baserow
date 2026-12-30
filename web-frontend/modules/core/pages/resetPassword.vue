@@ -89,7 +89,9 @@
       </div>
     </div>
     <div v-if="success" class="auth__wrapper auth__wrapper--small-centered">
-      <ButtonIcon icon="iconoir-check" />
+      <span class="button-icon" aria-hidden="true"
+        ><i class="button-icon__icon iconoir-check"
+      /></span>
       <h2>{{ $t('resetPassword.changed') }}</h2>
       <p>
         {{ $t('resetPassword.message') }}

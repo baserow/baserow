@@ -1,4 +1,5 @@
 import asyncio
+from unittest.mock import Mock
 
 from django.db import OperationalError, connection
 
@@ -14,6 +15,42 @@ from baserow.core.chat_runs.types import ChatRunOutcome
 from baserow.core.models import Workspace
 
 pytestmark = pytest.mark.django_db
+
+
+def test_chat_task_reserves_time_to_drain_and_save_after_the_longest_run():
+    assert execute_chat_run.soft_time_limit == execute_chat_run.time_limit == 32 * 60
+
+
+def test_progress_extends_the_running_timer_even_when_output_fails(
+    create_run, fake_run_type, output_buffer, monkeypatch
+):
+    run = create_run(claim=True)
+    # The timer still sleeps in real time, but only this clock ends the run.
+    clock = Mock(return_value=0)
+    monkeypatch.setattr("baserow.core.chat_runs.journal.monotonic", clock)
+    monkeypatch.setattr("baserow.core.chat_runs.journal.RUN_INITIAL_SECONDS", 0.05)
+    monkeypatch.setattr(
+        "baserow.core.chat_runs.journal.RUN_PROGRESS_WINDOW_SECONDS", 0.3
+    )
+    output_buffer.append.side_effect = ConnectionError()
+    reasons = []
+
+    async def execute(run, journal):
+        await journal.flush()
+        assert journal.output_unavailable
+        journal.record_progress()
+        clock.return_value = 0.1
+        await asyncio.sleep(0.15)
+        reasons.append(journal.stop_reason)
+        clock.return_value = 0.4
+        reasons.append(await asyncio.wait_for(journal.wait_for_stop(), 5))
+        return ChatRunOutcome(ChatRunStatus.FAILED, ChatRunErrorCode.TIMEOUT)
+
+    fake_run_type.execute = execute
+    async_to_sync(run_chat_run)(run, fake_run_type)
+    assert reasons == [None, ChatRunStopReason.TIMEOUT]
+    run.refresh_from_db()
+    assert run.error_code == ChatRunErrorCode.TIMEOUT
 
 
 def test_task_claims_once_and_persists_only_final_output(
@@ -192,7 +229,7 @@ def test_the_deadline_asks_the_run_to_stop(
     create_run, fake_run_type, output_buffer, monkeypatch
 ):
     run = create_run(claim=True)
-    monkeypatch.setattr("baserow.core.chat_runs.runner.RUN_DEADLINE_SECONDS", 0.01)
+    monkeypatch.setattr("baserow.core.chat_runs.journal.RUN_INITIAL_SECONDS", 0.01)
     reasons = []
 
     async def execute(run, journal):
@@ -208,7 +245,7 @@ def test_a_run_that_ignores_the_deadline_ends_as_timed_out(
     create_run, fake_run_type, output_buffer, monkeypatch
 ):
     run = create_run(claim=True)
-    monkeypatch.setattr("baserow.core.chat_runs.runner.RUN_DEADLINE_SECONDS", 0.01)
+    monkeypatch.setattr("baserow.core.chat_runs.journal.RUN_INITIAL_SECONDS", 0.01)
     monkeypatch.setattr("baserow.core.chat_runs.runner.RUN_DRAIN_SECONDS", 0.05)
 
     async def execute(run, journal):

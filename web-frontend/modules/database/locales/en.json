@@ -17,7 +17,9 @@
   },
   "testWebhookModal": {
     "title": "Test webhook",
-    "unreachable": "Server unreachable"
+    "unreachable": "Server unreachable",
+    "unreadableHeaderTitle": "A header value is missing.",
+    "unreadableHeaderDescription": "Enter the value of each header that can't be read to send a test call."
   },
   "webhookForm": {
     "inputLabels": {
@@ -34,6 +36,7 @@
       "urlField": "Must be a valid url starting with 'https://' or 'http://'.",
       "invalidHeaders": "One of the headers is invalid."
     },
+    "unreadableHeaders": "The value of {names} was encrypted with a different key. Enter it again, or ask your administrator to restore the old key. | The values of {names} were encrypted with a different key. Enter them again, or ask your administrator to restore the old key.",
     "checkbox": {
       "sendUserFieldNames": "Use field name instead of id"
     },
@@ -360,6 +363,7 @@
     "changePrimaryField": "Change primary field"
   },
   "fieldForm": {
+    "type": "Field type",
     "name": "Name",
     "description": "Description",
     "fieldAlreadyExists": "A field with this name already exists.",
@@ -555,6 +559,7 @@
     "examples": "Examples"
   },
   "viewSearch": {
+    "searchFor": "Search for {term}",
     "clearSearch": "Clear search"
   },
   "viewSearchContext": {
@@ -574,7 +579,13 @@
     "addCondition": "Add condition",
     "addConditionGroup": "Add condition group"
   },
+  "rowEditFieldDate": {
+    "date": "Date",
+    "time": "Time"
+  },
   "viewFieldConditionItem": {
+    "field": "Filter field",
+    "condition": "Condition for {field}",
     "filterMisconfigured": "The field this filter is associated with has been trashed."
   },
   "viewFilterContext": {
@@ -788,6 +799,8 @@
     "updatedMessage": "The row no longer matches the filters of this view, so it's hidden. | {count} rows no longer match the filters of this view, so they're hidden."
   },
   "gridView": {
+    "addField": "Add field",
+    "rowIdentifier": "Choose row identifier",
     "selectRow": "Select row",
     "insertRowAbove": "Insert row above",
     "insertRowBelow": "Insert row below",
@@ -958,6 +971,7 @@
     "description": "Learn more about our code"
   },
   "formViewField": {
+    "linkedRow": "Row {number}",
     "required": "required",
     "descriptionPlaceholder": "Description",
     "includeAllSelectOptions": "include all select options",
@@ -1084,6 +1098,10 @@
       }
     },
     "chooseView": "Choose view"
+  },
+  "fileFieldModal": {
+    "previous": "Previous file",
+    "next": "Next file"
   },
   "fileField": {
     "errorEmptyFileNameTitle": "Invalid file name",

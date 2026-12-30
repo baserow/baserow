@@ -28,6 +28,7 @@
         />
         <template #after-input>
           <ButtonIcon
+            :aria-label="$t('tagsFieldForm.useColorPicker')"
             icon="iconoir-color-picker"
             type="secondary"
             @click="setColorsToPicker"
@@ -48,6 +49,7 @@
         />
         <template #after-input>
           <ButtonIcon
+            :aria-label="$t('tagsFieldForm.useFormula')"
             icon="iconoir-sigma-function"
             type="secondary"
             @click="setColorsToFormula"

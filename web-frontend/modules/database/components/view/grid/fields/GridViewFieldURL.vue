@@ -31,19 +31,12 @@
 </template>
 
 <script>
-import gridField from '@baserow/modules/database/mixins/gridField'
-import gridFieldInput from '@baserow/modules/database/mixins/gridFieldInput'
+import gridFieldText from '@baserow/modules/database/mixins/gridFieldText'
 import { ensureUrlProtocol } from '@baserow/modules/core/utils/url'
 
 export default {
-  mixins: [gridField, gridFieldInput],
+  mixins: [gridFieldText],
   methods: {
-    afterEdit() {
-      this.$nextTick(() => {
-        this.$refs.input.focus()
-        this.$refs.input.selectionStart = this.$refs.input.selectionEnd = 100000
-      })
-    },
     getHref(value) {
       return ensureUrlProtocol(value)
     },

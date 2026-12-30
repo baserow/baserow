@@ -15,6 +15,7 @@ from baserow.contrib.database.api.tables.errors import ERROR_TABLE_DOES_NOT_EXIS
 from baserow.contrib.database.api.webhooks.errors import (
     ERROR_TABLE_WEBHOOK_DOES_NOT_EXIST,
     ERROR_TABLE_WEBHOOK_EVENT_CONFIG_FIELD_NOT_IN_TABLE,
+    ERROR_TABLE_WEBHOOK_HEADER_DOES_NOT_EXIST,
     ERROR_TABLE_WEBHOOK_MAX_LIMIT_EXCEEDED,
 )
 from baserow.contrib.database.table.exceptions import TableDoesNotExist
@@ -27,6 +28,7 @@ from baserow.contrib.database.webhooks.actions import (
 from baserow.contrib.database.webhooks.exceptions import (
     TableWebhookDoesNotExist,
     TableWebhookEventConfigFieldNotInTable,
+    TableWebhookHeaderDoesNotExist,
     TableWebhookMaxAllowedCountExceeded,
 )
 from baserow.contrib.database.webhooks.handler import WebhookHandler
@@ -186,7 +188,12 @@ class TableWebhookView(APIView):
         request=TableWebhookUpdateRequestSerializer(),
         responses={
             200: TableWebhookSerializer(),
-            400: get_error_schema(["ERROR_USER_NOT_IN_GROUP"]),
+            400: get_error_schema(
+                [
+                    "ERROR_USER_NOT_IN_GROUP",
+                    "ERROR_TABLE_WEBHOOK_HEADER_DOES_NOT_EXIST",
+                ]
+            ),
             404: get_error_schema(["ERROR_TABLE_WEBHOOK_DOES_NOT_EXIST"]),
         },
     )
@@ -195,6 +202,7 @@ class TableWebhookView(APIView):
         {
             UserNotInWorkspace: ERROR_USER_NOT_IN_GROUP,
             TableWebhookDoesNotExist: ERROR_TABLE_WEBHOOK_DOES_NOT_EXIST,
+            TableWebhookHeaderDoesNotExist: ERROR_TABLE_WEBHOOK_HEADER_DOES_NOT_EXIST,
         }
     )
     @transaction.atomic

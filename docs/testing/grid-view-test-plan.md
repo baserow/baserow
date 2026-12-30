@@ -865,6 +865,11 @@ flat/group-by runs, the same way filters and sorts do.
 - New nested group banners and their counters are visible after the refresh.
 - Total row count is unchanged.
 
+### 7.2.2 Keyboard toolbar actions and search with a selected cell
+
+- Enter and Space open and close Filter and Sort, with Tab moving between them.
+- Select a cell. Tab from Height to Search, then press Space. Search focuses the input without opening the selected row. Clearing restores the rows and focuses Search.
+
 ### 7.3.1 Sections group headers show per-column aggregation summaries
 
 - When a column has a "Summarize" aggregation configured, each group header shows

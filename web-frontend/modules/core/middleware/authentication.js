@@ -4,6 +4,27 @@ import {
   setToken,
   setUserSessionCookie,
 } from '@baserow/modules/core/utils/auth'
+import { isLocalPath } from '@baserow/modules/core/utils/url'
+
+/**
+ * Opens the page the user wanted to see before the SSO login. It's a new request, so
+ * that an error of that page is shown on its own URL.
+ */
+const openOriginalPage = (original) => {
+  const { baserowFrontendSameSiteCookie: sameSite } = useRuntimeConfig().public
+  if (sameSite?.toLowerCase() !== 'strict') {
+    return navigateTo(original, { external: true })
+  }
+
+  // Browsers don't send strict cookies when another site started the redirects. With
+  // a 200, the page Nuxt adds to the redirect opens the URL instead, which does send
+  // them. That page is only a redirect, so it's not cached or used as the referrer.
+  if (import.meta.server) {
+    useResponseHeader('Cache-Control').value = 'no-store'
+    useResponseHeader('Referrer-Policy').value = 'no-referrer'
+  }
+  return navigateTo(original, { external: true, redirectCode: 200 })
+}
 
 export default defineNuxtRouteMiddleware(async (to) => {
   const nuxtApp = useNuxtApp()
@@ -39,6 +60,12 @@ export default defineNuxtRouteMiddleware(async (to) => {
   if (refreshToken) {
     try {
       await store.dispatch('auth/refresh', refreshToken)
+      // The SSO login always comes back to the same page, with the page the user
+      // wanted to open in `original`.
+      const { token, original } = to.query
+      if (token && isLocalPath(original)) {
+        return nuxtApp.runWithContext(() => openOriginalPage(original))
+      }
     } catch (error) {
       if (error.response?.status === 401) {
         return nuxtApp.runWithContext(() =>

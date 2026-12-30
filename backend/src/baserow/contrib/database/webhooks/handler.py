@@ -1,24 +1,27 @@
 import json
+import time
 import uuid
-from typing import TYPE_CHECKING, List, Optional
+from typing import TYPE_CHECKING, Iterable, List, Optional
 
 from django.conf import settings
 from django.contrib.auth.models import User as DjangoUser
 from django.db.models import Q
 from django.db.models.query import QuerySet
 
-from requests import PreparedRequest, Response
+from requests import PreparedRequest, RequestException, Response
 
 from baserow.contrib.database.fields.models import Field
 from baserow.contrib.database.table.models import Table
 from baserow.contrib.database.views.models import View
 from baserow.core.handler import CoreHandler
+from baserow.core.http_client import stream_http_request
 from baserow.core.utils import extract_allowed, set_allowed_attrs
 
 from .exceptions import (
     TableWebhookDoesNotExist,
     TableWebhookEventConfigFieldNotInTable,
     TableWebhookEventConfigViewNotInTable,
+    TableWebhookHeaderDoesNotExist,
     TableWebhookMaxAllowedCountExceeded,
 )
 from .models import (
@@ -37,10 +40,11 @@ from .operations import (
 )
 from .registries import webhook_event_type_registry
 from .typing import EventConfigItem
-from .validators import get_webhook_request_function
+from .validators import get_advocate_address_validator
 
 WEBHOOK_CALL_LOG_MAX_BODY_BYTES = 5 * 1024 * 1024
 WEBHOOK_CALL_LOG_TRUNCATED_MARKER = "\n[truncated at 5 MB]"
+WEBHOOK_CALL_LOG_HIDDEN_HEADER_VALUE = "[hidden]"
 
 if TYPE_CHECKING:
     from baserow.contrib.database.webhooks.registries import WebhookEventType
@@ -276,7 +280,7 @@ class WebhookHandler:
         webhook: TableWebhook,
         events: Optional[List[str]] = None,
         event_config: Optional[List[EventConfigItem]] = None,
-        headers: Optional[List[dict]] = None,
+        headers: Optional[dict[str, Optional[str]]] = None,
         **kwargs: dict,
     ) -> TableWebhook:
         """
@@ -290,7 +294,9 @@ class WebhookHandler:
             used to select the related fields, for example.
         :param headers: An object containing the additional headers that must be sent
             when the webhook triggers. The key is the name and the value the value.
+            `None` keeps the stored value, and a header that's left out is deleted.
         :param kwargs: Additional arguments passed along to the webhook object.
+        :raises TableWebhookHeaderDoesNotExist: When the value to keep doesn't exist.
         :return: The updated webhook object.
         """
 
@@ -367,18 +373,24 @@ class WebhookHandler:
 
             headers_to_create = []
             for name, value in headers.items():
-                try:
-                    header = next(
-                        existing_header
-                        for existing_header in existing_headers
-                        if existing_header.name == name
-                    )
-                    header.value = value
-                    header.save()
-                except StopIteration:
+                header = next(
+                    (
+                        existing
+                        for existing in existing_headers
+                        if existing.name == name
+                    ),
+                    None,
+                )
+                if value is None:
+                    if header is None:
+                        raise TableWebhookHeaderDoesNotExist(name)
+                elif header is None:
                     headers_to_create.append(
                         TableWebhookHeader(webhook=webhook, name=name, value=value)
                     )
+                else:
+                    header.value = value
+                    header.save()
 
             if len(headers_to_create) > 0:
                 TableWebhookHeader.objects.bulk_create(headers_to_create)
@@ -409,45 +421,49 @@ class WebhookHandler:
 
     def make_request(
         self, method: str, url: str, headers: dict, payload: dict
-    ) -> Response:
+    ) -> tuple[PreparedRequest, Response]:
         """
-        Makes a request to the provided URL with the provided settings. In production
-        mode, the advocate library is used so that the internal network can't be
-        reached.
-
-        :param method: The HTTP request method that must be used.
-        :param url: The URL that must called.
-        :param headers: The headers that must be sent. The key is the name and the
-            value the value.
-        :param payload: The JSON pay as dict that must be sent.
-        :return: The request and response as the tuple (request, response)
+        Deliver the webhook and retain a bounded preview for the call log. A single
+        connect or read waits at most the configured timeout, and the whole delivery
+        at most twice that.
         """
 
-        request = get_webhook_request_function()
-
-        response = request(
-            method,
-            url,
-            headers=headers,
-            json=payload,
-            timeout=settings.BASEROW_WEBHOOKS_REQUEST_TIMEOUT_SECONDS,
-            stream=True,
+        validator = (
+            None
+            if settings.BASEROW_WEBHOOKS_ALLOW_PRIVATE_ADDRESS is True
+            else get_advocate_address_validator()
         )
-        # The body only ends up in the call log, so no more of the final response
-        # is read than what's kept there. The body of a redirect is still read
-        # completely by `requests` before it follows it.
+        timeout = settings.BASEROW_WEBHOOKS_REQUEST_TIMEOUT_SECONDS
+        response = None
         body = bytearray()
         try:
-            for chunk in response.iter_content(chunk_size=64 * 1024):
-                body += chunk
-                if len(body) > WEBHOOK_CALL_LOG_MAX_BODY_BYTES:
-                    break
-        finally:
-            response.close()
-        content = bytes(body[:WEBHOOK_CALL_LOG_MAX_BODY_BYTES])
-        if len(body) > WEBHOOK_CALL_LOG_MAX_BODY_BYTES:
-            content += WEBHOOK_CALL_LOG_TRUNCATED_MARKER.encode()
+            with stream_http_request(
+                method,
+                url,
+                headers=headers,
+                json=payload,
+                deadline=time.monotonic() + 2 * timeout,
+                operation_timeout=timeout,
+                validator=validator,
+            ) as response:
+                for chunk in response.iter_content(chunk_size=64 * 1024):
+                    body += chunk
+                    if len(body) > WEBHOOK_CALL_LOG_MAX_BODY_BYTES:
+                        break
+        except RequestException:
+            if response is None:
+                raise
+            # A failed log preview must not replay a delivery already acknowledged.
+            content = (
+                bytes(body[:WEBHOOK_CALL_LOG_MAX_BODY_BYTES])
+                + b"\n[incomplete response]"
+            )
+        else:
+            content = bytes(body[:WEBHOOK_CALL_LOG_MAX_BODY_BYTES])
+            if len(body) > WEBHOOK_CALL_LOG_MAX_BODY_BYTES:
+                content += WEBHOOK_CALL_LOG_TRUNCATED_MARKER.encode()
         response._content = content
+        response._content_consumed = True
 
         if response.history:
             # If there is a redirect, response.request will point to the final request
@@ -520,10 +536,24 @@ class WebhookHandler:
 
         return self.make_request(webhook.request_method, webhook.url, headers, payload)
 
-    def format_request(self, request: PreparedRequest) -> str:
+    def format_request(
+        self, request: PreparedRequest, hidden_headers: Iterable[str] = ()
+    ) -> str:
         """
         Helper function, which will format a requests request object.
+
+        :param request: The request that must be formatted.
+        :param hidden_headers: The names of the headers whose value is left out.
+        :return: The method, URL, headers and body as text.
         """
+
+        hidden_names = {name.lower() for name in hidden_headers}
+        headers = {
+            name: WEBHOOK_CALL_LOG_HIDDEN_HEADER_VALUE
+            if name.lower() in hidden_names
+            else value
+            for name, value in request.headers.items()
+        }
 
         body = request.body or "{}"
         if len(body) > WEBHOOK_CALL_LOG_MAX_BODY_BYTES:
@@ -537,7 +567,7 @@ class WebhookHandler:
 
         return "{}\r\n{}\r\n\r\n{}".format(
             request.method + " " + request.url,
-            "\r\n".join("{}: {}".format(k, v) for k, v in request.headers.items()),
+            "\r\n".join("{}: {}".format(k, v) for k, v in headers.items()),
             body,
         )
 

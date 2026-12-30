@@ -32,6 +32,16 @@ class GenerativeAIPromptError(Exception):
     """Raised when an error occurs while prompting the model."""
 
 
+class UnreadableAIProviderSecret(GenerativeAIPromptError):
+    """Raised when a stored provider credential can't be decrypted."""
+
+    def __init__(self):
+        super().__init__(
+            "The stored API key of this AI provider can't be read. Enter it again in "
+            "the provider settings."
+        )
+
+
 def get_provider_api_error_types() -> tuple[type[Exception], ...]:
     """
     The errors raised when a request fails at the provider, for the provider SDKs
@@ -55,9 +65,9 @@ def get_provider_api_error_types() -> tuple[type[Exception], ...]:
 
 
 # The statuses a provider answers when its settings or the provider itself are at
-# fault: an invalid key, no credits or access, a timeout, a conflict and a rate
-# limit. Server errors (5xx) are too.
-PROVIDER_FAULT_STATUS_CODES = frozenset({401, 402, 403, 408, 409, 429})
+# fault: an invalid key, no credits or access, a model or URL that doesn't exist
+# (anymore), a timeout, a conflict and a rate limit. Server errors (5xx) are too.
+PROVIDER_FAULT_STATUS_CODES = frozenset({401, 402, 403, 404, 408, 409, 429})
 
 # The statuses that the codes OpenAI sends in an error inside an answer or a stream
 # stand for, when it is down or rate limited. Other OpenAI-compatible providers,
@@ -240,13 +250,13 @@ def find_provider_error(exc: BaseException) -> BaseException | None:
 def is_provider_fault(exc: BaseException) -> bool:
     """
     Whether a request failed because of the provider or its settings rather than
-    because of the request Baserow built: an invalid key, no credits, a rate limit,
-    a timeout, an unreachable host or a provider server error. A rejected request
-    (400, 404, 422), or a response that can't be validated or decoded, is Baserow's
-    to fix, so it isn't, except for the 400s Google and xAI answer for an invalid
-    key and Anthropic for no credits left. An error without a status, like an error
-    inside a stream, is only when the connection failed or its code says the
-    provider is down or rate limited.
+    because of the request Baserow built: an invalid key, no credits, a model or URL
+    that doesn't exist, a rate limit, a timeout, an unreachable host or a provider
+    server error. A rejected request (400, 422), or a response that can't be
+    validated or decoded, is Baserow's to fix, so it isn't, except for the 400s
+    Google and xAI answer for an invalid key and Anthropic for no credits left.
+    An error without a status, like an error inside a stream, is only when the
+    connection failed or its code says the provider is down or rate limited.
 
     :param exc: The exception to check, see `find_provider_error`.
     :return: True when the first provider error found is the provider's fault.

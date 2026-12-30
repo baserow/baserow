@@ -32,7 +32,7 @@
           @blur="v$.options[index].$touch()"
         />
         <ButtonIcon
-          tag="a"
+          :aria-label="$t('action.remove')"
           icon="iconoir-xmark"
           @click.stop.prevent="remove(index)"
         ></ButtonIcon>

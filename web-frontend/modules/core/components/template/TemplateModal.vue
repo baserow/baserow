@@ -102,9 +102,14 @@
         </template>
       </UserTemplateList>
       <div class="modal__actions">
-        <a class="modal__close" @click="hide()">
+        <button
+          type="button"
+          :aria-label="$t('action.close')"
+          class="modal__close"
+          @click="hide()"
+        >
           <i class="iconoir-xmark"></i>
-        </a>
+        </button>
       </div>
     </template>
     <!-- Outside of the loaded content, so that a running job stays monitored

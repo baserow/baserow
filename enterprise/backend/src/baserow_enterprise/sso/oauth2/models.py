@@ -1,6 +1,7 @@
 from django.db import models
 
 from baserow.core.auth_provider.models import AuthProviderModel
+from baserow.core.fields import EncryptedTextField
 
 
 class GoogleAuthProviderModel(AuthProviderModel):
@@ -11,7 +12,9 @@ class GoogleAuthProviderModel(AuthProviderModel):
         max_length=191,
         help_text="App ID, or consumer key",
     )
-    secret = models.CharField(
+    secret = EncryptedTextField(
+        context="baserow_enterprise.googleauthprovidermodel.secret",
+        was_plain_text=True,
         max_length=191,
         help_text="API secret, client secret, or consumer secret",
     )
@@ -25,7 +28,9 @@ class FacebookAuthProviderModel(AuthProviderModel):
         max_length=191,
         help_text="App ID, or consumer key",
     )
-    secret = models.CharField(
+    secret = EncryptedTextField(
+        context="baserow_enterprise.facebookauthprovidermodel.secret",
+        was_plain_text=True,
         max_length=191,
         help_text="API secret, client secret, or consumer secret",
     )
@@ -39,7 +44,9 @@ class GitHubAuthProviderModel(AuthProviderModel):
         max_length=191,
         help_text="App ID, or consumer key",
     )
-    secret = models.CharField(
+    secret = EncryptedTextField(
+        context="baserow_enterprise.githubauthprovidermodel.secret",
+        was_plain_text=True,
         max_length=191,
         help_text="API secret, client secret, or consumer secret",
     )
@@ -54,7 +61,9 @@ class GitLabAuthProviderModel(AuthProviderModel):
         max_length=191,
         help_text="App ID, or consumer key",
     )
-    secret = models.CharField(
+    secret = EncryptedTextField(
+        context="baserow_enterprise.gitlabauthprovidermodel.secret",
+        was_plain_text=True,
         max_length=191,
         help_text="API secret, client secret, or consumer secret",
     )
@@ -68,10 +77,6 @@ class OpenIdConnectAuthProviderModelMixin(models.Model):
     client_id = models.CharField(
         max_length=191,
         help_text="App ID, or consumer key",
-    )
-    secret = models.CharField(
-        max_length=191,
-        help_text="API secret, client secret, or consumer secret",
     )
     authorization_url = models.URLField(help_text="URL to initiate auth flow")
     access_token_url = models.URLField(help_text="URL to obtain access token")
@@ -125,4 +130,9 @@ class OpenIdConnectAuthProviderModelMixin(models.Model):
 class OpenIdConnectAuthProviderModel(
     OpenIdConnectAuthProviderModelMixin, AuthProviderModel
 ):
-    pass
+    secret = EncryptedTextField(
+        context="baserow_enterprise.openidconnectauthprovidermodel.secret",
+        was_plain_text=True,
+        max_length=191,
+        help_text="API secret, client secret, or consumer secret",
+    )

@@ -2,6 +2,7 @@ import { TestApp, UIHelpers } from '@baserow/test/helpers/testApp'
 import flushPromises from 'flush-promises'
 
 import Table from '@baserow/modules/database/pages/table'
+import TableComponent from '@baserow/modules/database/components/table/Table'
 import { RefreshCancelledError } from '@baserow/modules/core/errors'
 import { registerRealtimeEvents } from '@baserow/modules/database/realtime'
 import { test, vi } from 'vitest'
@@ -122,6 +123,99 @@ describe('Table Component Tests', () => {
     expect(tableComponent.html()).not.toContain(
       'gridViewRow.rowNotMatchingSearch'
     )
+  })
+
+  test('Escape clears checked rows after the toolbar popup closes', async () => {
+    const { tableComponent: table } = await givenAMountedTable()
+    const row = table.get('.grid-view__left .grid-view__row')
+    await row.trigger('mouseover')
+    const checkbox = '.grid-view__row-checkbox input:checked'
+    await row.get('.grid-view__row-checkbox input').setValue(true)
+    expect(row.find(checkbox).exists()).toBe(true)
+
+    const filter = table
+      .getComponent({ name: 'ViewFilter' })
+      .get('button.header__filter-link')
+    filter.element.focus()
+    await filter.trigger('click')
+    await flushPromises()
+    const popup = '.context.filters:not(.visibility-hidden)'
+    expect(testApp.body.find(popup).exists()).toBe(true)
+    await filter.trigger('keydown', { key: 'Escape' })
+    expect(row.find(checkbox).exists()).toBe(true)
+    await filter.trigger('click')
+    expect(testApp.body.find(popup).exists()).toBe(false)
+    expect(document.activeElement).toBe(filter.element)
+    await filter.trigger('keydown', { key: 'Escape', repeat: true })
+    expect(row.find(checkbox).exists()).toBe(true)
+    await filter.trigger('keydown', { key: 'Escape' })
+    expect(row.find(checkbox).exists()).toBe(false)
+  })
+
+  test('the view button yields to the editor without opening the view list on click', async () => {
+    const { tableComponent: wrapper } = await givenAMountedTable()
+    const button = 'button[data-highlight="views"]'
+    expect(wrapper.get(button).attributes('type')).toBe('button')
+
+    wrapper.getComponent({ name: 'ViewContext' }).vm.$emit('enable-rename')
+    await flushPromises()
+    const editor = wrapper.get(
+      '[data-highlight="views"] [contenteditable="true"]'
+    )
+    expect(editor.element.closest('button')).toBeNull()
+    expect(document.activeElement).toBe(editor.element)
+    await editor.trigger('click')
+    const views = wrapper.getComponent({ name: 'ViewsContext' })
+    expect(views.vm.getRootContext().open).toBe(false)
+
+    await editor.trigger('keydown', { key: 'Enter' })
+    await flushPromises()
+    expect(document.activeElement).toBe(wrapper.get(button).element)
+    await wrapper.get(button).trigger('click')
+    expect(views.vm.getRootContext().open).toBe(true)
+  })
+
+  test('removing the view while renaming leaves a working view selector', async () => {
+    const { tableComponent: page } = await givenAMountedTable()
+    const props = page.getComponent(TableComponent).props()
+    page.unmount()
+    const table = await testApp.mount(TableComponent, { props })
+    table.getComponent({ name: 'ViewContext' }).vm.$emit('enable-rename')
+    await flushPromises()
+    expect(table.find('[contenteditable="true"]').exists()).toBe(true)
+
+    await table.setProps({ view: undefined })
+    expect(table.find('[contenteditable="true"]').exists()).toBe(false)
+    await table.setProps({ view: props.view })
+    expect(table.get('button[data-highlight="views"]').text()).toBe(
+      props.view.name
+    )
+  })
+
+  test('switching to local search reloads hidden rows once, then highlights locally', async () => {
+    const { gridView, tableComponent } = await givenAMountedTable()
+    const { resolveFirstCount, getRequestCount } =
+      setupGridRefreshMocks(gridView)
+    await flushPromises()
+    const search = tableComponent.getComponent({ name: 'ViewSearch' })
+    await search.get('button.header__filter-link').trigger('click')
+    await flushPromises()
+    const input = () => search.get('.header__search-form input')
+
+    await search.get('.context__form .switch').trigger('click')
+    await input().setValue('missing')
+    await vi.waitFor(() => expect(getRequestCount()).toBe(1))
+    resolveFirstCount()
+    await vi.waitFor(() => expect(getRequestCount()).toBe(2))
+    await flushPromises()
+
+    await input().setValue('last_name')
+    await vi.waitFor(() => {
+      expect(
+        tableComponent.get('.grid-view__column--matches-search').text()
+      ).toContain('last_name')
+    })
+    expect(search.emitted('refresh')).toHaveLength(1)
   })
 
   test('Second refresh fires after first completes instead of being swallowed', async () => {

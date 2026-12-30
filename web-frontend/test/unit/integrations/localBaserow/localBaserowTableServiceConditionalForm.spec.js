@@ -49,7 +49,12 @@ const InjectedFormulaInputStub = defineComponent({
 
 const FormulaInputStub = defineComponent({
   name: 'FormulaInputStub',
-  template: '<button class="formula-input-field__mode-toggle" />',
+  template: `
+    <div>
+      <button class="formula-input-field__mode-toggle" />
+      <slot name="raw-input" value="a" :input="() => {}" />
+    </div>
+  `,
 })
 
 describe('LocalBaserowTableServiceConditionalForm', () => {
@@ -246,6 +251,11 @@ describe('LocalBaserowTableServiceConditionalForm', () => {
       }
     )
 
+    expect(
+      wrapper
+        .get('.filters__group-item .filters__value input')
+        .attributes('aria-label')
+    ).toBe('Name viewFilter.is')
     expect(
       wrapper
         .find('.filters__group-item .formula-input-field__mode-toggle')

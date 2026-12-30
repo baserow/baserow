@@ -1,5 +1,5 @@
 <template>
-  <div class="control__elements">
+  <RowFieldControl group :label="field.name" :error="visibleError">
     <div v-if="field.select_options.length === 0" class="control--messages">
       <p>{{ $t('formViewField.noSelectOptions') }}</p>
     </div>
@@ -14,18 +14,17 @@
     <div v-if="!required" class="margin-top-1">
       <a @click=";[touch(), clear(value)]">clear value</a>
     </div>
-    <div v-show="touched && !valid" class="error">
-      {{ error }}
-    </div>
-  </div>
+  </RowFieldControl>
 </template>
 
 <script>
+import RowFieldControl from '@baserow/modules/database/components/row/RowFieldControl'
 import rowEditField from '@baserow/modules/database/mixins/rowEditField'
 import multipleSelectField from '@baserow/modules/database/mixins/multipleSelectField'
 
 export default {
   name: 'FormViewFieldMultipleSelectCheckboxes',
+  components: { RowFieldControl },
   mixins: [rowEditField, multipleSelectField],
   emits: ['update'],
   methods: {

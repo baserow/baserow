@@ -1,9 +1,11 @@
 import json
 from collections import defaultdict
+from types import SimpleNamespace
 from unittest.mock import MagicMock, Mock, patch
 
 from django.conf import settings
 from django.contrib.auth.models import AnonymousUser
+from django.core.cache import cache
 from django.http import HttpRequest
 from django.shortcuts import reverse
 
@@ -49,6 +51,7 @@ from baserow.core.services.types import DispatchResult
 from baserow.core.user_sources.constants import DEFAULT_USER_ROLE_PREFIX
 from baserow.core.user_sources.user_source_user import UserSourceUser
 from baserow.core.utils import MirrorDict
+from baserow.core.workflow_actions.exceptions import WorkflowActionDoesNotExist
 
 
 def get_dispatch_context(data_fixture, api_request_factory, builder, page, data=None):
@@ -134,16 +137,17 @@ def test_form_data_provider_validate_data_chunk(mock_handler):
     mock_handler().get_element.return_value = mock_element
 
     form_data_provider = FormDataProviderType()
+    context = SimpleNamespace(page=SimpleNamespace(id=1, builder_id=1))
 
     mock_element_type.is_valid.return_value = "something"
-    assert form_data_provider.validate_data_chunk("1", "horse", {}) == "something"
+    assert form_data_provider.validate_data_chunk("1", "horse", context) == "something"
 
     def raise_exc(x, y, z):
         raise ValueError("Error")
 
     mock_element_type.is_valid.side_effect = raise_exc
     with pytest.raises(InvalidFormulaContextContent) as exc:
-        assert form_data_provider.validate_data_chunk("1", 42, {})
+        assert form_data_provider.validate_data_chunk("1", 42, context)
 
     assert exc.value.args[0] == "Error"
 
@@ -152,7 +156,7 @@ def test_form_data_provider_validate_data_chunk(mock_handler):
 
     mock_element_type.is_valid.side_effect = raise_element_exc
     with pytest.raises(InvalidRuntimeFormula) as exc:
-        assert form_data_provider.validate_data_chunk("1", 42, {})
+        assert form_data_provider.validate_data_chunk("1", 42, context)
 
     assert (
         exc.value.args[0]
@@ -221,6 +225,44 @@ def test_form_data_provider_get_data_chunk_with_choices_reading_each_other(
     assert (
         form_data_provider.get_data_chunk(dispatch_context, [str(text_input.id)]) == "a"
     )
+
+
+@pytest.mark.django_db
+def test_form_data_provider_only_reads_elements_available_to_the_page(data_fixture):
+    user = data_fixture.create_user()
+    page = data_fixture.create_builder_page(user=user)
+    other_page = data_fixture.create_builder_page(builder=page.builder)
+    foreign_page = data_fixture.create_builder_page()
+    own, shared, other, foreign, foreign_shared, trashed = (
+        data_fixture.create_builder_input_text_element(page=element_page)
+        for element_page in (
+            page,
+            page.builder.shared_page,
+            other_page,
+            foreign_page,
+            foreign_page.builder.shared_page,
+            page,
+        )
+    )
+    trashed.trashed = True
+    trashed.save()
+    elements = (own, shared, other, foreign, foreign_shared, trashed)
+
+    fake_request = HttpRequest()
+    fake_request.data = {
+        "metadata": json.dumps({"form_data": {str(e.id): "a" for e in elements}})
+    }
+    dispatch_context = BuilderDispatchContext(
+        fake_request, page, only_expose_public_allowed_properties=False
+    )
+    provider = FormDataProviderType()
+
+    for element in (own, shared):
+        assert provider.get_data_chunk(dispatch_context, [str(element.id)]) == "a"
+
+    for element in (other, foreign, foreign_shared, trashed):
+        with pytest.raises(InvalidRuntimeFormula):
+            provider.get_data_chunk(dispatch_context, [str(element.id)])
 
 
 @pytest.mark.django_db
@@ -1169,9 +1211,7 @@ def test_previous_action_data_provider_get_data_chunk(data_fixture):
             {"previous_action": {str(workflow_action.id): {"path": {"to": 100}}}}
         )
     }
-    dispatch_context = BuilderDispatchContext(
-        fake_request, Mock(builder=Mock(get_workspace=Mock(return_value=Mock(id=-1))))
-    )
+    dispatch_context = BuilderDispatchContext(fake_request, page)
 
     with pytest.raises(InvalidFormulaContext):
         previous_action_data_provider.get_data_chunk(
@@ -1188,9 +1228,7 @@ def test_previous_action_data_provider_get_data_chunk(data_fixture):
             }
         )
     }
-    dispatch_context = BuilderDispatchContext(
-        fake_request, Mock(builder=Mock(get_workspace=Mock(return_value=Mock(id=-1))))
-    )
+    dispatch_context = BuilderDispatchContext(fake_request, page)
 
     assert (
         previous_action_data_provider.get_data_chunk(
@@ -1233,9 +1271,7 @@ def test_previous_action_data_provider_get_data_chunk_returns_cached_result(
             }
         )
     }
-    dispatch_context = BuilderDispatchContext(
-        fake_request, Mock(builder=Mock(get_workspace=Mock(return_value=Mock(id=-1))))
-    )
+    dispatch_context = BuilderDispatchContext(fake_request, page)
 
     previous_action_data_provider.get_dispatch_action_cache_key = MagicMock(
         return_value="bar"
@@ -1277,9 +1313,7 @@ def test_previous_action_data_provider_get_data_chunk_returns_cached_list_result
             }
         )
     }
-    dispatch_context = BuilderDispatchContext(
-        fake_request, Mock(builder=Mock(get_workspace=Mock(return_value=Mock(id=-1))))
-    )
+    dispatch_context = BuilderDispatchContext(fake_request, page)
 
     previous_action_data_provider.get_dispatch_action_cache_key = MagicMock(
         return_value="bar"
@@ -1300,6 +1334,47 @@ def test_previous_action_data_provider_get_data_chunk_returns_cached_list_result
         )
 
     assert result == ["a@example.com", "b@example.com"]
+
+
+@pytest.mark.django_db
+def test_previous_action_data_provider_only_reads_results_of_the_same_builder(
+    data_fixture,
+):
+    provider = PreviousActionProviderType()
+    page = data_fixture.create_builder_page()
+    own, other_page, foreign = (
+        data_fixture.create_local_baserow_create_row_workflow_action(page=action_page)
+        for action_page in (
+            page,
+            data_fixture.create_builder_page(builder=page.builder),
+            data_fixture.create_builder_page(),
+        )
+    )
+    actions = (own, other_page, foreign)
+    for action in actions:
+        cache.set(
+            provider.get_dispatch_action_cache_key("dispatch", action.id), {"id": 100}
+        )
+
+    fake_request = HttpRequest()
+    fake_request.data = {
+        "metadata": json.dumps(
+            {
+                "previous_action": {
+                    "current_dispatch_id": "dispatch",
+                    **{str(action.id): {} for action in actions},
+                }
+            }
+        )
+    }
+    dispatch_context = BuilderDispatchContext(fake_request, page)
+
+    for action in (own, other_page):
+        path = [str(action.id), "id"]
+        assert provider.get_data_chunk(dispatch_context, path) == 100
+
+    with pytest.raises(WorkflowActionDoesNotExist):
+        provider.get_data_chunk(dispatch_context, [str(foreign.id), "id"])
 
 
 def test_previous_action_data_provider_post_dispatch_caches_result():

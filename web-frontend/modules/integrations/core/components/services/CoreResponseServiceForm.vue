@@ -76,6 +76,10 @@
           <div class="col col-5">
             <FormInput
               v-model="header.key"
+              :aria-label="
+                $t('httpKeyValueList.headerName', { number: index + 1 })
+              "
+              :error-description-id="`${errorId}-${index}`"
               :error="!!v$.values.headers.$each.$message[index]?.[0]"
               :placeholder="$t('coreResponseServiceForm.namePlaceholder')"
               @blur="v$.values.headers.$touch()"
@@ -84,14 +88,22 @@
           <div class="col col-5">
             <InjectedFormulaInput
               v-model="header.value"
+              :aria-label="
+                $t('httpKeyValueList.headerValue', { number: index + 1 })
+              "
               :placeholder="$t('coreResponseServiceForm.valuePlaceholder')"
             />
           </div>
           <div class="col col-2">
-            <ButtonIcon icon="iconoir-bin" @click="deleteHeader(header)" />
+            <ButtonIcon
+              :aria-label="$t('action.delete')"
+              icon="iconoir-bin"
+              @click="deleteHeader(header)"
+            />
           </div>
           <div
             v-show="v$.values.headers.$each.$message[index]?.[0]"
+            :id="`${errorId}-${index}`"
             class="error margin-left-1"
           >
             {{ v$.values.headers.$each.$message[index]?.[0] }}
@@ -122,7 +134,7 @@ export default {
   components: { InjectedFormulaInput },
   mixins: [form],
   setup() {
-    return { v$: useVuelidate() }
+    return { v$: useVuelidate(), errorId: `${useId()}-error` }
   },
   data() {
     return {

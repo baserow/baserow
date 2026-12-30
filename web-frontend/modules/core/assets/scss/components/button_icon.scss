@@ -1,6 +1,9 @@
 .button-icon {
+  @extend %button-focus;
+
   cursor: pointer;
   display: inline-flex;
+  padding: 0;
   width: 36px;
   height: 36px;
   justify-content: center;
@@ -14,6 +17,10 @@
 
   @include rounded($rounded-md);
   @include elevation($elevation-low);
+
+  &[aria-hidden='true'] {
+    pointer-events: none;
+  }
 
   &:hover:not(.button-icon--loading):not([disabled]) {
     background: $palette-neutral-25;

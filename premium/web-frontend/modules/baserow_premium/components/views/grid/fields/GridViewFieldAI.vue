@@ -80,11 +80,6 @@ export default {
   name: 'GridViewFieldAI',
   mixins: [gridField, gridFieldAI],
   emits: ['update', 'selectBelow', 'add-row-after'],
-  data() {
-    return {
-      keydownEventListener: null,
-    }
-  },
   computed: {
     fieldName() {
       return this.$registry.get('field', this.field.type).getName()
@@ -117,20 +112,15 @@ export default {
     },
   },
   methods: {
-    select() {
-      this.keydownEventListener = (event) => {
-        if (event.key === 'Enter') {
-          // When the field is selected but doesn't have any generated value yet,
-          // we want to trigger AI generation
-          if (!this.value && !this.readOnly && this.canGenerate) {
-            this.generate()
-          }
-        }
+    onCellKeyDown(event) {
+      if (
+        event.key === 'Enter' &&
+        !this.value &&
+        !this.readOnly &&
+        this.canGenerate
+      ) {
+        this.generate()
       }
-      document.body.addEventListener('keydown', this.keydownEventListener)
-    },
-    beforeUnSelect() {
-      document.body.removeEventListener('keydown', this.keydownEventListener)
     },
     canKeyDown() {
       if (this.$refs.cell && typeof this.$refs.cell.canKeyDown === 'function') {

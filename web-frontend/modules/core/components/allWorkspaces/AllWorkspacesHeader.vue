@@ -68,6 +68,7 @@
 
     <span ref="viewContextLink">
       <ButtonIcon
+        :aria-label="$t('action.moreOptions')"
         type="secondary"
         icon="baserow-icon-more-vertical"
         @click="$refs.viewContext.toggle($refs.viewContextLink)"

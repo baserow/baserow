@@ -201,6 +201,12 @@
 }
 
 .grid-view__head-row-identifier-dropdown {
+  @extend %button-focus-inset;
+  @extend %button-reset;
+  @include flex-align-items;
+
+  width: 28px;
+  height: 24px;
   position: relative;
   z-index: 1;
   padding-left: 8px;
@@ -1175,8 +1181,11 @@
 }
 
 .grid-view__add-column {
+  @extend %button-focus-inset;
+  @extend %button-reset;
   @include flex-align-items;
 
+  width: 100%;
   color: $palette-neutral-600;
   height: 100%;
   justify-content: center;

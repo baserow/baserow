@@ -41,6 +41,22 @@ describe('FormInput.vue', () => {
     expect(wrapper.find('.control__required').exists()).toBe(false)
   })
 
+  it('exposes a named clear button that respects disabled inputs', async () => {
+    const wrapper = await mountSuspended(FormInput, {
+      props: { canClear: true, modelValue: 'Alice', disabled: true },
+    })
+    const clear = wrapper.get('button.form-input__clear')
+    expect(clear.attributes()).toMatchObject({
+      type: 'button',
+      'aria-label': 'action.clear',
+    })
+    clear.element.click()
+    expect(wrapper.emitted('update:modelValue')).toBeUndefined()
+    await wrapper.setProps({ disabled: false })
+    clear.element.click()
+    expect(wrapper.emitted('update:modelValue')).toEqual([['']])
+  })
+
   it('emits the "input" event when the input value changes', async () => {
     const wrapper = await mountSuspended(FormInput, {
       propsData: { label: 'Name', type: 'text' },

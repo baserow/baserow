@@ -21,6 +21,7 @@ from baserow.contrib.database.fields.models import (
     SingleSelectField,
     TextField,
 )
+from baserow.core.http_client import request_provider_page
 from baserow.core.utils import ChildProgressBuilder, get_value_at_path
 from baserow_enterprise.data_sync.models import HubSpotContactsDataSync
 from baserow_enterprise.features import DATA_SYNC
@@ -201,7 +202,7 @@ class HubspotContactsDataSyncType(DataSyncType):
 
     def _request(self, method, path, **kwargs) -> requests.Response:
         try:
-            response = requests.request(
+            response = request_provider_page(
                 method, f"{self.base_url}{path}", timeout=10, **kwargs
             )
             response.raise_for_status()
@@ -221,6 +222,8 @@ class HubspotContactsDataSyncType(DataSyncType):
             LicenseHandler.raise_if_workspace_doesnt_have_feature(
                 DATA_SYNC, instance.table.database.workspace
             )
+
+        self.raise_if_not_connected(instance)
 
         # This endpoint responds with all the available contact properties and their
         # types. They can all be included in the response when fetching the contacts.

@@ -191,17 +191,23 @@ export class AssistantChatRunType extends ChatRunType {
     }
   }
 
+  /**
+   * @returns {object|undefined} The location of the first table the onboarding
+   *   run created, if it created one.
+   */
+  getOnboardingTable({ view }) {
+    return (
+      view.message?.onboarding_target ||
+      view.navigations.find((location) => location.type === DATABASE_TABLE)
+    )
+  }
+
   openOnboardingTable(follower) {
     if (isStopping(follower) || follower.view.status === RUN_STATUS.CANCELLED) {
       setOnboardingRunId(null)
       return
     }
-    const message = follower.view.message
-    const table =
-      message?.onboarding_target ||
-      follower.view.navigations.find(
-        (location) => location.type === DATABASE_TABLE
-      )
+    const table = this.getOnboardingTable(follower)
     if (table && this.app.$store.getters['assistant/isPanelOpen']) {
       setOnboardingRunId(null)
       this.app.$store.dispatch('assistant/forceNavigate', table)

@@ -883,6 +883,43 @@ def test_move_element_cross_page_moves_descendant_workflow_actions(data_fixture)
 
 
 @pytest.mark.django_db
+def test_move_element_cross_page_only_moves_workflow_actions_of_its_page(data_fixture):
+    user = data_fixture.create_user()
+    page1 = data_fixture.create_builder_page(user=user)
+    page2 = data_fixture.create_builder_page(builder=page1.builder)
+    other_page = data_fixture.create_builder_page()
+
+    container = ElementService().create_element(
+        user=user,
+        element_type=element_type_registry.get("column"),
+        page=page1,
+    )
+    button = ElementService().create_element(
+        user=user,
+        element_type=element_type_registry.get("button"),
+        page=page1,
+        reference_element_id=container.id,
+        position=GraphPointPosition.CHILD,
+        place_in_container="0",
+    )
+    own_action = data_fixture.create_notification_workflow_action(element=button)
+    other_action = data_fixture.create_notification_workflow_action(
+        element=button, page=other_page
+    )
+
+    ElementService().move_element(
+        user, page2, container, "", None, GraphPointPosition.SOUTH
+    )
+
+    button.refresh_from_db(fields=["page"])
+    own_action.refresh_from_db(fields=["page"])
+    other_action.refresh_from_db(fields=["page"])
+    assert button.page_id == page2.id
+    assert own_action.page_id == page2.id
+    assert other_action.page_id == other_page.id
+
+
+@pytest.mark.django_db
 def test_move_element_same_page_keeps_workflow_action(data_fixture):
     # A same-page reorder must not touch the workflow action's page.
     user = data_fixture.create_user()

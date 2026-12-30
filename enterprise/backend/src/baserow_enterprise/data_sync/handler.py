@@ -21,6 +21,7 @@ from baserow.contrib.database.data_sync.registries import (
     data_sync_type_registry,
     two_way_sync_strategy_type_registry,
 )
+from baserow.contrib.database.data_sync.utils import DATA_SYNC_UNREADABLE_SECRET_ERROR
 from baserow.core.action.context import SCHEDULED_ACTION_SOURCE, set_action_source
 from baserow.core.handler import CoreHandler
 from baserow.core.jobs.exceptions import MaxJobCountExceeded
@@ -270,10 +271,10 @@ class EnterpriseDataSyncHandler:
             )
             run_failed = True
         else:
-            # A lost race with a concurrent manual sync is not a real failure.
-            run_failed = (
-                job.failed
-                and job.human_readable_error != ERROR_SYNC_DATA_SYNC_ALREADY_RUNNING[2]
+            # A lost race with a manual sync or a missing encryption key isn't a failure.
+            run_failed = job.failed and job.human_readable_error not in (
+                ERROR_SYNC_DATA_SYNC_ALREADY_RUNNING[2],
+                DATA_SYNC_UNREADABLE_SECRET_ERROR,
             )
 
         with transaction.atomic():

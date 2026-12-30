@@ -61,6 +61,7 @@
           />
           <ButtonIcon
             v-if="item.removeOnly"
+            :aria-label="$t('scopeAccessList.remove')"
             icon="iconoir-bin"
             :title="$t('scopeAccessList.remove')"
             :disabled="item.disabled"

@@ -3,6 +3,7 @@ from dataclasses import dataclass
 from django.db import models
 
 from baserow.contrib.database.models import Database
+from baserow.core.fields import EncryptedTextField
 from baserow.core.jobs.mixins import JobWithUserIpAddress
 from baserow.core.jobs.models import Job
 from baserow.core.models import Workspace
@@ -15,6 +16,9 @@ class DownloadFile:
     column_id: str
     attachment_id: str
     type: str
+    table_name: str
+    field_name: str
+    baserow_row_id: int
 
 
 class AirtableImportJob(JobWithUserIpAddress, Job):
@@ -38,10 +42,15 @@ class AirtableImportJob(JobWithUserIpAddress, Job):
         db_default=False,
         help_text="If true, then the files are not downloaded and imported.",
     )
-    session = models.CharField(
+    session = EncryptedTextField(
+        context="database.airtableimportjob.session",
+        was_plain_text=True,
         null=True,
         help_text="Optionally provide a session object that's used as authentication.",
     )
-    session_signature = models.CharField(
-        null=True, help_text="The matching session signature if a session is provided."
+    session_signature = EncryptedTextField(
+        context="database.airtableimportjob.session_signature",
+        was_plain_text=True,
+        null=True,
+        help_text="The matching session signature if a session is provided.",
     )

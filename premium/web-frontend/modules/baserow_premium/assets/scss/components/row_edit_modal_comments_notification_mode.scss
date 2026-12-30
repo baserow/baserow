@@ -1,5 +1,10 @@
 .row-edit-modal-comments-notification-mode {
-  margin-right: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  margin-right: 4px;
   font-size: 20px;
   color: $color-neutral-400;
 

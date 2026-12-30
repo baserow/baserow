@@ -14,6 +14,7 @@
     <template v-else>
       <div class="filters__field">
         <Dropdown
+          :aria-label="$t('viewFieldConditionItem.field')"
           :value="filter.field"
           :disabled="disableFilter || filterReadOnly"
           :fixed-items="true"
@@ -31,6 +32,11 @@
       <div class="filters__type">
         <Dropdown
           :disabled="disableFilter || filterReadOnly"
+          :aria-label="
+            $t('viewFieldConditionItem.condition', {
+              field: getField(filter.field).name,
+            })
+          "
           :value="filter.type"
           :fixed-items="true"
           @input="$emit('updateFilter', { type: $event })"
@@ -57,6 +63,7 @@
           :slot-props="{
             filter: filter,
             field: getField(filter.field),
+            valueLabel,
             filterType: getFilterType(filter.type),
           }"
         >
@@ -64,6 +71,7 @@
             :is="getInputComponent(filter.type, filter.field)"
             v-if="fieldCanBeFiltered(fields, filter)"
             ref="filter-value"
+            :aria-label="valueLabel"
             :filter="filter"
             :view="view"
             :is-public-view="isPublicView"
@@ -150,6 +158,13 @@ export default {
   },
   emits: ['updateFilter', 'deleteFilter'],
   computed: {
+    valueLabel() {
+      const field = this.getField(this.filter.field)
+      const condition = this.filterTypes[this.filter.type]
+      return field && condition
+        ? `${field.name} ${condition.getName()}`
+        : undefined
+    },
     hasAfterValueInputContent() {
       return !!this.$slots.afterValueInput
     },

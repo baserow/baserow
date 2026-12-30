@@ -1,3 +1,4 @@
+import { waitForHydration } from "@nuxt/test-utils/e2e";
 import type { Page } from "@playwright/test";
 import { getClient } from "../../client";
 import { createBuilderElement } from "../../fixtures/builder/builderElement";
@@ -11,7 +12,7 @@ import { expect, test } from "../baserowTest";
 
 /** Choose a service through the creation modal, without touching the connection. */
 async function openListRowsSource(page: Page) {
-  await page.locator('a[data-item-type="data_sources"]').click();
+  await page.getByRole("button", { name: "Data", exact: true }).click();
   await page.getByRole("button", { name: "Add new data source" }).click();
   const modal = page.locator(".modal__box:visible").filter({
     has: page.locator(".data-source-form"),
@@ -91,8 +92,8 @@ test.describe("Builder default workspace integration", () => {
     expect(source.integration_id).toBe(integration.id);
     // Creation opens the edit form, where the table can be configured.
     await modal
-      .locator(".form-row .dropdown")
-      .first()
+      .locator(".form-row .control")
+      .filter({ has: page.getByText("Table", { exact: true }) })
       .locator(".dropdown__selected")
       .click();
     await page
@@ -213,6 +214,8 @@ test.describe("Builder default workspace integration", () => {
       );
       const preview = await context.newPage();
       await preview.goto(grant.url);
+      // The preview button is rendered on the server before its click handler is ready.
+      await waitForHydration(preview, grant.url, "hydration");
       const dispatched = preview.waitForResponse(
         (response) =>
           response.request().method() === "POST" &&

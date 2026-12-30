@@ -101,6 +101,7 @@
           </div>
           <div @click.stop>
             <ButtonIcon
+              :aria-label="$t('action.delete')"
               icon="iconoir-bin"
               @click="removeAction(index)"
             ></ButtonIcon>

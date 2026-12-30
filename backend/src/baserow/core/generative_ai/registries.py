@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING, Any, Literal, Optional, get_args, get_origin
 
 from django.conf import settings
 
+from celery.exceptions import SoftTimeLimitExceeded, TimeLimitExceeded
 from loguru import logger
 
 from baserow.core.ai_provider.constants import (
@@ -22,12 +23,15 @@ from baserow.core.ai_provider.resolution import (
     ScopedAIProviderState,
     get_ai_provider_state,
 )
+from baserow.core.fields import is_unreadable_secret
 from baserow.core.models import Workspace
 from baserow.core.registry import Instance, Registry
+from baserow.core.task_limits import task_checkpoint
 
 from .constants import REASONING_EFFORTS, ProviderFailure, ReasoningEffort
 from .exceptions import (
     GenerativeAITypeDoesNotExist,
+    UnreadableAIProviderSecret,
     find_provider_error,
     get_provider_status_code,
     get_user_friendly_error_message,
@@ -302,6 +306,7 @@ class FileHandler:
         embedded_extensions: Counter[str] = Counter()
 
         for ai_file in files:
+            task_checkpoint()
             _, ext = os.path.splitext(ai_file.name)
             ext = ext.lower()
 
@@ -327,6 +332,8 @@ class FileHandler:
 
                 if self._can_upload_file(ext, ai_file.size):
                     self._upload(ai_file, workspace, settings_override)
+            except (SoftTimeLimitExceeded, TimeLimitExceeded):
+                raise
             except Exception as exc:
                 logger.warning(f"Skipping file {ai_file.name}: {exc}")
 
@@ -544,11 +551,15 @@ class GenerativeAIModelType(Instance):
             provider rows are read from the database a single time.
         :returns: Whether the resolved value is authoritative and the value itself.
             An authoritative empty value suppresses the environment fallback.
+        :raises UnreadableAIProviderSecret: When the value is a stored secret that
+            can't be decrypted.
         """
 
         configured, value, _ = self._resolve_configured_setting(
             workspace, key, settings_override, feature_type, state
         )
+        if is_unreadable_secret(value):
+            raise UnreadableAIProviderSecret()
         return configured, value
 
     def is_instance_setting(
@@ -919,13 +930,19 @@ class GenerativeAIModelType(Instance):
         :return: True if the provider is enabled.
         """
 
-        api_key = call_with_supported_kwargs(
-            self.get_api_key,
-            workspace=workspace,
-            settings_override=settings_override,
-            state=state,
-        )
-        return bool(api_key) and bool(
+        try:
+            has_api_key = bool(
+                call_with_supported_kwargs(
+                    self.get_api_key,
+                    workspace=workspace,
+                    settings_override=settings_override,
+                    state=state,
+                )
+            )
+        except UnreadableAIProviderSecret:
+            # Still listed, so using it can say why it fails.
+            has_api_key = True
+        return has_api_key and bool(
             self.call_get_enabled_models(
                 workspace=workspace, settings_override=settings_override, state=state
             )
@@ -1318,6 +1335,7 @@ class GenerativeAIModelType(Instance):
             model_settings = self.sanitize_model_settings(model, model_settings)
             user_prompt = self._build_user_prompt(prompt, output_type, content)
             agent = self._build_agent(output_type)
+            task_checkpoint()
             # Construct the model last because provider-owned HTTP clients are
             # allocated immediately and must be scoped as soon as they exist.
             ai_model = UsageReportingModel(
@@ -1343,9 +1361,10 @@ class GenerativeAIModelType(Instance):
                 return self._resolve_choices(result.output, output_type)
 
             return result.output
-        except GenerativeAIPromptError:
+        except (GenerativeAIPromptError, SoftTimeLimitExceeded, TimeLimitExceeded):
             raise
         except Exception as e:
+            task_checkpoint()
             raise GenerativeAIPromptError(get_user_friendly_error_message(e)) from e
 
     def get_settings_serializer(self) -> type:

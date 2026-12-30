@@ -19,12 +19,33 @@
           <ExternalLinkBaserowLogo class="header__filter-logo" />
         </li>
         <li class="header__filter-item header__filter-item--grids">
-          <a
-            ref="viewsSelectToggle"
+          <span
+            v-if="renamingView && hasSelectedView"
+            ref="viewNameEditor"
             class="header__filter-link active"
+            data-highlight="views"
+          >
+            <i
+              class="header__filter-icon header-filter-icon--view"
+              :class="`${view._.type.colorClass} ${view._.type.iconClass}`"
+            ></i>
+            <span class="header__filter-name header__filter-name--forced">
+              <EditableViewName
+                ref="rename"
+                :view="view"
+                @editing="onViewNameEditing"
+              />
+            </span>
+          </span>
+          <button
+            v-else
+            ref="viewsSelectToggle"
+            type="button"
+            class="header__filter-link active"
+            :disabled="views === null"
             :class="{ 'header__filter-link--disabled': views === null }"
             data-highlight="views"
-            @click="views !== null && openTableViewsContext()"
+            @click="openTableViewsContext"
           >
             <template v-if="hasSelectedView">
               <i
@@ -32,7 +53,7 @@
                 :class="`${view._.type.colorClass} ${view._.type.iconClass}`"
               ></i>
               <span class="header__filter-name header__filter-name--forced">
-                <EditableViewName ref="rename" :view="view"></EditableViewName>
+                {{ view.name }}
               </span>
               <i
                 v-if="views !== null"
@@ -43,7 +64,7 @@
               {{ $t('table.chooseView') }}
               <i class="header__sub-icon iconoir-nav-arrow-down"></i>
             </template>
-          </a>
+          </button>
           <ViewsContext
             v-if="views !== null"
             ref="viewsContext"
@@ -60,14 +81,16 @@
           v-if="hasSelectedView && !readOnly && showViewContext"
           class="header__filter-item header__filter-item--no-margin-left"
         >
-          <a
+          <button
             ref="viewSelectToggle"
+            type="button"
             class="header__filter-link"
+            :aria-label="$t('action.moreActionsFor', { name: view.name })"
             data-highlight="view-options"
             @click="openTableViewContext"
           >
             <i class="header__filter-icon baserow-icon-more-vertical"></i>
-          </a>
+          </button>
           <ViewContext
             ref="viewContext"
             :database="database"
@@ -75,7 +98,7 @@
             :table="table"
             :views="views"
             :store-prefix="storePrefix"
-            @enable-rename="$refs.rename.edit()"
+            @enable-rename="startRenamingView"
           >
           </ViewContext>
         </li>
@@ -373,6 +396,7 @@ export default {
       // Indicates if the elements within the header are overflowing. In case of true,
       // we can hide certain values to make sure that it fits within the header.
       headerOverflow: false,
+      renamingView: false,
       // Serializes concurrent refresh calls so each runs to completion before
       // the next starts. Sets viewLoading to false when the queue drains.
       refreshQueue: new TaskQueue({
@@ -398,7 +422,7 @@ export default {
      */
     hasSelectedView() {
       return (
-        this.view !== undefined &&
+        this.view != null &&
         Object.prototype.hasOwnProperty.call(this.view, '_')
       )
     },
@@ -541,6 +565,9 @@ export default {
     }),
   },
   watch: {
+    'view.id'() {
+      this.renamingView = false
+    },
     listedAdhocFieldIds(now, before) {
       if (now.viewId === before.viewId) {
         this.dropAdhocEntriesOnFields(
@@ -714,6 +741,26 @@ export default {
       return this.views.some((v) =>
         this.$hasPermission(op, v, this.database.workspace.id)
       )
+    },
+    async startRenamingView() {
+      // Mount the editable name outside a button before focusing it.
+      this.renamingView = true
+      await this.$nextTick()
+      this.$refs.rename?.edit()
+    },
+    async onViewNameEditing(editing) {
+      if (editing || !this.renamingView) {
+        return
+      }
+      // Restore focus on keyboard confirmation, but never steal it on blur.
+      const restoreFocus = this.$refs.viewNameEditor?.contains(
+        document.activeElement
+      )
+      this.renamingView = false
+      if (restoreFocus) {
+        await this.$nextTick()
+        this.$refs.viewsSelectToggle?.focus()
+      }
     },
     openTableViewsContext() {
       this.$refs.viewsContext?.toggle(

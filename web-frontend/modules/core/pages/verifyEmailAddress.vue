@@ -1,7 +1,9 @@
 <template>
   <div class="auth__wrapper">
     <div class="auth__wrapper auth__wrapper--small-centered">
-      <ButtonIcon icon="iconoir-mail-out" />
+      <span class="button-icon" aria-hidden="true"
+        ><i class="button-icon__icon iconoir-mail-out"
+      /></span>
       <p>
         {{ $t('verifyEmailAddress.confirmation') }}
       </p>

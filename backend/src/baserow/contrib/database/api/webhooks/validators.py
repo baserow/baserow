@@ -32,7 +32,8 @@ def http_header_validation(headers: dict) -> dict:
 
     :param headers: A dictionary where the key is the header name and the value the
         value.
-    :raises serializers.ValidationError: When the provided URL is not valid.
+    :raises serializers.ValidationError: When a name or value is not valid, or when a
+        value is missing.
     :return: The provided headers if they are valid.
     """
 
@@ -45,6 +46,12 @@ def http_header_validation(headers: dict) -> dict:
                 code="invalid_http_header_name",
             )
 
+        if value is None:
+            raise serializers.ValidationError(
+                detail=f"The provided header {name} has no value.",
+                code="missing_http_header_value",
+            )
+
         try:
             header_value_validator(value)
         except DjangoValidationError:
@@ -53,4 +60,23 @@ def http_header_validation(headers: dict) -> dict:
                 code="invalid_http_header_value",
             )
 
+    return headers
+
+
+def http_header_update_validation(
+    headers: dict[str, str | None],
+) -> dict[str, str | None]:
+    """
+    Validates the headers of an existing webhook, where a value of `None` keeps the
+    stored one.
+
+    :param headers: A dictionary where the key is the header name and the value the
+        value.
+    :raises serializers.ValidationError: When a name or value is not valid.
+    :return: The provided headers if they are valid.
+    """
+
+    http_header_validation(
+        {name: value for name, value in headers.items() if value is not None}
+    )
     return headers

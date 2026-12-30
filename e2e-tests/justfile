@@ -24,7 +24,7 @@ mail_image := "mailhog/mailhog:v1.0.1"
 # Answers the Slack API for the button field's Slack action, from e2e-tests/stubs/slack.
 slack_stub_image := "wiremock/wiremock:3.13.1"
 # Holds a button's request open until a test releases it, from e2e-tests/stubs/barrier.
-barrier_stub_image := "node:24.22.1-alpine@sha256:6a1c190e17215d844926b0677f4bf87273ff7d5e54db06d3b5b5863ab0b09a3d"
+barrier_stub_image := "node:24.24.0-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f"
 # Answers Kuma's model requests, from e2e-tests/stubs/kuma-model.
 kuma_model_stub_image := barrier_stub_image
 

@@ -1,7 +1,8 @@
 <template>
   <div>
-    <a
+    <button
       ref="contextLink"
+      type="button"
       class="header__filter-link"
       :class="{
         'active active--success': view.filters.length > 0,
@@ -14,7 +15,7 @@
           count: view.filters.length,
         })
       }}</span>
-    </a>
+    </button>
     <Context
       ref="context"
       class="filters"

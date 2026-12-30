@@ -8,6 +8,7 @@ from django.db import models
 from baserow.contrib.database.fields.models import Field
 from baserow.contrib.database.table.models import Table
 from baserow.contrib.database.views.models import View
+from baserow.core.fields import EncryptedTextField
 from baserow.core.models import CreatedAndUpdatedOnMixin
 
 from .validators import header_name_validator, header_value_validator, url_validator
@@ -104,7 +105,11 @@ class TableWebhookHeader(models.Model):
         TableWebhook, related_name="headers", on_delete=models.CASCADE
     )
     name = models.TextField(validators=[header_name_validator])
-    value = models.TextField(validators=[header_value_validator])
+    value = EncryptedTextField(
+        context="database.tablewebhookheader.value",
+        was_plain_text=True,
+        validators=[header_value_validator],
+    )
 
     class Meta:
         ordering = ("id",)

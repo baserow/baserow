@@ -65,6 +65,7 @@ fi
 
 PLUGIN_WEBFRONTEND_FOLDER="$folder/web-frontend"
 if [[ -d "/baserow/web-frontend" && -d "$PLUGIN_WEBFRONTEND_FOLDER" ]]; then
+    clear_backend_keys
     log "Un-installing plugin $plugin_name from the web-frontend..."
     cd /baserow/web-frontend
     check_and_run_script "$PLUGIN_WEBFRONTEND_FOLDER" uninstall.sh

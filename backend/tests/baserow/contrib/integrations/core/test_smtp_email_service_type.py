@@ -7,6 +7,7 @@ from unittest.mock import MagicMock, patch
 from django.test import override_settings
 
 import pytest
+from celery.exceptions import SoftTimeLimitExceeded, TimeLimitExceeded
 
 from baserow.contrib.integrations.core.constants import SMTP_EMAIL_TIMEOUT
 from baserow.contrib.integrations.core.service_types import CoreSMTPEmailServiceType
@@ -16,7 +17,7 @@ from baserow.core.services.exceptions import (
     ServiceImproperlyConfiguredDispatchException,
 )
 from baserow.core.services.handler import ServiceHandler
-from baserow.test_utils.helpers import AnyInt
+from baserow.test_utils.helpers import AnyInt, unreadable_secret
 from baserow.test_utils.pytest_conftest import FakeDispatchContext
 
 
@@ -106,6 +107,25 @@ def test_send_smtp_email_basic(data_fixture):
         )
         assert mock_email.return_value.content_subtype == "plain"
         assert result.data == {"success": True}
+
+
+@pytest.mark.django_db
+def test_send_smtp_email_with_an_unreadable_password_connects_to_nothing(data_fixture):
+    integration = data_fixture.create_smtp_integration(password=unreadable_secret())
+    service = data_fixture.create_core_smtp_email_service(
+        integration=integration,
+        from_email="'sender@example.com'",
+        to_emails="'recipient@example.com'",
+    )
+
+    with (
+        mock_django_email() as (_, mock_connection),
+        pytest.raises(ServiceImproperlyConfiguredDispatchException) as exc,
+    ):
+        service.get_type().dispatch(service, FakeDispatchContext())
+
+    assert "can't be read" in str(exc.value)
+    mock_connection.assert_not_called()
 
 
 @pytest.mark.django_db
@@ -507,6 +527,26 @@ def test_send_smtp_email_dropped_connection_is_retryable(data_fixture, exception
             service_type.dispatch(service, dispatch_context)
 
     assert str(exc_info.value) == "The SMTP server did not answer"
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("limit", [SoftTimeLimitExceeded, TimeLimitExceeded])
+@pytest.mark.parametrize(
+    "interrupted",
+    [
+        "baserow.contrib.integrations.core.service_types.EmailMultiAlternatives.send",
+        "baserow.core.services.registries.resolve_formula",
+    ],
+)
+def test_send_smtp_email_does_not_hide_a_task_time_limit(
+    data_fixture, interrupted, limit
+):
+    service = data_fixture.create_core_smtp_email_service(
+        integration=data_fixture.create_smtp_integration()
+    )
+
+    with patch(interrupted, side_effect=limit()), pytest.raises(limit):
+        service.get_type().dispatch(service, FakeDispatchContext())
 
 
 @pytest.mark.django_db

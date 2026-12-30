@@ -1,6 +1,6 @@
 <template>
   <div
-    :id="forInput"
+    v-bind="getTriggerAttrs(open && showSearch)"
     class="dropdown"
     :class="{
       'dropdown--floating': !showInput,
@@ -64,6 +64,7 @@
       <div v-if="showSearch" class="select__search">
         <i class="select__search-icon iconoir-search"></i>
         <input
+          v-bind="open ? searchAttrs : undefined"
           ref="search"
           v-model="query"
           type="text"
@@ -96,12 +97,17 @@
 </template>
 
 <script>
+import {
+  dropdownControlProps,
+  useDropdownControl,
+} from '@baserow/modules/core/composables/useDropdownControl'
 import dropdown from '@baserow/modules/core/mixins/dropdown'
 
 export default {
   name: 'Dropdown',
   mixins: [dropdown],
   props: {
+    ...dropdownControlProps,
     /**
      * Replaces the toggle icon with a spinner and prevents the value from being
      * changed until loading has finished.
@@ -112,6 +118,7 @@ export default {
       default: false,
     },
   },
+  setup: useDropdownControl,
   watch: {
     loading(value) {
       if (value) {

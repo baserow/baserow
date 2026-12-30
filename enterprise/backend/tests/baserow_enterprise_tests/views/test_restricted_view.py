@@ -313,6 +313,27 @@ def test_filters_are_invisible_for_editors_and_down(
     assert len(response_json[0]["filters"]) == 0
     assert len(response_json[0]["filter_groups"]) == 0
 
+    row = RowHandler().create_row(user, table, {text_field.db_column: "Row"})
+    link_field = FieldHandler().create_field(
+        user, table, "link_row", name="Link", link_row_table=table
+    )
+
+    def list_views():
+        with CaptureQueriesContext(connection) as captured:
+            response = api_client.get(
+                reverse("api:database:views:list", kwargs={"table_id": table.id})
+                + "?include=filters",
+                HTTP_AUTHORIZATION=f"JWT {token2}",
+            )
+        assert response.json()[0]["filters"] == []
+        return len(captured)
+
+    queries_without_link_filter = list_views()
+    enterprise_data_fixture.create_view_filter(
+        view=restricted_view, type="link_row_has", field=link_field, value=str(row.id)
+    )
+    assert list_views() == queries_without_link_filter
+
 
 view_type_url_mapping = {
     GridViewType.type: ("api:database:views:grid:list", "create_grid_view", "results"),
@@ -1341,6 +1362,65 @@ def test_grid_view_filter_endpoint_excludes_hidden_fields(
 
 @pytest.mark.django_db
 @override_settings(DEBUG=True)
+def test_grid_view_filter_endpoint_excludes_rows_outside_the_view_filters(
+    enterprise_data_fixture, api_client
+):
+    enterprise_data_fixture.enable_enterprise()
+
+    user, token = enterprise_data_fixture.create_user_and_token()
+    user2, token2 = enterprise_data_fixture.create_user_and_token()
+    workspace = enterprise_data_fixture.create_workspace(user=user, members=[user2])
+    database = enterprise_data_fixture.create_database_application(workspace=workspace)
+    table = enterprise_data_fixture.create_database_table(database=database)
+    name_field = enterprise_data_fixture.create_text_field(table=table, primary=True)
+    status_field = enterprise_data_fixture.create_text_field(table=table)
+    visible, outside = (
+        RowHandler().create_row(
+            user,
+            table,
+            values={
+                f"field_{name_field.id}": status,
+                f"field_{status_field.id}": status,
+            },
+        )
+        for status in ("visible", "secret")
+    )
+
+    view = enterprise_data_fixture.create_grid_view(
+        table=table, ownership_type=RestrictedViewOwnershipType.type
+    )
+    enterprise_data_fixture.create_view_filter(
+        view=view, field=status_field, type="equal", value="visible"
+    )
+    RoleAssignmentHandler().assign_role(
+        user2, workspace, role=Role.objects.get(uid="NO_ACCESS"), scope=workspace
+    )
+    RoleAssignmentHandler().assign_role(
+        user2,
+        workspace,
+        role=Role.objects.get(uid="VIEWER"),
+        scope=View.objects.get(id=view.id),
+    )
+
+    def list_row_ids(jwt, **body):
+        response = api_client.post(
+            reverse("api:database:views:grid:list", kwargs={"view_id": view.id}),
+            {"row_ids": [visible.id, outside.id], **body},
+            format="json",
+            HTTP_AUTHORIZATION=f"JWT {jwt}",
+        )
+        assert response.status_code == HTTP_200_OK
+        return [row["id"] for row in response.json()]
+
+    assert list_row_ids(token2) == [visible.id]
+    # The filtered field doesn't have to be one of the requested fields.
+    assert list_row_ids(token2, field_ids=[name_field.id]) == [visible.id]
+    # A builder can change the filters, so they are not enforced.
+    assert list_row_ids(token) == [visible.id, outside.id]
+
+
+@pytest.mark.django_db
+@override_settings(DEBUG=True)
 @pytest.mark.parametrize("role_uid", ["VIEWER", "COMMENTER"])
 def test_hidden_fields_excluded_from_field_listing_for_all_lower_roles(
     enterprise_data_fixture, api_client, role_uid
@@ -2293,6 +2373,55 @@ def test_get_users_to_notify_for_comment_no_n_plus_one_queries(
         f"Query count should not grow with the number of users. "
         f"2 users: {len(ctx_two)} queries, 5 users: {len(ctx_five)} queries"
     )
+
+
+@pytest.mark.django_db
+@override_settings(DEBUG=True)
+@pytest.mark.parametrize("hidden", [True, False])
+def test_get_row_only_loads_linked_rows_of_visible_fields(
+    api_client, enterprise_data_fixture, hidden
+):
+    enterprise_data_fixture.enable_enterprise()
+
+    user = enterprise_data_fixture.create_user()
+    editor, editor_token = enterprise_data_fixture.create_user_and_token()
+    workspace = enterprise_data_fixture.create_workspace(user=user, members=[editor])
+    database = enterprise_data_fixture.create_database_application(workspace=workspace)
+    table, linked_table, link_field = enterprise_data_fixture.create_two_linked_tables(
+        user=user, database=database
+    )
+    linked_row = RowHandler().force_create_row(user, linked_table, {})
+    row = RowHandler().force_create_row(
+        user, table, {link_field.db_column: [linked_row.id]}
+    )
+    view = enterprise_data_fixture.create_grid_view(
+        table=table, ownership_type=RestrictedViewOwnershipType.type
+    )
+    GridViewFieldOptions.objects.update_or_create(
+        grid_view=view, field=link_field, defaults={"hidden": hidden}
+    )
+    for role, scope in [("NO_ACCESS", workspace), ("EDITOR", View(id=view.id))]:
+        RoleAssignmentHandler().assign_role(
+            editor, workspace, role=Role.objects.get(uid=role), scope=scope
+        )
+
+    with CaptureQueriesContext(connection) as queries:
+        response = api_client.get(
+            reverse(
+                "api:database:rows:item",
+                kwargs={"table_id": table.id, "row_id": row.id},
+            )
+            + f"?view={view.id}",
+            HTTP_AUTHORIZATION=f"JWT {editor_token}",
+        )
+
+    assert response.status_code == HTTP_200_OK
+    assert (link_field.db_column in response.json()) is not hidden
+    linked_table_name = linked_table.get_database_table_name()
+    loads_linked_rows = any(
+        f'FROM "{linked_table_name}"' in query["sql"] for query in queries
+    )
+    assert loads_linked_rows is not hidden
 
 
 @pytest.mark.django_db

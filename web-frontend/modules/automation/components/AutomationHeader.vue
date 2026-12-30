@@ -11,40 +11,46 @@
       class="header__filter"
     >
       <li v-if="canUpdateApplication" class="header__filter-item">
-        <a
+        <button
+          type="button"
           data-item-type="settings"
           class="header__filter-link"
           @click="openSettingsModal"
-          ><i class="header__filter-icon iconoir-settings"></i>
+        >
+          <i class="header__filter-icon iconoir-settings"></i>
           <span class="header__filter-name"
             >{{ $t('automationHeader.settingsBtn') }}
           </span>
-        </a>
+        </button>
       </li>
       <li v-if="canUpdateApplication" class="header__filter-item">
-        <a
+        <button
+          type="button"
           data-item-type="history"
           data-highlight="automation-history"
           class="header__filter-link"
           :class="{ 'active--primary': activeSidePanel === 'history' }"
           @click="historyClick()"
-          ><i class="header__filter-icon baserow-icon-history"></i>
+        >
+          <i class="header__filter-icon baserow-icon-history"></i>
           <span class="header__filter-name">{{
             $t('automationHeader.historyBtn')
           }}</span>
-        </a>
+        </button>
       </li>
       <li v-if="workflow?.description" class="header__filter-item">
-        <a
+        <button
           ref="descriptionContextToggle"
+          type="button"
           data-item-type="description"
           class="header__filter-link"
           @click="toggleDescription()"
-          ><i class="header__filter-icon iconoir-info-circle"></i>
+        >
+          <i class="header__filter-icon iconoir-info-circle"></i>
           <span class="header__filter-name">{{
             $t('automationHeader.descriptionBtn')
           }}</span>
-        </a>
+        </button>
         <MarkdownContext
           ref="descriptionContext"
           :title="$t('automationHeader.descriptionBtn')"
@@ -64,18 +70,20 @@
         </a>
       </li>
       <li v-if="canUpdateApplication && isDev" class="header__filter-item">
-        <a
+        <button
+          type="button"
           data-item-type="debug"
           class="header__filter-link"
           :class="{
             'active active--purple': debug,
           }"
           @click="debugClick()"
-          ><i class="header__filter-icon iconoir-hammer"></i>
+        >
+          <i class="header__filter-icon iconoir-hammer"></i>
           <span class="header__filter-name">{{
             debug ? 'Debug off' : 'Debug on'
           }}</span>
-        </a>
+        </button>
       </li>
       <template v-if="canUpdateApplication">
         <li

@@ -7,6 +7,7 @@ import anyio
 import httpcore2
 import httpx2
 
+from baserow.core.task_limits import task_timeout
 from baserow.core.utils import get_all_ips, resolve_and_validate_hostname
 
 # The provider SDKs send their request timeout for every phase, which would also
@@ -77,6 +78,22 @@ def is_ai_provider_url_address_allowed(url: str) -> bool:
     except ValueError:
         return False
     return True
+
+
+def get_upload_timeout(max_retries: int) -> httpx2.Timeout:
+    """
+    The provider SDKs apply their timeout to every attempt, so the time left in the
+    task is shared between them.
+
+    :param max_retries: How many times the SDK retries a failed request.
+    :return: The timeout of one attempt to upload a file.
+    """
+
+    attempts = max_retries + 1
+    return httpx2.Timeout(
+        task_timeout(AI_PROVIDER_TIMEOUT * attempts) / attempts,
+        connect=AI_PROVIDER_CONNECT_TIMEOUT,
+    )
 
 
 def _cap_connect_timeout(timeout: float | None) -> float:

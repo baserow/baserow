@@ -75,10 +75,8 @@ describe('CopyViewConfigurationModal', () => {
     getSwitches(wrapper)
       .filter((s) => s.classList.contains('switch--disabled'))
       .map((s) => s.textContent.trim())
-  const getCopyButton = (wrapper) => {
-    const buttons = [...element(wrapper).querySelectorAll('button')]
-    return buttons[buttons.length - 1]
-  }
+  const getCopyButton = (wrapper) =>
+    element(wrapper).querySelector('.actions button.button')
 
   const selectSourceView = async (wrapper, name) => {
     const item = [...element(wrapper).querySelectorAll('.select__item a')].find(

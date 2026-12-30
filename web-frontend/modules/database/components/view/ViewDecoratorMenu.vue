@@ -8,8 +8,9 @@
       )
     "
   >
-    <a
+    <button
       ref="contextLink"
+      type="button"
       class="header__filter-link"
       :class="{ 'active active--primary': decoratorCount > 0 }"
       @click="$refs.context.toggle($refs.contextLink, 'bottom', 'left', 4, -16)"
@@ -22,7 +23,7 @@
           })
         }}
       </span>
-    </a>
+    </button>
     <ViewDecoratorContext
       ref="context"
       :database="database"

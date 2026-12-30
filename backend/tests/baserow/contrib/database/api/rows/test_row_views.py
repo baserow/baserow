@@ -2301,6 +2301,86 @@ def test_get_row(api_client, data_fixture):
 
 
 @pytest.mark.django_db
+def test_get_row_select_option_query_count_is_independent_of_field_and_link_count(
+    api_client, data_fixture
+):
+    user, jwt_token = data_fixture.create_user_and_token()
+    database = data_fixture.create_database_application(user=user)
+
+    # The primary field of the linked table is a single select, so the name of every
+    # linked row is a select option as well.
+    linked_table = data_fixture.create_database_table(database=database)
+    linked_primary = data_fixture.create_single_select_field(
+        table=linked_table, primary=True
+    )
+    linked_options = [
+        data_fixture.create_select_option(field=linked_primary, value=f"Linked {i}")
+        for i in range(4)
+    ]
+    linked_rows = (
+        RowHandler()
+        .force_create_rows(
+            user,
+            linked_table,
+            [{linked_primary.db_column: option.id} for option in linked_options],
+        )
+        .created_rows
+    )
+
+    table = data_fixture.create_database_table(database=database)
+    single_selects = [
+        data_fixture.create_single_select_field(table=table) for _ in range(4)
+    ]
+    options = [
+        data_fixture.create_select_option(field=field, value=f"Option {i}")
+        for i, field in enumerate(single_selects)
+    ]
+    link_row = FieldHandler().create_field(
+        user, table, "link_row", name="Link", link_row_table=linked_table
+    )
+
+    def create_row(count):
+        return RowHandler().create_row(
+            user,
+            table,
+            values={
+                link_row.db_column: [row.id for row in linked_rows[:count]],
+                **{
+                    field.db_column: option.id
+                    for field, option in list(zip(single_selects, options))[:count]
+                },
+            },
+        )
+
+    def get_row(row, count):
+        response = api_client.get(
+            reverse(
+                "api:database:rows:item",
+                kwargs={"table_id": table.id, "row_id": row.id},
+            ),
+            HTTP_AUTHORIZATION=f"JWT {jwt_token}",
+        )
+        assert response.status_code == HTTP_200_OK
+        response_json = response.json()
+        assert [
+            response_json[field.db_column] and response_json[field.db_column]["value"]
+            for field in single_selects
+        ] == [f"Option {i}" if i < count else None for i in range(4)]
+        assert [link["value"] for link in response_json[link_row.db_column]] == [
+            f"Linked {i}" for i in range(count)
+        ]
+
+    row_with_one, row_with_many = create_row(1), create_row(4)
+
+    get_row(row_with_one, 1)  # Warm shared caches before comparing the two requests.
+    with CaptureQueriesContext(connection) as one:
+        get_row(row_with_one, 1)
+    with CaptureQueriesContext(connection) as many:
+        get_row(row_with_many, 4)
+    assert len(many) == len(one)
+
+
+@pytest.mark.django_db
 def test_update_row(api_client, data_fixture):
     user, jwt_token = data_fixture.create_user_and_token()
     table = data_fixture.create_database_table(user=user)
@@ -5555,3 +5635,94 @@ def test_rich_text_missing_image_has_its_own_error_code(api_client, data_fixture
             "error": "ERROR_USER_FILE_DOES_NOT_EXIST",
             "detail": "The user files ['zzzzzzzz_yyyyyyyy.png'] do not exist.",
         }, url
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("field_type", ["single_select", "multiple_select"])
+@pytest.mark.parametrize("by", ["name", "id"])
+@pytest.mark.parametrize("operation", ["create", "update", "batch_create"])
+def test_writing_select_options_does_not_query_per_field(
+    api_client, data_fixture, field_type, by, operation
+):
+    user, jwt_token = data_fixture.create_user_and_token()
+    table = data_fixture.create_database_table(user=user)
+    create_field = getattr(data_fixture, f"create_{field_type}_field")
+    fields = [create_field(table=table) for _ in range(4)]
+    # Every field has the same names, and a duplicate of which the first must win.
+    options = [
+        [
+            data_fixture.create_select_option(field=field, value=value, order=order)
+            for order, value in enumerate(["A", "B", "A"])
+        ]
+        for field in fields
+    ]
+
+    def write(count):
+        values = {}
+        for field, (option_a, option_b, _) in zip(fields[:count], options):
+            a, b = ("A", "B") if by == "name" else (option_a.id, option_b.id)
+            values[field.db_column] = a if field_type == "single_select" else [b, a, b]
+
+        url_name, kwargs, method, data = {
+            "create": ("list", {}, "post", values),
+            "update": ("item", {"row_id": row.id}, "patch", values),
+            "batch_create": ("batch", {}, "post", {"items": [values, values]}),
+        }[operation]
+        with CaptureQueriesContext(connection) as captured:
+            response = getattr(api_client, method)(
+                reverse(
+                    f"api:database:rows:{url_name}",
+                    kwargs={"table_id": table.id, **kwargs},
+                ),
+                data,
+                format="json",
+                HTTP_AUTHORIZATION=f"JWT {jwt_token}",
+            )
+        response_json = response.json()
+        assert response.status_code == HTTP_200_OK, response_json
+
+        for row_json in response_json.get("items", [response_json]):
+            for field, (option_a, option_b, _) in zip(fields[:count], options):
+                value = row_json[field.db_column]
+                if field_type == "single_select":
+                    assert value["id"] == option_a.id
+                else:
+                    assert [v["id"] for v in value] == [option_b.id, option_a.id]
+
+        return [
+            query["sql"]
+            for query in captured.captured_queries
+            if query["sql"].startswith('SELECT "database_selectoption"."id"')
+            and '"database_selectoption"."field_id" ' in query["sql"].split("WHERE")[1]
+        ]
+
+    row = table.get_model().objects.create()
+    write(1)  # Warms up the model cache.
+
+    assert len(write(2)) == len(write(4)) == 1
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("field_type", ["single_select", "multiple_select"])
+def test_create_row_rejects_select_option_of_other_field(
+    api_client, data_fixture, field_type
+):
+    user, jwt_token = data_fixture.create_user_and_token()
+    table = data_fixture.create_database_table(user=user)
+    create_field = getattr(data_fixture, f"create_{field_type}_field")
+    field_1, field_2 = create_field(table=table), create_field(table=table)
+    option_1 = data_fixture.create_select_option(field=field_1, value="A")
+    data_fixture.create_select_option(field=field_2, value="B")
+
+    for value in ["A", option_1.id]:
+        value = value if field_type == "single_select" else [value]
+        response = api_client.post(
+            reverse("api:database:rows:list", kwargs={"table_id": table.id}),
+            {field_1.db_column: value, field_2.db_column: value},
+            format="json",
+            HTTP_AUTHORIZATION=f"JWT {jwt_token}",
+        )
+        assert response.status_code == HTTP_400_BAD_REQUEST
+        assert response.json()["error"] == "ERROR_REQUEST_BODY_VALIDATION"
+
+    assert table.get_model().objects.count() == 0

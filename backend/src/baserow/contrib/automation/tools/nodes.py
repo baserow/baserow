@@ -471,6 +471,7 @@ def create_node(
     refs.add(spec.ref, node.id, edges)
     creation.nodes.append((spec.ref, node))
     creation.add_values(node, values)
+    ctx.record_progress()
     return node
 
 

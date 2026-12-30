@@ -8,12 +8,12 @@ export const routes = [
   },
   {
     name: 'dashboard-public',
-    path: '/public/dashboard/:slug',
+    path: '/public/dashboard/:slug([-\\w]+)',
     file: path.resolve(__dirname, 'pages/publicDashboard.vue'),
   },
   {
     name: 'dashboard-public-auth',
-    path: '/public/dashboard/:slug/auth',
+    path: '/public/dashboard/:slug([-\\w]+)/auth',
     file: path.resolve(__dirname, 'pages/publicDashboardAuth.vue'),
     meta: { layout: 'login' },
   },

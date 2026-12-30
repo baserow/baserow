@@ -23,33 +23,44 @@
                 "
                 @editing="renaming = $event"
               ></Editable>
-              <a
+              <button
                 v-if="!readOnly"
                 v-show="!renaming"
+                type="button"
+                :aria-label="$t('action.rename')"
                 class="file-field-modal__rename"
                 @click="$refs.rename.edit()"
               >
                 <i class="iconoir-edit-pencil"></i>
-              </a>
+              </button>
             </template>
           </div>
-          <a class="file-field-modal__close" @click="hide()">
+          <button
+            type="button"
+            :aria-label="$t('action.close')"
+            class="file-field-modal__close"
+            @click="hide()"
+          >
             <i class="iconoir-xmark"></i>
-          </a>
+          </button>
         </div>
         <div class="file-field-modal__body">
-          <a
+          <button
+            type="button"
+            :aria-label="$t('fileFieldModal.previous')"
             class="file-field-modal__body-nav file-field-modal__body-nav--previous"
             @click="previous()"
           >
             <i class="iconoir-nav-arrow-left"></i>
-          </a>
-          <a
+          </button>
+          <button
+            type="button"
+            :aria-label="$t('fileFieldModal.next')"
             class="file-field-modal__body-nav file-field-modal__body-nav--next"
             @click="next()"
           >
             <i class="iconoir-nav-arrow-right"></i>
-          </a>
+          </button>
           <div v-if="preview !== null" class="file-field-modal__preview">
             <PreviewAny
               ref="modalPreview"
@@ -71,7 +82,10 @@
               :key="file.name + '-' + index"
               class="file-field-modal__nav-item"
             >
-              <a
+              <button
+                type="button"
+                :aria-label="file.visible_name"
+                :aria-current="index === selected ? 'true' : undefined"
                 class="file-field-modal__nav-link"
                 :class="{ active: index === selected }"
                 @click="selected = index"
@@ -79,6 +93,7 @@
                 <img
                   v-if="file.is_image"
                   :src="file.thumbnails.small.url"
+                  alt=""
                   class="file-field-modal__nav-image"
                 />
                 <i
@@ -86,12 +101,13 @@
                   class="file-field-modal__nav-icon"
                   :class="getIconClass(file.mime_type)"
                 ></i>
-              </a>
+              </button>
             </li>
           </ul>
           <ul v-if="preview" class="file-field-modal__actions">
             <DownloadLink
               class="file-field-modal__action"
+              :aria-label="$t('action.download')"
               :url="preview.url"
               :filename="preview.visible_name"
               :loading-class="'file-field-modal__action--loading'"
@@ -100,13 +116,15 @@
                 <i v-if="!loading" class="iconoir-download" />
               </template>
             </DownloadLink>
-            <a
+            <button
               v-if="!readOnly"
+              type="button"
+              :aria-label="$t('action.delete')"
               class="file-field-modal__action"
               @click="remove(selected)"
             >
               <i class="iconoir-bin"></i>
-            </a>
+            </button>
           </ul>
         </div>
       </div>
@@ -202,10 +220,10 @@ export default {
       return baseModal.methods.keyup.call(this, event)
     },
     outside(event) {
-      const isChildOfAnchor = () =>
+      const isControl = () =>
         doesAncestorMatchPredicate(
           event.target,
-          (el) => el.tagName === 'A',
+          (el) => el.tagName === 'A' || el.tagName === 'BUTTON',
           this.$refs.modalEl
         )
 
@@ -216,7 +234,7 @@ export default {
       const isProtectedElement = () =>
         protectedElements.some((element) => isElement(element, event.target))
 
-      if (!this.renaming && !isProtectedElement() && !isChildOfAnchor()) {
+      if (!this.renaming && !isProtectedElement() && !isControl()) {
         this.hide()
       }
     },

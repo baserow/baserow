@@ -22,11 +22,16 @@ from baserow.contrib.database.fields.field_cache import FieldCache
 from baserow.contrib.database.fields.models import Field, LinkRowField
 from baserow.contrib.database.fields.signals import field_updated, fields_type_changed
 from baserow.contrib.database.search.handler import SearchHandler
+from baserow.contrib.database.table.cache import (
+    prefetch_model_caches,
+    table_model_local_key,
+)
 from baserow.contrib.database.table.constants import (
     ROW_NEEDS_BACKGROUND_UPDATE_COLUMN_NAME,
 )
 from baserow.contrib.database.table.models import GeneratedTableModel, Table
 from baserow.contrib.database.table.signals import table_updated
+from baserow.core.cache import local_cache
 from baserow.core.db import jit_disabled
 from baserow.core.expressions import EqualsAny
 
@@ -361,6 +366,7 @@ class PathBasedUpdateStatementCollector:
         collect_dependant_rows: bool = True,
         before_snapshots: Optional[Dict[int, BeforeRowsSnapshot]] = None,
         dependant_field_ids_per_table: Optional[Dict[int, Set[int]]] = None,
+        collect_updated_row_ids: bool = True,
     ) -> Dict[int, Set[int]]:
         """
         Executes all the pending update statements in the correct order and returns
@@ -390,6 +396,8 @@ class PathBasedUpdateStatementCollector:
         :param before_snapshots: Output pre-cascade state per table id.
         :param dependant_field_ids_per_table: The field ids the cascade will
             update per table id, None when unknown.
+        :param collect_updated_row_ids: Set to False when nothing is done with the
+            ids of the updated rows, so that they're not fetched.
         :return: A dictionary containing a set of updated row ids per table id.
         """
 
@@ -425,6 +433,7 @@ class PathBasedUpdateStatementCollector:
             path_to_starting_table,
             starting_row_ids,
             deleted_m2m_rels_per_link_field,
+            collect_updated_row_ids,
         )
         result[self.table.id].update(updated_row_ids)
 
@@ -455,6 +464,7 @@ class PathBasedUpdateStatementCollector:
                 collect_dependant_rows=collect_dependant_rows,
                 before_snapshots=before_snapshots,
                 dependant_field_ids_per_table=dependant_field_ids_per_table,
+                collect_updated_row_ids=collect_updated_row_ids,
             )
         return result
 
@@ -929,6 +939,7 @@ class PathBasedUpdateStatementCollector:
         path_to_starting_table: List[LinkRowField],
         starting_row_ids: StartingRowIdsType,
         deleted_m2m_rels_per_link_field: Optional[Dict[int, Set[int]]],
+        collect_updated_row_ids: bool = True,
     ) -> list[int]:
         model = field_cache.get_model(self.table)
         base_queryset = model.objects_and_trash
@@ -981,11 +992,11 @@ class PathBasedUpdateStatementCollector:
             # Recalculating a row twice is idempotent, so overlapping filters
             # (e.g. a starting row linking to another starting row) are fine.
             for qs in querysets:
-                updated_row_ids += (
-                    qs.annotate(**annotations)
-                    .filter(filters)
-                    .update_returning_ids(**self.update_statements)
-                )
+                qs = qs.annotate(**annotations).filter(filters)
+                if collect_updated_row_ids:
+                    updated_row_ids += qs.update_returning_ids(**self.update_statements)
+                else:
+                    qs.update(**self.update_statements)
         return updated_row_ids
 
     def _include_rows_connected_to_deleted_m2m_relationships(
@@ -1066,6 +1077,7 @@ class FieldUpdateCollector:
         deleted_m2m_rels_per_link_field: Optional[Dict[int, Set[int]]] = None,
         update_changes_only: bool = False,
         collect_dependant_rows: bool = True,
+        collect_updated_row_ids: bool = True,
     ):
         """
         :param starting_table: The table where the triggering field update begins.
@@ -1084,6 +1096,10 @@ class FieldUpdateCollector:
         :param collect_dependant_rows: Set to False when no realtime events will
             be sent for this update, to skip the work of tracking the affected
             rows per table.
+        :param collect_updated_row_ids: Set to False when nothing is done with the
+            ids of the updated rows, like updating the search data, so that the ids
+            of every row in a table don't have to be in memory. No updated rows are
+            reported then.
         """
 
         # Track the fields which have been updated since last call to apply_updates
@@ -1106,7 +1122,8 @@ class FieldUpdateCollector:
         self._starting_table = starting_table
         self._deleted_m2m_rels_per_link_field = deleted_m2m_rels_per_link_field
         self.update_changes_only = update_changes_only
-        self.collect_dependant_rows = collect_dependant_rows
+        self.collect_dependant_rows = collect_dependant_rows and collect_updated_row_ids
+        self.collect_updated_row_ids = collect_updated_row_ids
 
         self._update_statement_collector = self._init_update_statement_collector()
 
@@ -1188,7 +1205,8 @@ class FieldUpdateCollector:
     def set_dependant_fields(self, fields: Iterable[Field]) -> None:
         """
         Call before the first `apply_updates`, so tables whose checked views don't
-        filter on these fields skip the locks and view checks.
+        filter on these fields skip the locks and view checks. Also reads the model
+        caches of their tables at once, because their models are built one by one.
 
         :param fields: Every dependant field, at every depth.
         """
@@ -1197,6 +1215,13 @@ class FieldUpdateCollector:
         for field in fields:
             dependant_field_ids_per_table[field.table_id].add(field.id)
         self._dependant_field_ids_per_table = dict(dependant_field_ids_per_table)
+        prefetch_model_caches(
+            [
+                table_id
+                for table_id in dependant_field_ids_per_table
+                if local_cache.get_if_cached(table_model_local_key(table_id)) is None
+            ]
+        )
 
     def apply_updates(self, field_cache: FieldCache) -> Dict[int, Set[int]]:
         """
@@ -1223,6 +1248,7 @@ class FieldUpdateCollector:
                 collect_dependant_rows=self.collect_dependant_rows,
                 before_snapshots=self._before_snapshots_per_table,
                 dependant_field_ids_per_table=self._dependant_field_ids_per_table,
+                collect_updated_row_ids=self.collect_updated_row_ids,
             )
         self._accumulate_updated_rows(updated_rows_per_table)
         return updated_rows_per_table

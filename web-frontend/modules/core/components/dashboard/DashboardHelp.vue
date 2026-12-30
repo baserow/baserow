@@ -36,6 +36,7 @@
 
       <ButtonIcon
         v-tooltip="$t('dashboard.shareOnTwitter')"
+        :aria-label="$t('dashboard.shareOnTwitter')"
         tag="a"
         tooltip-position="top"
         :href="twitterUrl"
@@ -46,6 +47,7 @@
 
       <ButtonIcon
         v-tooltip="$t('dashboard.shareOnReddit')"
+        :aria-label="$t('dashboard.shareOnReddit')"
         tag="a"
         tooltip-position="top"
         icon="baserow-icon-reddit"
@@ -56,6 +58,7 @@
 
       <ButtonIcon
         v-tooltip="$t('dashboard.shareOnFacebook')"
+        :aria-label="$t('dashboard.shareOnFacebook')"
         tag="a"
         tooltip-position="top"
         icon="baserow-icon-facebook"
@@ -66,6 +69,7 @@
 
       <ButtonIcon
         v-tooltip="$t('dashboard.shareOnLinkedIn')"
+        :aria-label="$t('dashboard.shareOnLinkedIn')"
         tag="a"
         tooltip-position="top"
         icon="baserow-icon-linkedin"

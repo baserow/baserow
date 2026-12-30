@@ -2,7 +2,7 @@
   <RowEditFieldFile
     :read-only="true"
     :field="field"
-    :value="[value]"
+    :value="value ? [value] : []"
     :workspace-id="workspaceId"
   >
   </RowEditFieldFile>

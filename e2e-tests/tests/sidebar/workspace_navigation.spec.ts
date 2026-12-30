@@ -1,6 +1,28 @@
 import { createDatabase } from "../../fixtures/database/database";
 import { createTable } from "../../fixtures/database/table";
+import { TablePage } from "../../pages/database/tablePage";
 import { expect, test } from "../baserowTest";
+
+test("the workspace sidebar divider aligns with the table header when expanded and collapsed", async ({
+  page,
+  goto,
+  workspacePage,
+}) => {
+  const { user, workspace } = workspacePage;
+  const database = await createDatabase(user, "Database", workspace);
+  const table = await createTable(user, "Table", database);
+  await new TablePage({ page, goto }).goToTable(table);
+
+  const bottom = (selector: string) =>
+    page.locator(selector).evaluate((el) => el.getBoundingClientRect().bottom);
+  const headerBottom = await bottom("header.layout__col-2-1");
+  expect(await bottom(".sidebar__workspace-breadcrumb")).toBe(headerBottom);
+
+  await page.locator(".sidebar__foot-link .baserow-icon-sidebar").click();
+  expect(
+    await bottom(".sidebar--collapsed .sidebar__workspace-home-slot")
+  ).toBe(headerBottom);
+});
 
 test("the mobile workspace sidebar opens by default and remembers when dismissed", async ({
   page,

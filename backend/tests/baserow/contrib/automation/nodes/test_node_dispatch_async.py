@@ -2,11 +2,14 @@ import time
 from types import SimpleNamespace
 from unittest.mock import ANY, patch
 
+from django.db import DataError, connection
 from django.test.utils import override_settings
 from django.utils import timezone
 
 import pytest
 from celery.canvas import Signature
+from celery.exceptions import SoftTimeLimitExceeded, TimeLimitExceeded
+from loguru import logger
 
 from baserow.config.celery import clear_local
 from baserow.contrib.automation.history.constants import HistoryStatusChoices
@@ -47,6 +50,9 @@ UPSERT_ROW_SERVICE_TYPE_PATH = (
     ".LocalBaserowUpsertRowServiceType"
 )
 TASKS_PATH = "baserow.contrib.automation.workflows.tasks"
+HTTP_SERVICE_SEND_PATH = (
+    "baserow.contrib.integrations.core.service_types.send_http_request"
+)
 
 
 def test_resume_deferred_node_retries_with_response_poll_interval():
@@ -311,6 +317,73 @@ def test_dispatch_node_service_error(data_fixture):
     node_result = AutomationNodeResult.objects.get(node_history=node_history)
     assert node_result.result == {}
     assert node_result.iteration_path == ""
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("limit", [SoftTimeLimitExceeded(), TimeLimitExceeded(1)])
+def test_dispatch_node_task_limit_does_not_log_resolved_values(limit, data_fixture):
+    data = create_workflow(data_fixture)
+    workflow_history = data["workflow_history"]
+    http_node = data_fixture.create_automation_node(
+        type="http_request", workflow=data["workflow"]
+    )
+    service = http_node.service.specific
+    service.url = "'https://example.com/hook?api_key=URLSECRET'"
+    service.body_type = "raw"
+    service.body_content = "'BODYSECRET'"
+    service.save()
+    service.headers.create(key="Authorization", value="'Bearer HEADERSECRET'")
+    handler = AutomationNodeHandler()
+    for node in [data["trigger_node"], data["action_node"]]:
+        handler.dispatch_node(node.id, history_id=workflow_history.id)
+        clear_local()
+
+    written = []
+    sink_id = logger.add(written.append, diagnose=True, backtrace=True)
+    try:
+        with patch(HTTP_SERVICE_SEND_PATH, side_effect=limit):
+            result = handler.dispatch_node(http_node.id, history_id=workflow_history.id)
+    finally:
+        logger.remove(sink_id)
+
+    assert result is None
+    logged = "".join(written)
+    assert "SECRET" not in logged
+    assert "Traceback" not in logged
+    node_history = AutomationNodeHistory.objects.get(node=http_node)
+    assert node_history.status == HistoryStatusChoices.ERROR
+    assert "ran out of time" in node_history.message
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("aborted", [True, False])
+def test_dispatch_node_failure_only_undoes_writes_if_the_transaction_is_aborted(
+    data_fixture, aborted
+):
+    node = data_fixture.create_automation_node(type="http_request")
+    workflow_history = data_fixture.create_automation_workflow_history(
+        workflow=node.workflow.get_original()
+    )
+
+    def dispatch(node, dispatch_context):
+        service = node.service.specific
+        service.sample_data = {"_error": "Written."}
+        service.save()
+        if aborted:
+            with pytest.raises(DataError), connection.cursor() as cursor:
+                cursor.execute("SELECT 1 / 0")
+            raise TimeLimitExceeded(1)
+        raise ServiceImproperlyConfiguredDispatchException("Connect again.")
+
+    with patch(f"{HTTP_NODE_TYPE_PATH}.dispatch", side_effect=dispatch):
+        AutomationNodeHandler().dispatch_node(node.id, history_id=workflow_history.id)
+
+    node_history = AutomationNodeHistory.objects.get(node=node)
+    assert node_history.status == HistoryStatusChoices.ERROR
+    assert ("ran out of time" if aborted else "Connect again.") in node_history.message
+    service = node.service.specific
+    service.refresh_from_db()
+    assert service.sample_data == (None if aborted else {"_error": "Written."})
 
 
 @pytest.mark.django_db

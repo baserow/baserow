@@ -14,9 +14,37 @@
   text-overflow: ellipsis;
 }
 
+%button-reset {
+  appearance: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
 @mixin contenteditable-placeholder() {
   span[contenteditable='false'][placeholder]:empty::before {
     color: $color-neutral-500;
     content: attr(placeholder);
+  }
+}
+
+%button-focus {
+  &:focus-visible {
+    outline: 2px solid $palette-neutral-1300;
+    outline-offset: 2px;
+    box-shadow: 0 0 0 2px $palette-neutral-0;
+  }
+}
+
+// Grid headers and full-height navigation buttons touch a clipping edge.
+%button-focus-inset {
+  &:focus-visible {
+    outline: 2px solid $palette-neutral-1300;
+    outline-offset: -2px;
+    box-shadow: inset 0 0 0 4px $palette-neutral-0;
   }
 }

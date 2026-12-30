@@ -12,6 +12,7 @@ function makeContext({ apiKeyEditing = false, apiKey = '' } = {}) {
       provider_type: 'openai',
     },
     apiKeyEditing,
+    apiKeyInputShown: apiKeyEditing,
     loading: false,
     values: { provider_type: 'openai', api_key: apiKey },
     extraSettings: {},
@@ -263,6 +264,69 @@ describe('AIProviderFormModal', () => {
       values: {
         extra_settings: {},
         api_key: 'replacement-secret',
+      },
+    })
+  })
+
+  test('asks for the api key again when the address changes', async () => {
+    const dispatch = vi.spyOn(testApp.store, 'dispatch').mockResolvedValue({
+      id: 1,
+    })
+    const wrapper = await testApp.mount(AIProviderFormModal, {
+      props: {
+        provider: {
+          id: 1,
+          provider_type: 'openai',
+          extra_settings: { base_url: 'https://api.openai.com/v1' },
+        },
+        providerTypes: [
+          {
+            type: 'openai',
+            name: 'OpenAI',
+            uses_api_key: true,
+            extra_fields: [
+              {
+                name: 'base_url',
+                required: false,
+                allow_blank: true,
+                is_address: true,
+              },
+            ],
+          },
+        ],
+      },
+    })
+    await wrapper.vm.show()
+
+    expect(wrapper.find('input[type="password"]').exists()).toBe(false)
+
+    await wrapper
+      .find('.form-input__input:not([type="password"])')
+      .setValue('https://api.openai.com/v1 ')
+    await flushPromises()
+
+    expect(wrapper.find('input[type="password"]').exists()).toBe(false)
+
+    await wrapper
+      .find('.form-input__input:not([type="password"])')
+      .setValue('https://example.com/v1')
+    await flushPromises()
+
+    const passwordInput = wrapper.find('input[type="password"]')
+    expect(passwordInput.exists()).toBe(true)
+    expect(wrapper.text()).toContain('aiProviderAdmin.apiKeyAddressHint')
+    expect(wrapper.find('.actions button').attributes('disabled')).toBeDefined()
+
+    await passwordInput.setValue('the-same-secret')
+    await flushPromises()
+    await wrapper.find('.actions button').trigger('click')
+    await flushPromises()
+
+    expect(dispatch).toHaveBeenCalledWith('aiProvider/update', {
+      providerId: 1,
+      values: {
+        extra_settings: { base_url: 'https://example.com/v1' },
+        api_key: 'the-same-secret',
       },
     })
   })

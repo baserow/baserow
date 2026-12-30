@@ -81,7 +81,7 @@ dependencies = [
     "loguru==0.7.3",
     "django-cachalot==2.8.0",
     "celery-singleton==0.3.1",
-    "posthog==7.4.2",
+    "posthog==7.91.4",
     "prosemirror==0.5.2",
     "rich==15.0.0",
     "markdown-it-py==4.0.0",

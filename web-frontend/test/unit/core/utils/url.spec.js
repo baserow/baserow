@@ -1,4 +1,5 @@
 import {
+  encodePathSegment,
   ensureUrlProtocol,
   getUrlScheme,
   isRelativeUrl,
@@ -226,6 +227,24 @@ describe('test url utils', () => {
         'a.example.com',
         'b.example.com',
       ])
+    })
+  })
+
+  describe('encodePathSegment', () => {
+    test.each([
+      ['Abc-1_2', 'Abc-1_2'],
+      [12, '12'],
+      ['a.b', 'a.b'],
+      ['a/b?c=#', 'a%2Fb%3Fc%3D%23'],
+      ['%2e%2e', '%252e%252e'],
+    ])('encodes %j as %j', (value, expected) => {
+      expect(encodePathSegment(value)).toBe(expected)
+    })
+
+    test.each(['.', '..'])('keeps %j as one segment', (value) => {
+      const path = `/api/views/${encodePathSegment(value)}/public/auth/`
+
+      expect(new URL(path, 'https://baserow.invalid').pathname).toBe(path)
     })
   })
 })

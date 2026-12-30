@@ -1,9 +1,11 @@
 import flushPromises from 'flush-promises'
+import { useRuntimeConfig } from '#imports'
 import { TestApp } from '@baserow/test/helpers/testApp'
 import McpOAuthConnections from '@baserow/modules/core/components/settings/McpOAuthConnections.vue'
 
 describe('McpOAuthConnections', () => {
   let testApp = null
+  let publicConfig = null
 
   const mcpUrl = 'https://api.example.com/mcp'
   const connections = [
@@ -85,9 +87,14 @@ describe('McpOAuthConnections', () => {
 
   beforeEach(() => {
     testApp = new TestApp()
+    publicConfig = useRuntimeConfig().public
+    publicConfig.baserowMcpChatgptPluginUrl = ''
+    publicConfig.baserowMcpClaudePluginUrl = ''
   })
 
   afterEach(async () => {
+    publicConfig.baserowMcpChatgptPluginUrl = ''
+    publicConfig.baserowMcpClaudePluginUrl = ''
     await testApp.afterEach()
   })
 
@@ -113,12 +120,13 @@ describe('McpOAuthConnections', () => {
     const tabs = wrapper.findAll('.tabs__link').map((tab) => tab.text())
     expect(tabs).toEqual([
       'ChatGPT',
+      'Claude',
       'Claude Code',
       'Cursor',
       'VS Code',
       'mcpOAuthConnections.otherApps',
     ])
-    await wrapper.findAll('.tabs__link')[1].trigger('click')
+    await wrapper.findAll('.tabs__link')[2].trigger('click')
     expect(
       wrapper.find('[data-test="mcp-oauth-claude-code-plugin"]').text()
     ).toContain('/plugin install baserow@baserow')
@@ -136,6 +144,75 @@ describe('McpOAuthConnections', () => {
     expect(wrapper.find('[data-test="mcp-oauth-chatgpt"]').exists()).toBe(true)
   })
 
+  test('offers the ChatGPT plugin only when its link is set', async () => {
+    const selector = '[data-test="mcp-oauth-chatgpt-install"]'
+    const without = await mount({ mcp_url: mcpUrl, connections: [] })
+    expect(without.find(selector).exists()).toBe(false)
+
+    publicConfig.baserowMcpChatgptPluginUrl = 'https://chatgpt.com/plugins/x'
+    const withPlugin = await mount({ mcp_url: mcpUrl, connections: [] })
+    expect(withPlugin.find(selector).attributes('href')).toBe(
+      'https://chatgpt.com/plugins/x'
+    )
+    expect(withPlugin.find('[data-test="mcp-oauth-chatgpt"]').text()).toBe(
+      'mcpOAuthConnections.chatGptInstructions'
+    )
+  })
+
+  test('opens the Claude plugin instead of the connector form when its link is set', async () => {
+    publicConfig.baserowMcpClaudePluginUrl = 'https://claude.ai/plugins/id/x'
+    const wrapper = await mount({ mcp_url: mcpUrl, connections: [] })
+    await wrapper.findAll('.tabs__link')[1].trigger('click')
+    expect(
+      wrapper.find('[data-test="mcp-oauth-claude-install"]').attributes('href')
+    ).toBe('https://claude.ai/plugins/id/x')
+    expect(wrapper.find('[data-test="mcp-oauth-claude"]').text()).toBe(
+      'mcpOAuthConnections.claudePluginInstructions'
+    )
+  })
+
+  test.each([
+    [mcpUrl, mcpUrl],
+    ['https://例子.test/mcp', 'https://xn--fsqu00a.test/mcp'],
+  ])('builds the Claude install link for %s', async (url, connectorUrl) => {
+    const wrapper = await mount({ mcp_url: url, connections: [] })
+    await wrapper.findAll('.tabs__link')[1].trigger('click')
+    const link = new URL(
+      wrapper.find('[data-test="mcp-oauth-claude-install"]').attributes('href')
+    )
+    expect(link.origin + link.pathname).toBe(
+      'https://claude.ai/customize/connectors'
+    )
+    expect(Object.fromEntries(link.searchParams)).toEqual({
+      modal: 'add-custom-connector',
+      connectorName: 'Baserow',
+      connectorUrl,
+    })
+  })
+
+  test('asks for HTTPS instead of the ChatGPT and Claude steps on a plain HTTP instance', async () => {
+    publicConfig.baserowMcpChatgptPluginUrl = 'https://chatgpt.com/plugins/x'
+    publicConfig.baserowMcpClaudePluginUrl = 'https://claude.ai/plugins/id/x'
+    const wrapper = await mount({
+      mcp_url: 'http://localhost:8000/mcp',
+      connections: [],
+    })
+    expect(wrapper.find('[data-test="mcp-oauth-chatgpt"]').text()).toBe(
+      'mcpOAuthConnections.chatGptNeedsHttps'
+    )
+    expect(
+      wrapper.find('[data-test="mcp-oauth-chatgpt-install"]').exists()
+    ).toBe(false)
+
+    await wrapper.findAll('.tabs__link')[1].trigger('click')
+    expect(wrapper.find('[data-test="mcp-oauth-claude"]').text()).toBe(
+      'mcpOAuthConnections.claudeNeedsHttps'
+    )
+    expect(
+      wrapper.find('[data-test="mcp-oauth-claude-install"]').exists()
+    ).toBe(false)
+  })
+
   test('builds the Cursor and VS Code install links from the instance URL', async () => {
     const wrapper = await mount({
       mcp_url: mcpUrl,
@@ -143,7 +220,7 @@ describe('McpOAuthConnections', () => {
     })
     const tabLinks = wrapper.findAll('.tabs__link')
 
-    await tabLinks[2].trigger('click')
+    await tabLinks[3].trigger('click')
     const cursor = new URL(
       wrapper.find('[data-test="mcp-oauth-cursor-install"]').attributes('href')
     )
@@ -155,7 +232,7 @@ describe('McpOAuthConnections', () => {
       url: mcpUrl,
     })
 
-    await tabLinks[3].trigger('click')
+    await tabLinks[4].trigger('click')
     const vsCode = new URL(
       wrapper.find('[data-test="mcp-oauth-vscode-install"]').attributes('href')
     )
@@ -176,7 +253,7 @@ describe('McpOAuthConnections', () => {
     })
     const tabLinks = wrapper.findAll('.tabs__link')
 
-    await tabLinks[2].trigger('click')
+    await tabLinks[3].trigger('click')
     const cursor = new URL(
       wrapper.find('[data-test="mcp-oauth-cursor-install"]').attributes('href')
     )
@@ -185,7 +262,7 @@ describe('McpOAuthConnections', () => {
     })
     expect(wrapper.text()).toContain(`"url": "${unicodeUrl}"`)
 
-    await tabLinks[3].trigger('click')
+    await tabLinks[4].trigger('click')
     const vsCode = new URL(
       wrapper.find('[data-test="mcp-oauth-vscode-install"]').attributes('href')
     )

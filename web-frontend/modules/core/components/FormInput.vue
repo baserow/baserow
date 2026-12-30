@@ -25,7 +25,7 @@
 
     <div class="form-input__wrapper">
       <input
-        :id="forInput"
+        v-bind="controlAttrs"
         ref="input"
         v-pre-hydration-input
         class="form-input__input"
@@ -42,8 +42,6 @@
         :required="required"
         :autocomplete="autocomplete"
         :maxlength="maxlength"
-        :aria-invalid="error || undefined"
-        :aria-describedby="error ? errorDescriptionId : undefined"
         @blur="onBlur"
         @click="$emit('click', $event)"
         @focus="$emit('focus', $event)"
@@ -59,14 +57,18 @@
         class="form-input__icon form-input__icon-right"
         :class="iconRight"
       />
-      <a
+      <button
         v-if="canClear"
         v-show="fromValue(innerValue) !== ''"
+        type="button"
+        :disabled="disabled"
+        :aria-label="$t('action.clear')"
         class="form-input__clear"
+        @keydown.enter.stop
         @click="updateValue('')"
       >
         <i class="iconoir-xmark"></i>
-      </a>
+      </button>
     </div>
 
     <div v-if="$slots.suffix" class="form-input__suffix">
@@ -76,12 +78,16 @@
 </template>
 
 <script setup>
-import { ref, inject } from 'vue'
+import { ref } from 'vue'
+import {
+  formControlProps,
+  useFormControl,
+} from '@baserow/modules/core/composables/useFormControl'
 import vPreHydrationInput from '@baserow/modules/core/directives/preHydrationInput'
 
 const props = defineProps({
-  error: Boolean,
-  errorDescriptionId: { type: String, default: null },
+  error: { type: Boolean, default: undefined },
+  ...formControlProps,
   label: { type: String, default: '' },
   size: {
     type: String,
@@ -128,7 +134,7 @@ const emit = defineEmits([
   'mouseup',
   'mousedown',
 ])
-const forInput = inject('forInput', null)
+const controlAttrs = useFormControl(props)
 
 const input = ref(null)
 

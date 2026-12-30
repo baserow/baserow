@@ -31,6 +31,10 @@ env:
 
 jobs:
   check-build-and-publish:
+    # Keep this condition in sync with ci-status so it can't pass when all jobs are skipped.
+    if: &run-ci >-
+      github.event_name != 'push' || github.ref != 'refs/heads/develop' ||
+      github.repository == 'baserow/baserow' || vars.MIRROR_DEVELOP != 'true'
     name: Check build and publish
     runs-on: ubuntu-latest
     outputs:
@@ -62,6 +66,7 @@ jobs:
   # ==========================================================================
 
   build-backend:
+    if: *run-ci
     name: Build Backend CI Image
     uses: ./.github/workflows/build-backend-ci-image.yml
     with:
@@ -71,6 +76,7 @@ jobs:
       packages: write
 
   build-frontend:
+    if: *run-ci
     name: Build Web-Frontend CI Image
     runs-on: ubuntu-latest
     permissions:
@@ -146,6 +152,7 @@ jobs:
 
   # Detect which files have changed to skip unnecessary jobs
   detect-changes:
+    if: *run-ci
     name: Detect Changed Files
     runs-on: ubuntu-latest
     outputs:
@@ -673,14 +680,14 @@ jobs:
             --name barrier-stub \
             -p 8102:8080 \
             -v "$GITHUB_WORKSPACE/e2e-tests/stubs/barrier:/stub:ro" \
-            node:24.22.1-alpine@sha256:6a1c190e17215d844926b0677f4bf87273ff7d5e54db06d3b5b5863ab0b09a3d \
+            node:24.24.0-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f \
             node /stub/server.mjs
 
           # The model stub Kuma's runs talk to, from e2e-tests/stubs/kuma-model.
           docker run -d --network="${{ job.services.db.network }}" \
             --name kuma-model-stub \
             -v "$GITHUB_WORKSPACE/e2e-tests/stubs/kuma-model:/stub:ro" \
-            node:24.22.1-alpine@sha256:6a1c190e17215d844926b0677f4bf87273ff7d5e54db06d3b5b5863ab0b09a3d \
+            node:24.24.0-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f \
             node /stub/server.mjs
 
           docker run -d --network="${{ job.services.db.network }}" \
@@ -1296,7 +1303,10 @@ jobs:
   ci-status:
     name: CI Status
     runs-on: ubuntu-latest
-    if: always()
+    # Keep the condition after always() in sync with &run-ci to avoid a false pass.
+    if: >-
+      always() && (github.event_name != 'push' || github.ref != 'refs/heads/develop' ||
+      github.repository == 'baserow/baserow' || vars.MIRROR_DEVELOP != 'true')
     needs:
       # Lint jobs (can be skipped based on path changes)
       - backend-lint

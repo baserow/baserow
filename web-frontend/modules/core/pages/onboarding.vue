@@ -261,8 +261,6 @@ export default {
     async complete() {
       this.creating = true
       const responses = {}
-      let route = { name: 'all-workspaces' }
-
       const completeCallback = (message = null, component = null) => {
         this.message = message
         this.component = component ? markRaw(component) : null
@@ -311,15 +309,19 @@ export default {
             return
           }
         }
-        // Check if the step has a route, and overwrite that one. The user will be
-        // redirected to the last route set.
-        const completedRoute = step.getCompletedRoute(this.data, responses)
-        if (completedRoute) {
-          route = completedRoute
-        }
       }
 
       await this.markAsComplete()
+
+      for (const step of this.steps) {
+        await step.waitUntilReady(this.data, responses, completeCallback)
+      }
+
+      // The user will be redirected to the last route set.
+      const route = this.steps.reduce(
+        (route, step) => step.getCompletedRoute(this.data, responses) || route,
+        { name: 'all-workspaces' }
+      )
 
       // Clear all workspaces and application so that they're fetched again when
       // navigating to the next page. This will make sure that everything is correctly

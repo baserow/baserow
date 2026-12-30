@@ -8,7 +8,7 @@
       'calendar-month-day--weekend': day.isWeekend,
     }"
   >
-    <a
+    <button
       v-if="
         !readOnly &&
         ($hasPermission(
@@ -22,10 +22,13 @@
             database.workspace.id
           ))
       "
+      type="button"
       class="calendar-month-day__create-row-btn"
+      :aria-label="$t('calendarMonthDay.addRow', { date: longLabel })"
       @click="!readOnly && $emit('create-row', { day })"
-      ><i class="iconoir-plus"></i>
-    </a>
+    >
+      <i class="iconoir-plus"></i>
+    </button>
     <span v-else class="calendar-month-day__read-only-filler"></span>
 
     <span ref="dateLabel" class="calendar-month-day__date-label">{{
@@ -130,6 +133,9 @@ export default {
   computed: {
     label() {
       return moment(this.day.date).format('D')
+    },
+    longLabel() {
+      return moment(this.day.date).format('D MMMM')
     },
     dayStack() {
       const dayStack = this.$store.getters[

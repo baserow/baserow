@@ -3,6 +3,7 @@ import { flushPromises } from '@vue/test-utils'
 import { TestApp } from '@baserow/test/helpers/testApp'
 import RowEditModal from '@baserow/modules/database/components/row/RowEditModal'
 import Modal from '@baserow/modules/core/components/Modal'
+import { populateField } from '@baserow/modules/database/store/field'
 
 describe('RowEditModal', () => {
   let testApp = null
@@ -20,7 +21,7 @@ describe('RowEditModal', () => {
   const view = { id: 1, ownership_type: 'collaborative' }
   const row = { id: 1, _: {} }
 
-  const openModal = async () => {
+  const openModal = async ({ props, stubs, config } = {}) => {
     const wrapper = await testApp.mount(RowEditModal, {
       props: {
         database,
@@ -30,9 +31,15 @@ describe('RowEditModal', () => {
         visibleFields: [],
         rows: [row],
         readOnly: true,
+        ...props,
       },
       global: {
-        stubs: { RowEditModalFieldsList: true, RowEditModalSidebar: true },
+        config,
+        stubs: {
+          RowEditModalFieldsList: true,
+          RowEditModalSidebar: true,
+          ...stubs,
+        },
       },
     })
     wrapper.vm.show(row.id)
@@ -107,5 +114,50 @@ describe('RowEditModal', () => {
     await flushPromises()
 
     expect(wrapper.emitted('hidden')).toBeUndefined()
+  })
+
+  test('closes in a table with a file primary field and a link to another table', async () => {
+    const { store } = testApp
+    await store.dispatch('workspace/forceCreate', { id: 1, users: [] })
+    await store.dispatch('application/forceCreate', {
+      id: 1,
+      type: 'database',
+      workspace: { id: 1 },
+      tables: [table, { id: 2 }],
+    })
+    const fields = [
+      { id: 1, name: 'Document', type: 'file', primary: true },
+      { id: 2, name: 'Client', type: 'link_row', link_row_table_id: 2 },
+    ].map((field) => populateField(field, testApp.getRegistry()))
+    const invoice = {
+      ...row,
+      field_1: [
+        {
+          name: 'a1.txt',
+          visible_name: 'March invoice.txt',
+          url: 'http://localhost/a1.txt',
+        },
+      ],
+      field_2: [],
+    }
+    const errorHandler = vi.fn()
+    const wrapper = await openModal({
+      config: { errorHandler },
+      props: {
+        allFieldsInTable: fields,
+        visibleFields: fields,
+        rows: [invoice],
+        readOnly: false,
+      },
+      stubs: { RowEditModalFieldsList: false, FieldContext: true },
+    })
+    const title = () => document.querySelector('.row-modal__title')
+    expect(title().textContent).toContain('March invoice.txt')
+
+    document.querySelector('.modal__close').click()
+
+    await vi.waitFor(() => expect(title()).toBeNull())
+    expect(errorHandler).not.toHaveBeenCalled()
+    expect(wrapper.emitted('hidden')).toEqual([[{ row: invoice }]])
   })
 })

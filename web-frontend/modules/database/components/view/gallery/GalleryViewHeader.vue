@@ -1,8 +1,9 @@
 <template>
   <ul class="header__filter header__filter--full-width">
     <li class="header__filter-item">
-      <a
+      <button
         ref="customizeContextLink"
+        type="button"
         class="header__filter-link"
         @click="
           $refs.customizeContext.toggle(
@@ -17,7 +18,7 @@
         <span class="header__filter-name">{{
           $t('galleryViewHeader.customizeCards')
         }}</span>
-      </a>
+      </button>
       <ViewFieldsContext
         ref="customizeContext"
         :database="database"

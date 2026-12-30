@@ -17,10 +17,12 @@
       <div class="select-row-modal__fields">
         <Button
           ref="fieldsButton"
+          button-type="button"
           size="tiny"
           type="secondary"
           icon="baserow-icon-eye-off"
           @click="toggleFieldsContext"
+          @keydown.up.down="focusGrid"
         >
           {{ $t('selectRowContent.hideFields') }}
         </Button>
@@ -44,6 +46,8 @@
     >
       <SimpleGrid
         v-if="metaDataLoaded && firstPageLoaded"
+        ref="grid"
+        tabindex="-1"
         :fixed-fields="[primary]"
         :fields="fields"
         :field-options="fieldOptionsIncludingOverride"
@@ -51,7 +55,7 @@
         :full-height="true"
         :can-add-row="true"
         :with-footer="true"
-        :show-hovered-row="true"
+        :show-hovered-row="!creatingRow"
         :selected-rows="selectedRows"
         :multiple="multiple"
         :show-row-id="true"
@@ -78,6 +82,8 @@
       :visible-fields="allFields"
       :can-modify-fields="false"
       :presets="newRowPresets"
+      @show="creatingRow = true"
+      @hidden="onCreateClosed"
       @created="createRow"
     ></RowCreateModal>
   </div>
@@ -157,6 +163,7 @@ export default {
       // Indicates if the page has loaded for the first time. We keep track of this
       // state to show a non flickering loading state for the user.
       firstPageLoaded: false,
+      creatingRow: false,
       primary: null,
       fields: null,
       fieldOptions: {},
@@ -428,6 +435,13 @@ export default {
         primary: this.primary,
         fields: this.fields,
       })
+    },
+    focusGrid() {
+      this.$refs.grid?.$el.focus({ preventScroll: true })
+    },
+    onCreateClosed() {
+      this.creatingRow = false
+      this.focusGrid()
     },
     /**
      * Focuses the search field when the component mounts.

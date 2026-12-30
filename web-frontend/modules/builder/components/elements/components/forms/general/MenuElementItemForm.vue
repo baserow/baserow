@@ -35,7 +35,11 @@
             {{ v$.values.name.$errors[0]?.$message }}
           </template>
           <template #after-input>
-            <ButtonIcon icon="iconoir-bin" @click="removeMenuItem()" />
+            <ButtonIcon
+              :aria-label="$t('action.delete')"
+              icon="iconoir-bin"
+              @click="removeMenuItem()"
+            />
           </template>
         </FormGroup>
         <Alert type="info-neutral">
@@ -61,7 +65,11 @@
             {{ v$.values.name.$errors[0]?.$message }}
           </template>
           <template #after-input>
-            <ButtonIcon icon="iconoir-bin" @click="removeMenuItem()" />
+            <ButtonIcon
+              :aria-label="$t('action.delete')"
+              icon="iconoir-bin"
+              @click="removeMenuItem()"
+            />
           </template>
         </FormGroup>
 

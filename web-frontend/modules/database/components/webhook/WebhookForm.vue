@@ -214,9 +214,21 @@
       <FormGroup
         small-label
         :label="$t('webhookForm.inputLabels.headers')"
+        :error-message="
+          v$.headers.$error ? $t('webhookForm.errors.invalidHeaders') : ''
+        "
         required
         class="margin-bottom-2"
       >
+        <template v-if="unreadableHeaderNames.length > 0" #warning>
+          {{
+            $t(
+              'webhookForm.unreadableHeaders',
+              { names: unreadableHeaderNames.join(', ') },
+              unreadableHeaderNames.length
+            )
+          }}
+        </template>
         <div
           v-for="(header, index) in headers.concat({
             name: '',
@@ -229,22 +241,32 @@
             <FormInput
               :ref="`headerNameInput${index}`"
               v-model="header.name"
-              :error="v$.headers.$each.$response?.$data[index]?.name.$error"
+              :aria-label="
+                $t('httpKeyValueList.headerName', { number: index + 1 })
+              "
+              :error="headerHasError(index, 'name')"
+              :disabled="header.value === null"
               class="webhook__header-key"
               :placeholder="$t('webhookForm.inputLabels.name')"
-              @input="lastHeader(index) && addHeader(header.name, header.value)"
+              @update:model-value="
+                lastHeader(index) && addHeader(header.name, header.value)
+              "
               @blur="!lastHeader(index) && v$.headers.$touch()"
             />
             <FormInput
               v-model="header.value"
+              :aria-label="
+                $t('httpKeyValueList.headerValue', { number: index + 1 })
+              "
               class="webhook__header-value"
-              :error="v$.headers.$each.$response?.$data[index]?.value.$error"
+              :error="headerHasError(index, 'value')"
               :placeholder="$t('webhookForm.inputLabels.value')"
-              @input="lastHeader(index) && addHeader(header.name, header.value)"
+              @update:model-value="updateHeaderValue(header, index)"
               @blur="!lastHeader(index) && v$.headers.$touch()"
             />
             <ButtonIcon
               v-if="!lastHeader(index)"
+              :aria-label="$t('action.delete')"
               icon="iconoir-bin"
               class="webhook__header-delete"
               @click="removeHeader(index)"
@@ -252,11 +274,6 @@
             </ButtonIcon>
           </div>
         </div>
-        <template #error>
-          <div v-if="v$.headers.$error">
-            {{ $t('webhookForm.errors.invalidHeaders') }}
-          </div>
-        </template>
       </FormGroup>
 
       <FormGroup
@@ -372,7 +389,8 @@ export default {
             },
           },
           value: {
-            required,
+            // The API returns an unreadable value as null, and keeps it when sent back.
+            required: (value) => value === null || required.$validator(value),
           },
         }),
       },
@@ -411,6 +429,11 @@ export default {
       return this.views.filter(
         (view) => this.$registry.get('view', view.type).canFilter
       )
+    },
+    unreadableHeaderNames() {
+      return this.headers
+        .filter((header) => header.value === null)
+        .map((header) => header.name)
     },
     /**
      * Generates an example payload of the webhook event based on the chosen webhook
@@ -550,6 +573,24 @@ export default {
         this.exampleWebhookEventType,
         values
       )
+    },
+    headerHasError(index, key) {
+      // The trailing empty row is a placeholder, outside the validated headers.
+      return (
+        this.v$.headers.$each.$response?.$data[index]?.[key].$error ?? false
+      )
+    },
+    updateHeaderValue(header, index) {
+      // Clearing the input keeps a stored value that can't be read.
+      if (
+        header.value === '' &&
+        this.defaultValues.headers?.[header.name] === null
+      ) {
+        header.value = null
+      }
+      if (this.lastHeader(index)) {
+        this.addHeader(header.name, header.value)
+      }
     },
     addHeader(name, value) {
       this.headers.push({ name, value })

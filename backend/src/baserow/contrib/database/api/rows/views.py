@@ -135,6 +135,7 @@ from baserow.contrib.database.views.models import View
 from baserow.contrib.database.views.operations import (
     ReadAdjacentViewRowOperationType,
 )
+from baserow.contrib.database.views.utils import get_visible_field_ids
 from baserow.core.action.registries import action_type_registry
 from baserow.core.db import atomic_with_retry_on_deadlock
 from baserow.core.exceptions import DeadlockException, UserNotInWorkspace
@@ -929,11 +930,20 @@ class RowView(APIView):
 
         user_field_names = extract_user_field_names_from_params(request.GET)
         model = table.get_model()
-        row = RowHandler().get_row(request.user, table, row_id, model, view=view)
-
         hidden_field_ids = (
             get_hidden_field_ids_for_view_user(request.user, view) if view else None
         )
+        row = RowHandler().get_row(
+            request.user,
+            table,
+            row_id,
+            model,
+            base_queryset=model.objects.all().enhance_by_fields(
+                only_field_ids=get_visible_field_ids(model, hidden_field_ids)
+            ),
+            view=view,
+        )
+
         serializer_class = get_row_serializer_class(
             model,
             RowSerializer,

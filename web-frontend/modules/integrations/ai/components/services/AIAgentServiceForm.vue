@@ -117,6 +117,8 @@
           @input="updateChoice(index, $event)"
         />
         <Button
+          button-type="button"
+          :aria-label="$t('action.remove')"
           type="secondary"
           icon="iconoir-bin"
           @click="removeChoice(index)"

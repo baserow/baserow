@@ -1,10 +1,6 @@
 import { TestApp } from '@baserow/test/helpers/testApp'
 import PublicGrid from '@baserow/modules/database/pages/publicView'
 
-// Mock out debounce so we dont have to wait or simulate waiting for the various
-// debounces in the search functionality.
-vi.mock('lodash/debounce', () => ({ default: vi.fn((fn) => fn) }))
-
 describe('Public View Page Tests', () => {
   let testApp = null
   let mockServer = null

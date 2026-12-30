@@ -5,6 +5,7 @@ import DatabaseAppLayoutPreview from '@baserow/modules/database/components/onboa
 import { pageFinished } from '@baserow/modules/core/utils/routing.js'
 import AIPromptStep from '@baserow_enterprise/components/onboarding/AIPromptStep'
 import AssistantOnboardingMessage from '@baserow_enterprise/components/assistant/AssistantOnboardingMessage.vue'
+import { ASSISTANT_RUN_TYPE } from '@baserow_enterprise/chatRunTypes'
 import { AIDatabaseOnboardingStepType } from '@baserow_enterprise/databaseOnboardingStepTypes'
 import {
   setOnboardingRunId,
@@ -33,7 +34,7 @@ export class AIPromptOnboardingType extends OnboardingType {
     return database?.type === AIDatabaseOnboardingStepType.getType()
   }
 
-  async complete(data, responses, callback) {
+  async complete(data, responses) {
     const { $i18n: i18n } = this.app
     const workspace = responses[DatabaseOnboardingType.getType()].workspace
 
@@ -51,14 +52,13 @@ export class AIPromptOnboardingType extends OnboardingType {
       }),
     ].join(' ')
 
-    callback(null, AssistantOnboardingMessage)
     return await this.handOff(message, workspace)
   }
 
   /**
-   * Starts the run that builds the database and returns at once, so the user
-   * waits in the workspace with Kuma's panel showing the run, which opens the
-   * first table it created when it's done, also after a reload.
+   * Starts the run that builds the database and returns at once. The run doesn't
+   * depend on this page: after a reload, Kuma's panel in the workspace shows it and
+   * opens the first table it created when it's done.
    */
   async handOff(message, workspace) {
     const { runId } = await this.app.$store.dispatch('assistant/startRun', {
@@ -71,12 +71,36 @@ export class AIPromptOnboardingType extends OnboardingType {
     return { workspace, runId }
   }
 
+  /**
+   * Shows Kuma's reasoning until the database is built.
+   */
+  async waitUntilReady(data, responses, callback) {
+    const { $store: store, $registry: registry } = this.app
+    const response = responses[this.getType()]
+    const follower = store.getters['chatRuns/getFollower'](response.runId)
+    callback(null, AssistantOnboardingMessage)
+    await store.dispatch('chatRuns/waitUntilFinished', response.runId)
+    response.table = registry
+      .get('chatRunType', ASSISTANT_RUN_TYPE)
+      .getOnboardingTable(follower)
+  }
+
   getCompletedRoute(data, responses) {
     const response = responses[this.getType()]
     nextTick(async () => {
       await pageFinished(this.app)
       await this.app.$bus.$emit('toggle-right-sidebar', true)
     })
+    if (response.table) {
+      setOnboardingRunId(null)
+      return {
+        name: 'database-table',
+        params: {
+          databaseId: response.table.database_id,
+          tableId: response.table.table_id,
+        },
+      }
+    }
     return {
       name: 'workspace',
       params: { workspaceId: response.workspace.id },

@@ -182,7 +182,8 @@ class FileImportJobType(JobType):
         """
 
         try:
-            job.data_file.delete()
+            # The row is deleted right after, so there is no need to save it.
+            job.data_file.delete(save=False)
         except ValueError:
             # File doesn't exist, that's ok
             pass

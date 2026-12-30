@@ -2,7 +2,7 @@
   <div @pointerdown.stop @mousedown.stop>
     <div class="form-input">
       <button
-        :id="forInput"
+        v-bind="controlAttrs"
         ref="trigger"
         type="button"
         class="dashboard-date-range__trigger"
@@ -74,10 +74,15 @@
 </template>
 
 <script setup>
+import {
+  formControlProps,
+  useFormControl,
+} from '@baserow/modules/core/composables/useFormControl'
 import DateFilterInput from '@baserow/modules/dashboard/components/widget/DateFilterInput'
 import { formatDateFilterValue } from '@baserow/modules/dashboard/utils/widgetFilters'
 
 const props = defineProps({
+  ...formControlProps,
   modelValue: { type: [String, Object], default: '' },
   dateFormat: { type: String, default: 'ISO' },
 })
@@ -85,7 +90,7 @@ const emit = defineEmits(['update:modelValue'])
 const trigger = ref(null)
 const fields = ref(null)
 const context = ref(null)
-const forInput = inject('forInput', null)
+const controlAttrs = useFormControl(props)
 const draft = reactive({ start: '', end: '' })
 const reversed = computed(
   () => draft.start && draft.end && draft.start > draft.end

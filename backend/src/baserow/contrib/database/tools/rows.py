@@ -112,7 +112,7 @@ def list_table_rows(
     page = max(1, page)
     size = max(1, min(size, settings.ROW_PAGE_SIZE_LIMIT))
     model = table.get_model()
-    queryset = model.objects.filter(trashed=False).order_by("order", "id")
+    queryset = model.objects.all().enhance_by_fields().order_by("order", "id")
     if search:
         queryset = queryset.search_all_fields(search)
 

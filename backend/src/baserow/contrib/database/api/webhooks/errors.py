@@ -18,3 +18,8 @@ ERROR_TABLE_WEBHOOK_EVENT_CONFIG_FIELD_NOT_IN_TABLE = (
     HTTP_400_BAD_REQUEST,
     "The provided event config field with ID {e.field_id} does not belong to the table.",
 )
+ERROR_TABLE_WEBHOOK_HEADER_DOES_NOT_EXIST = (
+    "ERROR_TABLE_WEBHOOK_HEADER_DOES_NOT_EXIST",
+    HTTP_400_BAD_REQUEST,
+    "The webhook has no header {e.name} to keep the value of. Provide its value.",
+)

@@ -39,7 +39,10 @@ from baserow.core.exceptions import (
     PermissionException,
 )
 from baserow.core.handler import CoreHandler
-from baserow.core.services.exceptions import InvalidServiceTypeDispatchSource
+from baserow.core.services.exceptions import (
+    InvalidServiceTypeDispatchSource,
+    ServiceImproperlyConfiguredDispatchException,
+)
 from baserow.core.services.registries import DispatchTypes, ServiceType
 from baserow.core.trash.handler import TrashHandler
 from baserow.core.types import PermissionCheck
@@ -463,6 +466,53 @@ class DataSourceService:
             raise result
 
         return result
+
+    def get_record_names(
+        self,
+        user,
+        data_source: DataSource,
+        record_ids: List[Any],
+        dispatch_context: BuilderDispatchContext,
+    ) -> Dict[int | str, str]:
+        """
+        Resolve record names for the editor, preview or published application.
+        Preview and published pages use the same fields as data source dispatch.
+
+        :param user: The current user.
+        :param data_source: The data source the records are read through.
+        :param record_ids: The record identifiers, as sent by the client.
+        :param dispatch_context: The context used for the dispatch.
+        :raises ServiceImproperlyConfiguredDispatchException: When the data source
+            doesn't return a list.
+        :return: A dictionary mapping each record id to its name.
+        """
+
+        CoreHandler().check_permissions(
+            user,
+            DispatchDataSourceOperationType.type,
+            workspace=data_source.page.builder.workspace,
+            context=data_source,
+        )
+
+        service = data_source.service.specific
+        service_type = service.get_type()
+
+        if not service_type.returns_list(service):
+            raise ServiceImproperlyConfiguredDispatchException(
+                "This data source does not provide a list service"
+            )
+
+        record_ids = service_type.prepare_record_ids(record_ids)
+
+        if dispatch_context.only_expose_public_allowed_properties:
+            properties = dispatch_context.public_allowed_properties or {}
+            allowed_field_names = properties.get("external", {}).get(service.id, [])
+            # Some list services use the supplied IDs themselves as names.
+            name_property = service_type.get_name_property(service)
+            if name_property is not None and name_property not in allowed_field_names:
+                return {}
+
+        return self.handler.get_record_names(data_source, record_ids, dispatch_context)
 
     def simulate_dispatch_data_source(
         self,

@@ -1,0 +1,9 @@
+{
+    "type": "bug",
+    "message": "Kuma no longer gets stuck at the end of long conversations when PostHog analytics is enabled",
+    "issue_origin": "github",
+    "issue_number": null,
+    "domain": "core",
+    "bullet_points": [],
+    "created_at": "2026-12-24"
+}

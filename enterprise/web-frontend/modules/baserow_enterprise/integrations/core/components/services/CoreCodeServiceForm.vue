@@ -28,6 +28,10 @@
           <div class="core-code-service-form__injection-name">
             <FormInput
               v-model="injection.name"
+              :aria-label="
+                $t('coreCodeServiceForm.injectionName', { number: index + 1 })
+              "
+              :error-description-id="`${errorId}-${index}`"
               :error="!!v$.values.injections.$each.$message[index]?.[0]"
               :placeholder="$t('coreCodeServiceForm.namePlaceholder')"
               @blur="v$.values.injections.$touch()"
@@ -36,17 +40,22 @@
           <div class="core-code-service-form__injection-formula">
             <InjectedFormulaInput
               v-model="injection.formula"
+              :aria-label="
+                $t('coreCodeServiceForm.injectionValue', { number: index + 1 })
+              "
               :placeholder="$t('coreCodeServiceForm.valuePlaceholder')"
             />
           </div>
           <div class="core-code-service-form__injection-delete">
             <ButtonIcon
+              :aria-label="$t('action.delete')"
               icon="iconoir-bin"
               @click="deleteInjection(injection)"
             />
           </div>
           <div
             v-show="v$.values.injections.$each.$message[index]?.[0]"
+            :id="`${errorId}-${index}`"
             class="core-code-service-form__injection-error error"
           >
             {{ v$.values.injections.$each.$message[index]?.[0] }}
@@ -110,7 +119,7 @@ export default {
     },
   },
   setup() {
-    return { v$: useVuelidate() }
+    return { v$: useVuelidate(), errorId: `${useId()}-error` }
   },
   data() {
     return {

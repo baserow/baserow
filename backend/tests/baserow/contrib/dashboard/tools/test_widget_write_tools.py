@@ -188,8 +188,11 @@ def test_create_widget_rejects_view_of_other_table(
 
 
 @pytest.mark.django_db
-def test_create_widgets_keeps_good_items_when_one_fails(dashboard_ctx, sales_table):
+def test_create_widgets_keeps_good_items_when_one_fails(
+    dashboard_ctx, sales_table, mocker
+):
     ctx, dashboard = dashboard_ctx
+    ctx.record_progress = mocker.Mock()
     table, name, amount = sales_table
 
     result = create_widgets(
@@ -197,6 +200,7 @@ def test_create_widgets_keeps_good_items_when_one_fails(dashboard_ctx, sales_tab
     )
 
     assert len(result["created"]) == 1
+    ctx.record_progress.assert_called_once_with()
     assert [e["index"] for e in result["errors"]] == [1]
     assert Widget.objects.filter(dashboard=dashboard).count() == 1
 

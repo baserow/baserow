@@ -21,25 +21,11 @@ import gridField from '@baserow/modules/database/mixins/gridField'
 export default {
   mixins: [gridField],
   emits: ['update'],
-  data() {
-    return {
-      // Event handler reference for cleanup
-      keydownEvent: null,
-    }
-  },
   methods: {
-    select() {
-      // While the field is selected we want to toggle the value by pressing the enter
-      // key.
-      this.keydownEvent = (event) => {
-        if (event.key === 'Enter') {
-          this.toggle(this.value)
-        }
+    onCellKeyDown(event) {
+      if (event.key === 'Enter') {
+        this.toggle(this.value)
       }
-      document.body.addEventListener('keydown', this.keydownEvent)
-    },
-    beforeUnSelect() {
-      document.body.removeEventListener('keydown', this.keydownEvent)
     },
     toggle(value) {
       if (this.readOnly) {

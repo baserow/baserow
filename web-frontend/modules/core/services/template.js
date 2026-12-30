@@ -1,3 +1,4 @@
+import { encodePathSegment } from '@baserow/modules/core/utils/url'
 import { PRIVATE_LINK_TOKEN_HEADER } from '@baserow/modules/core/utils/templatePrivateLink'
 
 export default (client) => {
@@ -38,7 +39,7 @@ export default (client) => {
       })
     },
     fetch(slug) {
-      return client.get(`/templates/${encodeURIComponent(slug)}/`)
+      return client.get(`/templates/${encodePathSegment(slug)}/`)
     },
     install(workspaceId, templateId) {
       return client.post(`/templates/install/${workspaceId}/${templateId}/`)

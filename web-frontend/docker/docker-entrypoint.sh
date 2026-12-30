@@ -2,7 +2,7 @@
 # Bash strict mode: http://redsymbol.net/articles/unofficial-bash-strict-mode/
 set -euo pipefail
 
-export BASEROW_VERSION="3.0.2"
+export BASEROW_VERSION="3.0.3"
 BASEROW_WEBFRONTEND_PORT="${BASEROW_WEBFRONTEND_PORT:-3000}"
 
 show_help() {
@@ -52,6 +52,7 @@ if [[ -z "${1:-}" ]]; then
 fi
 
 source /baserow/plugins/utils.sh
+clear_backend_keys
 
 shopt -s nullglob
 

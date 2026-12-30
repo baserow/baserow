@@ -21,6 +21,7 @@
 
       <span>
         <ButtonIcon
+          :aria-label="$t('action.delete')"
           icon="iconoir-bin"
           :disabled="disabled"
           @click="handleRemove()"

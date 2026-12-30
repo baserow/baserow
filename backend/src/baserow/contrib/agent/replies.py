@@ -784,6 +784,7 @@ class AgentResponder:
                 user=request.acting_subject,
                 workspace=request.workspace,
                 timezone=request.timezone,
+                record_progress=self._journal.record_progress,
             )
             toolsets.append(
                 _HeldCallsToolset(
@@ -925,7 +926,11 @@ class AgentResponder:
                 self._parts[index] = self._parts.get(index, "") + delta
             case _:
                 return
-        self._text = "".join(self._parts[index] for index in sorted(self._parts))
+        text = "".join(self._parts[index] for index in sorted(self._parts))
+        # Channel replies can make progress while withholding text from visitors.
+        if text[len(self._text) :].strip():
+            self._journal.record_progress()
+        self._text = text
         self._stream_text()
 
     @property

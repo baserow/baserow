@@ -129,7 +129,11 @@
           class="file-input-element-form__file-type-input"
           @input="updateFileType(index, $event)"
         />
-        <ButtonIcon icon="iconoir-bin" @click="deleteFileType(index)" />
+        <ButtonIcon
+          :aria-label="$t('action.delete')"
+          icon="iconoir-bin"
+          @click="deleteFileType(index)"
+        />
       </div>
     </FormGroup>
     <FormGroup

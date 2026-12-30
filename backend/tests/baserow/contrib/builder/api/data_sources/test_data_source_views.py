@@ -15,12 +15,14 @@ from rest_framework.status import (
 )
 
 from baserow.contrib.builder.data_sources.models import DataSource
+from baserow.contrib.builder.elements.models import Element
 from baserow.contrib.builder.preview import (
     BuilderPreviewGrantHandler,
     get_builder_preview_cookie_name,
 )
 from baserow.contrib.database.rows.handler import RowHandler
 from baserow.contrib.database.views.models import SORT_ORDER_ASC
+from baserow.contrib.integrations.core.models import CoreHTTPDataSourceService
 from baserow.core.formula.field import BASEROW_FORMULA_VERSION_INITIAL
 from baserow.core.formula.types import (
     BASEROW_FORMULA_MODE_RAW,
@@ -2533,11 +2535,8 @@ def test_dispatch_only_shared_data_sources(data_fixture, api_client):
     }
 
 
-@pytest.mark.django_db
-@pytest.mark.parametrize("actor", ["anonymous", "user_source", "other_builder"])
-def test_get_record_names_published_builder(
-    api_client, data_fixture, data_source_fixture, actor
-):
+@pytest.fixture
+def published_list_rows_data_source(data_fixture, data_source_fixture):
     primary_field = data_source_fixture["fields"][0]
     primary_field.primary = True
     primary_field.save()
@@ -2550,11 +2549,26 @@ def test_get_record_names_published_builder(
         ),
         published_to=page.builder,
     )
-    data_source = data_fixture.create_builder_local_baserow_list_rows_data_source(
+    return data_fixture.create_builder_local_baserow_list_rows_data_source(
         user=data_source_fixture["user"],
         page=page,
         integration=data_source_fixture["integration"],
         table=data_source_fixture["table"],
+    )
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("actor", ["anonymous", "user_source", "other_builder"])
+def test_get_record_names_published_builder(
+    api_client,
+    data_fixture,
+    data_source_fixture,
+    published_list_rows_data_source,
+    actor,
+):
+    data_source = published_list_rows_data_source
+    data_fixture.create_builder_record_selector_element(
+        page=data_source.page, data_source=data_source
     )
     url = reverse(
         "api:builder:domains:public_record_names",
@@ -2585,6 +2599,140 @@ def test_get_record_names_published_builder(
     else:
         assert response.status_code == HTTP_200_OK
         assert response.json() == {str(row.id): "Apple"}
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    "usage", ["unused", "other_field", "internal_only", "other_source"]
+)
+def test_get_record_names_requires_visible_primary_field(
+    api_client,
+    data_fixture,
+    data_source_fixture,
+    published_list_rows_data_source,
+    usage,
+):
+    data_source = published_list_rows_data_source
+    primary, color = data_source_fixture["fields"]
+    if usage == "other_field":
+        data_fixture.create_builder_table_element(
+            page=data_source.page,
+            data_source=data_source,
+            fields=[
+                {
+                    "name": "Color",
+                    "type": "text",
+                    "config": {"value": f"get('current_record.{color.db_column}')"},
+                }
+            ],
+        )
+    elif usage == "internal_only":
+        # A server-side formula needs the name, but the visitor does not.
+        data_fixture.create_builder_local_baserow_get_row_data_source(
+            page=data_source.page,
+            integration=data_source_fixture["integration"],
+            table=data_source_fixture["table"],
+            row_id=f"get('data_source.{data_source.id}.0.{primary.db_column}')",
+        )
+    elif usage == "other_source":
+        # A selector using the same table through a different service.
+        other = data_fixture.create_builder_local_baserow_list_rows_data_source(
+            page=data_source.page,
+            integration=data_source_fixture["integration"],
+            table=data_source_fixture["table"],
+        )
+        data_fixture.create_builder_record_selector_element(
+            page=data_source.page, data_source=other
+        )
+
+    url = reverse(
+        "api:builder:domains:public_record_names",
+        kwargs={"data_source_id": data_source.id},
+    )
+    response = api_client.get(url, {"record_ids": data_source_fixture["rows"][0].id})
+
+    assert response.status_code == HTTP_200_OK
+    assert response.json() == {}
+
+
+@pytest.mark.django_db
+def test_get_record_names_editor_route_refuses_published_builder(
+    api_client, data_fixture, data_source_fixture, published_list_rows_data_source
+):
+    data_source = published_list_rows_data_source
+    data_fixture.create_builder_record_selector_element(
+        page=data_source.page, data_source=data_source
+    )
+    url = reverse(
+        "api:builder:data_source:record-names",
+        kwargs={"data_source_id": data_source.id},
+    )
+
+    # Even the editor of the app is refused: a published copy is read through
+    # the public route only.
+    response = api_client.get(
+        url,
+        {"record_ids": data_source_fixture["rows"][0].id},
+        HTTP_AUTHORIZATION=f"JWT {data_source_fixture['token']}",
+    )
+
+    assert response.status_code == HTTP_401_UNAUTHORIZED
+    assert response.json()["error"] == "PERMISSION_DENIED"
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("role", ["foo_user_role", "other_role"])
+def test_get_record_names_respects_element_visibility(
+    api_client, data_fixture, data_source_fixture, published_list_rows_data_source, role
+):
+    data_source = published_list_rows_data_source
+    primary = data_source_fixture["fields"][0]
+    data_fixture.create_builder_heading_element(
+        page=data_source.page,
+        visibility=Element.VISIBILITY_TYPES.LOGGED_IN,
+        role_type=Element.ROLE_TYPES.DISALLOW_ALL_EXCEPT,
+        roles=[role],
+        value=f"get('data_source.{data_source.id}.0.{primary.db_column}')",
+    )
+    url = reverse(
+        "api:builder:domains:public_record_names",
+        kwargs={"data_source_id": data_source.id},
+    )
+    row = data_source_fixture["rows"][0]
+    token = data_source_fixture["user_source_user_token"]
+    response = api_client.get(
+        url, {"record_ids": row.id}, HTTP_AUTHORIZATION=f"JWT {token}"
+    )
+    assert response.status_code == HTTP_200_OK
+    assert response.json() == (
+        {str(row.id): "Apple"} if role == "foo_user_role" else {}
+    )
+
+    response = api_client.get(url, {"record_ids": row.id})
+    assert response.status_code == HTTP_200_OK
+    assert response.json() == {}
+
+
+@pytest.mark.django_db
+def test_get_record_names_published_selector_with_id_as_name(
+    api_client, data_fixture, published_list_rows_data_source
+):
+    page = published_list_rows_data_source.page
+    data_source = data_fixture.create_builder_data_source(
+        page=page, service_model_class=CoreHTTPDataSourceService, returns_list=True
+    )
+    data_fixture.create_builder_record_selector_element(
+        page=page, data_source=data_source
+    )
+    url = reverse(
+        "api:builder:domains:public_record_names",
+        kwargs={"data_source_id": data_source.id},
+    )
+
+    response = api_client.get(url, {"record_ids": "1,2"})
+
+    assert response.status_code == HTTP_200_OK
+    assert response.json() == {"1": "1", "2": "2"}
 
 
 @pytest.mark.django_db
@@ -2722,14 +2870,18 @@ def test_get_record_names_anonymous_unpublished_builder_is_denied(
     response = api_client.get(f"{base_url}?record_ids={row.id}", format="json")
 
     assert response.status_code == HTTP_401_UNAUTHORIZED
-    assert response.json()["error"] == "PERMISSION_DENIED"
+    assert response.json()["detail"] == "Authentication credentials were not provided."
 
 
 @pytest.mark.django_db
+@pytest.mark.parametrize("with_selector", [True, False])
 def test_get_record_names_uses_preview_scoped_session(
-    api_client, data_fixture, data_source_fixture
+    api_client, data_fixture, data_source_fixture, with_selector
 ):
-    """A preview session can resolve names only through its scoped API route."""
+    """
+    A preview session can resolve names only through its scoped API route, and
+    only when an element shows them, like the preview dispatch.
+    """
 
     primary_field = data_source_fixture["fields"][0]
     primary_field.primary = True
@@ -2740,6 +2892,10 @@ def test_get_record_names_uses_preview_scoped_session(
         integration=data_source_fixture["integration"],
         table=data_source_fixture["table"],
     )
+    if with_selector:
+        data_fixture.create_builder_record_selector_element(
+            page=data_source.page, data_source=data_source
+        )
     builder = data_source.page.builder
     _, session_token = BuilderPreviewGrantHandler().exchange_token(
         BuilderPreviewGrantHandler().create_grant(builder, data_source_fixture["user"])
@@ -2756,7 +2912,10 @@ def test_get_record_names_uses_preview_scoped_session(
     )
 
     assert generic_response.status_code == HTTP_401_UNAUTHORIZED
-    assert generic_response.json()["error"] == "PERMISSION_DENIED"
+    assert (
+        generic_response.json()["detail"]
+        == "Authentication credentials were not provided."
+    )
 
     preview_url = reverse(
         "api:builder:preview:record_names",
@@ -2768,7 +2927,9 @@ def test_get_record_names_uses_preview_scoped_session(
     )
 
     assert preview_response.status_code == HTTP_200_OK
-    assert preview_response.json() == {str(data_source_fixture["rows"][0].id): "Apple"}
+    assert preview_response.json() == (
+        {str(data_source_fixture["rows"][0].id): "Apple"} if with_selector else {}
+    )
 
 
 @pytest.mark.django_db

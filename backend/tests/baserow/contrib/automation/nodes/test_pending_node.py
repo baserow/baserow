@@ -10,6 +10,7 @@ from datetime import datetime, timedelta
 from unittest.mock import ANY, patch
 
 from django.core.cache import cache
+from django.db import DataError, connection
 from django.db.models import QuerySet
 from django.utils import timezone
 
@@ -877,10 +878,16 @@ def test_a_waiting_run_finishes_after_its_workflow_is_switched_off(
 
 @pytest.mark.django_db
 @patch(f"{NODE_HANDLER_PATH}.logger")
-@patch(f"{HTTP_NODE_TYPE_PATH}.resume_dispatch", side_effect=ValueError("Clock broken"))
+@patch(f"{HTTP_NODE_TYPE_PATH}.resume_dispatch")
 def test_resume_pending_node_marks_the_run_as_errored_when_the_resume_fails(
     mock_resume_dispatch, mock_logger, data_fixture
 ):
+    def abort_transaction_and_fail(*args):
+        with pytest.raises(DataError), connection.cursor() as cursor:
+            cursor.execute("SELECT 1 / 0")
+        raise ValueError("Clock broken")
+
+    mock_resume_dispatch.side_effect = abort_transaction_and_fail
     # The node retries failed dispatches, but a resume is never retried.
     data = create_pending_workflow(data_fixture, on_failure="retry", max_retries=2)
     pending_node = data["pending_node"]

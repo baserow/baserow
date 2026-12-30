@@ -135,6 +135,7 @@ def create_elements_with_options(
             new_refs[el_create.ref] = el_id
             pairs.append((element, el_create))
             created.append({"id": el_id, "ref": el_create.ref, "type": el_create.type})
+            ctx.record_progress()
 
     formula_errors = apply_builder_formulas(ctx, page, pairs, "element")
 

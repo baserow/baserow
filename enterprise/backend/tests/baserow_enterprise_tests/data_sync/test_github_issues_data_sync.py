@@ -8,8 +8,10 @@ from django.urls import reverse
 
 import pytest
 import responses
+from celery.exceptions import SoftTimeLimitExceeded
 from rest_framework.status import HTTP_200_OK, HTTP_402_PAYMENT_REQUIRED
 
+from baserow.config.celery import _TaskRun
 from baserow.contrib.database.data_sync.handler import DataSyncHandler
 from baserow.contrib.database.data_sync.registries import data_sync_type_registry
 from baserow.contrib.database.fields.models import NumberField
@@ -1016,3 +1018,25 @@ def test_sync_data_sync_table_body_with_reference_text_is_escaped(
         handler.sync_data_sync_table(user=user, data_sync=data_sync)
 
     update_rows.assert_not_called()
+
+
+@responses.activate
+def test_github_pagination_shares_task_budget_and_stops_before_next_page():
+    sync_type = data_sync_type_registry.get("github_issues")
+    instance = GitHubIssuesDataSync(
+        github_issues_owner="owner", github_issues_repo="repo"
+    )
+    responses.get("https://api.github.com/repos/owner/repo/issues", json=[SINGLE_ISSUE])
+    run = _TaskRun("github")
+    run.set_time_limits(5, None, None)
+
+    def fetch():
+        issues = sync_type._fetch_issues(instance)
+        assert next(issues) == SINGLE_ISSUE
+        assert 0 < responses.calls[0].request.req_kwargs["timeout"] <= 5
+        run.check_time_limits(float("inf"))
+        with pytest.raises(SoftTimeLimitExceeded):
+            next(issues)
+        assert len(responses.calls) == 1
+
+    run.call(fetch)

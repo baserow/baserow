@@ -1,4 +1,6 @@
+import ipaddress
 import json
+import time
 from unittest.mock import patch
 
 from django.core.exceptions import ValidationError
@@ -6,15 +8,27 @@ from django.test import override_settings
 
 import pytest
 import responses
+from requests.exceptions import Timeout
 
+from advocate import AddrValidator
+from advocate.exceptions import UnacceptableAddressException
 from baserow.contrib.database.webhooks.exceptions import (
     TableWebhookDoesNotExist,
+    TableWebhookHeaderDoesNotExist,
     TableWebhookMaxAllowedCountExceeded,
 )
 from baserow.contrib.database.webhooks.handler import WebhookHandler
 from baserow.contrib.database.webhooks.models import TableWebhook, TableWebhookCall
 from baserow.contrib.database.webhooks.registries import webhook_event_type_registry
 from baserow.core.exceptions import UserNotInWorkspace
+from baserow.core.fields import is_unreadable_secret
+from baserow.test_utils.helpers import unreadable_secret
+from tests.baserow.core.test_http_client import (
+    answer,
+    local_server,
+    redirect,
+    trickle,
+)
 
 
 @pytest.mark.django_db
@@ -322,6 +336,37 @@ def test_update_webhook(data_fixture):
     assert headers[1].value == "Updated 3"
 
 
+@pytest.mark.django_db
+def test_a_null_header_value_is_kept_and_an_empty_one_is_stored(data_fixture):
+    user = data_fixture.create_user()
+    table = data_fixture.create_database_table(user=user)
+    secret = unreadable_secret()
+    webhook = data_fixture.create_table_webhook(
+        table=table, headers={"Authorization": secret, "X-Other": "1"}
+    )
+
+    def update(**values):
+        WebhookHandler().update_table_webhook(user, webhook, **values)
+        return TableWebhook.objects.get(id=webhook.id).header_dict
+
+    for values in (
+        {"url": "https://new.example.com/"},
+        {"headers": {"Authorization": None, "X-Other": None}},
+    ):
+        kept = update(**values)
+        assert kept["Authorization"].stored == secret.stored
+        assert kept["X-Other"] == "1"
+
+    empty = {"Authorization": "", "X-Other": ""}
+    stored = update(headers=empty)
+    assert stored == empty
+    assert not any(is_unreadable_secret(value) for value in stored.values())
+
+    # Last, because the handler deletes the missing headers before it raises.
+    with pytest.raises(TableWebhookHeaderDoesNotExist):
+        update(headers={"X-Renamed": None})
+
+
 @pytest.mark.django_db()
 def test_delete_webhook(data_fixture):
     user = data_fixture.create_user()
@@ -434,3 +479,70 @@ def test_clean_webhook_calls(data_fixture):
         ).count()
         == 0
     )
+
+
+@override_settings(
+    BASEROW_WEBHOOKS_ALLOW_PRIVATE_ADDRESS=False,
+    INTEGRATIONS_ALLOW_PRIVATE_ADDRESS=True,
+)
+def test_webhook_redirects_use_the_webhook_validator(mocker):
+    with local_server({"/": answer()}) as (blocked, blocked_seen):
+        with local_server({"/": redirect(blocked + "/")}) as (base, seen):
+            validator = AddrValidator(
+                ip_whitelist={ipaddress.ip_network("127.0.0.1/32")},
+                port_whitelist={int(base.rsplit(":", 1)[1])},
+                autodetect_local_addresses=False,
+            )
+            mocker.patch(
+                "baserow.contrib.database.webhooks.handler.get_advocate_address_validator",
+                return_value=validator,
+            )
+            with pytest.raises(UnacceptableAddressException):
+                WebhookHandler().make_request("POST", base + "/", {}, {})
+    assert seen == [("POST", "/")]
+    assert blocked_seen == []
+
+
+@override_settings(
+    BASEROW_WEBHOOKS_ALLOW_PRIVATE_ADDRESS=True,
+    BASEROW_WEBHOOKS_REQUEST_TIMEOUT_SECONDS=2,
+)
+def test_webhook_skips_a_slow_redirect_body_and_logs_the_original_request():
+    with local_server(
+        {
+            "/start": trickle(status=302, headers={"Location": "/done"}, length=50),
+            "/done": answer(b"ok"),
+        }
+    ) as (base, seen):
+        request, response = WebhookHandler().make_request(
+            "POST", base + "/start", {}, {}
+        )
+    assert seen == [("POST", "/start"), ("GET", "/done")]
+    assert request.method == "POST"
+    assert request.url == base + "/start"
+    assert response.content == b"ok"
+
+
+@override_settings(
+    BASEROW_WEBHOOKS_ALLOW_PRIVATE_ADDRESS=True,
+    BASEROW_WEBHOOKS_REQUEST_TIMEOUT_SECONDS=1,
+)
+def test_webhook_timeout_applies_per_operation_with_twice_that_in_total():
+    def slow_answer(handler):
+        time.sleep(0.7)
+        answer(b"ok")(handler)
+
+    routes = {
+        "/slow": redirect("/done", delay=0.7),
+        "/done": slow_answer,
+        "/silent": redirect("/done", delay=3),
+        "/loop": redirect("/loop", delay=0.7),
+    }
+    with local_server(routes) as (base, _):
+        _, response = WebhookHandler().make_request("POST", base + "/slow", {}, {})
+        assert response.content == b"ok"
+        for path, limit in [("/silent", 1), ("/loop", 2)]:
+            started = time.monotonic()
+            with pytest.raises(Timeout):
+                WebhookHandler().make_request("POST", base + path, {}, {})
+            assert limit - 0.1 < time.monotonic() - started < limit + 0.8

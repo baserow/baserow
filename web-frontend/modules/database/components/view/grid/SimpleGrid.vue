@@ -88,7 +88,7 @@
           v-if="canAddRow"
           class="simple-grid__row"
           :class="{
-            'simple-grid__row--hover': showHoveredRow && addRowHover,
+            'simple-grid__row--hover': highlightAddRow,
           }"
           @mouseover="addRowHover = true"
           @mouseleave="addRowHover = false"
@@ -166,7 +166,7 @@
               v-if="canAddRow && visibleOrderedFields.length > 0"
               class="simple-grid__row"
               :class="{
-                'simple-grid__row--hover': showHoveredRow && addRowHover,
+                'simple-grid__row--hover': highlightAddRow,
               }"
               @mouseover="addRowHover = true"
               @mouseleave="addRowHover = false"
@@ -184,6 +184,7 @@
 </template>
 
 <script>
+import { isButtonOrLinkEvent } from '@baserow/modules/core/utils/events'
 import _ from 'lodash'
 import {
   filterVisibleFieldsFunction,
@@ -271,6 +272,15 @@ export default {
     }
   },
   computed: {
+    highlightAddRow() {
+      // Closing a modal may fire mouseover under a stationary pointer.
+      // Keep the row that Enter would select as the only highlighted row.
+      return (
+        this.showHoveredRow &&
+        this.addRowHover &&
+        this.currentHoveredRow === null
+      )
+    },
     fieldTypes() {
       return this.$registry.getAll('field')
     },
@@ -306,7 +316,8 @@ export default {
       if (
         this.showHoveredRow &&
         this.currentHoveredRow &&
-        event.key === 'Enter'
+        event.key === 'Enter' &&
+        !isButtonOrLinkEvent(event)
       ) {
         event.preventDefault()
         event.stopPropagation()

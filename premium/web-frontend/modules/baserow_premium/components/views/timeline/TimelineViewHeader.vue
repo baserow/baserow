@@ -1,8 +1,9 @@
 <template>
   <ul class="header__filter header__filter--full-width">
     <li v-if="dateSettingsAreValid" class="header__filter-item">
-      <a
+      <button
         ref="dateSettingsLink"
+        type="button"
         class="header__filter-link"
         @click="showChooseDatesFieldContext"
       >
@@ -10,7 +11,7 @@
         <span class="header__filter-name">
           {{ $t('timelineViewHeader.dateSettings') }}
         </span>
-      </a>
+      </button>
       <TimelineDateSettingsHeaderContext
         ref="dateSettingsContext"
         :fields="fields"
@@ -21,8 +22,9 @@
       </TimelineDateSettingsHeaderContext>
     </li>
     <li v-if="dateSettingsAreValid" class="header__filter-item">
-      <a
+      <button
         ref="customizeContextLink"
+        type="button"
         class="header__filter-link"
         @click="
           $refs.customizeContext.toggle(
@@ -37,7 +39,7 @@
         <span class="header__filter-name">{{
           $t('timelineViewHeader.labels')
         }}</span>
-      </a>
+      </button>
       <ViewFieldsContext
         ref="customizeContext"
         :database="database"

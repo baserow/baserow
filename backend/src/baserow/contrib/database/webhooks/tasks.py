@@ -1,5 +1,8 @@
+import json
+from collections.abc import Iterable
 from copy import deepcopy
 from datetime import datetime, timezone
+from typing import TYPE_CHECKING
 
 from django.conf import settings
 from django.core import cache
@@ -13,7 +16,13 @@ from baserow.contrib.database.webhooks.exceptions import WebhookPayloadTooLarge
 from baserow.contrib.database.webhooks.notification_types import (
     WebhookPayloadTooLargeNotificationType,
 )
+from baserow.core.encryption import DecryptionError, decrypt
 from baserow.core.redis import RedisQueue
+
+if TYPE_CHECKING:
+    from requests import PreparedRequest, Response
+
+    from .models import TableWebhook
 
 
 def get_queue(webhook_id):
@@ -48,6 +57,10 @@ def schedule_next_task_in_queue(webhook_id):
         call_webhook.delay(*next_task["args"], **next_task["kwargs"])
 
 
+def delivery_context(webhook_id: int, event_id: str, event_type: str) -> str:
+    return f"database.webhook.delivery.v1:{webhook_id}:{event_id}:{event_type}"
+
+
 @app.task(
     bind=True,
     max_retries=settings.BASEROW_WEBHOOKS_MAX_RETRIES_PER_CALL,
@@ -58,34 +71,24 @@ def call_webhook(
     webhook_id: int,
     event_id: str,
     event_type: str,
-    method: str,
-    url: str,
-    headers: dict,
+    method: str | None,
+    url: str | None,
+    headers: dict | None,
     payload: dict,
     retries: int = 0,
+    *,
+    delivery: str | None = None,
     **kwargs: dict,
 ):
     """
-    This task should be called asynchronously when the webhook call must be trigged.
-    All the raw values should be provided as argument. If the call fails for whatever
-    reason, it tries again until the max retries have been reached.
+    Deliver one event at a time per webhook, queueing concurrent calls in Redis.
 
-    It also makes sure that only one webhook call can be triggered concurrently. Is
-    more are triggered, then they're added to the queue, and delayed when current one
-    completes.
-
-    :param webhook_id: The id of the webhook related to the call.
-    :param event_id: A unique event id that can used as id for the table webhook call
-        model.
-    :param event_type: The event type related to the webhook trigger.
-    :param method: The request method the must be used.
-    :param url: The URL can must be called.
-    :param headers: The additional headers that must be added to the request. The key
-        is the name and the value is the value.
-    :param payload: The JSON serializable payload that must be used as request body.
-    :param retries: Because the task can be added to a queue, we can't on the
-        self.request.retries value. We're therefore passing in the kwargs so that we
-        can still measure this.
+    :param delivery: Encrypted method, URL and user headers. Keep it intact on
+        retries and subsequent pages, even if this worker still writes plain text.
+    :param method: Scheduled method for calls from older producers.
+    :param url: Scheduled destination for calls from older producers.
+    :param headers: Scheduled headers for calls from older producers.
+    :param retries: Retry count across both Celery and the per-webhook queue.
     """
 
     from .models import TableWebhook
@@ -121,6 +124,24 @@ def call_webhook(
                 else:
                     raise e
 
+            transaction.on_commit(lambda: schedule_next_task_in_queue(webhook_id))
+            if delivery is not None:
+                context = delivery_context(webhook_id, event_id, event_type)
+                try:
+                    scheduled = json.loads(decrypt(delivery, context))
+                except DecryptionError:
+                    log_webhook_call(
+                        webhook,
+                        event_id,
+                        event_type,
+                        payload,
+                        "The queued webhook settings can't be decrypted. Check the encryption keys.",
+                        skipped=True,
+                    )
+                    return
+            else:
+                scheduled = {"method": method, "url": url, "headers": headers}
+
             # Paginate the payload if necessary and enqueue the remaining data.
             webhook_event_type = webhook_event_type_registry.get(event_type)
             try:
@@ -138,7 +159,13 @@ def call_webhook(
                 )
             else:
                 success = make_request_and_save_result(
-                    webhook, event_id, event_type, method, url, headers, payload
+                    webhook,
+                    event_id,
+                    event_type,
+                    scheduled["method"],
+                    scheduled["url"],
+                    scheduled["headers"],
+                    payload,
                 )
                 # enqueue the next call if there is still remaining payload
                 if success and remaining:
@@ -151,12 +178,9 @@ def call_webhook(
                         headers,
                         remaining,
                     )
-                    kwargs = {"retries": 0}
+                    kwargs = {"retries": 0, "delivery": delivery}
                     enqueue_webhook_task(webhook_id, event_id, args, kwargs)
 
-            # After the transaction successfully commits we can delay the next call
-            # in the queue, so that only one call is triggered concurrently.
-            transaction.on_commit(lambda: schedule_next_task_in_queue(webhook_id))
     except Exception as e:
         # If something else fails, then we don't want to block the webhook call
         # queue, so we'll delay the next task.
@@ -177,17 +201,32 @@ def call_webhook(
 
 
 def make_request_and_save_result(
-    webhook, event_id, event_type, method, url, headers, payload
-):
+    webhook,
+    event_id: str,
+    event_type: str,
+    method: str,
+    url: str,
+    headers: dict[str, str],
+    payload: dict,
+) -> bool:
+    """
+    Makes the call with the settings it was scheduled with, and logs it.
+
+    :return: Whether the call is done. A failed request isn't, so it's retried.
+    """
+
     from requests import RequestException
+    from requests.exceptions import InvalidHeader
 
     from advocate import UnacceptableAddressException
 
     from .handler import WebhookHandler
-    from .models import TableWebhookCall
     from .notification_types import WebhookDeactivatedNotificationType
 
     handler = WebhookHandler()
+    user_header_names = (
+        headers.keys() - handler.get_headers(event_type, event_id).keys()
+    )
 
     request = None
     response = None
@@ -197,6 +236,9 @@ def make_request_and_save_result(
     try:
         request, response = handler.make_request(method, url, headers, payload)
         success = response.ok
+    except InvalidHeader:
+        # The message of the exception contains the value.
+        error = "The call wasn't made because the value of a header is invalid."
     except RequestException as exception:
         request = exception.request
         response = exception.response
@@ -204,23 +246,17 @@ def make_request_and_save_result(
     except UnacceptableAddressException as exception:
         error = f"UnacceptableAddressException: {exception}"
 
-    TableWebhookCall.objects.update_or_create(
-        event_id=event_id,
-        batch_id=payload.get("batch_id", None),
-        event_type=event_type,
-        webhook=webhook,
-        defaults={
-            "called_time": datetime.now(tz=timezone.utc),
-            "called_url": url,
-            "request": handler.format_request(request) if request is not None else None,
-            "response": handler.format_response(response)
-            if response is not None
-            else None,
-            "response_status": response.status_code if response is not None else None,
-            "error": error,
-        },
+    log_webhook_call(
+        webhook,
+        event_id,
+        event_type,
+        payload,
+        error,
+        request,
+        response,
+        user_header_names,
+        called_url=url,
     )
-    handler.clean_webhook_calls(webhook)
 
     if success:
         if webhook.failed_triggers != 0:
@@ -256,3 +292,50 @@ def make_request_and_save_result(
         )
 
     return success
+
+
+def log_webhook_call(
+    webhook: "TableWebhook",
+    event_id: str,
+    event_type: str,
+    payload: dict,
+    error: str,
+    request: "PreparedRequest | None" = None,
+    response: "Response | None" = None,
+    hidden_headers: Iterable[str] = (),
+    *,
+    called_url: str = "",
+    skipped: bool = False,
+) -> None:
+    """
+    Stores a call in the log that users see, also when it couldn't be made.
+
+    :param hidden_headers: The names of the headers whose value is left out.
+    :param skipped: Whether to also warn in the server logs.
+    """
+
+    from .handler import WebhookHandler
+    from .models import TableWebhookCall
+
+    if skipped:
+        logger.warning("Webhook {} wasn't called: {}", webhook.id, error)
+    handler = WebhookHandler()
+    TableWebhookCall.objects.update_or_create(
+        event_id=event_id,
+        batch_id=payload.get("batch_id"),
+        event_type=event_type,
+        webhook=webhook,
+        defaults={
+            "called_time": datetime.now(tz=timezone.utc),
+            "called_url": called_url,
+            "request": handler.format_request(request, hidden_headers=hidden_headers)
+            if request is not None
+            else None,
+            "response": handler.format_response(response)
+            if response is not None
+            else None,
+            "response_status": response.status_code if response is not None else None,
+            "error": error,
+        },
+    )
+    handler.clean_webhook_calls(webhook)

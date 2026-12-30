@@ -3,6 +3,8 @@ from typing import Any
 
 from django.db.models import Q
 
+from baserow.core.fields import is_unreadable_secret
+
 from .constants import (
     AI_PROVIDER_FEATURE_AI_AGENT,
     AI_PROVIDER_FEATURE_AI_FIELDS,
@@ -242,15 +244,19 @@ def plan_workspace_import(
                 )
                 continue
 
-            oversized = _exceeds_column_limits(
-                values, provider_config_model, provider_model_model
+            unusable = (
+                "its credential can't be read"
+                if is_unreadable_secret(values["api_key"])
+                else _exceeds_column_limits(
+                    values, provider_config_model, provider_model_model
+                )
             )
-            if oversized is not None:
+            if unusable is not None:
                 skipped.append(
                     SkippedProvider(
                         provider_type=provider_type,
                         kind=SKIPPED_INCOMPLETE,
-                        reason=oversized,
+                        reason=unusable,
                         workspace_id=workspace.id,
                         workspace_name=workspace.name,
                     )

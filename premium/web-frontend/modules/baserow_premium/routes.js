@@ -20,17 +20,17 @@ export const routes = [
   },
   {
     name: 'database-public-kanban-view',
-    path: '/public/kanban/:slug',
+    path: '/public/kanban/:slug([-\\w]+)',
     file: '@baserow/modules/database/pages/publicView.vue',
   },
   {
     name: 'database-public-calendar-view',
-    path: '/public/calendar/:slug',
+    path: '/public/calendar/:slug([-\\w]+)',
     file: '@baserow/modules/database/pages/publicView.vue',
   },
   {
     name: 'database-public-timeline-view',
-    path: '/public/timeline/:slug',
+    path: '/public/timeline/:slug([-\\w]+)',
     file: '@baserow/modules/database/pages/publicView.vue',
   },
 ]

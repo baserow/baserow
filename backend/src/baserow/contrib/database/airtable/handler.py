@@ -1,10 +1,12 @@
 import json
 import re
+import time
 from collections import defaultdict
-from contextlib import contextmanager
+from collections.abc import Callable
+from contextlib import AbstractContextManager, contextmanager
 from datetime import datetime, timezone
 from http import HTTPStatus
-from io import BytesIO, IOBase
+from io import IOBase
 from tempfile import SpooledTemporaryFile
 from typing import Dict, List, Optional, Tuple, Union
 
@@ -13,7 +15,6 @@ from django.contrib.auth import get_user_model
 from django.contrib.contenttypes.models import ContentType
 from django.core.files.storage import Storage
 
-import requests
 from requests import Response
 from requests.exceptions import RequestException
 
@@ -45,9 +46,11 @@ from baserow.contrib.database.fields.models import Field
 from baserow.contrib.database.models import Database
 from baserow.core.export_serialized import CoreExportSerializedStructure
 from baserow.core.handler import CoreHandler
+from baserow.core.http_client import stream_http_request
 from baserow.core.import_export.utils import RowsTemporaryFile
 from baserow.core.models import Workspace
 from baserow.core.registries import ImportExportConfig
+from baserow.core.task_limits import task_checkpoint
 from baserow.core.utils import (
     ChildProgressBuilder,
     Progress,
@@ -93,6 +96,35 @@ BASE_HEADERS = {
 }
 
 
+def _airtable_request(url: str, **kwargs) -> AbstractContextManager[Response]:
+    return stream_http_request(
+        "GET",
+        url,
+        deadline=time.monotonic() + settings.BASEROW_JOB_SOFT_TIME_LIMIT,
+        operation_timeout=AIRTABLE_REQUEST_TIMEOUT_SECONDS,
+        validator=None,
+        **kwargs,
+    )
+
+
+def _attachment_size(name: str, response: Response) -> int | None:
+    if response.status_code == HTTPStatus.PARTIAL_CONTENT:
+        try:
+            return int(response.headers.get("Content-Range", "").split("/")[-1])
+        except ValueError as exc:
+            raise FileDownloadFailed(
+                f"Could not determine the size of file {name}."
+            ) from exc
+    if response.status_code != HTTPStatus.OK:
+        raise FileDownloadFailed(
+            f"File {name} could not be downloaded (HTTP {response.status_code})."
+        )
+    try:
+        return int(response.headers["Content-Length"])
+    except (KeyError, ValueError):
+        return None
+
+
 def download_airtable_file(
     name: str,
     download_file: DownloadFile,
@@ -100,92 +132,59 @@ def download_airtable_file(
     request_id: str,
     cookies: dict,
     headers: dict = None,
-) -> Response:
+    destination: IOBase | None = None,
+) -> int:
     """
-    Downloads a file from Airtable using either direct URL fetch or
-    attachment endpoint.
+    Check the attachment size or copy it to a destination and return its size.
+    A range probe can use the reported total. Full downloads always check the
+    decoded bytes, even when the server advertised a smaller compressed size.
+    """
+    if download_file.type == AIRTABLE_DOWNLOAD_FILE_TYPE_FETCH:
+        request = _airtable_request(download_file.url, headers=headers)
+    elif download_file.type == AIRTABLE_DOWNLOAD_FILE_TYPE_ATTACHMENT_ENDPOINT:
+        request = AirtableHandler.fetch_attachment(
+            row_id=download_file.row_id,
+            column_id=download_file.column_id,
+            attachment_id=download_file.attachment_id,
+            init_data=init_data,
+            request_id=request_id,
+            cookies=cookies,
+            headers=headers,
+        )
+    else:
+        raise FileDownloadFailed(f"Unknown download file type: {download_file.type}")
 
-    :param name: The name of the file to download.
-    :param download_file: The DownloadFile object containing download
-        information
-    :param init_data: The init_data returned by the initially
-        requested shared base
-    :param request_id: The request_id returned by the initially
-        requested shared base
-    :param cookies: The cookies dict returned by the initially
-        requested shared base
-    :param headers: Optional headers to use for the request
-    :return: The response object from the download request
-    :raises FileDownloadFailed: When the file could not be downloaded.
-    """
+    limit = settings.BASEROW_FILE_UPLOAD_SIZE_LIMIT_MB
+
+    def check_size(size):
+        if size > limit:
+            raise FileDownloadFailed(
+                f"File {name} exceeds the size limit of {limit} bytes."
+            )
 
     try:
-        if download_file.type == AIRTABLE_DOWNLOAD_FILE_TYPE_FETCH:
-            response = requests.get(
-                download_file.url,
-                headers=headers,
-                timeout=AIRTABLE_REQUEST_TIMEOUT_SECONDS,
-                stream=True,
-            )
-        elif download_file.type == AIRTABLE_DOWNLOAD_FILE_TYPE_ATTACHMENT_ENDPOINT:
-            response = AirtableHandler.fetch_attachment(
-                row_id=download_file.row_id,
-                column_id=download_file.column_id,
-                attachment_id=download_file.attachment_id,
-                init_data=init_data,
-                request_id=request_id,
-                cookies=cookies,
-                headers=headers,
-            )
-        else:
-            raise FileDownloadFailed(
-                f"Unknown download file type: {download_file.type}",
-            )
-    except RequestException as e:
-        raise FileDownloadFailed(
-            f"File {name} could not be downloaded: {e}",
-        )
-    if response.status_code not in [HTTPStatus.OK, HTTPStatus.PARTIAL_CONTENT]:
-        raise FileDownloadFailed(
-            f"File {name} could not be downloaded (HTTP {response.status_code}).",
-        )
+        with request as response:
+            declared_size = _attachment_size(name, response)
+            if declared_size is not None:
+                check_size(declared_size)
+                if destination is None:
+                    return declared_size
+                if response.status_code == HTTPStatus.PARTIAL_CONTENT:
+                    expected_range = f"bytes 0-{declared_size - 1}/{declared_size}"
+                    if response.headers["Content-Range"] != expected_range:
+                        raise FileDownloadFailed(
+                            f"File {name} was only partially downloaded."
+                        )
 
-    file_size_bytes = None
-
-    # Use Content-Range header for partial content
-    if response.status_code == HTTPStatus.PARTIAL_CONTENT:
-        content_range = response.headers.get("Content-Range", "")
-        try:
-            total_size = content_range.split("/")[-1]
-            file_size_bytes = int(total_size)
-        except (TypeError, ValueError):
-            raise FileDownloadFailed(f"Could not determine the size of file {name}.")
-
-    # Use Content-Length if the status code is not partial content
-    if file_size_bytes is None:
-        content_length = response.headers.get("Content-Length")
-        if content_length is not None:
-            try:
-                file_size_bytes = int(content_length)
-            except (TypeError, ValueError):
-                file_size_bytes = None
-
-    # Fall back to measuring the actual downloaded content. This handles
-    # responses with Transfer-Encoding: chunked and Content-Encoding: gzip
-    # where no Content-Length header is present.
-    if file_size_bytes is None:
-        try:
-            file_size_bytes = len(response.content)
-        except RequestException as e:
-            raise FileDownloadFailed(f"File {name} could not be downloaded: {e}")
-
-    # Prevent upload to Baserow failures by excluding oversized files
-    max_size_bytes = settings.BASEROW_FILE_UPLOAD_SIZE_LIMIT_MB
-    if file_size_bytes > max_size_bytes:
-        raise FileDownloadFailed(
-            f"File {name} exceeds the size limit of {settings.BASEROW_FILE_UPLOAD_SIZE_LIMIT_MB} bytes."
-        )
-    return response
+            size = 0
+            for chunk in response.iter_content(chunk_size=1024 * 1024):
+                size += len(chunk)
+                check_size(size)
+                if destination is not None:
+                    destination.write(chunk)
+            return size
+    except RequestException as exc:
+        raise FileDownloadFailed(f"File {name} could not be downloaded: {exc}") from exc
 
 
 class AirtableFileImport:
@@ -196,11 +195,19 @@ class AirtableFileImport:
     import process.
     """
 
-    def __init__(self, init_data, request_id, cookies, headers=BASE_HEADERS):
+    def __init__(
+        self,
+        init_data: dict,
+        request_id: str,
+        cookies: dict,
+        report_failed_file: Callable[[str, DownloadFile], None],
+        headers: dict = BASE_HEADERS,
+    ):
         self.files_to_download = {}
         self.init_data = init_data
         self.request_id = request_id
         self.cookies = cookies
+        self.report_failed_file = report_failed_file
         self.headers = headers
 
     def add_files(self, files_to_download):
@@ -217,27 +224,21 @@ class AirtableFileImport:
         if name not in self.files_to_download:
             raise KeyError(f"File '{name}' not found in files_to_download")
 
-        try:
-            response = download_airtable_file(
-                name=name,
-                download_file=self.files_to_download[name],
-                init_data=self.init_data,
-                request_id=self.request_id,
-                cookies=self.cookies,
-                headers=BASE_HEADERS,
-            )
-        except FileDownloadFailed:
-            raise KeyError(f"File '{name}' could not be downloaded")
-
-        # Spooled to disk, so that a large file isn't held in memory.
         with SpooledTemporaryFile(max_size=5 * 1024 * 1024) as stream:
             try:
-                for chunk in response.iter_content(chunk_size=1024 * 1024):
-                    stream.write(chunk)
-            except RequestException:
-                raise KeyError(f"File '{name}' could not be downloaded")
-            finally:
-                response.close()
+                download_airtable_file(
+                    name=name,
+                    download_file=self.files_to_download[name],
+                    init_data=self.init_data,
+                    request_id=self.request_id,
+                    cookies=self.cookies,
+                    headers=self.headers,
+                    destination=stream,
+                )
+            except FileDownloadFailed as exc:
+                # Popped so that a file used in several cells is reported once.
+                self.report_failed_file(name, self.files_to_download.pop(name))
+                raise KeyError(f"File '{name}' could not be downloaded") from exc
             stream.seek(0)
             yield stream
 
@@ -264,26 +265,24 @@ class AirtableHandler:
         """
 
         url = f"{AIRTABLE_BASE_URL}/{share_id}"
-        response = requests.get(
+        with _airtable_request(
             url,
             headers=BASE_HEADERS,
             cookies=config.get_session_cookies(),
             allow_redirects=False,
-            timeout=AIRTABLE_REQUEST_TIMEOUT_SECONDS,
-        )
+        ) as response:
+            if response.status_code == 302 and response.headers.get(
+                "Location", ""
+            ).startswith("/login"):
+                raise AirtableBaseRequiresAuthentication(
+                    f"The base with share id {share_id} requires authentication."
+                )
+            elif not response.ok:
+                raise AirtableBaseNotPublic(
+                    f"The base with share id {share_id} is not public."
+                )
 
-        if response.status_code == 302 and response.headers.get(
-            "Location", ""
-        ).startswith("/login"):
-            raise AirtableBaseRequiresAuthentication(
-                f"The base with share id {share_id} requires authentication."
-            )
-        elif not response.ok:
-            raise AirtableBaseNotPublic(
-                f"The base with share id {share_id} is not public."
-            )
-
-        decoded_content = remove_invalid_surrogate_characters(response.content)
+            decoded_content = remove_invalid_surrogate_characters(response.content)
 
         request_id_re = re.search('requestId: "(.*)",', decoded_content)
         if request_id_re is None:
@@ -331,7 +330,7 @@ class AirtableHandler:
     @staticmethod
     def make_airtable_request(
         init_data: dict, request_id: str, headers=None, **kwargs
-    ) -> Response:
+    ) -> AbstractContextManager[Response]:
         """
         Helper method to make a valid request to to Airtable with the correct headers
         and params.
@@ -340,8 +339,8 @@ class AirtableHandler:
         :param request_id: The request_id returned by the initially requested shared
             base.
         :param headers: The headers to be passed into the `requests` request.
-        :param kwargs: THe kwargs that must be passed into the `requests.get` method.
-        :return: The requests Response object related to the request.
+        :param kwargs: Options passed to the streaming HTTP client.
+        :return: A context manager for the streamed response.
         """
 
         if headers is None:
@@ -356,7 +355,7 @@ class AirtableHandler:
         params["accessPolicy"] = json.dumps(access_policy)
         params["request_id"] = request_id
 
-        return requests.get(
+        return _airtable_request(
             headers={
                 "x-airtable-application-id": application_id,
                 "x-airtable-client-queue-time": "45",
@@ -368,9 +367,8 @@ class AirtableHandler:
                 "x-user-locale": "en",
                 **headers,
             },
-            timeout=AIRTABLE_REQUEST_TIMEOUT_SECONDS,
             **kwargs,
-        )  # nosec
+        )
 
     @staticmethod
     def fetch_table_data(
@@ -379,8 +377,7 @@ class AirtableHandler:
         request_id: str,
         cookies: dict,
         fetch_application_structure: bool,
-        stream=True,
-    ) -> Response:
+    ) -> AbstractContextManager[Response]:
         """
         Fetches the data or application structure of a publicly shared Airtable table.
 
@@ -398,10 +395,7 @@ class AirtableHandler:
             data. The table data will be available at the path `data.tableDatas.0.rows`.
             If False, the only the table data will be included in the response JSON,
             which will be available at the path `data.rows`.
-        :param stream: Indicates whether the request should be streamed. This could be
-            useful if we want to show a progress bar. It will directly be passed into
-            the `requests` request.
-        :return: The `requests` response containing the result.
+        :return: A context manager for the streamed response.
         """
 
         application_id = list(init_data["rawApplications"].keys())[0]
@@ -417,17 +411,15 @@ class AirtableHandler:
         else:
             url = f"{AIRTABLE_API_BASE_URL}/table/{table_id}/readData"
 
-        response = AirtableHandler.make_airtable_request(
+        return AirtableHandler.make_airtable_request(
             init_data,
             request_id,
             url=url,
-            stream=stream,
             params={
                 "stringifiedObjectParams": json.dumps(stringified_object_params),
             },
             cookies=cookies,
         )
-        return response
 
     @staticmethod
     def fetch_view_data(
@@ -435,8 +427,7 @@ class AirtableHandler:
         init_data: dict,
         request_id: str,
         cookies: dict,
-        stream=True,
-    ) -> Response:
+    ) -> AbstractContextManager[Response]:
         """
         :param view_id: The Airtable view id that must be fetched. The id starts with
             `viw`.
@@ -445,24 +436,19 @@ class AirtableHandler:
             base.
         :param cookies: The cookies dict returned by the initially requested shared
             base.
-        :param stream: Indicates whether the request should be streamed. This could be
-            useful if we want to show a progress bar. It will directly be passed into
-            the `requests` request.
-        :return: The `requests` response containing the result.
+        :return: A context manager for the streamed response.
         """
 
         stringified_object_params = {}
         url = f"{AIRTABLE_API_BASE_URL}/view/{view_id}/readData"
 
-        response = AirtableHandler.make_airtable_request(
+        return AirtableHandler.make_airtable_request(
             init_data,
             request_id,
             url=url,
-            stream=stream,
             params={"stringifiedObjectParams": json.dumps(stringified_object_params)},
             cookies=cookies,
         )
-        return response
 
     @staticmethod
     def fetch_shared_view_data(
@@ -470,8 +456,7 @@ class AirtableHandler:
         init_data: dict,
         request_id: str,
         cookies: dict,
-        stream=True,
-    ) -> Response:
+    ) -> AbstractContextManager[Response]:
         """
         Fetches the schema, rows, and view data of a publicly shared Airtable view.
 
@@ -483,20 +468,16 @@ class AirtableHandler:
             view.
         :param cookies: The cookies dict returned by the initially requested shared
             view.
-        :param stream: Indicates whether the request should be streamed. This could be
-            useful if we want to show a progress bar. It will directly be passed into
-            the `requests` request.
-        :return: The `requests` response containing the result.
+        :return: A context manager for the streamed response.
         """
 
         stringified_object_params = {"shouldUseNestedResponseFormat": True}
         url = f"{AIRTABLE_API_BASE_URL}/view/{view_id}/readSharedViewData"
 
-        response = AirtableHandler.make_airtable_request(
+        return AirtableHandler.make_airtable_request(
             init_data,
             request_id,
             url=url,
-            stream=stream,
             params={
                 "stringifiedObjectParams": json.dumps(stringified_object_params),
                 # The shared view endpoint expects the request id in camelCase,
@@ -505,7 +486,6 @@ class AirtableHandler:
             },
             cookies=cookies,
         )
-        return response
 
     @staticmethod
     def fetch_attachment(
@@ -515,9 +495,8 @@ class AirtableHandler:
         init_data: dict,
         request_id: str,
         cookies: dict,
-        stream=True,
         headers=None,
-    ) -> Response:
+    ) -> AbstractContextManager[Response]:
         """
         :param row_id: The Airtable row id of the attachment that must be fetched.
             The id starts with `rec`.
@@ -530,11 +509,8 @@ class AirtableHandler:
             base.
         :param cookies: The cookies dict returned by the initially requested shared
             base.
-        :param stream: Indicates whether the request should be streamed. This could be
-            useful if we want to show a progress bar. It will directly be passed into
-            the `requests` request.
         :param headers: The headers to be passed into the `requests` request.
-        :return: The `requests` response containing the result.
+        :return: A context manager for the streamed response.
         """
 
         stringified_object_params = {
@@ -543,17 +519,15 @@ class AirtableHandler:
         }
         url = f"{AIRTABLE_API_BASE_URL}/row/{row_id}/downloadAttachment"
 
-        response = AirtableHandler.make_airtable_request(
+        return AirtableHandler.make_airtable_request(
             init_data,
             request_id,
             url=url,
-            stream=stream,
             params={"stringifiedObjectParams": json.dumps(stringified_object_params)},
             cookies=cookies,
             allow_redirects=True,
             headers=headers,
         )
-        return response
 
     @staticmethod
     def extract_schema(exports: List[dict]) -> Tuple[dict, dict]:
@@ -803,13 +777,10 @@ class AirtableHandler:
         request_id: str,
         cookies: dict,
         config: AirtableImportConfig,
+        report_failed_file: Callable[[str, DownloadFile], None],
         progress_builder: Optional[ChildProgressBuilder] = None,
         files_buffer: Union[None, IOBase] = None,
-        import_report: AirtableImportReport = None,
-        field_mapping_per_table: dict = None,
-        exported_tables: list = None,
-        row_id_mapping: Dict[str, Dict[str, int]] = None,
-    ) -> BytesIO:
+    ) -> AirtableFileImport:
         """
         This method was used to download the files, but now it only collects
         them to be downloaded later so we can upload files to our storage one by one
@@ -825,11 +796,13 @@ class AirtableHandler:
         :param cookies: The cookies dict returned by the initially requested shared
             base.
         :param config: Additional configuration related to the import.
+        :param report_failed_file: Called with the name and the details of a file that
+            can't be downloaded, either now or when the import opens it.
         :param progress_builder: If provided will be used to build a child progress bar
             and report on this methods progress to the parent of the progress_builder.
         :param files_buffer: Optionally a file buffer can be provided to store the
             downloaded files in. They will be stored in memory if not provided.
-        :return: An in memory buffer as zip file containing all the user files.
+        :return: The archive that downloads a user file when the import opens it.
         """
 
         progress = ChildProgressBuilder.build(progress_builder, child_total=1)
@@ -849,7 +822,7 @@ class AirtableHandler:
             init_data=init_data,
             request_id=request_id,
             cookies=cookies,
-            headers=BASE_HEADERS,
+            report_failed_file=report_failed_file,
         )
 
         failed_files = []
@@ -858,38 +831,11 @@ class AirtableHandler:
             headers["Range"] = "bytes=0-5"
 
             try:
-                # Closed, because the body of a streamed response is never read.
                 download_airtable_file(
                     file_name, download_file, init_data, request_id, cookies, headers
-                ).close()
-            except FileDownloadFailed:
-                field_name = ""
-                table_name = ""
-                baserow_row_id = download_file.row_id
-
-                for table_id, field_mapping in field_mapping_per_table.items():
-                    if download_file.column_id in field_mapping:
-                        field_info = field_mapping[download_file.column_id]
-                        field_name = field_info["baserow_field"].name
-
-                        for exported_table in exported_tables:
-                            if exported_table["id"] == table_id:
-                                table_name = exported_table["name"]
-                                break
-
-                        if row_id_mapping and table_id in row_id_mapping:
-                            baserow_row_id = row_id_mapping[table_id].get(
-                                download_file.row_id, download_file.row_id
-                            )
-                        break
-
-                import_report.add_failed(
-                    "File",
-                    SCOPE_CELL,
-                    table_name,
-                    ERROR_TYPE_OTHER,
-                    f"Field: {field_name}, Row: {baserow_row_id}, File: {file_name}",
                 )
+            except FileDownloadFailed:
+                report_failed_file(file_name, download_file)
                 failed_files.append(file_name)
 
         for file_name in failed_files:
@@ -1085,7 +1031,9 @@ class AirtableHandler:
             # depending on additional files that must later be downloaded.
             def export_rows(table=table, field_mapping=field_mapping):
                 table_row_id_mapping = row_id_mapping[table["id"]]
-                for row in tables[table["id"]]["rows"]:
+                for row_index, row in enumerate(tables[table["id"]]["rows"]):
+                    if row_index % EXPORT_SERIALIZED_ROWS_BATCH_SIZE == 0:
+                        task_checkpoint()
                     # Airtable has string row ids, so the new unique int is used
                     # from here on.
                     row["airtable_record_id"] = row["id"]
@@ -1274,6 +1222,8 @@ class AirtableHandler:
                 row["id"] for row in table_data["rows"]
             )
             for row_index, row_id in enumerate(row_ids):
+                if row_index % EXPORT_SERIALIZED_ROWS_BATCH_SIZE == 0:
+                    task_checkpoint()
                 row_id_mapping[table["id"]][row_id] = row_index + 1
                 converting_progress.increment(state=AIRTABLE_EXPORT_JOB_CONVERTING)
 
@@ -1311,7 +1261,10 @@ class AirtableHandler:
         # so that a new table is created with the import report result for the user to
         # see.
         exported_tables.append(
-            import_report.get_baserow_export_table(len(schema["tableSchemas"]) + 1)
+            import_report.get_baserow_export_table(
+                len(schema["tableSchemas"]) + 1,
+                {file.table_name for file in files_to_download.values()},
+            )
         )
 
         exported_database = CoreExportSerializedStructure.application(
@@ -1324,7 +1277,19 @@ class AirtableHandler:
             **DatabaseExportSerializedStructure.database(tables=exported_tables)
         )
 
-        report_items_count = len(import_report.items)
+        def report_failed_file(file_name: str, download_file: DownloadFile) -> None:
+            import_report.add_failed(
+                "File",
+                SCOPE_CELL,
+                download_file.table_name,
+                ERROR_TYPE_OTHER,
+                f"Field: {download_file.field_name}, "
+                f"Row: {download_file.baserow_row_id}, File: {file_name}",
+            )
+            # The report table is imported last, so this also works during the import.
+            import_report.append_items_to_exported_table(
+                exported_database, import_report.items[-1:]
+            )
 
         # After all the tables have been converted to Baserow format, we must
         # download all the user files. Because we first want to the whole conversion to
@@ -1336,16 +1301,9 @@ class AirtableHandler:
             request_id,
             cookies,
             config,
+            report_failed_file,
             progress.create_child_builder(represents_progress=500),
             download_files_buffer,
-            import_report,
-            field_mapping_per_table,
-            exported_tables,
-            row_id_mapping,
-        )
-
-        import_report.append_items_to_exported_table(
-            exported_database, import_report.items[report_items_count:]
         )
 
         return exported_database, user_files_zip
@@ -1387,17 +1345,17 @@ class AirtableHandler:
         # A shared view exposes the schema, rows, and view data of a single table in
         # one request.
         if share_type == AIRTABLE_SHARE_TYPE_VIEW:
-            response = cls.fetch_shared_view_data(
+            with cls.fetch_shared_view_data(
                 view_id=init_data["sharedViewId"],
                 init_data=init_data,
                 request_id=request_id,
                 cookies=cookies,
-            )
-            json_decoded_content = (
-                parse_large_json_and_remove_invalid_surrogate_characters(
-                    response, {"data.table.rows": add_rows}
+            ) as response:
+                json_decoded_content = (
+                    parse_large_json_and_remove_invalid_surrogate_characters(
+                        response, {"data.table.rows": add_rows}
+                    )
                 )
-            )
             schema, tables = cls.extract_shared_view_schema(
                 json_decoded_content["data"]
             )
@@ -1417,7 +1375,7 @@ class AirtableHandler:
                 iterable=raw_tables,
             )
         ):
-            response = cls.fetch_table_data(
+            with cls.fetch_table_data(
                 table_id=table_id,
                 init_data=init_data,
                 request_id=request_id,
@@ -1426,18 +1384,18 @@ class AirtableHandler:
                 # contains the schema of all the tables, so we do this for the first
                 # table.
                 fetch_application_structure=index == 0,
-            )
-            json_decoded_content = (
-                parse_large_json_and_remove_invalid_surrogate_characters(
-                    response,
-                    {
-                        "data.tableDatas.item.rows": add_rows,
-                        "data.tableDatas.item.viewDatas.item.rowOrder": discard,
-                        "data.rows": add_rows,
-                        "data.viewDatas.item.rowOrder": discard,
-                    },
+            ) as response:
+                json_decoded_content = (
+                    parse_large_json_and_remove_invalid_surrogate_characters(
+                        response,
+                        {
+                            "data.tableDatas.item.rows": add_rows,
+                            "data.tableDatas.item.viewDatas.item.rowOrder": discard,
+                            "data.rows": add_rows,
+                            "data.viewDatas.item.rowOrder": discard,
+                        },
+                    )
                 )
-            )
 
             tables.append(json_decoded_content)
 
@@ -1466,17 +1424,17 @@ class AirtableHandler:
             state=AIRTABLE_EXPORT_JOB_DOWNLOADING_BASE,
             iterable=view_data_to_fetch,
         ):
-            response = cls.fetch_view_data(
+            with cls.fetch_view_data(
                 view_id=view_id,
                 init_data=init_data,
                 request_id=request_id,
                 cookies=cookies,
-            )
-            json_decoded_content = (
-                parse_large_json_and_remove_invalid_surrogate_characters(
-                    response, {"data.rowOrder": discard}
+            ) as response:
+                json_decoded_content = (
+                    parse_large_json_and_remove_invalid_surrogate_characters(
+                        response, {"data.rowOrder": discard}
+                    )
                 )
-            )
             tables[table_id]["viewDatas"].append(json_decoded_content["data"])
 
         return init_data, request_id, cookies, schema, tables

@@ -24,14 +24,21 @@ import image from '@baserow_enterprise/assets/images/kuma.svg?url'
 
 export default {
   name: 'AssistantOnboardingMessage',
+  data() {
+    return { lastReasoning: null }
+  },
   computed: {
     ...mapGetters({
       messages: 'assistant/messages',
     }),
     message() {
-      const defaultMessage = this.$t('assistantOnboardingMessage.instructing')
+      return (
+        this.lastReasoning ?? this.$t('assistantOnboardingMessage.instructing')
+      )
+    },
+    reasoning() {
       const messages = Array.isArray(this.messages) ? this.messages : []
-      const lastReasoning = [...messages]
+      return [...messages]
         .reverse()
         .find(
           (m) =>
@@ -39,11 +46,19 @@ export default {
             m?.reasoning === true &&
             typeof m?.content === 'string' &&
             m.content.trim()
-        )
-      return lastReasoning?.content ?? defaultMessage
+        )?.content
     },
     image() {
       return image
+    },
+  },
+  watch: {
+    reasoning: {
+      // The final answer replaces the reasoning in the messages.
+      handler(reasoning) {
+        this.lastReasoning = reasoning ?? this.lastReasoning
+      },
+      immediate: true,
     },
   },
 }

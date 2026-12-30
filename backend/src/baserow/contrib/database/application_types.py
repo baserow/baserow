@@ -39,6 +39,7 @@ from baserow.core.identities.import_export import imported_identity_emails
 from baserow.core.import_export.exceptions import ImportExportResourceInvalidFile
 from baserow.core.import_export.utils import (
     RowsTemporaryFile,
+    batched_rows,
     load_json_with_large_lists,
 )
 from baserow.core.integrations.handler import IntegrationHandler
@@ -317,36 +318,47 @@ class DatabaseApplicationType(ApplicationType):
             row_queryset = row_queryset.select_related("created_by")
         if table.last_modified_by_column_added:
             row_queryset = row_queryset.select_related("last_modified_by")
-        for row in row_queryset.iterator(chunk_size=EXPORT_SERIALIZED_ROWS_BATCH_SIZE):
-            serialized_row = DatabaseExportSerializedStructure.row(
-                id=row.id,
-                order=str(row.order),
-                created_on=row.created_on.isoformat(),
-                updated_on=row.updated_on.isoformat(),
-                created_by=getattr(row, "created_by", None),
-                last_modified_by=getattr(row, "last_modified_by", None),
-            )
-            for field_object in model._field_objects.values():
-                field_name = field_object["name"]
-                field_type = field_object["type"]
-                # A user template never carries the values of write-only
-                # fields, like password hashes, so they are exported empty.
-                if import_export_config.is_user_template and field_type.write_only:
-                    serialized_row[field_name] = None
-                    continue
-                value = field_type.get_export_serialized_value(
-                    row, field_name, table_cache, files_zip, storage
+        for rows in batched(
+            row_queryset.iterator(chunk_size=EXPORT_SERIALIZED_ROWS_BATCH_SIZE),
+            EXPORT_SERIALIZED_ROWS_BATCH_SIZE,
+        ):
+            # Lets the field types fetch the relations of only these rows, so that
+            # they're never in memory for the whole table. Without the indexes,
+            # every batch would scan all the relations.
+            if table.missing_m2m_indexes_added:
+                table_cache["row_ids"] = [row.id for row in rows]
+            for row in rows:
+                serialized_row = DatabaseExportSerializedStructure.row(
+                    id=row.id,
+                    order=str(row.order),
+                    created_on=row.created_on.isoformat(),
+                    updated_on=row.updated_on.isoformat(),
+                    created_by=getattr(row, "created_by", None),
+                    last_modified_by=getattr(row, "last_modified_by", None),
                 )
-                if import_export_config.is_user_template:
-                    value = field_type.get_user_template_export_value(
-                        field_object["field"], value
+                for field_object in model._field_objects.values():
+                    field_name = field_object["name"]
+                    field_type = field_object["type"]
+                    # A user template never carries the values of write-only
+                    # fields, like password hashes, so they are exported empty.
+                    if import_export_config.is_user_template and field_type.write_only:
+                        serialized_row[field_name] = None
+                        continue
+                    value = field_type.get_export_serialized_value(
+                        row, field_name, table_cache, files_zip, storage
                     )
-                    if field_object["field"].id in unique_values:
-                        _add_unique_value(unique_values, field_object["field"], value)
-                serialized_row[field_name] = value
-            yield serialized_row
+                    if import_export_config.is_user_template:
+                        value = field_type.get_user_template_export_value(
+                            field_object["field"], value
+                        )
+                        if field_object["field"].id in unique_values:
+                            _add_unique_value(
+                                unique_values, field_object["field"], value
+                            )
+                    serialized_row[field_name] = value
+                yield serialized_row
             row_progress.increment(
-                state=EXPORT_SERIALIZED_EXPORTING_TABLE + str(table.name)
+                by=len(rows), state=EXPORT_SERIALIZED_EXPORTING_TABLE + str(table.name)
             )
 
     def _make_synced_fields_read_only(
@@ -933,7 +945,7 @@ class DatabaseApplicationType(ApplicationType):
             # The rows are converted and inserted a batch at a time, because there
             # could potentially be hundreds of thousands of them and they would
             # otherwise all be in memory at the same time.
-            for serialized_rows in batched(
+            for serialized_rows in batched_rows(
                 serialized_table["rows"], IMPORT_SERIALIZED_ROWS_BATCH_SIZE
             ):
                 rows_to_be_inserted = []

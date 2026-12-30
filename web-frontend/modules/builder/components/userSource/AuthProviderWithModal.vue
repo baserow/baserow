@@ -14,11 +14,13 @@
       />
       <div class="auth-provider-with-modal__actions">
         <ButtonIcon
+          :aria-label="$t('action.edit')"
           type="secondary"
           icon="iconoir-edit"
           @click.prevent="onEdit"
         />
         <ButtonIcon
+          :aria-label="$t('action.delete')"
           type="secondary"
           icon="iconoir-bin"
           @click.prevent="onDelete"

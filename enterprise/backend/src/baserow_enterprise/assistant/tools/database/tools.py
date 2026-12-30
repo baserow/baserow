@@ -1140,6 +1140,8 @@ def _build_row_tools(
         total_rows_created = resource_changes.record_created_rows(
             table.id, len(orm_rows)
         )
+        if orm_rows:
+            tool_helpers.record_progress()
         return {
             "created_row_ids": [r.id for r in orm_rows],
             "total_rows_created": total_rows_created,
