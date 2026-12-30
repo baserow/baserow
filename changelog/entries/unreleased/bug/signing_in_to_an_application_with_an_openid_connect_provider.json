@@ -1,0 +1,9 @@
+{
+    "type": "bug",
+    "message": "Signing in to a published application with an OpenID Connect provider requires the provider to be enabled",
+    "issue_origin": "github",
+    "issue_number": null,
+    "domain": "builder",
+    "bullet_points": [],
+    "created_at": "2026-12-30"
+}

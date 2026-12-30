@@ -14,6 +14,7 @@ from baserow.api.exceptions import QueryParameterValidationException
 from baserow.api.user_sources.errors import ERROR_USER_SOURCE_DOES_NOT_EXIST
 from baserow.api.utils import validate_data
 from baserow.core.app_auth_providers.handler import AppAuthProviderHandler
+from baserow.core.app_auth_providers.models import AppAuthProvider
 from baserow.core.app_auth_providers.registries import app_auth_provider_type_registry
 from baserow.core.auth_provider.exceptions import (
     AuthProviderModelNotFound,
@@ -120,7 +121,7 @@ class OAuth2LoginView(APIView):
             provider_type = app_auth_provider_type_registry.get(provider_type_name)
 
             provider = provider_type.model_class.objects.filter(
-                user_source=user_source, base_url=issuer
+                user_source=user_source, base_url=issuer, enabled=True
             ).first()
             if provider is None:
                 raise AuthProviderModelNotFound()
@@ -209,7 +210,10 @@ class OAuth2CallbackView(APIView):
         if not auth_provider_id:
             raise AuthProviderModelNotFound("Missing auth provider id.")
 
-        provider = AppAuthProviderHandler().get_auth_provider_by_id(auth_provider_id)
+        provider = AppAuthProviderHandler.get_auth_provider_by_id(
+            auth_provider_id,
+            base_queryset=AppAuthProvider.objects.filter(enabled=True),
+        )
 
         if (
             # The provider_type_name check is not necessary but I want to keep it

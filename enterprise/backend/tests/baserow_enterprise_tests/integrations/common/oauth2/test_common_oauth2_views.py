@@ -14,7 +14,7 @@ from django.utils.timezone import now
 
 import pytest
 import responses
-from rest_framework.status import HTTP_302_FOUND, HTTP_404_NOT_FOUND
+from rest_framework.status import HTTP_200_OK, HTTP_302_FOUND, HTTP_404_NOT_FOUND
 
 from baserow.core.app_auth_providers.models import AppAuthProvider
 from baserow.core.auth_provider.models import AuthProviderModel
@@ -900,3 +900,151 @@ def test_oauth2_login_with_an_unknown_issuer_redirects_with_error(
     assert response["Location"].startswith(application_url)
     query_params = dict(parse_qsl(urlparse(response["Location"]).query))
     assert query_params[f"oidc_error__{user_source_id}"] == "errorProviderDoesNotExist"
+
+
+def disable_provider(provider):
+    provider.enabled = False
+    provider.save()
+
+
+@pytest.mark.django_db
+@override_settings(DEBUG=True)
+def test_oauth2_login_uses_only_an_enabled_provider(api_client, data_fixture):
+    provider, application_url = create_provider_and_session(
+        api_client, data_fixture, with_state=False
+    )
+
+    location = start_builder_login(api_client, provider, application_url)
+    assert location.startswith(provider.authorization_url)
+
+    disable_provider(provider)
+
+    location = start_builder_login(api_client, provider, application_url)
+    assert location.startswith(application_url)
+    assert dict(parse_qsl(urlparse(location).query)) == {
+        f"oidc_error__{provider.user_source.id}": "errorProviderDoesNotExist"
+    }
+
+
+@pytest.mark.django_db
+@responses.activate
+@override_settings(DEBUG=True)
+def test_oauth2_callback_uses_only_an_enabled_provider(api_client, data_fixture):
+    """
+    A provider that is disabled between the login and the callback is handled like
+    one that doesn't exist.
+    """
+
+    provider, application_url = create_provider_and_session(
+        api_client, data_fixture, with_state=False
+    )
+    responses.add(
+        responses.POST,
+        provider.access_token_url,
+        json={"access_token": "testtoken", "token_type": "Bearer"},
+    )
+    responses.add(
+        responses.GET,
+        provider.user_info_url,
+        json={"email": "new@baserow.io", "name": "New user"},
+    )
+
+    state = get_state(start_builder_login(api_client, provider, application_url))
+    disable_provider(provider)
+
+    response = api_client.get(
+        get_callback_url(provider), {"code": "testcode", "state": state}
+    )
+
+    assert response.status_code == HTTP_404_NOT_FOUND
+    assert response.json()["error"] == "ERROR_AUTH_PROVIDER_DOES_NOT_EXIST"
+    assert len(responses.calls) == 0
+
+
+@pytest.mark.django_db
+def test_public_builder_lists_only_enabled_auth_providers(api_client, data_fixture):
+    data = populate_local_baserow_test_data(data_fixture)
+    user_source = data["user_source"]
+    providers = [
+        OpenIdConnectAppAuthProviderModel.objects.create(
+            user_source=user_source,
+            name=name,
+            base_url=f"https://{name}.example.com",
+            client_id="clientid",
+            secret="secret",
+            enabled=enabled,
+        )
+        for name, enabled in [("first", True), ("second", False)]
+    ]
+
+    response = api_client.get(
+        reverse(
+            "api:builder:domains:get_builder_by_domain_name",
+            kwargs={"domain_name": data["domain"].domain_name},
+        )
+    )
+
+    assert response.status_code == HTTP_200_OK
+    (public_user_source,) = response.json()["user_sources"]
+    assert [ap["id"] for ap in public_user_source["auth_providers"]] == [
+        data["auth_provider"].id,
+        providers[0].id,
+    ]
+
+
+@pytest.mark.django_db
+def test_editor_can_list_and_update_a_disabled_oidc_provider(api_client, data_fixture):
+    data = populate_local_baserow_test_data(data_fixture)
+    user_source = data["unpublished_user_source"]
+    provider = OpenIdConnectAppAuthProviderModel.objects.create(
+        user_source=user_source,
+        name="oidc",
+        base_url="https://idp.example.com",
+        client_id="clientid",
+        secret="secret",
+        enabled=False,
+    )
+    headers = {"HTTP_AUTHORIZATION": f"JWT {data_fixture.generate_token(data['user'])}"}
+    item_url = reverse(
+        "api:user_sources:item", kwargs={"user_source_id": user_source.id}
+    )
+
+    response = api_client.get(
+        reverse(
+            "api:user_sources:list",
+            kwargs={"application_id": user_source.application_id},
+        ),
+        **headers,
+    )
+    assert response.status_code == HTTP_200_OK
+    assert provider.id in [ap["id"] for ap in response.json()[0]["auth_providers"]]
+
+    # Saving the user source itself leaves its providers as they are.
+    response = api_client.patch(
+        item_url, {"name": "New name"}, format="json", **headers
+    )
+    assert response.status_code == HTTP_200_OK
+    provider.refresh_from_db()
+    assert provider.enabled is False
+
+    with provider.get_type().apply_patch_pytest():
+        response = api_client.patch(
+            item_url,
+            {
+                "auth_providers": [
+                    {
+                        "type": "openid_connect",
+                        "name": "New oidc",
+                        "base_url": provider.base_url,
+                        "client_id": "new client",
+                        "secret": "new secret",
+                    }
+                ]
+            },
+            format="json",
+            **headers,
+        )
+    assert response.status_code == HTTP_200_OK
+    (updated_provider,) = response.json()["auth_providers"]
+    assert updated_provider["name"] == "New oidc"
+    assert updated_provider["client_id"] == "new client"
