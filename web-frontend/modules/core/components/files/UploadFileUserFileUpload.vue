@@ -12,7 +12,7 @@
         <div class="upload-files__preview">
           <div class="upload-files__icon">
             <i v-if="!file.isImage" :class="file.iconClass"></i>
-            <img v-if="file.isImage" :ref="'file-image-' + file.id" />
+            <img v-if="file.isImage" :src="file.thumbnail" />
           </div>
         </div>
         <div class="upload-files__description">
@@ -68,6 +68,7 @@
 </template>
 
 <script>
+import { reactive } from 'vue'
 import { uuid } from '@baserow/modules/core/utils/string'
 import { mimetype2icon } from '@baserow/modules/core/utils/fileTypeToIcon'
 import { generateThumbnail } from '@baserow/modules/core/utils/image'
@@ -139,35 +140,33 @@ export default {
 
       Array.from(files).forEach((file) => {
         const isImage = IMAGE_FILE_TYPES.includes(file.type)
-        const item = {
+        const item = reactive({
           id: uuid(),
           percentage: 0,
           error: null,
           state: 'waiting',
           iconClass: mimetype2icon(file.type),
           isImage,
+          thumbnail: null,
           file,
-        }
+        })
 
         this.files.push(item)
 
-        // If the file is an image we can generate a preview thumbnail after the img
-        // element has been rendered.
         if (isImage) {
-          this.$nextTick(() => {
-            this.generateThumbnail(item)
-          })
+          this.generateThumbnail(item)
         }
       })
     },
     /**
-     * Generates and sets a thumbnail of the just chosen file.
+     * Generates and sets a thumbnail of the just chosen file. This can finish after the
+     * file has been removed or the modal has been closed, so it must not depend on the
+     * img element.
      */
     generateThumbnail(item) {
       const reader = new FileReader()
       reader.onload = async () => {
-        const dataUrl = await generateThumbnail(reader.result, 48, 48)
-        this.$refs['file-image-' + item.id][0].src = dataUrl
+        item.thumbnail = await generateThumbnail(reader.result, 48, 48)
       }
       reader.readAsDataURL(item.file)
     },
