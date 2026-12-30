@@ -1,0 +1,9 @@
+{
+    "type": "bug",
+    "message": "Fix error when creating or updating a row while a field is being created in the same table",
+    "issue_origin": "github",
+    "issue_number": null,
+    "domain": "database",
+    "bullet_points": [],
+    "created_at": "2026-12-30"
+}

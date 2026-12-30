@@ -681,6 +681,30 @@ class GeneratedTableModel(HierarchicalModelMixin, models.Model):
         ]
 
     @classmethod
+    def has_field(cls, field_id: int) -> bool:
+        """
+        Returns whether the field, trashed or not, existed when the model was built.
+        """
+
+        return field_id in cls._field_objects or field_id in cls._trashed_field_objects
+
+    @classmethod
+    def has_outdated_fields(cls) -> bool:
+        """
+        Returns whether fields were created or permanently deleted after this model
+        was built. Call it after the table has been queried in the current
+        transaction: another request that adds or drops a column then either committed
+        already or waits for this transaction.
+        """
+
+        field_ids = Field.objects_and_trash.filter(
+            table_id=cls.baserow_table_id
+        ).values_list("id", flat=True)
+        return set(field_ids) != (
+            cls._field_objects.keys() | cls._trashed_field_objects.keys()
+        )
+
+    @classmethod
     def get_names_of_purged_trashed_fields(
         cls, field_objects: Optional[Iterable[FieldObject]] = None
     ) -> Set[str]:

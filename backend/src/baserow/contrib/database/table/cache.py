@@ -153,6 +153,16 @@ def set_cached_model_field_attrs(
     )
 
 
+def clear_local_table_models():
+    """
+    Forgets the models and table versions remembered for the current request, so that
+    the next model is built with the fields as they are in the database now. Related
+    models are part of a table's model, so those of all tables are cleared.
+    """
+
+    local_cache.delete(table_model_local_key("*"))
+
+
 def clear_generated_model_cache():
     print("Clearing Baserow's internal generated model cache...")
     if hasattr(generated_models_cache, "delete_pattern"):
