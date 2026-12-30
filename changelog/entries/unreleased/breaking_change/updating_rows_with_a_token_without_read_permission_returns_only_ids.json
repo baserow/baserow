@@ -1,0 +1,12 @@
+{
+    "type": "breaking_change",
+    "message": "Updating rows with a database token without read permission now returns only the row ids",
+    "issue_origin": "github",
+    "issue_number": null,
+    "domain": "database",
+    "bullet_points": [
+        "This applies to updating, batch updating and moving rows. The changes are still saved.",
+        "Give the token read permission on the table to get the row values back."
+    ],
+    "created_at": "2026-12-14"
+}

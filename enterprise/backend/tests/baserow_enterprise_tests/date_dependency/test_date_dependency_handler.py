@@ -4,6 +4,7 @@ from typing import NamedTuple
 from unittest import mock
 
 from django.contrib.auth.models import AbstractUser
+from django.shortcuts import reverse
 
 import pytest
 
@@ -13,6 +14,7 @@ from baserow.contrib.database.fields.handler import FieldHandler
 from baserow.contrib.database.fields.models import Field
 from baserow.contrib.database.rows.handler import RowHandler
 from baserow.contrib.database.table.models import GeneratedTableModel, Table
+from baserow.contrib.database.tokens.handler import TokenHandler
 from baserow_enterprise.date_dependency.calculations import DateValues
 from baserow_enterprise.date_dependency.field_rule_types import (
     DateDependencyFieldRuleType,
@@ -538,6 +540,52 @@ def test_date_dependency_update_cascade_multi_root_and_leaf(
         expected = expected_updated_rows[updated_row.id]
         assert date_value.start_date == expected["start_date"]
         assert date_value.end_date == expected["end_date"]
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("can_read", [True, False])
+def test_batch_update_cascade_metadata_hides_values_from_update_only_token(
+    api_client,
+    data_fixture,
+    enable_enterprise,
+    django_capture_on_commit_callbacks,
+    can_read,
+):
+    data = [
+        # text, start, end, duration, linkrow
+        ["A1", "2025-05-10", "2025-05-11", "2d 0h", []],
+        ["A2", "2025-05-12", "2025-05-13", "2d 0h", ["A1"]],
+    ]
+    user, table, model, fields, rule = create_date_dependency_table(
+        data_fixture, data, django_capture_on_commit_callbacks
+    )
+    text, start, end, duration, linkrow = fields
+    token = TokenHandler().create_token(user, table.database.workspace, "Token")
+    TokenHandler().update_token_permissions(
+        user,
+        token,
+        create=False,
+        read=[table] if can_read else False,
+        update=[table],
+        delete=False,
+    )
+
+    url = reverse("api:database:rows:batch", kwargs={"table_id": table.id})
+    response = api_client.patch(
+        f"{url}?include_metadata=true",
+        {"items": [{"id": 1, start.db_column: "2025-05-12"}]},
+        format="json",
+        HTTP_AUTHORIZATION=f"Token {token.key}",
+    )
+
+    assert response.status_code == 200
+    response_json = response.json()
+    cascade_rows = response_json["metadata"]["cascade_update"]["rows"]
+    if can_read:
+        assert [row[text.db_column] for row in cascade_rows] == ["A2"]
+    else:
+        assert response_json["items"] == [{"id": 1}]
+        assert cascade_rows == [{"id": 2}]
 
 
 @pytest.mark.django_db
