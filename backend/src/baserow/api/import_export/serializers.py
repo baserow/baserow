@@ -6,9 +6,10 @@ from baserow.api.applications.serializers import (
     PolymorphicApplicationResponseSerializer,
 )
 from baserow.api.serializers import FileURLSerializerMixin
-from baserow.core.db import specific_iterator
 from baserow.core.import_export.handler import ImportExportHandler
+from baserow.core.jobs.constants import JOB_FINISHED
 from baserow.core.models import Application, ImportExportResource
+from baserow.core.service import CoreService
 
 
 class ImportResourceSerializer(serializers.ModelSerializer):
@@ -43,15 +44,25 @@ class ExportWorkspaceExportedFileURLSerializerMixin(FileURLSerializerMixin):
 
 
 class InstalledApplicationsSerializer(serializers.JSONField):
-    def to_representation(self, value):
-        if not value:
+    """
+    Serializes the applications that an import job installed. Must be used with
+    `source="*"`, because the `application_ids` of a job are the requested ids of the
+    export file until the job is finished.
+    """
+
+    def to_representation(self, job):
+        if (
+            job.state != JOB_FINISHED
+            or job.workspace is None
+            or not job.application_ids
+        ):
             return None
 
-        applications = specific_iterator(
-            Application.objects.select_related("content_type", "workspace").filter(
-                pk__in=value, workspace__trashed=False
-            )
+        applications = CoreService().list_applications_in_workspace(
+            job.user,
+            job.workspace,
+            base_queryset=Application.objects.filter(id__in=job.application_ids),
         )
-        return [
-            PolymorphicApplicationResponseSerializer(app).data for app in applications
-        ]
+        return PolymorphicApplicationResponseSerializer(
+            applications, many=True, context={"user": job.user}
+        ).data

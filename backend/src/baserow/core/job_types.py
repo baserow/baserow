@@ -593,9 +593,7 @@ class ImportApplicationsJobType(JobType):
     serializer_field_names = ["installed_applications", "workspace_id", "resource"]
     serializer_field_overrides = {
         "workspace_id": serializers.IntegerField(),
-        "installed_applications": InstalledApplicationsSerializer(
-            source="application_ids"
-        ),
+        "installed_applications": InstalledApplicationsSerializer(source="*"),
         "resource": ImportResourceSerializer(),
     }
 
