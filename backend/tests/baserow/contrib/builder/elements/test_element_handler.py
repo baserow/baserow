@@ -15,6 +15,7 @@ from baserow.contrib.builder.elements.exceptions import (
 )
 from baserow.contrib.builder.elements.handler import ElementHandler
 from baserow.contrib.builder.elements.models import (
+    CollectionElementPropertyOptions,
     Element,
     HeadingElement,
     InputTextElement,
@@ -744,6 +745,38 @@ def test_duplicate_nested_collection_element_with_data_source_without_service(
     nested_repeat_duplicated.refresh_from_db()
     assert nested_repeat_duplicated.data_source_id is None
     assert nested_repeat_duplicated.schema_property == "field_1"
+
+
+@pytest.mark.django_db
+def test_duplicate_element_keeps_property_options_of_nested_collection_element(
+    data_fixture,
+):
+    page = data_fixture.create_builder_page()
+    repeat = data_fixture.create_builder_repeat_element(page=page)
+    nested_repeat = data_fixture.create_builder_repeat_element(
+        page=page,
+        reference_element=repeat,
+        position=GraphPointPosition.CHILD,
+        data_source=None,
+        schema_property="field_1",
+    )
+    CollectionElementPropertyOptions.objects.create(
+        element=nested_repeat,
+        schema_property="field_2",
+        filterable=True,
+        sortable=True,
+        searchable=True,
+    )
+
+    result = ElementHandler().duplicate_element(repeat)
+
+    # The nested repeat has no data source of its own. Its property options are
+    # imported against the data source of its parent, which must be known by then.
+    [_, nested_repeat_duplicated] = result["elements"]
+    assert [
+        (po.schema_property, po.filterable, po.sortable, po.searchable)
+        for po in nested_repeat_duplicated.property_options.all()
+    ] == [("field_2", True, True, True)]
 
 
 @pytest.mark.django_db
