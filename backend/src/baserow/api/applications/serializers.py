@@ -8,9 +8,15 @@ from rest_framework import serializers
 
 from baserow.api.polymorphic import PolymorphicRequestSerializer, PolymorphicSerializer
 from baserow.api.workspaces.serializers import WorkspaceSerializer
-from baserow.core.db import specific_iterator
-from baserow.core.models import Application
+from baserow.core.ai_provider.resolution import load_ai_provider_state
+from baserow.core.jobs.models import Job
+from baserow.core.models import (
+    Application,
+    DuplicateApplicationJob,
+    InstallTemplateJob,
+)
 from baserow.core.registries import application_type_registry
+from baserow.core.service import CoreService
 
 
 class LastViewedField(serializers.DateTimeField):
@@ -175,16 +181,94 @@ class OrderApplicationsSerializer(serializers.Serializer):
     )
 
 
-class InstallTemplateJobApplicationsSerializer(serializers.JSONField):
-    def to_representation(self, value):
-        application_ids = super().to_representation(value)
+def _get_job_application_ids(job: Job) -> list[int]:
+    """
+    :param job: A specific job of any type.
+    :return: The ids of the applications that the response of the job contains.
+    """
 
-        if not application_ids:
-            return None
+    if isinstance(job, InstallTemplateJob):
+        return job.installed_applications
+    if isinstance(job, DuplicateApplicationJob):
+        application_ids = [job.original_application_id, job.duplicated_application_id]
+        return [app_id for app_id in application_ids if app_id is not None]
+    return []
 
-        applications = specific_iterator(
-            Application.objects.select_related("content_type", "workspace").filter(
-                pk__in=application_ids, workspace__trashed=False
-            )
+
+def get_job_applications(job: Job, context: dict[str, Any]) -> dict[int, Application]:
+    """
+    Returns the applications of the job that its user can list at the time of the
+    response. When jobs are listed, the applications of all of them are loaded at once.
+
+    :param job: The specific job being serialized.
+    :param context: The serializer context, which the serializers of listed jobs share.
+        The loaded applications are kept in it.
+    :return: The specific applications per id. Can include those of other listed jobs
+        of the same user.
+    """
+
+    applications_per_user = context.setdefault("job_applications_per_user", {})
+    if job.user_id not in applications_per_user:
+        application_ids = {
+            application_id
+            for other in context.get("jobs", [job])
+            if other.user_id == job.user_id
+            for application_id in _get_job_application_ids(other)
+        }
+        queryset = Application.objects.filter(id__in=application_ids)
+        workspaces = list(
+            CoreService()
+            .list_workspaces(job.user)
+            .filter(id__in=queryset.values("workspace_id"))
+            .order_by("id")
         )
-        return PolymorphicApplicationResponseSerializer(applications, many=True).data
+        applications = []
+        if workspaces:
+            applications = CoreService().filter_applications_in_workspaces(
+                job.user,
+                workspaces,
+                queryset.filter(workspace__in=workspaces)
+                .select_related("workspace")
+                .order_by("workspace_id", "order", "id"),
+            )
+            context.setdefault("ai_provider_states", {}).update(
+                load_ai_provider_state(workspaces)
+            )
+        applications_per_user[job.user_id] = {
+            application.id: application for application in applications
+        }
+    return applications_per_user[job.user_id]
+
+
+class JobApplicationSerializer(PolymorphicApplicationResponseSerializer):
+    """
+    Serializes the application that a foreign key of a job refers to, or `None` if the
+    user of the job can't list it.
+    """
+
+    def get_attribute(self, job: Job) -> Application | None:
+        application_id = getattr(job, f"{self.field_name}_id")
+        if application_id is None:
+            return None
+        return get_job_applications(job, self.context).get(application_id)
+
+
+class InstallTemplateJobApplicationsSerializer(serializers.JSONField):
+    """
+    Serializes the installed applications that the user of the job can list, or `None`
+    as long as nothing is installed.
+    """
+
+    def get_attribute(self, job: InstallTemplateJob) -> list[Application] | None:
+        if not job.installed_applications:
+            return None
+        return [
+            application
+            for application in get_job_applications(job, self.context).values()
+            if application.id in job.installed_applications
+        ]
+
+    def to_representation(self, applications: list[Application]) -> list[dict]:
+        return PolymorphicApplicationResponseSerializer(
+            applications, many=True, context=self.context
+        ).data

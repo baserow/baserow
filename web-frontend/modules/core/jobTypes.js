@@ -132,8 +132,11 @@ export class DuplicateApplicationJobType extends JobType {
   }
 
   getIconClass(job) {
-    const applicationTypeName = job.original_application.type
-    if (!this.app.$registry.exists('application', applicationTypeName)) {
+    const applicationTypeName = job.original_application?.type
+    if (
+      !applicationTypeName ||
+      !this.app.$registry.exists('application', applicationTypeName)
+    ) {
       return 'iconoir-database'
     }
     return this.app.$registry
@@ -159,18 +162,24 @@ export class DuplicateApplicationJobType extends JobType {
   }
 
   isJobPartOfWorkspace(job, workspace) {
-    return job.original_application.workspace.id === workspace.id
+    // The application is `null` if the user can't access it anymore.
+    return (
+      job.original_application !== null &&
+      job.original_application.workspace.id === workspace.id
+    )
   }
 
   async onJobDone(job) {
     const { $i18n: i18n, $store: store } = this.app
     const application = job.duplicated_application
     try {
-      await store.dispatch('application/forceCreate', application)
-      store.dispatch('toast/info', {
-        title: i18n.t('duplicateApplicationJobType.duplicatedTitle'),
-        message: application.name,
-      })
+      if (application) {
+        await store.dispatch('application/forceCreate', application)
+        store.dispatch('toast/info', {
+          title: i18n.t('duplicateApplicationJobType.duplicatedTitle'),
+          message: application.name,
+        })
+      }
     } catch (error) {
       notifyIf(error, 'application')
     } finally {
