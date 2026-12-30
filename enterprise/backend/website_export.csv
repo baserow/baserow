@@ -36591,7 +36591,7 @@ These actions work as the agent's identity, so they need one, and they can only 
 
 **Why use an action instead of a workspace tool?** An action is limited to one table and the inputs you define, so the agent can do exactly one thing. Workspace tools let it work anywhere its identity can.
 
-#### Semantic search
+### Semantic search
 
 Semantic search finds rows by meaning, even when they don't contain the exact words. For example, *""customer can't log in""* also finds a ticket that says *""password reset link doesn't work""*.
 

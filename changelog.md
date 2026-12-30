@@ -1,5 +1,73 @@
 # Changelog
 
+## Released 3.0.3
+
+### New features
+* [Core] Connect Claude and ChatGPT from the MCP settings
+* [Core] Encrypt more stored credentials with a new setting
+  * Covers AI, SSO, SMTP, Slack, data syncs and more
+  * Changing an AI provider's URL needs its key again
+  * Exports without secrets leave out the iCal URL
+  * Webhook call logs hide your header values
+  * The webhook form says which headers can't be read
+  * The next release requires BASEROW_ENCRYPTION_KEY
+* [Core] Make threaded background workers production-ready [#6931](https://github.com/baserow/baserow/issues/6931)
+  * Active Agent and Kuma chats can run 30 minutes
+  * A webhook call ends after twice its timeout
+  * Tasks stop outbound requests at their time limit
+
+### Bug fixes
+* [Database] Fix a grid column or row, or a gallery card, being moved by the next click without a mouse move after its drag release was lost [#7152](https://github.com/baserow/baserow/issues/7152)
+* [Database] Calendar event cards, the calendar's day add button and the previous and next arrows of calendar and timeline views can now be reached and used with the keyboard. [#7213](https://github.com/baserow/baserow/issues/7213)
+* [Core] Links form fields to their labels, hints and validation errors for screen readers [#7213](https://github.com/baserow/baserow/issues/7213)
+* [Core] Makes view toolbar actions and icon buttons accessible by keyboard [#7213](https://github.com/baserow/baserow/issues/7213)
+* [Database] Lookups of lookups and files follow the row order [#7214](https://github.com/baserow/baserow/issues/7214)
+  * Save a lookup again to reorder existing values
+* [Database] Listing rows through the MCP server or an agent no longer runs extra database queries for every row with select, collaborator, link or lookup values. [#7217](https://github.com/baserow/baserow/issues/7217)
+* [Database] Closing the expanded row no longer fails when the table has a formula that shows a single file, and an empty single file formula shows nothing in the expanded row. [#7219](https://github.com/baserow/baserow/issues/7219)
+* [Core] Outside AI clients and apps connected through the MCP server keep working after the database closes Baserow's connections, instead of failing until the server restarts. [#7250](https://github.com/baserow/baserow/issues/7250)
+* [Database] Renaming, converting, deleting or restoring a field that an AI field uses, in its prompt or as its file field, no longer shows an error, and other users see the change right away. [#7256](https://github.com/baserow/baserow/issues/7256)
+* [Database] Changing a view and opening another table before the change is saved no longer raises an error or hides the message that the change was refused, and creating, duplicating or deleting a view that way no longer changes the other table's list of views. [#7264](https://github.com/baserow/baserow/issues/7264)
+* [Automation] Undoing a change to a live automation workflow no longer stops the workflow [#7269](https://github.com/baserow/baserow/issues/7269)
+* [Database] AI fields keep generating values after the database connection of the background worker was dropped. [#7276](https://github.com/baserow/baserow/issues/7276)
+* [Database] Listing views or view filters no longer runs extra database queries for every "has" or "doesn't have" filter on a link to table field. [#7280](https://github.com/baserow/baserow/issues/7280)
+* [Database] Restoring rows that were deleted together now says a field constraint is violated, instead of failing with an unknown error, when one of their unique values is used by another row [#7284](https://github.com/baserow/baserow/issues/7284)
+* [Database] Exporting a table to Excel no longer fails when a cell or field name contains an invisible character that Excel files can't hold, and such a character in a cell no longer breaks the XML export. [#7286](https://github.com/baserow/baserow/issues/7286)
+* [Database] Fix enlarged rows that couldn't be closed [#7288](https://github.com/baserow/baserow/issues/7288)
+* [Database] Importing a file no longer loses its loading text or leaves the file settings greyed out when the browser translates the page. [#7290](https://github.com/baserow/baserow/issues/7290)
+* [Database] Saving a field that is being changed to a single or multiple select while its options are still loading no longer raises an error. [#7292](https://github.com/baserow/baserow/issues/7292)
+* [Database] XML exports now open when field names contain characters like ², º or ½. Check any mappings that rely on tag names, especially units. For example, “Dose µg” now exports as “Dose-g” without changing the value. [#7303](https://github.com/baserow/baserow/issues/7303)
+* [Database] Generating AI field values now shows the provider's message instead of a generic error when the selected model or provider URL doesn't exist anymore.
+* [Core] Aligns the workspace sidebar divider with the table header
+* [Database] Clicking a button whose formula computes an invalid path for the get function now says which field's formula is wrong instead of failing with an unknown error
+* [Database] Creating or updating rows no longer runs an extra database query for every single or multiple select field that gets a value.
+* [Core] Enable the pgvector extension in the embedded database of the all-in-one image
+* [Database] Updating a row is faster when formulas in many linked tables depend on it.
+* [Builder] Fixes a page freeze when an element's visibility depends on itself through form elements
+* [Builder] Fixes an issue with record names in published applications
+* [Builder] Formulas in an application only read form inputs of their own page or the shared page
+* [Database] Getting a single row no longer runs an extra database query for every single select field and every linked row.
+* [Core] Helm chart: the bundled MinIO bucket has its own policy, which only allows opening files by their link. Upgrading replaces custom rules of the bucket, and some installs must set the policy themselves. See "Bundled MinIO bucket policy" in the README of the chart
+* [Database] Improve URL handling on public pages
+* [Core] Kuma no longer gets stuck at the end of long conversations when PostHog analytics is enabled
+* [Core] Kuma's progress stays visible during onboarding
+* [Database] Loading several groups of a grouped grid view at once no longer runs extra database queries for every group.
+* [Builder] Previewing an application requires permission to edit it
+* [Database] Refreshing rows of a restricted grid view only returns the rows that match its filters
+* [Database] Requesting the invalid rows of a table that never had a field rule no longer fails and returns an empty list.
+* [Database] Search updates no longer fail when a field's type is changed at the same time
+* [Core] Signing in with SSO always goes through the workspaces page before opening the page that was requested
+* [Database] The storage usage calculation no longer stops when a table is permanently deleted while it runs.
+* [Database] Creating, updating and deleting rows no longer runs extra queries for every table with formulas that depend on them.
+* [Builder] Workflow actions can only be added to an element of their own page, and only read previous results of their own application
+
+### Refactors
+* [Core] Loading the list of workspaces is faster for people who are in many workspaces [#7282](https://github.com/baserow/baserow/issues/7282)
+* [Core] Reduce the number of database queries when cleaning up expired jobs
+* [Database] Reduce memory usage when creating a snapshot or duplicating a database with large tables
+* [Core] Update Node.js to 24.24.0 for the November and December 2026 security releases
+
+
 ## Released 3.0.2
 
 ### New features
