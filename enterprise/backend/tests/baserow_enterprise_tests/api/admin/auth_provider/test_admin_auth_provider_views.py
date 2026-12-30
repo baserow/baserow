@@ -698,6 +698,50 @@ def test_update_oauth2_provider(
     assert response_json["enabled"] is False
 
 
+@pytest.mark.django_db
+@override_settings(DEBUG=True)
+def test_admin_can_list_get_update_and_enable_a_disabled_oauth2_provider(
+    api_client, data_fixture, enterprise_data_fixture
+):
+    data_fixture.create_password_provider()
+    _, token = enterprise_data_fixture.create_enterprise_admin_user_and_token()
+    provider = enterprise_data_fixture.create_oauth_provider(
+        type="google", client_id="client_id", secret="client_key", enabled=False
+    )
+    headers = {"HTTP_AUTHORIZATION": f"JWT {token}"}
+    item_url = reverse(
+        "api:enterprise:admin:auth_provider:item",
+        kwargs={"auth_provider_id": provider.id},
+    )
+
+    response = api_client.get(
+        reverse("api:enterprise:admin:auth_provider:list"), **headers
+    )
+    assert response.status_code == HTTP_200_OK
+    google = next(
+        p for p in response.json()["auth_provider_types"] if p["type"] == "google"
+    )
+    assert [(p["id"], p["enabled"]) for p in google["auth_providers"]] == [
+        (provider.id, False)
+    ]
+
+    response = api_client.get(item_url, **headers)
+    assert response.status_code == HTTP_200_OK
+    assert response.json()["enabled"] is False
+
+    response = api_client.patch(
+        item_url, {"name": "New name"}, format="json", **headers
+    )
+    assert response.status_code == HTTP_200_OK
+    assert response.json()["name"] == "New name"
+    assert response.json()["enabled"] is False
+
+    response = api_client.patch(item_url, {"enabled": True}, format="json", **headers)
+    assert response.status_code == HTTP_200_OK
+    provider.refresh_from_db()
+    assert provider.enabled is True
+
+
 @pytest.mark.parametrize(
     "provider_type",
     [
