@@ -531,6 +531,7 @@ class UserSourceObtainJSONWebToken(TokenObtainPairView):
                 "description": "An active user with the provided email and password "
                 "could not be found."
             },
+            429: {"description": "Too many failed attempts. Try again later."},
         },
     )
     @map_exceptions(
@@ -552,7 +553,9 @@ class UserSourceObtainJSONWebToken(TokenObtainPairView):
             .specific
         )
 
-        serializer = UserSourceTokenObtainSerializer(user_source, data=request.data)
+        serializer = UserSourceTokenObtainSerializer(
+            user_source, data=request.data, context={"request": request}
+        )
 
         serializer.is_valid(raise_exception=True)
 

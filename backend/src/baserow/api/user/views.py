@@ -178,6 +178,7 @@ class ObtainJSONWebToken(TokenObtainPairView):
                     "ERROR_EMAIL_VERIFICATION_REQUIRED",
                 ]
             ),
+            429: {"description": "Too many failed attempts. Try again later."},
         },
         auth=[],
     )

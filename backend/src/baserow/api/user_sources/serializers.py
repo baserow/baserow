@@ -1,5 +1,6 @@
 from typing import Any, Dict
 
+from django.conf import settings
 from django.utils.functional import lazy
 
 from drf_spectacular.plumbing import build_array_type, build_basic_type
@@ -23,6 +24,7 @@ from baserow.core.user_sources.jwt_token import UserSourceToken
 from baserow.core.user_sources.models import UserSource
 from baserow.core.user_sources.registries import user_source_type_registry
 from baserow.core.user_sources.service import UserSourceService
+from baserow.throttling.handler import limit_failed_attempts
 
 
 class UserSourceRolesSerializer(serializers.ModelSerializer):
@@ -230,19 +232,24 @@ class UserSourceTokenObtainSerializer(TokenObtainPairSerializer):
         access token used by the frontend to authenticate the following queries.
         """
 
-        authenticate_kwargs = {
-            "email": attrs["email"],
-            "password": attrs["password"],
-        }
-        try:
-            authenticate_kwargs["request"] = self.context["request"]
-        except KeyError:
-            pass
+        request = self.context["request"]
 
         try:
-            user = self.user_source.get_type().authenticate(
-                self.user_source, **authenticate_kwargs
-            )
+            with limit_failed_attempts(
+                request,
+                scope="user_source_password_login",
+                # Uppercase, because the email lookup of the user source compares the
+                # uppercase values.
+                ident=f"{self.user_source.id}:{attrs['email'].upper()}",
+                rate_limits=settings.BASEROW_LOGIN_FAILED_ATTEMPTS_RATE_LIMITS,
+                ip_rate_limits=settings.BASEROW_LOGIN_FAILED_ATTEMPTS_IP_RATE_LIMITS,
+            ):
+                user = self.user_source.get_type().authenticate(
+                    self.user_source,
+                    email=attrs["email"],
+                    password=attrs["password"],
+                    request=request,
+                )
         except UserNotFound as exc:
             raise exceptions.AuthenticationFailed(
                 "User not found", code="user_not_found"

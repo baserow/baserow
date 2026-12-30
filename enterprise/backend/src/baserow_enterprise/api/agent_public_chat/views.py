@@ -60,6 +60,7 @@ from baserow.core.chat_runs.models import ChatRun
 from baserow.core.chat_runs.service import serialize_run
 from baserow.core.chat_runs.stream import follow_run
 from baserow.core.exceptions import ApplicationDoesNotExist
+from baserow.throttling.handler import limit_failed_shared_link_passwords
 from baserow_enterprise.agent.channel_types import APPEARANCE_FIELDS
 from baserow_enterprise.agent.constants import (
     PUBLIC_CHAT_CONVERSATION_CLAIM,
@@ -299,6 +300,7 @@ class PublicChatAuthView(PublicChatView):
         responses={
             200: PublicChatAuthResponseSerializer,
             401: {"description": "The password is incorrect."},
+            429: {"description": "Too many failed attempts. Try again later."},
             **CHAT_ERRORS,
         },
     )
@@ -306,8 +308,9 @@ class PublicChatAuthView(PublicChatView):
     @validate_body(PublicChatAuthRequestSerializer, return_validated=True)
     def post(self, request: Request, slug: str, data: dict[str, str]) -> Response:
         chat = get_public_chat(slug)
-        if not chat.check_password(data["password"]):
-            raise AuthenticationFailed()
+        with limit_failed_shared_link_passwords(request, "agent_public_chat", chat.id):
+            if not chat.check_password(data["password"]):
+                raise AuthenticationFailed()
         return Response(
             PublicChatAuthResponseSerializer(
                 {"access_token": encode_access_token(chat)}

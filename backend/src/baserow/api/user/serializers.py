@@ -50,6 +50,7 @@ from baserow.core.user.utils import (
     normalize_email_address,
     prepare_user_tokens_payload,
 )
+from baserow.throttling.handler import limit_failed_attempts
 
 User = get_user_model()
 
@@ -450,7 +451,14 @@ class TokenObtainPairWithUserSerializer(TokenObtainPairSerializer):
                 raise serializers.ValidationError({"email": "This field is required."})
             attrs[self.username_field] = email
 
-        super().validate(attrs)
+        with limit_failed_attempts(
+            self.context["request"],
+            scope="password_login",
+            ident=attrs[self.username_field],
+            rate_limits=settings.BASEROW_LOGIN_FAILED_ATTEMPTS_RATE_LIMITS,
+            ip_rate_limits=settings.BASEROW_LOGIN_FAILED_ATTEMPTS_IP_RATE_LIMITS,
+        ):
+            super().validate(attrs)
 
         twofa_provider = TwoFactorAuthHandler().get_enabled_provider(self.user)
         if twofa_provider:

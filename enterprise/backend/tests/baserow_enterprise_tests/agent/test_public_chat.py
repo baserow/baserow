@@ -19,6 +19,7 @@ from baserow.contrib.agent.models import (
     AgentMessage,
 )
 from baserow.core.chat_runs.models import ChatRun
+from baserow.throttling.types import RateLimit
 from baserow_enterprise.agent.constants import PUBLIC_CHAT_PASSWORD_MAX_LENGTH
 from baserow_enterprise.agent.models import PublicChatAgentChannel
 from baserow_enterprise.agent.public_chat_tokens import (
@@ -584,3 +585,24 @@ def test_the_stream_needs_a_usable_chat_and_the_token_of_the_runs_conversation(
     switched_off = stream(api_client, chat, other_run_id, **bearer(token))
 
     assert switched_off.json()["error"] == "ERROR_AGENT_CHANNEL_DOES_NOT_EXIST"
+
+
+@pytest.mark.django_db
+@override_settings(
+    BASEROW_SHARED_LINK_FAILED_ATTEMPTS_RATE_LIMITS=(RateLimit.from_string("2/m"),)
+)
+def test_public_chat_auth_limits_repeated_failed_attempts(api_client, create_chat):
+    chat = create_chat(password="secret")
+
+    def auth(password):
+        return api_client.post(
+            url(chat.slug, "auth"), {"password": password}, format="json"
+        )
+
+    access_token = auth("secret").json()["access_token"]
+
+    assert [auth("nope").status_code for _ in range(2)] == [401, 401]
+    assert auth("secret").status_code == 429
+
+    # Visitors who already have a token can still start a conversation.
+    assert start(api_client, chat, **bearer(access_token)).status_code < 300
