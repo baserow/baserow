@@ -1,0 +1,9 @@
+{
+    "type": "bug",
+    "message": "Keeps the date range picker closed when selecting or moving a dashboard filter by its title in edit mode.",
+    "issue_origin": "github",
+    "issue_number": 7305,
+    "domain": "dashboard",
+    "bullet_points": [],
+    "created_at": "2026-12-23"
+}
