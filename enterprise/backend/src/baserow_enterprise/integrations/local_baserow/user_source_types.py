@@ -781,7 +781,7 @@ class LocalBaserowUserSourceType(UserSourceType):
         try:
             # Get the unique password auth provider
             auth_provider = LocalBaserowPasswordAppAuthProvider.objects.get(
-                user_source=user_source.id
+                user_source=user_source.id, enabled=True
             )
         except LocalBaserowPasswordAppAuthProvider.DoesNotExist as exc:
             raise UserSourceImproperlyConfigured() from exc
