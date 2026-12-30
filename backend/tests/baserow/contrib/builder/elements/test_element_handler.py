@@ -692,6 +692,61 @@ def test_duplicate_element_query_count_does_not_depend_on_nesting_depth(
 
 
 @pytest.mark.django_db
+def test_duplicate_element_in_collection_with_data_source_without_service(
+    data_fixture,
+):
+    page = data_fixture.create_builder_page()
+    data_source = data_fixture.create_builder_data_source(page=page)
+    repeat = data_fixture.create_builder_repeat_element(
+        page=page, data_source=data_source
+    )
+    heading = data_fixture.create_builder_heading_element(
+        page=page,
+        reference_element=repeat,
+        position=GraphPointPosition.CHILD,
+        value="get('current_record.field_1')",
+    )
+
+    # The duplicated heading inherits the data source of its repeat ancestor,
+    # which has no service to remap the `current_record` path against.
+    for element in [repeat, heading]:
+        result = ElementHandler().duplicate_element(element)
+
+        [heading_duplicated] = [
+            e for e in result["elements"] if isinstance(e, HeadingElement)
+        ]
+        heading_duplicated.refresh_from_db()
+        assert heading_duplicated.value["formula"] == "get('current_record.field_1')"
+
+
+@pytest.mark.django_db
+def test_duplicate_nested_collection_element_with_data_source_without_service(
+    data_fixture,
+):
+    page = data_fixture.create_builder_page()
+    data_source = data_fixture.create_builder_data_source(page=page)
+    repeat = data_fixture.create_builder_repeat_element(
+        page=page, data_source=data_source
+    )
+    data_fixture.create_builder_repeat_element(
+        page=page,
+        reference_element=repeat,
+        position=GraphPointPosition.CHILD,
+        data_source=None,
+        schema_property="field_1",
+    )
+
+    result = ElementHandler().duplicate_element(repeat)
+
+    # The nested repeat has no data source of its own and inherits the one of its
+    # parent, which has no service to map the schema property against.
+    [_, nested_repeat_duplicated] = result["elements"]
+    nested_repeat_duplicated.refresh_from_db()
+    assert nested_repeat_duplicated.data_source_id is None
+    assert nested_repeat_duplicated.schema_property == "field_1"
+
+
+@pytest.mark.django_db
 def test_get_ancestors(data_fixture, django_assert_num_queries):
     page = data_fixture.create_builder_page()
     great_grandparent = data_fixture.create_builder_column_element(

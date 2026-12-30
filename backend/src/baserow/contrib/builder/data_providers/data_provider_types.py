@@ -717,6 +717,10 @@ class CurrentRecordDataProviderType(BuilderDataProviderType):
             # unchanged, consistent with the other data provider `import_path`
             # implementations above.
             return path
+        if data_source.service is None:
+            # The data source has no service type selected, so there is nothing
+            # to remap the path against.
+            return path
         service_type = data_source.service.specific.get_type()
         # Here we add a fake row part to make it match the usual shape for this path
         _, *rest = service_type.import_path([0, *path], id_mapping)
