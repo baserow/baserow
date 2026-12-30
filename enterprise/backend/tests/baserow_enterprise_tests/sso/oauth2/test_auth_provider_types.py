@@ -1,5 +1,6 @@
 import base64
 import json
+from io import StringIO
 from urllib.parse import parse_qsl, urlparse
 
 from django.conf import settings
@@ -12,6 +13,7 @@ import responses
 from cryptography.hazmat.backends import default_backend
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
+from loguru import logger
 
 import advocate
 from advocate.exceptions import UnacceptableAddressException
@@ -357,7 +359,12 @@ def test_get_user_info(provider_type, extra_params, enterprise_data_fixture):
             status=200,
         )
 
+    logs = StringIO()
+    sink = logger.add(logs, level="DEBUG")
     user_info, original = provider_type_instance.get_user_info(provider, code, session)
+    logger.remove(sink)
+    assert access_token_response["access_token"] not in logs.getvalue()
+    assert access_token_response["id_token"] not in logs.getvalue()
     assert user_info.email == oauth_response_data["email"]
     assert user_info.name == oauth_response_data["name"]
     assert (

@@ -87,7 +87,7 @@ class SamlAppAuthProviderAssertionConsumerServiceView(APIView):
         origin = None
         error_raised = {"code": None}
 
-        logger.debug("SAML ACS response payload: {0}", request.data)
+        logger.debug("SAML ACS response has the fields {0}", list(request.data))
 
         def on_error(error_code):
             error_raised["code"] = error_code

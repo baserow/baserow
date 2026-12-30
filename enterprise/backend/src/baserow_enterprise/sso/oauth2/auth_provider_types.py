@@ -265,7 +265,10 @@ class BaseOAuth2AuthProviderMixin:
                 client_secret=instance.secret,
             )
 
-            return token, oauth.get(self.get_user_info_url(instance)).json()
+            user_info = oauth.get(self.get_user_info_url(instance)).json()
+            # Only the names, which help to choose the attribute keys of a provider.
+            logger.debug("OAuth2 user info has the fields {0}", list(user_info))
+            return token, user_info
         except Exception as exc:
             logger.exception(exc)
             raise AuthFlowError() from exc
@@ -338,8 +341,6 @@ class BaseOAuth2AuthProviderMixin:
         """
 
         _, json_response = self.get_oauth_token_and_response(instance, code)
-
-        logger.debug("OAuth2 response: {0} {1}", _, json_response)
 
         return self.get_user_info_from_oauth_json_response(json_response, session)
 
@@ -463,7 +464,6 @@ class GitHubAuthProviderType(OAuth2AuthProviderMixin, AuthProviderType):
         """
 
         token, json_response = self.get_oauth_token_and_response(instance, code)
-        logger.debug("OAuth2 response: {0} {1}", token, json_response)
 
         try:
             email, email_verified = self.get_email(
@@ -702,8 +702,6 @@ class OpenIdConnectAuthProviderTypeMixin:
 
         token, json_response = self.get_oauth_token_and_response(instance, code)
 
-        logger.debug("OAuth2 response: {0} {1}", token, json_response)
-
         if instance.use_id_token:
             if "id_token" not in token:
                 raise AuthFlowError("Id token is missing")
@@ -783,7 +781,7 @@ class OpenIdConnectAuthProviderTypeMixin:
             audience=instance.client_id,
             issuer=self.get_issuer(instance),
         )
-        logger.debug("OIDC decoded id_token: {0}", decoded_token)
+        logger.debug("OIDC id_token has the claims {0}", list(decoded_token))
 
         email = decoded_token.get(instance.email_attr_key)
 
