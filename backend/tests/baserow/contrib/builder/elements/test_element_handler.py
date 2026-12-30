@@ -1,5 +1,8 @@
 from unittest.mock import patch
 
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
+
 import pytest
 
 from baserow.contrib.builder.elements.element_types import (
@@ -637,6 +640,55 @@ def test_duplicate_element_formula_keeps_reference_to_outside_input(data_fixture
     assert heading_duplicated.id != heading.id
     heading_duplicated.refresh_from_db()
     assert heading_duplicated.value["formula"] == (f"get('form_data.{name_input.id}')")
+
+
+@pytest.mark.django_db
+def test_duplicate_element_query_count_does_not_depend_on_nesting_depth(
+    data_fixture,
+):
+    def create_form_nested_in_columns(depth):
+        page = data_fixture.create_builder_page()
+        parent = data_fixture.create_builder_column_element(column_amount=1, page=page)
+        for _ in range(depth - 1):
+            parent = data_fixture.create_builder_column_element(
+                column_amount=1,
+                page=page,
+                reference_element=parent,
+                position=GraphPointPosition.CHILD,
+                place_in_container="0",
+            )
+        form = data_fixture.create_builder_form_container_element(
+            page=page,
+            reference_element=parent,
+            position=GraphPointPosition.CHILD,
+            place_in_container="0",
+        )
+        first_input = data_fixture.create_builder_input_text_element(
+            page=page, reference_element=form, position=GraphPointPosition.CHILD
+        )
+        data_fixture.create_builder_input_text_element(
+            page=page,
+            reference_element=first_input,
+            position=GraphPointPosition.SOUTH,
+        )
+        return form
+
+    def count_duplication_queries(form):
+        with local_cache.context():
+            form = ElementHandler().get_element(form.id)
+            with CaptureQueriesContext(connection) as queries:
+                result = ElementHandler().duplicate_element(form)
+        assert len(result["elements"]) == 3
+        return len(queries.captured_queries)
+
+    form_in_one_column = create_form_nested_in_columns(1)
+    form_in_three_columns = create_form_nested_in_columns(3)
+
+    # The ancestors outside the duplicated subtree are part of the import context
+    # of every duplicate, but they must not be fetched again for each of them.
+    assert count_duplication_queries(form_in_three_columns) == (
+        count_duplication_queries(form_in_one_column)
+    )
 
 
 @pytest.mark.django_db

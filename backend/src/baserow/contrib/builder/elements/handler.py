@@ -597,6 +597,11 @@ class ElementHandler:
         # reference any of them (e.g. `form_data.<input id>`), mirroring
         # `PageHandler.import_pages`.
         element_map = {duplicated.id: duplicated for _, duplicated in duplicated_pairs}
+        # The duplicated subtree shares the ancestors of the original element. They
+        # are part of the import context of every duplicate, so we load them once
+        # here instead of fetching them again for each duplicate.
+        for ancestor in self.get_ancestors(element, element.page):
+            element_map[ancestor.id] = ancestor
         for _, duplicated in duplicated_pairs:
             self._postprocess_imported_element(
                 duplicated.get_type(),
