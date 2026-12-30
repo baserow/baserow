@@ -121,6 +121,7 @@
           type="primary"
           icon="iconoir-plus"
           full-width
+          :aria-label="$t('gridView.addRow')"
           :disabled="draggingRow !== null"
           @click="!readOnly && $emit('create-row', { option })"
         ></ButtonFloating>

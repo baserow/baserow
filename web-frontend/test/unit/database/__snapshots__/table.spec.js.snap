@@ -179,7 +179,7 @@ exports[`Table Component Tests > Adding a row to a table increases the row count
                   </div>
                 </div>
                 <div class="grid-view__row" style="width: 72px; height: 33px;">
-                  <div class="grid-view__column" style="width: 72px; height: 33px;"><a class="grid-view__add-row"><i class="grid-view__add-row-icon iconoir-plus"></i></a></div>
+                  <div class="grid-view__column" style="width: 72px; height: 33px;"><button type="button" class="grid-view__add-row" aria-label="gridView.addRow"><i class="grid-view__add-row-icon iconoir-plus"></i></button></div>
                 </div>
               </div>
             </div>
@@ -283,9 +283,9 @@ exports[`Table Component Tests > Adding a row to a table increases the row count
                   </div>
                 </div>
                 <div class="grid-view__row" style="width: 600px; height: 33px;">
-                  <div class="grid-view__column" style="width: 600px; height: 33px;"><a class="grid-view__add-row">
+                  <div class="grid-view__column" style="width: 600px; height: 33px;"><button type="button" class="grid-view__add-row" tabindex="-1" aria-hidden="true">
                       <!--v-if-->
-                    </a></div>
+                    </button></div>
                 </div>
               </div>
             </div>
@@ -337,7 +337,7 @@ exports[`Table Component Tests > Adding a row to a table increases the row count
           <div class="context visibility-hidden context--overflow-scroll">
             <!--v-if-->
           </div>
-        </teleport-stub><button class="button-floating button-floating--absolute button-floating--primary button-floating--regular grid-view__add-row-button grid-view__add-row-button"><i class="button-floating__icon iconoir-plus"></i></button>
+        </teleport-stub><button class="button-floating button-floating--absolute button-floating--primary button-floating--regular grid-view__add-row-button grid-view__add-row-button" aria-label="gridView.addRow"><i class="button-floating__icon iconoir-plus"></i></button>
         <teleport-stub to="body">
           <!--v-if-->
         </teleport-stub>
@@ -531,7 +531,7 @@ exports[`Table Component Tests > Adding a row to a table increases the row count
                   </div>
                 </div>
                 <div class="grid-view__row" style="width: 72px; height: 33px;">
-                  <div class="grid-view__column" style="width: 72px; height: 33px;"><a class="grid-view__add-row"><i class="grid-view__add-row-icon iconoir-plus"></i></a></div>
+                  <div class="grid-view__column" style="width: 72px; height: 33px;"><button type="button" class="grid-view__add-row" aria-label="gridView.addRow"><i class="grid-view__add-row-icon iconoir-plus"></i></button></div>
                 </div>
               </div>
             </div>
@@ -635,9 +635,9 @@ exports[`Table Component Tests > Adding a row to a table increases the row count
                   </div>
                 </div>
                 <div class="grid-view__row" style="width: 600px; height: 33px;">
-                  <div class="grid-view__column" style="width: 600px; height: 33px;"><a class="grid-view__add-row">
+                  <div class="grid-view__column" style="width: 600px; height: 33px;"><button type="button" class="grid-view__add-row" tabindex="-1" aria-hidden="true">
                       <!--v-if-->
-                    </a></div>
+                    </button></div>
                 </div>
               </div>
             </div>
@@ -689,7 +689,7 @@ exports[`Table Component Tests > Adding a row to a table increases the row count
           <div class="context visibility-hidden context--overflow-scroll">
             <!--v-if-->
           </div>
-        </teleport-stub><button class="button-floating button-floating--absolute button-floating--primary button-floating--regular grid-view__add-row-button grid-view__add-row-button"><i class="button-floating__icon iconoir-plus"></i></button>
+        </teleport-stub><button class="button-floating button-floating--absolute button-floating--primary button-floating--regular grid-view__add-row-button grid-view__add-row-button" aria-label="gridView.addRow"><i class="button-floating__icon iconoir-plus"></i></button>
         <teleport-stub to="body">
           <!--v-if-->
         </teleport-stub>

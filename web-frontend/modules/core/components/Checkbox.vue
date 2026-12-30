@@ -9,6 +9,7 @@
       :checked="currentValue"
       :disabled="disabled"
       :aria-checked="indeterminate ? 'mixed' : undefined"
+      :aria-label="ariaLabel"
       @change="onChange"
     />
     <div class="checkbox__button">
@@ -112,6 +113,15 @@ export default {
       type: Boolean,
       required: false,
       default: false,
+    },
+    /**
+     * The accessible name of the native input, for a checkbox without a
+     * visible label.
+     */
+    ariaLabel: {
+      type: String,
+      required: false,
+      default: null,
     },
     /**
      * The size of the button.

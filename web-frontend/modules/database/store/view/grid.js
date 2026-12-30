@@ -2602,6 +2602,7 @@ export const actions = {
       // it when making a new request.
       lastRequestOffset = requestOffset
       lastRequestLimit = requestLimit
+      const oldBufferLimit = getters.getBufferLimit
       lastQueryController = new AbortController()
       lastRequest = GridService($client)
         .fetchRowsInChunks({
@@ -2641,7 +2642,8 @@ export const actions = {
             appendToRows: appendToBuffer,
             count: data.count,
             bufferStartIndex,
-            bufferLimit,
+            // Rows can be added to or removed from the buffer during the request.
+            bufferLimit: bufferLimit + getters.getBufferLimit - oldBufferLimit,
           })
           dispatch('visibleByScrollTop')
           dispatch('updateSearch', { fields })
@@ -2712,7 +2714,7 @@ export const actions = {
     // This element will be placed over the placeholder the correct position of
     // those rows.
     const top =
-      Math.min(visibleStartIndex, getters.getBufferEndIndex) *
+      (getters.getBufferStartIndex + visibleRowStartIndex) *
       getters.getRowHeight
 
     // If the index changes from what we already have we can commit the new indexes
@@ -4336,6 +4338,35 @@ export const actions = {
       skipFetchByScrollTop,
     })
   },
+  /**
+   * Starts the buffer at the end of the grid, so that a row can be added there while
+   * the last rows are not loaded yet. The load in flight is dropped because its answer
+   * would be added to the old buffer.
+   */
+  moveBufferToEnd({ commit, getters }) {
+    if (lastRequest !== null) {
+      lastQueryController.abort()
+      lastRequest = null
+    }
+    lastRequestOffset = null
+    lastRequestLimit = null
+
+    const count = getters.getCount
+    commit('ADD_ROWS', {
+      rows: [],
+      prependToRows: -getters.getAllRows.length,
+      appendToRows: 0,
+      bufferStartIndex: count,
+      bufferLimit: 0,
+    })
+    commit(
+      'SET_SCROLL_TOP',
+      Math.max(
+        getters.getScrollTop,
+        count * getters.getRowHeight - getters.getWindowHeight
+      )
+    )
+  },
   async createNewRows(
     { commit, getters, dispatch, state },
     {
@@ -4380,6 +4411,15 @@ export const actions = {
         order = new BigNumber(before.order)
           .minus(new BigNumber(step * rows.length))
           .toString()
+      }
+
+      const addsBelowBuffer =
+        before === null &&
+        selectPrimaryCell &&
+        !getters.isGroupByMode &&
+        getters.getBufferEndIndex < getters.getCount
+      if (addsBelowBuffer) {
+        dispatch('moveBufferToEnd')
       }
 
       const index =
@@ -4543,6 +4583,12 @@ export const actions = {
       )
 
       dispatch('visibleByScrollTop')
+      if (addsBelowBuffer) {
+        dispatch('fetchByScrollTop', {
+          scrollTop: getters.getScrollTop,
+          fields,
+        })
+      }
 
       // Check if not all rows are visible.
       const diff = oldCount - getters.getCount + rowsPopulated.length
