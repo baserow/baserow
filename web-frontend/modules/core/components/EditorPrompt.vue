@@ -9,20 +9,8 @@
 </template>
 
 <script setup>
-import { computed } from 'vue'
-import { useStore } from 'vuex'
+import { useEditorPrompt } from '@baserow/modules/core/composables/useEditorPrompt'
 
 const props = defineProps({ workspaceId: { type: Number, required: true } })
-const store = useStore()
-const { $registry } = useNuxtApp()
-const workspace = computed(() =>
-  store.getters['workspace/get'](props.workspaceId)
-)
-const component = computed(
-  () =>
-    workspace.value &&
-    Object.values($registry.getAll('plugin'))
-      .map((plugin) => plugin.getEditorPromptComponent(workspace.value))
-      .find(Boolean)
-)
+const { component, workspace } = useEditorPrompt(() => props.workspaceId)
 </script>

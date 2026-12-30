@@ -1,6 +1,6 @@
 <template>
   <Context ref="context" class="group-bys" max-height-if-outside-viewport>
-    <div class="group-bys__content">
+    <div data-editor-prompt-host class="group-bys__content">
       <div v-if="view.group_bys.length > 0" class="group-bys__layout">
         <div class="group-bys__layout-label">
           {{ $t('viewGroupByContext.layout') }}
@@ -46,6 +46,9 @@
           class="group-bys__item"
           :class="{
             'group-bys__item--loading': groupBy._.loading,
+            'filters__change-highlight': highlightedRuleIds.includes(
+              groupBy.id
+            ),
           }"
           :set="field = getField(groupBy.field)"
         >
@@ -109,9 +112,17 @@
           {{ contextWarning }}
         </div>
       </div>
-      <div
-        v-if="canAddGroupBy || view.group_bys.length > 0"
-        class="context__footer group-bys__footer"
+      <ViewOrderingFooter
+        :view="view"
+        :workspace-id="database.workspace?.id"
+        :fields="fields"
+        :editable="!readOnly && !disableGroupBy"
+        :show-controls="canAddGroupBy || view.group_bys.length > 0"
+        grouping
+        :at-limit="atGroupByLimit"
+        class="group-bys__footer"
+        @highlight="highlightedRuleIds = $event"
+        @changed="$emit('changed')"
       >
         <span
           v-if="canAddGroupBy"
@@ -148,22 +159,26 @@
             ></DropdownItem>
           </Dropdown>
         </div>
-        <div v-if="view.group_bys.length > 0" class="group-bys__footer-actions">
-          <template v-if="!isColumnLayout">
+        <template #end>
+          <div
+            v-if="view.group_bys.length > 0 && !isColumnLayout"
+            class="group-bys__footer-actions"
+          >
             <ButtonText @click.prevent="setGroupByCollapseAll(true)">
               {{ $t('viewGroupByContext.collapseAllGroups') }}
             </ButtonText>
             <ButtonText @click.prevent="setGroupByCollapseAll(false)">
               {{ $t('viewGroupByContext.expandAllGroups') }}
             </ButtonText>
-          </template>
-        </div>
-      </div>
+          </div>
+        </template>
+      </ViewOrderingFooter>
     </div>
   </Context>
 </template>
 
 <script>
+import ViewOrderingFooter from '@baserow/modules/database/components/view/ViewOrderingFooter'
 import { notifyIf } from '@baserow/modules/core/utils/error'
 import context from '@baserow/modules/core/mixins/context'
 import {
@@ -176,7 +191,7 @@ const GROUP_BY_LAYOUTS = ['section', 'column']
 
 export default {
   name: 'ViewGroupByContext',
-  components: { ViewSortOrder },
+  components: { ViewOrderingFooter, ViewSortOrder },
   mixins: [context],
   props: {
     database: {
@@ -209,6 +224,7 @@ export default {
   data() {
     return {
       maxGroupBys: MAX_GROUP_BYS,
+      highlightedRuleIds: [],
     }
   },
   computed: {

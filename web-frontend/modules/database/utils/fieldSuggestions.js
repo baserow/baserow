@@ -1,5 +1,6 @@
 import range from 'lodash/range'
 import sample from 'lodash/sample'
+import sampleSize from 'lodash/sampleSize'
 import sortBy from 'lodash/sortBy'
 import { prepareMultiStepDateValue } from '@baserow/modules/database/utils/date'
 import { createNewUndoRedoActionGroupId } from '@baserow/modules/database/utils/action'
@@ -127,4 +128,38 @@ export function viewConditionSuggestions(
     return ['text', 'number', 'boolean', 'date'].includes(field.type)
   })
   return filterSuggestions(supported, filters, filterTypes, t, pick)
+}
+
+export function viewOrderingSuggestions(
+  fields,
+  rules,
+  t,
+  { grouping, atLimit, canCreateField, canUpdate }
+) {
+  const examples = []
+  for (const field of fields) {
+    if (field.trashed) continue
+    const rule = rules.find((rule) => rule.field === field.id)
+    if (rule ? rule._?.loading || !canUpdate(rule) : atLimit) continue
+    const type = field.formula_type || field.type
+    const isDate = ['date', 'created_on', 'last_modified'].includes(type)
+    const numeric = ['number', 'rating'].includes(type)
+    let key = 'sortAscending'
+    let order = 'ASC'
+    if (rule) {
+      key = grouping ? 'reverseGroup' : 'reverseSort'
+      order = rule.order === 'ASC' ? 'DESC' : 'ASC'
+    } else if (grouping) {
+      key = 'groupField'
+      if (isDate && canCreateField) {
+        examples.push(t('fieldSuggestions.groupMonth', { field: field.name }))
+      }
+    } else if (isDate || numeric) {
+      key = isDate ? 'sortNewest' : 'sortHighest'
+      order = 'DESC'
+    }
+    const label = t('fieldSuggestions.' + key, { field: field.name })
+    examples.push({ label, field, rule, order })
+  }
+  return sampleSize(examples, 3)
 }
