@@ -1,0 +1,80 @@
+#!/usr/bin/env bash
+# Runs Baserow and its tests inside the OSS Scanner image. See threat_model.md.
+set -euo pipefail
+
+APP_LOG=/tmp/baserow-app.log
+
+usage() {
+  cat <<'USAGE'
+baserow-scan app                             Start all of Baserow on http://localhost
+baserow-scan db                              Start only PostgreSQL
+baserow-scan pytest [ARGS]                   Run backend tests, paths relative to backend/
+baserow-scan vitest core|premium|enterprise [ARGS]
+                                             Run frontend tests, paths relative to web-frontend/
+USAGE
+}
+
+start_db() {
+  if ! pg_isready -q -h localhost; then
+    pg_ctlcluster "$POSTGRES_VERSION" main start
+  fi
+}
+
+app_ready() {
+  curl -fsS -o /dev/null http://localhost/api/_health/ 2>/dev/null &&
+    curl -fsS -o /dev/null http://localhost/login 2>/dev/null
+}
+
+start_app() {
+  if app_ready; then
+    echo "Baserow is already running on http://localhost"
+    return
+  fi
+  # The app starts its own PostgreSQL, so stop the one that a test run left behind.
+  if pg_isready -q -h localhost; then
+    pg_ctlcluster "$POSTGRES_VERSION" main stop -m fast
+  fi
+  (cd / && setsid nohup /baserow.sh start >"$APP_LOG" 2>&1 </dev/null &)
+  for _ in $(seq 1 150); do
+    if app_ready; then
+      echo "Baserow runs on http://localhost, its log is $APP_LOG"
+      return
+    fi
+    sleep 2
+  done
+  tail -n 50 "$APP_LOG" >&2
+  echo "Baserow did not start within 5 minutes" >&2
+  return 1
+}
+
+run_pytest() {
+  start_db
+  cd /src/backend
+  export DJANGO_SETTINGS_MODULE=baserow.config.settings.test
+  export DATABASE_HOST=localhost
+  export PYTHONPATH=/src/backend/src:/src/premium/backend/src:/src/enterprise/backend/src
+  PYTHONPATH+=:/src/backend/tests:/src/premium/backend/tests:/src/enterprise/backend/tests
+  exec python -m pytest -c pytest.ini "$@"
+}
+
+run_vitest() {
+  local suite="${1:?choose core, premium or enterprise}"
+  shift
+  cd /src/web-frontend
+  # The image sets production, which makes Vue load without its test helpers.
+  unset NODE_ENV
+  exec yarn "test:$suite" --run "$@"
+}
+
+command="${1:-}"
+shift || true
+case "$command" in
+  app) start_app ;;
+  db) start_db ;;
+  pytest) run_pytest "$@" ;;
+  vitest) run_vitest "$@" ;;
+  *)
+    usage
+    exit 1
+    ;;
+esac
