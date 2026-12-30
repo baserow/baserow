@@ -165,6 +165,7 @@ describe('Row comment posted trigger', () => {
           enabled: true,
           message: { formula: '', mode: 'simple' },
           on_overlap: 'wait',
+          may_ask_person: true,
           batch_size: 20,
           service: { table_id: 5, only_when_mentioned: false },
         },
@@ -187,20 +188,29 @@ describe('Row comment posted trigger', () => {
     expect(card.get('label.checkbox').text()).toBe(
       'Only trigger when Triage agent is mentioned'
     )
-    expect(card.get('[role="switch"]').attributes('aria-checked')).toBe('true')
-    expect(card.findAll('.agent-trigger-card__section[inert]')).toHaveLength(3)
+    const toggle = card.get('.agent-trigger-card__switch')
+    expect(toggle.attributes('role')).toBe('switch')
+    expect(toggle.attributes('aria-checked')).toBe('true')
+    expect(
+      card.find('.agent-trigger-card__section:not([inert])').exists()
+    ).toBe(false)
+    const askPerson = card.get(
+      '.agent-trigger-card__section[inert] .agent-trigger-card__ask-person-switch'
+    )
+    expect(askPerson.attributes('aria-disabled')).toBe('true')
+    expect(askPerson.attributes('tabindex')).toBe('-1')
     expect(
       card.get('.agent-trigger-card__name').attributes('readonly')
     ).toBeUndefined()
     expect(
       card.get('.agent-trigger-card__type').attributes('disabled')
     ).toBeUndefined()
-    await card.get('[role="switch"]').trigger('click')
+    await toggle.trigger('click')
     expect(card.emitted('update')).toEqual([[{ enabled: false }]])
     await card.setProps({
       trigger: { ...card.props('trigger'), enabled: false },
     })
-    await card.get('[role="switch"]').trigger('click')
+    await toggle.trigger('click')
     await card.get('.agent-trigger-card__lock').trigger('click')
     await card.get('.agent-trigger-card__body').trigger('click')
     expect(opened).toHaveBeenCalledTimes(3)
