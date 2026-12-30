@@ -309,6 +309,23 @@ def test_token_auth_2fa_required(api_client, data_fixture):
 
 
 @pytest.mark.django_db
+@override_settings(
+    BASEROW_LOGIN_FAILED_ATTEMPTS_RATE_LIMITS=(RateLimit.from_string("1/m"),)
+)
+def test_token_auth_right_password_is_not_counted_when_2fa_is_required(
+    api_client, data_fixture
+):
+    data_fixture.create_password_provider()
+    user = data_fixture.create_user(email="test@localhost", password="test")
+    data_fixture.configure_totp(user)
+
+    for _ in range(3):
+        response = _password_login(api_client, "test@localhost", "test")
+        assert response.status_code == HTTP_200_OK
+        assert response.json() == {"two_factor_auth": "totp", "token": AnyStr()}
+
+
+@pytest.mark.django_db
 def test_token_password_auth_disabled_superadmin(api_client, data_fixture):
     data_fixture.create_password_provider(enabled=False)
     user, token = data_fixture.create_user_and_token(
