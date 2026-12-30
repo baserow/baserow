@@ -662,7 +662,11 @@ class CollectionElementTypeMixin:
             if data_source_id:
                 try:
                     data_source = DataSourceHandler().get_data_source(data_source_id)
-                    service = data_source.service.specific
+                    # A data source without a service type has no schema to map
+                    # the property options to, so they are skipped as well.
+                    service = (
+                        data_source.service.specific if data_source.service else None
+                    )
                 except DataSourceDoesNotExist:
                     # The element may reference a data source that has since been
                     # trashed; skip the property options rather than crash the import.

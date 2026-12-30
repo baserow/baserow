@@ -583,29 +583,68 @@ class ElementHandler:
         id_mapping = defaultdict(lambda: MirrorDict())
         id_mapping["integrations"] = MirrorDict()
 
-        duplication = self._duplicate_element_recursive(
-            element, id_mapping, element, GraphPointPosition.SOUTH
+        deferred_import_callbacks = {}
+        duplicated_pairs = self._duplicate_element_recursive(
+            element,
+            id_mapping,
+            deferred_import_callbacks,
+            element,
+            GraphPointPosition.SOUTH,
         )
+
+        # The element formulas are remapped and the workflow actions are imported
+        # after every element of the subtree exists, because their formulas can
+        # reference any of them (e.g. `form_data.<input id>`), mirroring
+        # `PageHandler.import_pages`.
+        element_map = {duplicated.id: duplicated for _, duplicated in duplicated_pairs}
+        # The duplicated subtree shares the ancestors of the original element. They
+        # are part of the import context of every duplicate, so we load them once
+        # here instead of fetching them again for each duplicate.
+        for ancestor in self.get_ancestors(element, element.page):
+            element_map[ancestor.id] = ancestor
+        for _, duplicated in duplicated_pairs:
+            self._postprocess_imported_element(
+                duplicated.get_type(),
+                duplicated,
+                id_mapping,
+                deferred_import_callback=deferred_import_callbacks.get(duplicated.id),
+                element_map=element_map,
+            )
+
+        workflow_actions = []
+        for original, _ in duplicated_pairs:
+            workflow_actions += self._duplicate_workflow_actions_of_element(
+                original, id_mapping
+            )
+
         self.invalidate_element_cache(element.page)
 
-        return duplication
+        return ElementsAndWorkflowActions(
+            elements=[duplicated for _, duplicated in duplicated_pairs],
+            workflow_actions=workflow_actions,
+        )
 
     def _duplicate_element_recursive(
         self,
         element: Element,
         id_mapping,
+        deferred_import_callbacks: Dict[int, DeferredImportCallback],
         reference_element: Element | None = None,
         position: GraphPointPosition = GraphPointPosition.SOUTH,
-    ) -> ElementsAndWorkflowActions:
+    ) -> List[Tuple[Element, Element]]:
         """
-        Duplicates an element and all of its children.
+        Duplicates an element and all of its children, without their workflow
+        actions and without the import post-processing of the duplicated elements.
 
         This method is separate from `duplicate_element` since it has additional params
         only required for the recursive calls.
 
         :param element: The element being duplicated
         :param id_mapping: The id_mapping dict used for export/import process
-        :return: A list of duplicated elements
+        :param deferred_import_callbacks: Collects the deferred import callbacks of
+            the duplicated elements, keyed by duplicated element id.
+        :return: The `(original_element, duplicated_element)` pairs in pre-order,
+            starting with the pair of the given element.
         """
 
         page = element.page
@@ -617,6 +656,7 @@ class ElementHandler:
             element.page,
             serialized,
             id_mapping,
+            deferred_import_callbacks=deferred_import_callbacks,
         )
         page.get_graph().insert(
             element_duplicated,
@@ -625,14 +665,7 @@ class ElementHandler:
             element.place_in_container if position == GraphPointPosition.CHILD else "",
         )
 
-        workflow_actions_duplicated = self._duplicate_workflow_actions_of_element(
-            element, id_mapping
-        )
-
-        elements_and_workflow_actions_duplicated = ElementsAndWorkflowActions(
-            elements=[element_duplicated],
-            workflow_actions=workflow_actions_duplicated,
-        )
+        duplicated_pairs = [(element, element_duplicated)]
 
         # The first child duplicated into a given place becomes the head of that
         # slot (inserted as a CHILD of the duplicated parent); every subsequent
@@ -650,17 +683,16 @@ class ElementHandler:
                 child_reference = element_duplicated
                 child_position = GraphPointPosition.CHILD
             children_duplicated = self._duplicate_element_recursive(
-                child.specific, id_mapping, child_reference, child_position
+                child.specific,
+                id_mapping,
+                deferred_import_callbacks,
+                child_reference,
+                child_position,
             )
-            last_duplicated_in_place[place] = children_duplicated["elements"][0]
-            elements_and_workflow_actions_duplicated["elements"] += children_duplicated[
-                "elements"
-            ]
-            elements_and_workflow_actions_duplicated["workflow_actions"] += (
-                children_duplicated["workflow_actions"]
-            )
+            last_duplicated_in_place[place] = children_duplicated[0][1]
+            duplicated_pairs += children_duplicated
 
-        return elements_and_workflow_actions_duplicated
+        return duplicated_pairs
 
     def _duplicate_workflow_actions_of_element(
         self,
@@ -783,6 +815,7 @@ class ElementHandler:
         created_instance: Element,
         id_mapping: Dict[str, Dict[int, int]],
         deferred_import_callback: Optional[DeferredImportCallback] = None,
+        element_map: Optional[Dict[int, Element]] = None,
     ):
         """
         Run the import post-processing for direct element imports.
@@ -790,10 +823,16 @@ class ElementHandler:
         The bulk page import path calls these hooks centrally after all elements have
         been created and the graph has been migrated. Direct callers don't have that
         later phase, so the handler owns it here.
+
+        :param element_map: An optional map of already loaded elements used to
+            compute the import context. Defaults to the created instance only.
         """
 
         import_context = self.get_import_context_addition(
-            created_instance.id, {created_instance.id: created_instance}
+            created_instance.id,
+            element_map
+            if element_map is not None
+            else {created_instance.id: created_instance},
         )
 
         if deferred_import_callback is not None:
