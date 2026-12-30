@@ -1,6 +1,5 @@
 <template>
   <div
-    v-if="shouldShow"
     class="node-explorer-content"
     :class="{
       [`node-explorer-content--level-${depth}`]: true,
@@ -9,9 +8,10 @@
   >
     <div
       class="node-explorer-content__content"
-      :data-node-path="path"
+      :data-node-path="node.hintOnly ? undefined : path"
+      :aria-disabled="node.hintOnly"
       @click="handleClick(node)"
-      @mouseenter="onNodeHover($event, node)"
+      @mouseenter="onNodeHover"
       @mouseleave="onNodeLeave"
     >
       <span v-if="depth > 0" class="node-explorer-content__icon">
@@ -20,7 +20,7 @@
       <span
         class="node-explorer-content__name"
         :class="{
-          'node-explorer-content__name--with-value': valuePreview || node.hint,
+          'node-explorer-content__name--with-value': valuePreview || hint,
         }"
         >{{ node.name }}</span
       >
@@ -33,12 +33,12 @@
         :style="{
           '--node-explorer-content-value-length': valuePreviewLength,
         }"
-        :title="valuePreview.text"
-        >{{ valuePreview.text }}</span
+        :title="previewText"
+        >{{ previewText }}</span
       >
-      <span v-else-if="node.hint" class="node-explorer-content__hint">
+      <span v-else-if="hint" class="node-explorer-content__hint">
         <i class="iconoir-warning-triangle" />
-        {{ node.hint }}
+        {{ hint }}
       </span>
       <span v-if="isSelected" class="node-explorer-content__selected-icon">
         <i class="iconoir-check-circle" />
@@ -51,6 +51,7 @@
         {{ $t('dataExplorerNode.selectNode') }}
       </span>
       <NodeHelpTooltip
+        v-if="hasHelp"
         ref="nodeHelpTooltip"
         :node="node"
         clickable-examples
@@ -58,57 +59,6 @@
         @mouseenter="onTooltipEnter"
         @mouseleave="onTooltipLeave"
       />
-    </div>
-    <div v-if="hasChildren && isOpen" class="node-explorer-content__children">
-      <template v-if="node.type !== 'array'">
-        <NodeExplorerContent
-          v-for="child in node.nodes"
-          :key="child.name"
-          :node="child"
-          :depth="depth + 1"
-          :open-nodes="openNodes"
-          :path="
-            path
-              ? `${path}.${child.identifier || child.name}`
-              : child.identifier || child.name
-          "
-          :search-path="`${searchPath ? searchPath + '.' : ''}${
-            child.identifier || child.name
-          }`"
-          :node-selected="nodeSelected"
-          :allow-node-selection="allowNodeSelection"
-          :get-value="getValue"
-          :search="search"
-          @click="$emit('click', $event)"
-          @toggle="$emit('toggle', $event)"
-          @example-click="$emit('example-click', $event)"
-        />
-      </template>
-      <div v-else>
-        <NodeExplorerContent
-          v-for="subNode in arrayNodes"
-          :key="subNode.identifier"
-          :node="subNode"
-          :depth="depth + 1"
-          :open-nodes="openNodes"
-          :node-selected="nodeSelected"
-          :search="search"
-          :path="`${path}.${subNode.identifier}`"
-          :allow-node-selection="allowNodeSelection"
-          :get-value="getValue"
-          :search-path="`${searchPath}.__any__`"
-          @click="$emit('click', $event)"
-          @toggle="$emit('toggle', $event)"
-          @example-click="$emit('example-click', $event)"
-        />
-        <button
-          v-tooltip="$t('dataExplorerNode.showMore')"
-          class="node-explorer-content__array-node-more"
-          @click="count += nextIncrement"
-        >
-          {{ `[ ${count}...${nextCount - 1} ]` }}
-        </button>
-      </div>
     </div>
   </div>
 </template>
@@ -127,18 +77,14 @@ export default {
       type: Object,
       required: true,
     },
-    openNodes: {
-      type: Set,
-      required: true,
+    isOpen: {
+      type: Boolean,
+      default: false,
     },
     path: {
       type: [String, null],
       required: false,
       default: null,
-    },
-    searchPath: {
-      type: String,
-      required: true,
     },
     nodeSelected: {
       type: String,
@@ -175,7 +121,7 @@ export default {
   },
   emits: ['click', 'toggle', 'example-click'],
   data() {
-    return { count: 3, tooltipTimer: null, tooltipHideTimer: null }
+    return { tooltipTimer: null, tooltipHideTimer: null }
   },
   computed: {
     /**
@@ -183,35 +129,39 @@ export default {
      * the room it needs and leaves the rest of the row to the name.
      */
     valuePreviewLength() {
-      return Math.min((this.valuePreview?.text.length || 0) + 1, 40)
+      return Math.min(this.previewText.length + 1, 40)
+    },
+    hint() {
+      return (
+        this.node.hint || (this.getValue && this.node.getMissingSampleHint?.())
+      )
+    },
+    previewText() {
+      const value = this.valuePreview?.text || ''
+      return this.node.sampleLabel
+        ? `${this.node.sampleLabel} · ${value}`
+        : value
     },
     hasChildren() {
       const children = this.node.nodes
       return children && children.length > 0
     },
-    sortedNodes() {
-      if (this.hasChildren) {
-        return [...this.node.nodes].sort((a, b) => a.order - b.order)
-      } else {
-        return []
-      }
-    },
-    isOpen() {
+    hasHelp() {
       return (
-        // It's open if we are the first level
-        this.depth === 0 ||
-        // if it's in open node
-        this.openNodes.has(this.path) ||
-        // or if the search path is in openNodes
-        // The search path is the version with `__any__` instead of array indexes
-        this.openNodes.has(this.searchPath)
+        (this.node.type === 'function' || this.node.type === 'operator') &&
+        Boolean(this.node.examples?.length || this.node.description)
       )
     },
     isSelected() {
       return this.nodeSelected === this.path
     },
     valuePreview() {
-      if (!this.getValue || this.depth === 0 || !this.path) {
+      if (
+        this.node.hintOnly ||
+        !this.getValue ||
+        this.depth === 0 ||
+        !this.path
+      ) {
         return null
       }
       const preview = getSamplePreview(this.getValue(this.path))
@@ -224,8 +174,10 @@ export default {
         case 'items':
           return {
             text: this.$t(
-              'dataExplorerNode.itemCount',
-              { count: preview.count },
+              preview.loadedOnly
+                ? 'dataExplorerNode.loadedItemCount'
+                : 'dataExplorerNode.itemCount',
+              { count: this.$n(preview.count) },
               preview.count
             ),
             muted: true,
@@ -242,36 +194,6 @@ export default {
         default:
           return { text: preview.text, muted: false }
       }
-    },
-    shouldShow() {
-      if (!this.search) return true
-      return this.openNodes.has(this.searchPath)
-    },
-    nextCount() {
-      return this.count + 10 - ((this.count + 10) % 10)
-    },
-    nextIncrement() {
-      return this.nextCount - this.count
-    },
-    arrayNodes() {
-      if (this.node.type === 'array') {
-        // In case of array node, we generate the nodes on demand
-        const head = {
-          nodes: this.node.nodes,
-          identifier: '*',
-          name: `[${this.$t('common.all')}]`,
-        }
-        return [
-          head,
-          ...[...Array(this.count).keys()].map((index) => ({
-            nodes: this.node.nodes,
-            identifier: `${index}`,
-            name: `${index}`,
-            type: this.node.node_type,
-          })),
-        ]
-      }
-      return []
     },
   },
   beforeUnmount() {
@@ -305,7 +227,7 @@ export default {
       )
     },
     handleClick(node, isNode) {
-      if (this.depth < 1) {
+      if (node.hintOnly || this.depth < 1) {
         // We don't want to click on first level
         return
       }
@@ -325,30 +247,28 @@ export default {
       }
       return node.icon
     },
-    onNodeHover($event, node) {
+    onNodeHover($event) {
+      if (!this.hasHelp) {
+        return
+      }
       if (this.tooltipTimer) {
         clearTimeout(this.tooltipTimer)
       }
       this.cancelTooltipHide()
-
-      if (
-        (node.type === 'function' || node.type === 'operator') &&
-        (node.examples?.length || node.description)
-      ) {
-        this.tooltipTimer = setTimeout(() => {
-          if (this.$refs.nodeHelpTooltip) {
-            this.$refs.nodeHelpTooltip.show(
-              $event.target,
-              'bottom',
-              'right',
-              5,
-              10
-            )
-          }
-        }, 300)
-      }
+      this.tooltipTimer = setTimeout(() => {
+        this.$refs.nodeHelpTooltip?.show(
+          $event.target,
+          'bottom',
+          'right',
+          5,
+          10
+        )
+      }, 300)
     },
     onNodeLeave() {
+      if (!this.hasHelp) {
+        return
+      }
       if (this.tooltipTimer) {
         clearTimeout(this.tooltipTimer)
         this.tooltipTimer = null

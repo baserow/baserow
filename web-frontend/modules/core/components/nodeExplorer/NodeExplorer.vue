@@ -1,10 +1,14 @@
 <template>
   <div class="node-explorer">
-    <div ref="wrapper">
-      <div v-if="loading" class="context--loading">
+    <div ref="wrapper" :aria-busy="loading">
+      <div
+        v-if="loading"
+        class="context--loading"
+        :class="{ 'node-explorer__refresh': showTree }"
+      >
         <div class="loading" />
       </div>
-      <template v-else>
+      <template v-if="showTree">
         <Tabs
           v-if="filteredNodesHierarchy.length > 1"
           :selected-index="activeTabIndex"
@@ -19,6 +23,7 @@
             :title="hierarchyNode.name"
           >
             <NodeExplorerTab
+              ref="tab"
               v-model="search"
               :hierarchy-node="hierarchyNode"
               :empty-results="emptyResults"
@@ -35,6 +40,7 @@
         </Tabs>
         <template v-else-if="filteredNodesHierarchy.length === 1">
           <NodeExplorerTab
+            ref="tab"
             v-model="search"
             :hierarchy-node="filteredNodesHierarchy[0]"
             :empty-results="emptyResults"
@@ -115,6 +121,8 @@ export default {
   emits: ['node-selected', 'node-toggled', 'node-unselected', 'example-click'],
   data() {
     return {
+      // Keep the mounted tree and its navigation state during a refresh.
+      hasLoaded: !this.loading,
       activeTabIndex: 0,
       search: null,
       debounceSearch: null,
@@ -127,6 +135,12 @@ export default {
     }
   },
   computed: {
+    showTree() {
+      return (
+        !this.loading ||
+        (this.hasLoaded && this.filteredNodesHierarchy.length > 0)
+      )
+    },
     filteredNodesHierarchy() {
       if (this.mode === 'simple') {
         return this.nodesHierarchy.filter(
@@ -155,6 +169,11 @@ export default {
     },
   },
   watch: {
+    loading(value) {
+      if (!value) {
+        this.hasLoaded = true
+      }
+    },
     mode(newMode, oldMode) {
       if (newMode !== oldMode) {
         this.activeTabIndex = 0
@@ -172,7 +191,7 @@ export default {
       }
       clearTimeout(this.debounceSearch)
       this.debounceSearch = setTimeout(() => {
-        this.debouncedSearch = newSearch ? newSearch.trim().toLowerCase() : null
+        this.debouncedSearch = newSearch?.trim().toLowerCase() || null
       }, 300)
     },
     matchingPaths(value) {
@@ -222,51 +241,25 @@ export default {
       )
     },
     /**
-     * Returns a Set of leaf nodes path that match the search term (and their parents).
-     * @param {Array} nodes Nodes tree.
-     * @param {String} parentPath Path of the current nodes.
-     * @returns A Set of path of nodes that match the search term
+     * Collect matching paths and their parents in one Set per search.
      */
-    matchesSearch(nodes, search, parentPath = []) {
-      return (nodes || []).reduce((acc, subNode) => {
-        // Use identifier if available, otherwise use name
-        const nodeKey = subNode.identifier || subNode.name
-        let subNodePath = [...parentPath, nodeKey]
-
-        // Check if this node's name matches the search
-        const nodeNameSanitised = subNode.name.trim().toLowerCase()
-        const nodeMatches = nodeNameSanitised.includes(search)
-
-        if (subNode.nodes) {
-          // It's not a leaf
-          if (subNode.type === 'array') {
-            // For array we have a special case. We need to match any intermediate value
-            // Can be either `*` or an integer. We use the `__any__` placeholder to
-            // achieve that.
-            subNodePath = [...parentPath, nodeKey, '__any__']
-          }
-
-          // If this node matches, add it and its parents
-          if (nodeMatches) {
-            const pathsToAdd = this.getPathAndParents(subNodePath.join('.'))
-            acc = new Set([...acc, ...pathsToAdd])
-          }
-
-          // Also search in child nodes
-          const subSubNodes = this.matchesSearch(
-            subNode.nodes,
-            search,
-            subNodePath
-          )
-          acc = new Set([...acc, ...subSubNodes])
-        } else if (nodeMatches) {
-          // It's a leaf and the name matches the search
-          // We also add the parents of the node
-          const pathsToAdd = this.getPathAndParents(subNodePath.join('.'))
-          acc = new Set([...acc, ...pathsToAdd])
+    matchesSearch(nodes, search, parentPath = [], matches = new Set()) {
+      for (const node of nodes || []) {
+        const path = [...parentPath, node.identifier || node.name]
+        if (node.nodes && node.type === 'array') {
+          // A schema match applies to both [All] and individual indexes.
+          path.push('__any__')
         }
-        return acc
-      }, new Set())
+        if (node.name.trim().toLowerCase().includes(search)) {
+          for (const key of this.getPathAndParents(path.join('.'))) {
+            matches.add(key)
+          }
+        }
+        if (node.nodes?.length) {
+          this.matchesSearch(node.nodes, search, path, matches)
+        }
+      }
+      return matches
     },
     /**
      * Toggles a node state
@@ -371,11 +364,19 @@ export default {
      * @param {Number} retries how many more frames to wait for the row.
      */
     scrollToPath(path, retries = 10) {
+      const paths = this.getPathAndParents(path).reverse()
+      // Only the active tab is mounted. A ref inside v-for is an array.
+      const tab = Array.isArray(this.$refs.tab)
+        ? this.$refs.tab[0]
+        : this.$refs.tab
+      if (tab?.scrollToOffscreenPath(paths)) {
+        this.$nextTick(() => this.scrollToPath(path, retries))
+        return
+      }
       const rows = Array.from(
         this.$refs.wrapper?.querySelectorAll('[data-node-path]') || []
       )
-      const row = this.getPathAndParents(path)
-        .reverse()
+      const row = paths
         .map((candidate) =>
           rows.find((row) => row.dataset.nodePath === candidate)
         )
