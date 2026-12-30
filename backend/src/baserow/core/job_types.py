@@ -650,3 +650,5 @@ class ImportApplicationsJobType(JobType):
         )
 
         job.application_ids = [app.id for app in imported_applications]
+        # Saved here because the finished state is visible before the job is saved.
+        job.save(update_fields=["application_ids"])

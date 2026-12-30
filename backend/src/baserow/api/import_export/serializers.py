@@ -1,3 +1,5 @@
+from django.db import DEFAULT_DB_ALIAS
+
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
@@ -6,6 +8,7 @@ from baserow.api.applications.serializers import (
     PolymorphicApplicationResponseSerializer,
 )
 from baserow.api.serializers import FileURLSerializerMixin
+from baserow.config.db_routers import set_db_alias
 from baserow.core.import_export.handler import ImportExportHandler
 from baserow.core.jobs.constants import JOB_FINISHED
 from baserow.core.models import Application, ImportExportResource
@@ -51,12 +54,21 @@ class InstalledApplicationsSerializer(serializers.JSONField):
     """
 
     def to_representation(self, job):
-        if (
-            job.state != JOB_FINISHED
-            or job.workspace is None
-            or not job.application_ids
-        ):
+        # The response has the cached state, which can be ahead of the loaded job. The
+        # cache is cleared once the job is saved, so it's read before the job is.
+        if job.state != JOB_FINISHED:
+            cached_state = job.get_cached_state()
+            # A read replica can be behind the cache, for the applications too.
+            set_db_alias(DEFAULT_DB_ALIAS)
+            job.refresh_from_db(fields=["state", "application_ids"])
+            if cached_state == JOB_FINISHED:
+                job.state = JOB_FINISHED
+
+        if job.state != JOB_FINISHED:
             return None
+
+        if job.workspace is None or not job.application_ids:
+            return []
 
         applications = CoreService().list_applications_in_workspace(
             job.user,

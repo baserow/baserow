@@ -12,6 +12,8 @@ from rest_framework.status import (
     HTTP_404_NOT_FOUND,
 )
 
+from baserow.api.import_export.serializers import InstalledApplicationsSerializer
+from baserow.config.db_routers import clear_db_state, set_db_alias
 from baserow.core.import_export.handler import ImportExportHandler
 from baserow.core.jobs.constants import (
     JOB_CANCELLED,
@@ -437,6 +439,122 @@ def test_import_job_returns_installed_applications_when_finished(
     WorkspaceUser.objects.filter(user=user, workspace=workspace).delete()
     assert get_installed_applications() == []
 
+    job.application_ids = []
+    job.save()
+    assert get_installed_applications() == []
+
     job.workspace = None
     job.save()
-    assert get_installed_applications() is None
+    assert get_installed_applications() == []
+
+
+@pytest.mark.import_export_workspace
+@pytest.mark.django_db(transaction=True)
+def test_import_job_returns_its_applications_as_soon_as_it_is_finished(
+    data_fixture, api_client, use_tmp_media_root
+):
+    user, token = data_fixture.create_user_and_token()
+    workspace = data_fixture.create_workspace(user=user)
+    database = data_fixture.create_database_application(workspace=workspace)
+    export_path = data_fixture.export_workspace_applications_file([database])
+    with get_default_storage().open(export_path, "rb") as export_file:
+        resource = ImportExportHandler().create_resource_from_file(
+            user, "export.zip", export_file
+        )
+    job = ImportApplicationsJob.objects.create(
+        user=user, workspace=workspace, resource=resource, application_ids=[]
+    )
+
+    def get_job():
+        response = api_client.get(
+            reverse("api:jobs:item", kwargs={"job_id": job.id}),
+            HTTP_AUTHORIZATION=f"JWT {token}",
+        )
+        assert response.status_code == HTTP_200_OK
+        return response.json()
+
+    # The finished state is visible to other requests before the job itself is saved.
+    jobs_before_save = []
+    original_save = ImportApplicationsJob.save
+
+    def save(self, *args, **kwargs):
+        if self.state == JOB_FINISHED:
+            jobs_before_save.append(get_job())
+        return original_save(self, *args, **kwargs)
+
+    with patch.object(ImportApplicationsJob, "save", save):
+        run_async_job(job.id)
+
+    installed_ids = list(
+        Application.objects_without_shared.filter(workspace=workspace)
+        .exclude(id=database.id)
+        .values_list("id", flat=True)
+    )
+    assert len(installed_ids) == 1
+    assert len(jobs_before_save) == 1
+    for finished_job in [*jobs_before_save, get_job()]:
+        assert finished_job["state"] == JOB_FINISHED
+        returned_ids = [app["id"] for app in finished_job["installed_applications"]]
+        assert returned_ids == installed_ids
+
+
+@pytest.mark.import_export_workspace
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    "read_state,is_cached",
+    [(JOB_STARTED, True), (JOB_STARTED, False), (JOB_CANCELLED, True)],
+)
+def test_import_job_that_was_read_before_it_finished_returns_its_applications(
+    data_fixture, read_state, is_cached
+):
+    user = data_fixture.create_user()
+    workspace = data_fixture.create_workspace(user=user)
+    database = data_fixture.create_database_application(workspace=workspace)
+    job = ImportApplicationsJob.objects.create(
+        user=user, workspace=workspace, state=read_state, application_ids=[]
+    )
+    job_read_before = ImportApplicationsJob.objects.get(id=job.id)
+
+    # The cached state is removed once the finished job is saved.
+    job.application_ids = [database.id]
+    job.save()
+    job.set_state_finished()
+    if not is_cached:
+        job.save()
+        job.clear_job_cache()
+    try:
+        applications = InstalledApplicationsSerializer().to_representation(
+            job_read_before
+        )
+    finally:
+        job.clear_job_cache()
+
+    assert [application["id"] for application in applications] == [database.id]
+
+
+@pytest.mark.import_export_workspace
+@pytest.mark.django_db(transaction=True)
+def test_import_job_that_was_read_before_it_finished_is_reloaded_from_the_primary(
+    data_fixture,
+):
+    user = data_fixture.create_user()
+    workspace = data_fixture.create_workspace(user=user)
+    database = data_fixture.create_database_application(workspace=workspace)
+    job = ImportApplicationsJob.objects.create(
+        user=user, workspace=workspace, state=JOB_STARTED, application_ids=[]
+    )
+    job_read_before = ImportApplicationsJob.objects.get(id=job.id)
+    job.application_ids = [database.id]
+    job.state = JOB_FINISHED
+    job.save()
+
+    # A read replica can be behind. This one doesn't exist, so using it fails.
+    set_db_alias("replica")
+    try:
+        applications = InstalledApplicationsSerializer().to_representation(
+            job_read_before
+        )
+    finally:
+        clear_db_state()
+
+    assert [application["id"] for application in applications] == [database.id]
