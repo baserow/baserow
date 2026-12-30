@@ -206,11 +206,22 @@ class BasePublicUserSourceSerializer(serializers.ModelSerializer):
     def get_type(self, instance):
         return user_source_type_registry.get_by_model(instance.specific_class).type
 
-    auth_providers = PublicPolymorphicAppAuthProviderSerializer(
-        required=False,
-        many=True,
-        help_text="Auth providers related to this user source.",
+    auth_providers = serializers.SerializerMethodField(
+        help_text="The enabled auth providers related to this user source."
     )
+
+    @extend_schema_field(PublicPolymorphicAppAuthProviderSerializer(many=True))
+    def get_auth_providers(self, instance: UserSource) -> List:
+        """
+        Returns the enabled auth providers, which are the login options of visitors.
+
+        :param instance: The user source instance.
+        :return: A list of the serialized enabled auth providers.
+        """
+
+        return PublicPolymorphicAppAuthProviderSerializer(
+            instance.auth_providers.filter(enabled=True), many=True
+        ).data
 
     class Meta:
         model = UserSource

@@ -1452,6 +1452,23 @@ def test_local_baserow_user_source_authentication(
 
 
 @pytest.mark.django_db
+def test_local_baserow_user_source_authentication_needs_an_enabled_provider(
+    data_fixture,
+):
+    data = populate_local_baserow_test_data(data_fixture)
+    user_source = data["user_source"]
+    credentials = {"email": "test@baserow.io", "password": "super not secret"}
+    auth_provider = user_source.auth_providers.get()
+
+    assert user_source.get_type().authenticate(user_source, **credentials)
+
+    auth_provider.enabled = False
+    auth_provider.save()
+    with pytest.raises(UserSourceImproperlyConfigured):
+        user_source.get_type().authenticate(user_source, **credentials)
+
+
+@pytest.mark.django_db
 def test_local_baserow_user_source_authentication_improperly_configured(
     data_fixture,
 ):
