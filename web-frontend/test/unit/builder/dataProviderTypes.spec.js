@@ -215,6 +215,118 @@ describe('Builder data provider types', () => {
     ])
   })
 
+  /** Add a shared page holding a form with two inputs inside a header. */
+  const addSharedHeaderForm = (builder) => {
+    const header = {
+      id: 20,
+      type: 'header',
+      page_id: 2,
+      _: { elementNamespacePath: [] },
+    }
+    const formContainer = {
+      id: 21,
+      type: 'form_container',
+      page_id: 2,
+      _: { elementNamespacePath: [] },
+    }
+    const firstNameInput = {
+      id: 22,
+      type: 'input_text',
+      page_id: 2,
+      _: { elementNamespacePath: [] },
+      label: { formula: "'First name'" },
+      default_value: { formula: '' },
+      placeholder: { formula: '' },
+    }
+    const lastNameInput = {
+      id: 23,
+      type: 'input_text',
+      page_id: 2,
+      _: { elementNamespacePath: [] },
+      label: { formula: "'Last name'" },
+      default_value: { formula: '' },
+      placeholder: { formula: '' },
+    }
+    const sharedPage = reactive({
+      id: 2,
+      shared: true,
+      dataSources: [],
+      workflowActions: [],
+      elementMap: {
+        20: header,
+        21: formContainer,
+        22: firstNameInput,
+        23: lastNameInput,
+      },
+      orderedElements: [header, formContainer, firstNameInput, lastNameInput],
+      graph: {
+        0: 20,
+        20: { children: { '': [21] } },
+        21: { children: { '': [22] } },
+        22: { next: { '': [23] } },
+        23: {},
+      },
+      formData: {
+        22: { value: 'Grace', isValid: true, touched: true },
+        23: { value: 'Hopper', isValid: true, touched: true },
+      },
+    })
+    builder.pages.push(sharedPage)
+    return sharedPage
+  }
+
+  test('a form in a shared header reads and dispatches its own inputs', () => {
+    const dataProvider = testApp
+      .getRegistry()
+      .get('builderDataProvider', 'form_data')
+    const context = formContainerPage()
+    const sharedPage = addSharedHeaderForm(context.builder)
+    context.element = sharedPage.elementMap[21]
+
+    expect(dataProvider.getDataContent(context)).toEqual({
+      22: 'Grace',
+      23: 'Hopper',
+    })
+    expect(dataProvider.getDataChunk(context, ['22'])).toBe('Grace')
+    expect(dataProvider.getActionDispatchContext(context)).toEqual([
+      { 22: 'Grace', 23: 'Hopper' },
+      {},
+    ])
+    expect(dataProvider.isValid(['22'], context)).toBe(true)
+    expect(dataProvider.isValid(['3'], context)).toBe(false)
+  })
+
+  test('a form on a normal page reads no input of a shared header', () => {
+    const dataProvider = testApp
+      .getRegistry()
+      .get('builderDataProvider', 'form_data')
+    const context = formContainerPage()
+    addSharedHeaderForm(context.builder)
+
+    expect(dataProvider.getDataContent(context)).toEqual({
+      3: 'Ada',
+      4: 'ada@example.com',
+    })
+    expect(dataProvider.getActionDispatchContext(context)).toEqual([
+      { 3: 'Ada', 4: 'ada@example.com' },
+      {},
+    ])
+    expect(dataProvider.isValid(['22'], context)).toBe(false)
+  })
+
+  test('a shared header form field reads no form data in its own formulas', () => {
+    const dataProvider = testApp
+      .getRegistry()
+      .get('builderDataProvider', 'form_data')
+    const context = formContainerPage()
+    const sharedPage = addSharedHeaderForm(context.builder)
+    context.element = sharedPage.elementMap[23]
+    context.dataScope = DATA_SCOPES.PRECEDING_FORM_DATA
+
+    expect(dataProvider.getDataContent(context)).toEqual({})
+    expect(dataProvider.isValid(['22'], context)).toBe(false)
+  })
+
   test('dispatch preserves valid values inside hidden containers', () => {
     const provider = testApp
       .getRegistry()
