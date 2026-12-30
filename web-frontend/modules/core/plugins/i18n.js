@@ -10,6 +10,7 @@ export default defineNuxtPlugin({
       nuxtApp.runWithContext(() => useLoadingIndicator())
 
     // Public pages can set the browser locale directly after plugin setup.
+    useHead({ htmlAttrs: { lang: $i18n.locale } })
     $i18n.fallbackLocale.value = 'en'
     moment.locale($i18n.locale.value)
 

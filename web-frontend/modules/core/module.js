@@ -40,8 +40,11 @@ export default defineNuxtModule({
   setup(moduleOptions, nuxt) {
     const { resolve } = createResolver(import.meta.url)
 
-    // Merge du head
-    nuxt.options.app.head = _.merge({}, head, nuxt.options.app.head)
+    // Nuxt already supplies the charset and a zoomable viewport. Merging meta
+    // arrays by index would combine unrelated attributes on the same tag.
+    const { meta, ...defaults } = head
+    nuxt.options.app.head = _.merge({}, defaults, nuxt.options.app.head)
+    nuxt.options.app.head.meta.unshift(...meta)
 
     // Alias
     nuxt.options.alias['@baserow'] = resolve('../../')
