@@ -1,3 +1,5 @@
+from django.db import DEFAULT_DB_ALIAS
+
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
@@ -6,9 +8,11 @@ from baserow.api.applications.serializers import (
     PolymorphicApplicationResponseSerializer,
 )
 from baserow.api.serializers import FileURLSerializerMixin
-from baserow.core.db import specific_iterator
+from baserow.config.db_routers import set_db_alias
 from baserow.core.import_export.handler import ImportExportHandler
+from baserow.core.jobs.constants import JOB_FINISHED
 from baserow.core.models import Application, ImportExportResource
+from baserow.core.service import CoreService
 
 
 class ImportResourceSerializer(serializers.ModelSerializer):
@@ -43,15 +47,34 @@ class ExportWorkspaceExportedFileURLSerializerMixin(FileURLSerializerMixin):
 
 
 class InstalledApplicationsSerializer(serializers.JSONField):
-    def to_representation(self, value):
-        if not value:
+    """
+    Serializes the applications that an import job installed. Must be used with
+    `source="*"`, because the `application_ids` of a job are the requested ids of the
+    export file until the job is finished.
+    """
+
+    def to_representation(self, job):
+        # The response has the cached state, which can be ahead of the loaded job. The
+        # cache is cleared once the job is saved, so it's read before the job is.
+        if job.state != JOB_FINISHED:
+            cached_state = job.get_cached_state()
+            # A read replica can be behind the cache, for the applications too.
+            set_db_alias(DEFAULT_DB_ALIAS)
+            job.refresh_from_db(fields=["state", "application_ids"])
+            if cached_state == JOB_FINISHED:
+                job.state = JOB_FINISHED
+
+        if job.state != JOB_FINISHED:
             return None
 
-        applications = specific_iterator(
-            Application.objects.select_related("content_type", "workspace").filter(
-                pk__in=value, workspace__trashed=False
-            )
+        if job.workspace is None or not job.application_ids:
+            return []
+
+        applications = CoreService().list_applications_in_workspace(
+            job.user,
+            job.workspace,
+            base_queryset=Application.objects.filter(id__in=job.application_ids),
         )
-        return [
-            PolymorphicApplicationResponseSerializer(app).data for app in applications
-        ]
+        return PolymorphicApplicationResponseSerializer(
+            applications, many=True, context={"user": job.user}
+        ).data

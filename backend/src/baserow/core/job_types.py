@@ -593,9 +593,7 @@ class ImportApplicationsJobType(JobType):
     serializer_field_names = ["installed_applications", "workspace_id", "resource"]
     serializer_field_overrides = {
         "workspace_id": serializers.IntegerField(),
-        "installed_applications": InstalledApplicationsSerializer(
-            source="application_ids"
-        ),
+        "installed_applications": InstalledApplicationsSerializer(source="*"),
         "resource": ImportResourceSerializer(),
     }
 
@@ -652,3 +650,5 @@ class ImportApplicationsJobType(JobType):
         )
 
         job.application_ids = [app.id for app in imported_applications]
+        # Saved here because the finished state is visible before the job is saved.
+        job.save(update_fields=["application_ids"])
