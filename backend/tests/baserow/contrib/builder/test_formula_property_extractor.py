@@ -1,6 +1,9 @@
 from typing import List
 from unittest.mock import MagicMock, patch
 
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
+
 import pytest
 from pytest_unordered import unordered
 
@@ -24,6 +27,7 @@ from baserow.contrib.builder.workflow_actions.workflow_action_types import (
     OpenPageWorkflowActionType,
     UpdateRowWorkflowActionType,
 )
+from baserow.core.cache import local_cache
 from baserow.core.formula.exceptions import InvalidRuntimeFormula
 from baserow.core.formula.parser.exceptions import BaserowFormulaSyntaxError
 from baserow.core.formula.registries import DataProviderType
@@ -152,6 +156,72 @@ def test_get_builder_used_property_names_with_trashed_data_source(data_fixture):
     results = get_builder_used_property_names(user, builder)
 
     # No crash, and the trashed data source contributes no properties.
+    assert data_source.service_id not in results["all"]
+
+
+@pytest.mark.django_db
+def test_get_builder_used_property_names_record_selectors_share_queries(data_fixture):
+    """
+    The number of queries must not grow with the number of record selectors, and each
+    of them still exposes the id and the primary field of its data source.
+    """
+
+    user = data_fixture.create_user()
+    table = data_fixture.create_database_table(user=user)
+    primary_field = data_fixture.create_text_field(table=table, primary=True)
+
+    def count_queries(record_selector_count):
+        builder = data_fixture.create_builder_application(user=user)
+        integration = data_fixture.create_local_baserow_integration(
+            user=user, application=builder
+        )
+        page = data_fixture.create_builder_page(builder=builder)
+        data_source = data_fixture.create_builder_local_baserow_list_rows_data_source(
+            page=page, integration=integration, table=table
+        )
+        for _ in range(record_selector_count):
+            data_fixture.create_builder_record_selector_element(
+                page=page, data_source=data_source
+            )
+
+        # Each computation is another request, with an empty local cache.
+        with local_cache.context(), CaptureQueriesContext(connection) as queries:
+            results = get_builder_used_property_names(user, builder)
+
+        assert results["external"] == {
+            data_source.service_id: unordered(["id", primary_field.db_column])
+        }
+        return len(queries)
+
+    count_queries(2)  # Warm up the caches that outlive a request.
+
+    assert count_queries(6) == count_queries(2)
+
+
+@pytest.mark.django_db
+def test_get_builder_used_property_names_record_selector_trashed_data_source(
+    data_fixture,
+):
+    user = data_fixture.create_user()
+    table, _, _ = data_fixture.build_table(
+        user=user, columns=[("Food", "text")], rows=[["Paneer Tikka"]]
+    )
+    builder = data_fixture.create_builder_application(user=user)
+    integration = data_fixture.create_local_baserow_integration(
+        user=user, application=builder
+    )
+    page = data_fixture.create_builder_page(builder=builder)
+    data_source = data_fixture.create_builder_local_baserow_list_rows_data_source(
+        page=page, integration=integration, table=table
+    )
+    data_fixture.create_builder_record_selector_element(
+        page=page, data_source=data_source
+    )
+
+    TrashHandler.trash(user, builder.workspace, builder, data_source)
+
+    results = get_builder_used_property_names(user, builder)
+
     assert data_source.service_id not in results["all"]
 
 

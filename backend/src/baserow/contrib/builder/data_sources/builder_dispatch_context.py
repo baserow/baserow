@@ -26,6 +26,7 @@ if TYPE_CHECKING:
     from baserow.core.workflow_actions.models import WorkflowAction
 
 CACHE_KEY_PREFIX = "used_properties_for_page"
+PUBLIC_PROPERTIES_CACHE_KEY = "public_allowed_properties"
 
 User = get_user_model()
 
@@ -395,12 +396,22 @@ class BuilderDispatchContext(DispatchContext):
         It is used to restrict the queryset as well as to discern which Data
         Source fields are external and safe (user facing) vs internal and
         sensitive (required only by the backend).
+
+        The value is read once and then kept in the context's cache, which its clones
+        inherit. Every data source of a request is then filtered with the same
+        properties, and an edit of the application during the request doesn't make
+        each of them compute the properties again.
         """
 
         if not self.only_expose_public_allowed_properties:
             return None
 
-        return BuilderHandler().get_builder_public_properties(
-            self.request.user_source_user,
-            self.page.builder,
-        )
+        if PUBLIC_PROPERTIES_CACHE_KEY not in self.cache:
+            self.cache[PUBLIC_PROPERTIES_CACHE_KEY] = (
+                BuilderHandler().get_builder_public_properties(
+                    self.request.user_source_user,
+                    self.page.builder,
+                )
+            )
+
+        return self.cache[PUBLIC_PROPERTIES_CACHE_KEY]

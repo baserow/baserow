@@ -1,0 +1,9 @@
+{
+    "type": "bug",
+    "message": "Fix the preview of a large application timing out while the application is being edited",
+    "issue_origin": "github",
+    "issue_number": null,
+    "domain": "builder",
+    "bullet_points": [],
+    "created_at": "2026-12-30"
+}
