@@ -98,6 +98,9 @@ const actions = {
       ? currentOrder.findIndex((id) => id === beforeDataSourceId)
       : getters.getPageDataSources(page).length
 
+    // A real-time deletion can race a move or its rollback.
+    if (oldIndex < 0 || index < 0) return
+
     // If the dataSource is before the beforeDataSource we must decrease the target index by
     // one to compensate the removed dataSource.
     if (oldIndex < index) {
@@ -444,16 +447,33 @@ const actions = {
     return dataSources
   },
   async move({ dispatch }, { page, dataSourceId, beforeDataSourceId }) {
-    const { $registry, $i18n, $client, $config } = this
+    const service = DataSourceService(this.$client)
+    const index = page.dataSources.findIndex(({ id }) => id === dataSourceId)
+    if (index < 0) return
+    let successor = page.dataSources[index + 1]?.id ?? null
     await dispatch('forceMove', { page, dataSourceId, beforeDataSourceId })
+    const optimistic = page.dataSources.map(({ id }) => id)
 
     try {
-      await DataSourceService($client).move(dataSourceId, beforeDataSourceId)
+      await service.move(dataSourceId, beforeDataSourceId)
     } catch (error) {
+      if (!page.dataSources.some(({ id }) => id === dataSourceId)) throw error
+
+      // Another edit may have removed or moved the original successor.
+      // Read the new position without replacing drafts or clearing samples.
+      if (
+        page.dataSources.length !== optimistic.length ||
+        page.dataSources.some(({ id }, i) => id !== optimistic[i])
+      ) {
+        const { data } = await service.fetchAll(page.id)
+        const current = data.findIndex(({ id }) => id === dataSourceId)
+        if (current < 0) throw error
+        successor = data[current + 1]?.id ?? null
+      }
       await dispatch('forceMove', {
         page,
-        dataSourceId: beforeDataSourceId,
-        beforeDataSourceId: dataSourceId,
+        dataSourceId,
+        beforeDataSourceId: successor,
       })
       throw error
     }

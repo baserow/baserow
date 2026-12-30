@@ -17,7 +17,8 @@
 // The value gives way before the name does, down to what it needs to be read:
 // its own length when it's short, otherwise its share of the row. A long name
 // next to a short value therefore gets the room the value doesn't use.
-.node-explorer-content__name--with-value {
+.node-explorer-content__name--with-value,
+.node-explorer-content--restricted .node-explorer-content__name {
   flex: 0 1 auto;
   min-width: 0;
 }
@@ -115,4 +116,44 @@
   40% {
     background-color: $palette-yellow-100;
   }
+}
+
+.node-explorer-content--restricted {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 10px;
+  color: $palette-neutral-900;
+  font-size: 13px;
+
+  .iconoir-lock {
+    text-align: center;
+    flex: 0 0 13px;
+  }
+}
+
+.node-explorer-content__info {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 20px;
+  height: 20px;
+  font-size: 16px;
+  cursor: help;
+
+  @include rounded($rounded);
+
+  &:hover,
+  &:focus-visible {
+    color: $palette-neutral-1300;
+  }
+
+  &:focus-visible {
+    outline: 2px solid $palette-blue-500;
+  }
+}
+
+.tooltip__content.node-explorer-content__tooltip {
+  max-width: min(260px, 100vw - 16px);
+  overflow-wrap: anywhere;
 }

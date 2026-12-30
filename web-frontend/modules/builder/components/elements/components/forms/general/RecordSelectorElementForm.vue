@@ -165,6 +165,7 @@ export default {
   data() {
     return {
       optionSuffixFormulaContext: {
+        expressionLocation: 'optionSuffix',
         dataScope: DATA_SCOPES.INCLUDE_TARGET_ELEMENT,
       },
       optionSuffixDataProvidersAllowed:

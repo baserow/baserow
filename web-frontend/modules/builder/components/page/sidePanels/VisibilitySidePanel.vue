@@ -20,6 +20,7 @@ export default {
         ...this.applicationContext,
         element: this.element,
         page: this.elementPage,
+        expressionLocation: 'visibility',
         // The formulas edited here decide whether the element is shown, so
         // the form inputs inside it are not available to them.
         dataScope: DATA_SCOPES.EXCLUDE_TARGET_SUBTREE,

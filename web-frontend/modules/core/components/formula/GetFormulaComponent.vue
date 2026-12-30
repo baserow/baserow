@@ -76,7 +76,11 @@ export default {
     NodeViewWrapper,
   },
   mixins: [formulaComponent],
-  inject: ['nodesHierarchy', 'getMissingNodeName'],
+  inject: {
+    nodesHierarchy: {},
+    getMissingNodeName: {},
+    getPathRestriction: { default: null },
+  },
   data() {
     return {
       // How much the chip is shortened to fit on one line: 0 shows it all, 1
@@ -102,7 +106,11 @@ export default {
     foldedStepsLabel() {
       return this.chip.steps.map((step) => step.name).join(' › ')
     },
+    restriction() {
+      return this.getPathRestriction?.(this.rawPathParts)
+    },
     isInvalid() {
+      if (this.restriction) return true
       const allRootNodes = this.nodesHierarchy.flatMap(
         (category) => category.nodes || []
       )
@@ -149,6 +157,21 @@ export default {
      * named by the formula input when it can, and shown raw otherwise.
      */
     resolvedParts() {
+      if (this.restriction) {
+        // The item itself has a known name, but resolving its descendants
+        // would require inspecting an unavailable schema.
+        const { providerName, name, nameIndex = 1 } = this.restriction
+        return this.rawPathParts.map((identifier, index) => ({
+          name:
+            index === nameIndex
+              ? name
+              : index === 0
+                ? providerName
+                : identifier,
+          node: null,
+          isIndex: false,
+        }))
+      }
       const allRootNodes = this.nodesHierarchy.flatMap(
         (category) => category.nodes || []
       )
@@ -241,12 +264,18 @@ export default {
       return { contentClasses: 'get-formula-component__tooltip' }
     },
     tooltip() {
+      if (this.restriction) return this.restriction.explanation
       return this.isInvalid
         ? this.$t('getExpressionComponent.errorTooltip')
         : this.fullPath
     },
   },
   watch: {
+    // Renaming a restricted item can change the diagnostic even when the
+    // usable hierarchy hasn't changed.
+    'restriction.explanation'() {
+      this.emitToEditor('data-restriction-changed')
+    },
     fitKey() {
       this.scheduleFit()
     },

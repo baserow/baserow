@@ -1,3 +1,4 @@
+import { vi } from 'vitest'
 import { nextTick, reactive } from 'vue'
 import { flushPromises } from '@vue/test-utils'
 import { TestApp } from '@baserow/test/helpers/testApp'
@@ -12,6 +13,7 @@ describe('ApplicationBuilderFormulaInput', () => {
   })
 
   afterEach(async () => {
+    vi.useRealTimers()
     await testApp.afterEach()
   })
 
