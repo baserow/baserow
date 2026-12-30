@@ -51,6 +51,15 @@ export const createBaserowConfig = ({ extraSourceFiles = [] } = {}) => {
         "no-empty": "off",
       },
     },
+    {
+      files: [
+        "web-frontend/**/*.vue",
+        "{premium,enterprise}/web-frontend/**/*.vue",
+      ],
+      rules: {
+        "vue/enforce-style-attribute": ["error", { allow: ["scoped"] }],
+      },
+    },
     // Plugin specific overrides
     {
       files: [

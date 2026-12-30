@@ -79,7 +79,7 @@ web frontend. This whole directory is also added to the web-frontend container.
 * `.eslintignore`: a text file containing directories that must be ignored by eslint.
 * `.eslintrc.js`: the configuration for the eslint linter.
 * `.prettierrc`: configuration for prettier.
-* `.stylelintrc`: configuration for stylelint which lints the scss code.
+* `stylelint.config.mjs`: Stylelint configuration for SCSS files and Vue style blocks.
 * `Dockerfile`:  Builds an image containing just the web-frontend service, build with
   `--target dev` to instead get a dev ready image.
 * `intellij-idea.webpack.config.js` a webpack config file that can be used by Intellij

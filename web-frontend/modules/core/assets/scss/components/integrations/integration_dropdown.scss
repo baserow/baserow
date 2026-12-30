@@ -16,14 +16,14 @@ button.integration-dropdown__action {
 
   @include rounded($rounded);
 
-  .select__item:hover > &,
-  &:focus-visible {
-    opacity: 1;
-  }
-
   &:hover,
   &:focus-visible {
     background-color: rgba($palette-neutral-1300, 0.06);
+  }
+
+  &:focus-visible,
+  .select__item:hover > & {
+    opacity: 1;
   }
 }
 

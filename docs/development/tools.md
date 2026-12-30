@@ -122,7 +122,8 @@ https://nuxtjs.org/
 
 ### Stylelint
 
-The tool Stylelint is used to make sure all the SCSS code is in the correct format:
+Stylelint checks SCSS files and CSS or SCSS blocks in Vue files. See the
+[component style guidelines](./code-quality.md#component-styles).
 
 ```bash
 just f lint

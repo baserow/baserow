@@ -102,7 +102,7 @@ check *ARGS:
     fi
 
     JS_FILES=()      # repo-root-relative, for eslint (run from repo root)
-    SCSS_FILES=()    # web-frontend-relative, for stylelint (run from web-frontend/)
+    STYLE_FILES=()    # web-frontend-relative, for stylelint (run from web-frontend/)
     PRETTIER_FILES=()  # web-frontend-relative, for prettier (run from web-frontend/)
     for f in "$@"; do
         case "$f" in
@@ -111,8 +111,9 @@ check *ARGS:
             *) continue ;;
         esac
         case "$f" in
-            *.js|*.jsx|*.ts|*.tsx|*.vue|*.mjs|*.cjs) JS_FILES+=("$f"); PRETTIER_FILES+=("$rel") ;;
-            *.scss) SCSS_FILES+=("$rel"); PRETTIER_FILES+=("$rel") ;;
+            *.js|*.jsx|*.ts|*.tsx|*.mjs|*.cjs) JS_FILES+=("$f"); PRETTIER_FILES+=("$rel") ;;
+            *.vue) JS_FILES+=("$f"); STYLE_FILES+=("$rel"); PRETTIER_FILES+=("$rel") ;;
+            *.scss) STYLE_FILES+=("$rel"); PRETTIER_FILES+=("$rel") ;;
             *.css|*.json|*.md|*.html|*.yml|*.yaml) PRETTIER_FILES+=("$rel") ;;
         esac
     done
@@ -121,11 +122,14 @@ check *ARGS:
         [ -f .nuxt/eslint.config.mjs ] || yarn postinstall
         (cd .. && web-frontend/node_modules/.bin/eslint --no-warn-ignored --cache --cache-location=web-frontend/.cache/eslint "${JS_FILES[@]}")
     fi
-    if [ ${#SCSS_FILES[@]} -gt 0 ]; then
-        ./node_modules/.bin/stylelint --cache --cache-location=.cache/stylelint "${SCSS_FILES[@]}"
+    # Keep the Stylelint and Prettier caches for full runs. A partial run can
+    # refresh cache entries for changed files it didn't check, including other
+    # pre-commit batches.
+    if [ ${#STYLE_FILES[@]} -gt 0 ]; then
+        ./node_modules/.bin/stylelint "${STYLE_FILES[@]}"
     fi
     if [ ${#PRETTIER_FILES[@]} -gt 0 ]; then
-        ./node_modules/.bin/prettier --check --log-level=warn --cache --cache-location=.cache/prettier "${PRETTIER_FILES[@]}"
+        ./node_modules/.bin/prettier --check --log-level=warn "${PRETTIER_FILES[@]}"
     fi
 
 alias lint := check
@@ -146,7 +150,7 @@ fix *ARGS:
     fi
 
     JS_FILES=()
-    SCSS_FILES=()
+    STYLE_FILES=()
     PRETTIER_FILES=()
     for f in "$@"; do
         case "$f" in
@@ -155,8 +159,9 @@ fix *ARGS:
             *) continue ;;
         esac
         case "$f" in
-            *.js|*.jsx|*.ts|*.tsx|*.vue|*.mjs|*.cjs) JS_FILES+=("$f"); PRETTIER_FILES+=("$rel") ;;
-            *.scss) SCSS_FILES+=("$rel"); PRETTIER_FILES+=("$rel") ;;
+            *.js|*.jsx|*.ts|*.tsx|*.mjs|*.cjs) JS_FILES+=("$f"); PRETTIER_FILES+=("$rel") ;;
+            *.vue) JS_FILES+=("$f"); STYLE_FILES+=("$rel"); PRETTIER_FILES+=("$rel") ;;
+            *.scss) STYLE_FILES+=("$rel"); PRETTIER_FILES+=("$rel") ;;
             *.css|*.json|*.md|*.html|*.yml|*.yaml) PRETTIER_FILES+=("$rel") ;;
         esac
     done
@@ -165,11 +170,15 @@ fix *ARGS:
         [ -f .nuxt/eslint.config.mjs ] || yarn postinstall
         (cd .. && web-frontend/node_modules/.bin/eslint --no-warn-ignored --cache --cache-location=web-frontend/.cache/eslint --fix "${JS_FILES[@]}")
     fi
-    if [ ${#SCSS_FILES[@]} -gt 0 ]; then
-        ./node_modules/.bin/stylelint --cache --cache-location=.cache/stylelint --fix "${SCSS_FILES[@]}"
+    # Match yarn fix. Prettier spaces operators that Stylelint cannot fix,
+    # then formats Stylelint's edits (e.g. quotes around URLs).
+    prettier=(./node_modules/.bin/prettier --write --log-level=warn)
+    if [ ${#STYLE_FILES[@]} -gt 0 ]; then
+        "${prettier[@]}" "${STYLE_FILES[@]}"
+        ./node_modules/.bin/stylelint --fix "${STYLE_FILES[@]}"
     fi
     if [ ${#PRETTIER_FILES[@]} -gt 0 ]; then
-        ./node_modules/.bin/prettier --write --log-level=warn --cache --cache-location=.cache/prettier "${PRETTIER_FILES[@]}"
+        "${prettier[@]}" "${PRETTIER_FILES[@]}"
     fi
 
 alias format := fix

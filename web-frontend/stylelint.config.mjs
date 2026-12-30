@@ -3,7 +3,25 @@ export default {
   plugins: ['stylelint-selector-bem-pattern'],
   overrides: [
     { files: ['**/*.scss'], customSyntax: 'postcss-scss' },
-    { files: ['**/*.vue'], customSyntax: 'postcss-html' },
+    {
+      files: ['**/*.vue'],
+      customSyntax: import.meta.resolve('./config/vueStyleBlocks.mjs'),
+      rules: {
+        // Only scoped blocks reach these rules. Global SCSS still uses BEM.
+        'selector-class-pattern': null,
+        'plugin/selector-bem-pattern': null,
+      },
+    },
+    {
+      // The existing debug page uses word-break: break-word.
+      files: ['modules/core/pages/debug.vue'],
+      rules: {
+        'declaration-property-value-keyword-no-deprecated': [
+          true,
+          { ignoreKeywords: ['break-word'] },
+        ],
+      },
+    },
   ],
   rules: {
     // Your BEM class name regex
