@@ -628,6 +628,28 @@ docker run -it --rm \
   baserow/baserow:3.0.2 backend-cmd-with-db restore -f /baserow/host/backup.tar.gz
 ```
 
+## Temporary files
+
+Baserow writes temporary files, for example while importing, exporting or duplicating
+a large database, to `/tmp` inside the container. Mount a volume there if the container
+itself doesn't have enough free disk space for them:
+
+```bash
+docker run \
+  -v baserow_data:/baserow/data \
+  -v baserow_tmp:/tmp \
+  # ...your normal launch args go here
+  baserow/baserow:3.0.1
+```
+
+Another folder can be used by setting the `TMPDIR` environment variable. It must be
+writable by the user Baserow runs as, otherwise it is ignored.
+
+The folder should be on disk. If you prefer to keep temporary files in memory, mount a
+memory-backed folder with a size limit and point `TMPDIR` to it, for example
+`--tmpfs /baserow/tmp:size=1g -e TMPDIR=/baserow/tmp`. These files then count towards
+the memory of the container, and a large job fails when the folder is full.
+
 ## Running healthchecks on Baserow
 
 The Dockerfile already defines a HEALTHCHECK command which will be used by software that

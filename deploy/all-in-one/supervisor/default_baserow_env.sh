@@ -18,7 +18,6 @@ export PYTHONUNBUFFERED=1
 export PYTHONPATH="${PYTHONPATH:-}:/baserow/backend/src:/baserow/premium/backend/src:/baserow/enterprise/backend/src"
 export LC_ALL=C.UTF-8
 export LANG=C.UTF-8
-export TMPDIR=${TMPDIR:-/dev/shm}
 
 export DATABASE_PASSWORD="${DATABASE_PASSWORD:-}"
 export DATABASE_NAME="${DATABASE_NAME:-baserow}"
