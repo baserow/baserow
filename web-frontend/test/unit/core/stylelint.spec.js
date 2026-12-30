@@ -82,6 +82,30 @@ test.each(['', ' lang="scss"'])(
   }
 )
 
+test.each(['', ' lang="scss"'])(
+  'recognizes Vue bindings next to spaces and operators in <style scoped%s>',
+  async (lang) => {
+    const code = `<style scoped${lang}>
+.privateLabel {
+  color: v-bind (fgColor);
+  padding: max(2*v-bind(padSize), 4px);
+  border: 1px SOLID v-bind /* comment */ (getColor(bgColor));
+}
+</style>`
+    const options = { codeFilename: 'Example.vue', code }
+    const { results } = await stylelint.lint(options)
+    // The compact multiplication still needs formatting by Prettier.
+    expect(results[0].warnings).toMatchObject([
+      { line: 4, rule: 'scss/operator-no-unspaced' },
+      { line: 4, rule: 'scss/operator-no-unspaced' },
+      { line: 5, rule: 'value-keyword-case' },
+    ])
+
+    const fixed = await stylelint.lint({ ...options, fix: true })
+    expect(fixed.code).toBe(code.replace('SOLID', 'solid'))
+  }
+)
+
 test.each(['Scoped', 'SCOPED', 'sCoped'])(
   'rejects a global <style %s> block even after a scoped block',
   async (attribute) => {

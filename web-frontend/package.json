@@ -16,7 +16,7 @@
     "test:enterprise": "NODE_OPTIONS=\"--max-old-space-size=8192\" vitest $EXTRA_VITEST_PARAMS --config ../enterprise/web-frontend/vitest.config.ts",
     "test:coverage": "EXTRA_VITEST_PARAMS=\"$EXTRA_VITEST_PARAMS --coverage\" yarn test",
     "lint": "yarn eslint && yarn stylelint && yarn prettier",
-    "fix": "yarn eslint:fix && yarn stylelint:fix && yarn prettier:fix",
+    "fix": "yarn eslint:fix && yarn prettier:fix && yarn stylelint:fix",
     "eslint": "[ -f .nuxt/eslint.config.mjs ] || yarn postinstall && cd .. && web-frontend/node_modules/.bin/eslint --cache --cache-location=web-frontend/.cache/eslint web-frontend premium/web-frontend enterprise/web-frontend",
     "eslint:fix": "yarn eslint --fix",
     "stylelint": "stylelint --cache --cache-location=.cache/stylelint '**/*.{scss,vue}' '../{premium,enterprise}/web-frontend/**/*.{scss,vue}' '!../**/node_modules/**'",

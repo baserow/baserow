@@ -166,11 +166,12 @@ fix *ARGS:
         [ -f .nuxt/eslint.config.mjs ] || yarn postinstall
         (cd .. && web-frontend/node_modules/.bin/eslint --no-warn-ignored --cache --cache-location=web-frontend/.cache/eslint --fix "${JS_FILES[@]}")
     fi
-    if [ ${#STYLE_FILES[@]} -gt 0 ]; then
-        ./node_modules/.bin/stylelint --cache --cache-location=.cache/stylelint --fix "${STYLE_FILES[@]}"
-    fi
+    # Format first, since Stylelint reports but cannot fix unspaced operators.
     if [ ${#PRETTIER_FILES[@]} -gt 0 ]; then
         ./node_modules/.bin/prettier --write --log-level=warn --cache --cache-location=.cache/prettier "${PRETTIER_FILES[@]}"
+    fi
+    if [ ${#STYLE_FILES[@]} -gt 0 ]; then
+        ./node_modules/.bin/stylelint --cache --cache-location=.cache/stylelint --fix "${STYLE_FILES[@]}"
     fi
 
 alias format := fix

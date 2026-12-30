@@ -8,8 +8,22 @@ import valueParser from 'postcss-value-parser'
 function mapBindings(root, replace) {
   function rewrite(text) {
     const value = valueParser(text)
-    value.walk((node) => {
-      if (node.type !== 'function' || node.value !== 'v-bind') return
+    value.walk((node, index, nodes) => {
+      if (node.type !== 'function') return
+
+      // The parser reads "2*v-bind(x)" as a function named "2*v-bind".
+      // With "v-bind (x)" it puts the name in a separate word instead.
+      let name = node.value
+      if (!name) {
+        let prev = index - 1
+        while (prev >= 0 && ['space', 'comment'].includes(nodes[prev].type)) {
+          prev--
+        }
+        if (nodes[prev]?.type !== 'word') return
+        name = nodes[prev].value
+      }
+      if (!/v-bind$/i.test(name)) return
+
       const expression = valueParser.stringify(node.nodes)
       node.nodes = [{ type: 'word', value: replace(expression) }]
       return false
@@ -18,7 +32,7 @@ function mapBindings(root, replace) {
   }
 
   root.walkDecls((decl) => {
-    if (!decl.value.includes('v-bind(')) return
+    if (!/v-bind/i.test(decl.value)) return
     // PostCSS uses the raw text (including comments) until a fix changes the value.
     const raw = decl.raws.value
     if (raw && raw.value === decl.value) {
