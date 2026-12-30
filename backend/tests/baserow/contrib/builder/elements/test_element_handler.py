@@ -11,8 +11,14 @@ from baserow.contrib.builder.elements.exceptions import (
     ElementTypeDeactivated,
 )
 from baserow.contrib.builder.elements.handler import ElementHandler
-from baserow.contrib.builder.elements.models import Element, HeadingElement, TextElement
+from baserow.contrib.builder.elements.models import (
+    Element,
+    HeadingElement,
+    InputTextElement,
+    TextElement,
+)
 from baserow.contrib.builder.elements.registries import element_type_registry
+from baserow.contrib.builder.workflow_actions.models import EventTypes
 from baserow.core.cache import local_cache
 from baserow.core.graph.types import GraphPointPosition
 
@@ -467,6 +473,122 @@ def test_duplicate_element_with_workflow_action_in_container(data_fixture):
     ]
     assert duplicated_workflow_action1.page_id == workflow_action1.page_id
     assert duplicated_workflow_action2.page_id == workflow_action2.page_id
+
+
+@pytest.mark.django_db
+def test_duplicate_form_element_workflow_actions_use_duplicated_inputs(data_fixture):
+    user = data_fixture.create_user()
+    workspace = data_fixture.create_workspace(user=user)
+    database = data_fixture.create_database_application(workspace=workspace)
+    table = data_fixture.create_database_table(database=database)
+    name_field = data_fixture.create_text_field(table=table, name="Name")
+    builder = data_fixture.create_builder_application(workspace=workspace)
+    page = data_fixture.create_builder_page(builder=builder)
+    integration = data_fixture.create_local_baserow_integration(
+        application=builder, user=user
+    )
+
+    form = data_fixture.create_builder_form_container_element(page=page)
+    name_input = data_fixture.create_builder_input_text_element(
+        page=page,
+        position=GraphPointPosition.CHILD,
+        reference_element=form,
+    )
+
+    service = data_fixture.create_local_baserow_upsert_row_service(
+        table=table, integration=integration
+    )
+    service.field_mappings.create(
+        field=name_field, value=f"get('form_data.{name_input.id}')"
+    )
+    data_fixture.create_local_baserow_create_row_workflow_action(
+        page=page, service=service, element=form, event=EventTypes.SUBMIT
+    )
+    data_fixture.create_notification_workflow_action(
+        page=page,
+        element=form,
+        event=EventTypes.SUBMIT,
+        title=f"get('form_data.{name_input.id}')",
+    )
+
+    result = ElementHandler().duplicate_element(form)
+
+    form_duplicated = result["elements"][0]
+    [input_duplicated] = [
+        e for e in result["elements"] if isinstance(e, InputTextElement)
+    ]
+    assert input_duplicated.id != name_input.id
+
+    actions = {wa.get_type().type: wa for wa in result["workflow_actions"]}
+    create_row_duplicated = actions["create_row"]
+    notification_duplicated = actions["notification"]
+
+    assert create_row_duplicated.element_id == form_duplicated.id
+    assert notification_duplicated.element_id == form_duplicated.id
+
+    [mapping] = create_row_duplicated.service.specific.field_mappings.all()
+    expected_formula = f"get('form_data.{input_duplicated.id}')"
+    assert notification_duplicated.title["formula"] == expected_formula
+    assert mapping.value["formula"] == expected_formula
+
+
+@pytest.mark.django_db
+def test_duplicate_element_workflow_action_uses_input_duplicated_later(
+    data_fixture,
+):
+    page = data_fixture.create_builder_page()
+    column = data_fixture.create_builder_column_element(column_amount=1, page=page)
+    button = data_fixture.create_builder_button_element(
+        page=page,
+        place_in_container="0",
+        position=GraphPointPosition.CHILD,
+        reference_element=column,
+    )
+    name_input = data_fixture.create_builder_input_text_element(
+        page=page,
+        place_in_container="0",
+        position=GraphPointPosition.SOUTH,
+        reference_element=button,
+    )
+    data_fixture.create_notification_workflow_action(
+        page=page,
+        element=button,
+        event=EventTypes.CLICK,
+        title=f"get('form_data.{name_input.id}')",
+    )
+
+    result = ElementHandler().duplicate_element(column)
+
+    [input_duplicated] = [
+        e for e in result["elements"] if isinstance(e, InputTextElement)
+    ]
+    assert input_duplicated.id != name_input.id
+    [notification_duplicated] = result["workflow_actions"]
+    assert notification_duplicated.title["formula"] == (
+        f"get('form_data.{input_duplicated.id}')"
+    )
+
+
+@pytest.mark.django_db
+def test_duplicate_element_workflow_action_keeps_reference_to_outside_input(
+    data_fixture,
+):
+    page = data_fixture.create_builder_page()
+    name_input = data_fixture.create_builder_input_text_element(page=page)
+    button = data_fixture.create_builder_button_element(page=page)
+    data_fixture.create_notification_workflow_action(
+        page=page,
+        element=button,
+        event=EventTypes.CLICK,
+        title=f"get('form_data.{name_input.id}')",
+    )
+
+    result = ElementHandler().duplicate_element(button)
+
+    [notification_duplicated] = result["workflow_actions"]
+    assert notification_duplicated.title["formula"] == (
+        f"get('form_data.{name_input.id}')"
+    )
 
 
 @pytest.mark.django_db

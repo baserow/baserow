@@ -583,12 +583,25 @@ class ElementHandler:
         id_mapping = defaultdict(lambda: MirrorDict())
         id_mapping["integrations"] = MirrorDict()
 
-        duplication = self._duplicate_element_recursive(
+        duplicated_pairs = self._duplicate_element_recursive(
             element, id_mapping, element, GraphPointPosition.SOUTH
         )
+
+        # The workflow actions are imported after every element of the subtree
+        # exists, because their formulas can reference any of them (e.g.
+        # `form_data.<input id>`), mirroring `PageHandler.import_pages`.
+        workflow_actions = []
+        for original, _ in duplicated_pairs:
+            workflow_actions += self._duplicate_workflow_actions_of_element(
+                original, id_mapping
+            )
+
         self.invalidate_element_cache(element.page)
 
-        return duplication
+        return ElementsAndWorkflowActions(
+            elements=[duplicated for _, duplicated in duplicated_pairs],
+            workflow_actions=workflow_actions,
+        )
 
     def _duplicate_element_recursive(
         self,
@@ -596,16 +609,18 @@ class ElementHandler:
         id_mapping,
         reference_element: Element | None = None,
         position: GraphPointPosition = GraphPointPosition.SOUTH,
-    ) -> ElementsAndWorkflowActions:
+    ) -> List[Tuple[Element, Element]]:
         """
-        Duplicates an element and all of its children.
+        Duplicates an element and all of its children, without their workflow
+        actions.
 
         This method is separate from `duplicate_element` since it has additional params
         only required for the recursive calls.
 
         :param element: The element being duplicated
         :param id_mapping: The id_mapping dict used for export/import process
-        :return: A list of duplicated elements
+        :return: The `(original_element, duplicated_element)` pairs in pre-order,
+            starting with the pair of the given element.
         """
 
         page = element.page
@@ -625,14 +640,7 @@ class ElementHandler:
             element.place_in_container if position == GraphPointPosition.CHILD else "",
         )
 
-        workflow_actions_duplicated = self._duplicate_workflow_actions_of_element(
-            element, id_mapping
-        )
-
-        elements_and_workflow_actions_duplicated = ElementsAndWorkflowActions(
-            elements=[element_duplicated],
-            workflow_actions=workflow_actions_duplicated,
-        )
+        duplicated_pairs = [(element, element_duplicated)]
 
         # The first child duplicated into a given place becomes the head of that
         # slot (inserted as a CHILD of the duplicated parent); every subsequent
@@ -652,15 +660,10 @@ class ElementHandler:
             children_duplicated = self._duplicate_element_recursive(
                 child.specific, id_mapping, child_reference, child_position
             )
-            last_duplicated_in_place[place] = children_duplicated["elements"][0]
-            elements_and_workflow_actions_duplicated["elements"] += children_duplicated[
-                "elements"
-            ]
-            elements_and_workflow_actions_duplicated["workflow_actions"] += (
-                children_duplicated["workflow_actions"]
-            )
+            last_duplicated_in_place[place] = children_duplicated[0][1]
+            duplicated_pairs += children_duplicated
 
-        return elements_and_workflow_actions_duplicated
+        return duplicated_pairs
 
     def _duplicate_workflow_actions_of_element(
         self,
