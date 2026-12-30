@@ -734,7 +734,7 @@ SPECTACULAR_SETTINGS = {
         "name": "MIT",
         "url": "https://github.com/baserow/baserow/blob/develop/LICENSE",
     },
-    "VERSION": "3.0.2",
+    "VERSION": "3.0.3",
     "SERVE_INCLUDE_SCHEMA": False,
     "REDOC_DIST": f"./{sidecar_version}",
     "TAGS": [
