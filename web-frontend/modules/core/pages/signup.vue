@@ -230,7 +230,7 @@ const next = (params) => {
 
 // Head metadata
 useHead({
-  title: t('signup.headTitle'),
+  title: () => t('signup.headTitle'),
   link: [
     {
       rel: 'canonical',

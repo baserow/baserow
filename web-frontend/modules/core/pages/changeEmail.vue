@@ -66,7 +66,7 @@ export default {
   setup() {
     const { t } = useI18n()
     useHead({
-      title: t('changeEmail.title'),
+      title: () => t('changeEmail.title'),
     })
   },
   data() {

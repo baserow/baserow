@@ -144,7 +144,7 @@ export default {
     const router = useRouter()
 
     useHead({
-      title: t('resetPassword.title'),
+      title: () => t('resetPassword.title'),
       link: [
         {
           rel: 'canonical',

@@ -191,7 +191,7 @@ const sendLink = async () => {
 
 // Head
 useHead({
-  title: t('forgotPassword.title'),
+  title: () => t('forgotPassword.title'),
   link: [
     {
       rel: 'canonical',
