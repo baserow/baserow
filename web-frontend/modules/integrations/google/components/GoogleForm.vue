@@ -27,60 +27,174 @@
       </div>
     </FormGroup>
     <template v-if="values.client_mode === 'custom'">
-      <div class="oauth-client-form__client-fields margin-bottom-2">
-        <FormGroup
-          :label="$t('googleIntegration.clientId')"
-          small-label
-          required
-        >
-          <FormInput
-            v-model="values.client_id"
-            :placeholder="$t('googleIntegration.clientIdPlaceholder')"
-          />
-        </FormGroup>
-        <FormGroup
-          :label="
-            savedIntegration?.has_client_secret
-              ? $t('googleIntegration.clientSecretKeep')
-              : $t('googleIntegration.clientSecret')
-          "
-          small-label
-          required
-        >
-          <FormInput
-            v-model="values.client_secret"
-            type="password"
-            :placeholder="
-              savedIntegration?.has_client_secret
-                ? '••••••••'
-                : $t('googleIntegration.clientSecretPlaceholder')
-            "
-            autocomplete="new-password"
-          />
-        </FormGroup>
-      </div>
-      <FormGroup
-        :label="$t('googleIntegration.redirectUri')"
-        small-label
-        required
-        :helper-text="$t('googleIntegration.redirectUriHelp')"
+      <ButtonText
+        v-if="ownAppSetUp"
+        button-type="button"
         class="margin-bottom-2"
+        @click.prevent="showSteps = !showSteps"
       >
-        <div class="oauth-client-form__redirect">
-          <code class="oauth-client-form__redirect-uri">{{
-            context.redirect_uri
-          }}</code>
-          <button
-            type="button"
-            class="oauth-client-form__redirect-copy"
-            :title="$t('googleIntegration.copyRedirectUri')"
-            :aria-label="$t('googleIntegration.copyRedirectUri')"
-            @click="copyRedirectUri"
-          >
-            <i class="iconoir-copy"></i>
-          </button>
+        {{
+          showSteps
+            ? $t('googleIntegration.hideSetupSteps')
+            : $t('googleIntegration.showSetupSteps')
+        }}
+      </ButtonText>
+      <div v-if="showSteps" class="google-setup-steps margin-bottom-2">
+        <h4 class="google-setup-steps__heading">
+          {{ $t('googleIntegration.setupHeading') }}
+        </h4>
+        <p class="google-setup-steps__intro">
+          {{ $t('googleIntegration.setupIntro') }}
+        </p>
+        <ol class="google-setup-steps__list">
+          <li class="google-setup-steps__step">
+            <div class="google-setup-steps__marker">1</div>
+            <div class="google-setup-steps__body">
+              <div class="google-setup-steps__row">
+                <div class="google-setup-steps__text">
+                  <div class="google-setup-steps__title">
+                    {{ $t('googleIntegration.stepApiTitle') }}
+                  </div>
+                  <div class="google-setup-steps__description">
+                    {{ $t('googleIntegration.stepApiDescription') }}
+                  </div>
+                </div>
+                <Button
+                  tag="a"
+                  type="secondary"
+                  icon="iconoir-open-new-window"
+                  class="google-setup-steps__link"
+                  :href="GMAIL_API_URL"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  {{ $t('googleIntegration.stepApiButton') }}
+                </Button>
+              </div>
+            </div>
+          </li>
+          <li class="google-setup-steps__step">
+            <div class="google-setup-steps__marker">2</div>
+            <div class="google-setup-steps__body">
+              <div class="google-setup-steps__row">
+                <div class="google-setup-steps__text">
+                  <div class="google-setup-steps__title">
+                    {{ $t('googleIntegration.stepAudienceTitle') }}
+                  </div>
+                  <div class="google-setup-steps__description">
+                    {{ $t('googleIntegration.stepAudienceDescription') }}
+                  </div>
+                </div>
+                <Button
+                  tag="a"
+                  type="secondary"
+                  icon="iconoir-open-new-window"
+                  class="google-setup-steps__link"
+                  :href="AUDIENCE_URL"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  {{ $t('googleIntegration.stepAudienceButton') }}
+                </Button>
+              </div>
+              <div class="google-setup-steps__note">
+                {{ $t('googleIntegration.stepAudienceNote') }}
+              </div>
+            </div>
+          </li>
+          <li class="google-setup-steps__step">
+            <div class="google-setup-steps__marker">3</div>
+            <div class="google-setup-steps__body">
+              <div class="google-setup-steps__row">
+                <div class="google-setup-steps__text">
+                  <div class="google-setup-steps__title">
+                    {{ $t('googleIntegration.stepClientTitle') }}
+                  </div>
+                  <div class="google-setup-steps__description">
+                    {{ $t('googleIntegration.stepClientDescription') }}
+                  </div>
+                </div>
+                <Button
+                  tag="a"
+                  type="secondary"
+                  icon="iconoir-open-new-window"
+                  class="google-setup-steps__link"
+                  :href="CLIENTS_URL"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  {{ $t('googleIntegration.stepClientButton') }}
+                </Button>
+              </div>
+              <div class="oauth-client-form__redirect margin-top-1">
+                <code class="oauth-client-form__redirect-uri">{{
+                  context.redirect_uri
+                }}</code>
+                <button
+                  type="button"
+                  class="oauth-client-form__redirect-copy"
+                  :title="$t('googleIntegration.copyRedirectUri')"
+                  :aria-label="$t('googleIntegration.copyRedirectUri')"
+                  @click="copyRedirectUri"
+                >
+                  <i class="iconoir-copy"></i>
+                </button>
+              </div>
+              <div class="google-setup-steps__note">
+                {{ $t('googleIntegration.stepClientNote') }}
+              </div>
+            </div>
+          </li>
+          <li class="google-setup-steps__step">
+            <div class="google-setup-steps__marker">4</div>
+            <div class="google-setup-steps__body">
+              <div class="google-setup-steps__title">
+                {{ $t('googleIntegration.stepCredentialsTitle') }}
+              </div>
+              <GoogleClientFields
+                v-model:client-id="values.client_id"
+                v-model:client-secret="values.client_secret"
+                :has-client-secret="!!savedIntegration?.has_client_secret"
+                class="margin-top-1"
+              />
+            </div>
+          </li>
+        </ol>
+        <div class="google-setup-steps__info">
+          <i class="google-setup-steps__info-icon iconoir-info-circle"></i>
+          <span>{{ $t('googleIntegration.setupInfo') }}</span>
         </div>
-      </FormGroup>
+      </div>
+      <template v-else>
+        <GoogleClientFields
+          v-model:client-id="values.client_id"
+          v-model:client-secret="values.client_secret"
+          :has-client-secret="!!savedIntegration?.has_client_secret"
+          class="margin-bottom-2"
+        />
+        <FormGroup
+          :label="$t('googleIntegration.redirectUri')"
+          small-label
+          required
+          :helper-text="$t('googleIntegration.redirectUriHelp')"
+          class="margin-bottom-2"
+        >
+          <div class="oauth-client-form__redirect">
+            <code class="oauth-client-form__redirect-uri">{{
+              context.redirect_uri
+            }}</code>
+            <button
+              type="button"
+              class="oauth-client-form__redirect-copy"
+              :title="$t('googleIntegration.copyRedirectUri')"
+              :aria-label="$t('googleIntegration.copyRedirectUri')"
+              @click="copyRedirectUri"
+            >
+              <i class="iconoir-copy"></i>
+            </button>
+          </div>
+        </FormGroup>
+      </template>
     </template>
     <FormGroup :label="$t('googleIntegration.account')" small-label required>
       <OAuthAccountForm
@@ -112,8 +226,16 @@ import { computed, onMounted, reactive, ref, toRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { copyToClipboard } from '@baserow/modules/core/utils/clipboard'
 import { useForm } from '@baserow/modules/core/composables/useForm'
+import GoogleClientFields from '@baserow/modules/integrations/google/components/GoogleClientFields'
 import OAuthAccountForm from '@baserow/modules/integrations/oauthAccount/components/OAuthAccountForm'
 import OAuthAccountService from '@baserow/modules/integrations/oauthAccount/services/oauthAccount'
+
+// The Google Cloud Console pages the setup steps link to.
+const GMAIL_API_URL =
+  'https://console.cloud.google.com/apis/library/gmail.googleapis.com'
+const AUDIENCE_URL = 'https://console.cloud.google.com/auth/audience'
+const CLIENTS_URL = 'https://console.cloud.google.com/auth/clients'
+
 const props = defineProps({
   defaultValues: { type: Object, default: () => ({}) },
   application: { type: Object, required: true },
@@ -165,6 +287,15 @@ const clientChanged = computed(
     !!values.client_secret
 )
 const config = ref({})
+// An integration saved with its own app has done the setup in Google Cloud
+// Console already, so it shows the steps only on request. Any other one, new or
+// switching from Baserow's app, is set up for the first time and gets them.
+const ownAppSetUp = Boolean(
+  props.defaultValues.id &&
+  props.defaultValues.client_mode === 'custom' &&
+  props.defaultValues.client_id
+)
+const showSteps = ref(!ownAppSetUp)
 const integrationType = computed(
   () => props.integrationType ?? $registry.get('integration', 'google')
 )

@@ -148,20 +148,46 @@ class GoogleGmailSendEmailServiceType(OAuthAccountServiceTypeMixin, ServiceType)
         return {"id": data["id"], "threadId": data["threadId"]}
 
     def get_api_error_code(self, response):
-        """Extract Gmail reason codes for the shared transport error mapper."""
+        """
+        Extract Google's reason code for the shared transport error mapper.
+
+        Google gives it in `error.errors[].reason` (e.g. `accessNotConfigured`) and, in
+        the newer shape, in `error.details[].reason` (e.g. `SERVICE_DISABLED`); a
+        disabled Gmail API sends both. `errors` is read first, `details` entries
+        without a reason (help links, localized messages) are skipped, and an
+        unexpected body gives an empty string.
+        """
+
         try:
             payload = response.json()
         except ValueError:
             return ""
         error = payload.get("error", {}) if isinstance(payload, dict) else {}
-        errors = error.get("errors", []) if isinstance(error, dict) else []
-        for detail in errors if isinstance(errors, list) else []:
-            if isinstance(detail, dict) and isinstance(detail.get("reason"), str):
-                return detail["reason"]
+        if not isinstance(error, dict):
+            return ""
+        for key in ("errors", "details"):
+            entries = error.get(key, [])
+            for detail in entries if isinstance(entries, list) else []:
+                if isinstance(detail, dict) and isinstance(detail.get("reason"), str):
+                    return detail["reason"]
         return ""
 
     def api_error_exception(self, exc):
-        """Classify Gmail quotas and invalid messages alongside shared HTTP errors."""
+        """
+        Classify a disabled Gmail API, Gmail quotas and invalid messages alongside
+        the shared HTTP errors. Google's own message is never shown because it can
+        repeat what was sent.
+        """
+
+        if exc.status_code == 403 and exc.code in {
+            "accessNotConfigured",
+            "SERVICE_DISABLED",
+        }:
+            return RemoteRefusedDispatchException(
+                "The Gmail API isn't enabled for the Google app this integration "
+                "signs in through. Enable it in that app's Google Cloud project, "
+                "then try again."
+            )
         if exc.status_code == 403 and exc.code in {
             "rateLimitExceeded",
             "userRateLimitExceeded",

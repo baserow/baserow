@@ -239,6 +239,122 @@ describe('Google integration and Gmail forms', () => {
     expect(wrapper.text()).toContain('googleIntegration.saveChanges')
     expect(wrapper.vm.getFormValues()).not.toHaveProperty('client_secret')
   })
+
+  test('creating an integration with an own app shows the setup steps', async () => {
+    testApp.mock.onGet('/integrations/oauth/google/config/').reply(200, {
+      configured: false,
+      redirect_uri: 'https://example.com/integrations/google/oauth-callback',
+    })
+    const wrapper = await testApp.mount(GoogleForm, {
+      props: { application, defaultValues: {} },
+    })
+    await flushPromises()
+    const steps = wrapper.findAll('.google-setup-steps__step')
+    expect(steps).toHaveLength(4)
+    const links = wrapper.findAll('.google-setup-steps a')
+    expect(links.map((link) => link.attributes('href'))).toEqual([
+      'https://console.cloud.google.com/apis/library/gmail.googleapis.com',
+      'https://console.cloud.google.com/auth/audience',
+      'https://console.cloud.google.com/auth/clients',
+    ])
+    links.forEach((link) => {
+      expect(link.attributes('target')).toBe('_blank')
+      expect(link.attributes('rel')).toBe('noopener noreferrer')
+    })
+    expect(steps[2].find('.oauth-client-form__redirect-uri').text()).toBe(
+      'https://example.com/integrations/google/oauth-callback'
+    )
+    expect(steps[3].find('input[type="password"]').exists()).toBe(true)
+    expect(wrapper.text()).not.toContain('googleIntegration.redirectUriHelp')
+    expect(wrapper.text()).not.toContain('googleIntegration.showSetupSteps')
+  })
+
+  test('editing an own app keeps the form compact until the steps are asked for', async () => {
+    testApp.mock
+      .onGet('/integrations/oauth/google/config/')
+      .reply(200, { configured: false })
+    const integration = {
+      id: 9,
+      name: 'Google',
+      type: 'google',
+      connected: false,
+      client_mode: 'custom',
+      client_id: 'custom-client',
+      has_client_secret: true,
+    }
+    await testApp.store.dispatch('integration/forceCreate', {
+      application,
+      integration,
+    })
+    const wrapper = await testApp.mount(GoogleForm, {
+      props: { application, defaultValues: integration },
+    })
+    await flushPromises()
+    expect(wrapper.find('.google-setup-steps').exists()).toBe(false)
+    expect(wrapper.find('.oauth-client-form__client-fields').exists()).toBe(
+      true
+    )
+    expect(wrapper.text()).toContain('googleIntegration.redirectUriHelp')
+    const toggle = wrapper
+      .findAll('button')
+      .find((b) => b.text() === 'googleIntegration.showSetupSteps')
+    expect(toggle).toBeDefined()
+
+    await wrapper.find('input[type="text"]').setValue('new-client')
+    await toggle.trigger('click')
+
+    expect(wrapper.findAll('.google-setup-steps__step')).toHaveLength(4)
+    expect(toggle.text()).toBe('googleIntegration.hideSetupSteps')
+    expect(wrapper.text()).not.toContain('googleIntegration.redirectUriHelp')
+    const credentialsStep = wrapper.findAll('.google-setup-steps__step')[3]
+    expect(credentialsStep.find('input[type="text"]').element.value).toBe(
+      'new-client'
+    )
+    // The stored secret is kept in the steps as in the compact form.
+    expect(credentialsStep.text()).toContain(
+      'googleIntegration.clientSecretKeep'
+    )
+    expect(
+      credentialsStep.find('input[type="password"]').attributes('placeholder')
+    ).toBe('••••••••')
+    expect(wrapper.vm.getFormValues().client_id).toBe('new-client')
+  })
+
+  test.each([{ saved: false }, { saved: true }])(
+    'the installation client shows no setup steps, and switching to an own app shows them: %j',
+    async ({ saved }) => {
+      const integration = {
+        id: 9,
+        name: 'Google',
+        type: 'google',
+        connected: false,
+        client_mode: 'default',
+        client_id: '',
+        has_client_secret: false,
+      }
+      if (saved) {
+        await testApp.store.dispatch('integration/forceCreate', {
+          application,
+          integration,
+        })
+      }
+      const wrapper = await testApp.mount(GoogleForm, {
+        props: { application, defaultValues: saved ? integration : {} },
+      })
+      await flushPromises()
+      expect(wrapper.vm.getFormValues().client_mode).toBe('default')
+      expect(wrapper.find('.google-setup-steps').exists()).toBe(false)
+      expect(wrapper.text()).not.toContain('googleIntegration.showSetupSteps')
+      expect(wrapper.text()).not.toContain('googleIntegration.hideSetupSteps')
+
+      // Only an own app needs the setup in Google Cloud Console. A saved
+      // integration switching to one sets it up for the first time too.
+      await wrapper.findAll('.radio-card')[1].trigger('click')
+      expect(wrapper.find('.google-setup-steps').exists()).toBe(true)
+      expect(wrapper.text()).not.toContain('googleIntegration.showSetupSteps')
+      expect(wrapper.text()).not.toContain('googleIntegration.hideSetupSteps')
+    }
+  )
 })
 
 describe('Google form in the integration editor', () => {

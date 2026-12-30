@@ -46,7 +46,13 @@ to create an API key or a service account for this integration.
 2. Under **Branding**, enter an application name such as `Baserow Test`, choose
    your user support email, and complete the contact information.
 3. For testing with personal Google accounts, choose the **External** audience.
-   Keep the application in **Testing** rather than publishing it for general use.
+   While the app is in **Testing**, Google disconnects connected accounts after
+   7 days. To stay connected, publish the app under **Audience**. Until Google
+   verifies it, sign-in shows an unverified app warning and at most 100 users can
+   ever connect, which is enough for your own accounts. Read
+   [Hosted OAuth verification](#hosted-oauth-verification) before offering it to
+   others. Google Workspace organisations can choose **Internal** instead, which
+   needs neither publishing nor verification.
 4. Under **Audience → Test users**, add the Google account you will sign in with
    from Baserow. This may differ from the account that owns the Cloud project.
 5. Under **Data Access → Add or remove scopes**, add:
@@ -133,6 +139,7 @@ Review execution history before explicitly retrying an Automation action.
 | Google refuses access while the app is in Testing | Add the account being used under **Audience → Test users** in the same Cloud project. A Workspace administrator may also need to approve access. |
 | Baserow says Google is not configured | For a custom client, save both credentials and reopen the integration. For the Baserow client, configure the backend and worker environment variables. |
 | The account connects but Gmail sending is unavailable | Grant the sending permission from the Gmail action and confirm the connected account has Gmail enabled. |
+| A Gmail action fails with "The Gmail API isn't enabled for the Google app this integration signs in through" | Enable the Gmail API in the Google Cloud project that owns the OAuth client, wait a few minutes, then run the action again. |
 | The popup does not open | Allow popups for your Baserow origin, then start sign-in again. |
 
 ## Connection behavior
@@ -161,8 +168,9 @@ unavailable until it is granted. No sign-in starts during public action executio
 `gmail.send` is a **sensitive** Google OAuth scope. An externally available hosted
 client must complete Google's applicable verification before general use. Configure
 verified domains, homepage, privacy policy and scopes in Google Auth Platform.
-During testing, add test users. Testing-mode token expiry and Workspace administrator
-policies may require reconnecting.
+During testing, add test users. While the app is in Testing, Google disconnects
+accounts after 7 days, and Workspace administrator policies may also require
+reconnecting.
 
 See Google's [OAuth web server guide](https://developers.google.com/identity/protocols/oauth2/web-server)
 and [Gmail scope classifications](https://developers.google.com/workspace/gmail/api/auth/scopes).
