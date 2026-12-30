@@ -27,7 +27,9 @@ from baserow.contrib.integrations.google.service_types import (
 from baserow.contrib.integrations.oauth_account.exceptions import (
     OAuthFailed,
     OAuthStateInvalid,
+    ReconnectRequired,
 )
+from baserow.contrib.integrations.oauth_account.handler import OAuthAccountHandler
 from baserow.contrib.integrations.oauth_account.providers import OAuthClient, TokenSet
 from baserow.contrib.integrations.oauth_account.service import OAuthAccountService
 from baserow.core.action.handler import ActionHandler
@@ -86,7 +88,7 @@ def google(data_fixture):
     integration.connected_at = timezone.now()
     integration.connected_by = user
     integration.connected_client = (
-        GoogleOAuthProvider().get_client(integration).fingerprint
+        GoogleOAuthProvider().get_client(integration).connection_fingerprint
     )
     integration.save()
     return user, app, integration
@@ -285,6 +287,10 @@ def test_google_sign_in_creates_an_integration_with_the_installation_client(
     integration = GoogleIntegration.objects.get(id=result.integration.id)
     assert integration.name == "Gmail"
     assert integration.client_mode == "default"
+    assert (
+        integration.connected_client
+        == OAuthClient("instance", "instance-secret").connection_fingerprint
+    )
     assert integration.connected
 
 
@@ -583,4 +589,60 @@ def test_gmail_rejects_missing_or_incompatible_integration(data_fixture, wrong_t
             service.get_type().dispatch_data(
                 service, {"to_emails": ["to@example.com"]}, FakeDispatchContext()
             )
+        request.assert_not_called()
+
+
+def test_instance_connection_binds_to_client_id_not_secret(google, settings):
+    """Secret rotation keeps tokens usable and refresh sends the current secret."""
+    _, _, integration = google
+    settings.GOOGLE_OAUTH_CLIENT_ID = "client"
+    settings.GOOGLE_OAUTH_CLIENT_SECRET = "secret"
+    integration.client_mode = "default"
+    integration.expires_at = timezone.now()
+    integration.save()
+    settings.GOOGLE_OAUTH_CLIENT_SECRET = "rotated-secret"
+    integration.refresh_from_db()
+    assert integration.connected
+
+    handler = OAuthAccountHandler(integration.get_type())
+    with patch(
+        TOKEN_REQUEST,
+        return_value=response({"access_token": "refreshed", "expires_in": 3600}),
+    ) as request:
+        assert handler.get_access_token(integration, []) == "refreshed"
+    assert request.call_args.kwargs["data"]["client_secret"] == "rotated-secret"
+    assert request.call_args.kwargs["data"]["refresh_token"] == "refresh"
+    integration.refresh_from_db()
+    assert integration.connected
+
+    settings.GOOGLE_OAUTH_CLIENT_ID = "another-client"
+    assert not integration.connected
+    with patch(TOKEN_REQUEST) as request:
+        with pytest.raises(ReconnectRequired):
+            handler.get_access_token(integration, [])
+        request.assert_not_called()
+
+
+@pytest.mark.parametrize("existing_integration", [False, True])
+def test_rotating_instance_secret_rejects_an_existing_pending_sign_in(
+    google, settings, existing_integration
+):
+    """Pending sign-ins remain bound to both credentials, even for the same ID."""
+    user, app, integration = google
+    settings.GOOGLE_OAUTH_CLIENT_ID = "client"
+    settings.GOOGLE_OAUTH_CLIENT_SECRET = "secret"
+    integration.client_mode = "default"
+    integration.save()
+    service = OAuthAccountService(integration.get_type())
+    target = (
+        {"integration_id": integration.id}
+        if existing_integration
+        else {"application_id": app.id}
+    )
+    url = service.start_sign_in(user, [], **target)
+    state = parse_qs(urlparse(url).query)["state"][0]
+    settings.GOOGLE_OAUTH_CLIENT_SECRET = "rotated-secret"
+    with patch(TOKEN_REQUEST) as request:
+        with pytest.raises(OAuthStateInvalid):
+            service.complete_sign_in(user, state, "code")
         request.assert_not_called()
