@@ -1,9 +1,46 @@
+import { Document } from 'postcss'
+import postcssHtml from 'postcss-html'
+
+// postcss-html also parses style attributes in templates. Share just the style
+// blocks with Stylelint, but keep the full document for writing fixes.
+const vueStyleBlocks = {
+  parse(source, options) {
+    const html = postcssHtml.parse(source, options)
+    const blocks = new Document({ source: html.source, raws: { html } })
+    blocks.nodes = html.nodes.filter(
+      (root) => !root.source.inline && root.nodes.length > 0
+    )
+    return blocks
+  },
+  stringify(blocks, builder) {
+    postcssHtml.stringify(blocks.raws.html, builder)
+  },
+}
+
 export default {
   extends: ['stylelint-config-standard-scss'],
   plugins: ['stylelint-selector-bem-pattern'],
   overrides: [
     { files: ['**/*.scss'], customSyntax: 'postcss-scss' },
-    { files: ['**/*.vue'], customSyntax: 'postcss-html' },
+    {
+      files: ['**/*.vue'],
+      customSyntax: vueStyleBlocks,
+      rules: {
+        // ESLint requires scoped blocks. Global SCSS still uses BEM.
+        'selector-class-pattern': null,
+        'plugin/selector-bem-pattern': null,
+      },
+    },
+    {
+      // The existing debug page uses word-break: break-word.
+      files: ['modules/core/pages/debug.vue'],
+      rules: {
+        'declaration-property-value-keyword-no-deprecated': [
+          true,
+          { ignoreKeywords: ['break-word'] },
+        ],
+      },
+    },
   ],
   rules: {
     // Your BEM class name regex

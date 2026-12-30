@@ -17,6 +17,6 @@ Applies to `web-frontend/`, `premium/web-frontend/` and `enterprise/web-frontend
 
 ## Styles
 
-- Put styles in a dedicated SCSS file imported through the matching SCSS bundle. Don't add `<style>` or `<style scoped>` blocks to components.
-- Class names follow the BEM naming already used in `modules/`.
+- Keep styles in dedicated SCSS files imported through the matching bundle. Until both [scoped style pilots](../docs/development/code-quality.md#component-styles) are validated, add `<style scoped>` only for `BadgeCounter` and the button styles shared by `ABButton` and `ABLink`.
+- Use descriptive BEM names for global, shared and public classes. BEM is optional for private scoped classes. Preserve names used by other components, tests or app authors.
 - Use `$palette-*` colour variables. `$color-*` are legacy aliases; don't use them in new styles.

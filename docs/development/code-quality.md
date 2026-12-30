@@ -18,7 +18,8 @@ you can easily run the linters using [just](./justfile.md) commands.
 **Frontend (from project root or `web-frontend/` directory):**
 
 - `just f lint`: check the frontend trees with ESLint (JS/TS/Vue), Stylelint
-  (SCSS), and Prettier (also CSS/JSON/Markdown/HTML/YAML).
+  (SCSS files and CSS or SCSS blocks in Vue files), and Prettier (also
+  CSS/JSON/Markdown/HTML/YAML).
 - `just f fix`: auto-fix issues with the same tools.
 
 All of the above accept an optional list of file paths and restrict the run to
@@ -54,6 +55,25 @@ A few things to know when passing paths:
       just f fix $files
   fi
   ```
+
+## Component styles
+
+Keep styles in dedicated SCSS files imported through the matching bundle. Until
+both [scoped style pilots](https://github.com/baserow/baserow/issues/7185) are
+validated, limit new Vue style blocks to `BadgeCounter` and the button styles shared
+by `ABButton` and the button variant of `ABLink`.
+
+- ESLint requires the `scoped` attribute. Use `<style scoped>` for plain CSS and
+  `<style scoped lang="scss">` when you need Sass variables or mixins.
+- BEM is optional for private scoped classes such as `.label` and `.icon`. Use
+  descriptive BEM names for global, shared and public classes. Preserve names
+  used by other components, tests or app authors, including `.badge-counter--warning`.
+- Control layout from the parent by passing a class to the child's root element.
+  For example, the sidebar uses `.tree__counter` to position and hide the badge.
+  Leave the child's internal markup private.
+- In Application Builder, keep `.ab-button`, its selector specificity and the
+  `--button-*` custom properties stable so authors' CSS continues to work. Use the
+  existing theme variables and per-element overrides for styling controls.
 
 ## Running tests
 
