@@ -10,7 +10,7 @@
   align-items: center;
 
   &.switch--static {
-    cursor: initial;
+    pointer-events: none;
     user-select: initial;
   }
 
