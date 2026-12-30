@@ -20,16 +20,26 @@
           :token="token"
           @deleted="deleteToken(token.id)"
         ></APIToken>
-        <div v-if="tokens.length > 0" class="margin-top-3">
-          <SwitchInput :value="true" small class="margin-bottom-1">
-            {{ $t('apiTokenSettings.hasFullPermissions') }}
-          </SwitchInput>
-          <SwitchInput :value="2" small class="margin-bottom-1">
-            {{ $t('apiTokenSettings.hasOnlySelectedPermissions') }}
-          </SwitchInput>
-          <SwitchInput :value="false" small>
-            {{ $t('apiTokenSettings.noPermissions') }}
-          </SwitchInput>
+        <div v-if="tokens.length > 0" class="api-token__legend margin-top-3">
+          <div
+            class="switch switch--static switch--small switch--color-green switch--active margin-bottom-1"
+          >
+            <span class="switch__label">{{
+              $t('apiTokenSettings.hasFullPermissions')
+            }}</span>
+          </div>
+          <div
+            class="switch switch--static switch--small switch--color-green switch--active switch--indeterminate margin-bottom-1"
+          >
+            <span class="switch__label">{{
+              $t('apiTokenSettings.hasOnlySelectedPermissions')
+            }}</span>
+          </div>
+          <div class="switch switch--static switch--small switch--color-green">
+            <span class="switch__label">{{
+              $t('apiTokenSettings.noPermissions')
+            }}</span>
+          </div>
         </div>
       </div>
     </template>

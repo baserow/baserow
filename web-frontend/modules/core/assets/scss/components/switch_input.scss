@@ -1,17 +1,22 @@
 .switch {
+  @extend %button-reset;
+  @extend %button-focus;
+
   position: relative;
-  cursor: pointer;
+  max-width: 100%;
+  text-align: left;
   user-select: none;
   display: flex;
   align-items: center;
 
   &.switch--static {
-    cursor: initial;
+    pointer-events: none;
     user-select: initial;
   }
 
   &::before {
     content: '';
+    flex-shrink: 0;
     width: 40px;
     height: 24px;
 

@@ -135,6 +135,7 @@
         <SwitchInput
           small
           data-highlight="automation-workflow-state"
+          :aria-label="$t('automationHeader.workflowActive')"
           :value="statusSwitch"
           :disabled="isDisabled || !publishedOn"
           @input="toggleStatusSwitch"

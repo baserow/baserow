@@ -3,7 +3,7 @@
     <div class="api-token__head">
       <div class="api-token__info">
         <div class="api-token__name">
-          <div class="api-token__name-content">
+          <div :id="`${id}-name`" class="api-token__name-content">
             <Editable
               ref="rename"
               :value="token.name"
@@ -100,16 +100,24 @@
           </Context>
         </div>
         <div class="api-token__details">
-          <div class="api-token__group">{{ workspace.name }}</div>
-          <a class="api-token__expand" @click.prevent="toggleOpen">
-            {{ $t('apiToken.showDatabases') }}
+          <div :id="`${id}-workspace`" class="api-token__group">
+            {{ workspace.name }}
+          </div>
+          <button
+            type="button"
+            class="api-token__expand"
+            :aria-expanded="open"
+            :aria-labelledby="`${id}-expand ${id}-name`"
+            @click="toggleOpen"
+          >
+            <span :id="`${id}-expand`">{{ $t('apiToken.showDatabases') }}</span>
             <i
               :class="{
                 'iconoir-nav-arrow-down': !open,
                 'iconoir-nav-arrow-up': open,
               }"
             ></i>
-          </a>
+          </button>
         </div>
       </div>
       <div class="api-token__permissions">
@@ -118,8 +126,11 @@
           :key="operation"
           class="api-token__permission"
         >
-          <span class="margin-bottom-1">{{ operationName }}</span>
+          <span :id="`${id}-${operation}`" class="margin-bottom-1">{{
+            operationName
+          }}</span>
           <SwitchInput
+            :aria-labelledby="`${id}-${operation} ${id}-name ${id}-workspace`"
             :value="isActive(operation)"
             small
             @input="toggle(operation, $event)"
@@ -137,7 +148,10 @@
     >
       <div v-for="database in databases" :key="database.id">
         <div class="api-token__row">
-          <div class="api-token__database">
+          <div
+            :id="`${id}-database-${database.id}`"
+            class="api-token__database"
+          >
             <span v-skeleton="permissionsLoading"
               >{{ database.name }} {{ database.id }}</span
             >
@@ -155,6 +169,7 @@
               ></SkeletonBlock>
               <SwitchInput
                 v-else
+                :aria-labelledby="`${id}-${operation} ${id}-name ${id}-database-${database.id}`"
                 :value="isDatabaseActive(database, operation)"
                 small
                 @input="toggleDatabase(database, databases, operation, $event)"
@@ -206,6 +221,7 @@
 </template>
 
 <script>
+import { useId } from 'vue'
 import { notifyIf } from '@baserow/modules/core/utils/error'
 import { DatabaseApplicationType } from '@baserow/modules/database/applicationTypes'
 import { copyToClipboard } from '@baserow/modules/database/utils/clipboard'
@@ -220,6 +236,9 @@ export default {
     },
   },
   emits: ['deleted'],
+  setup() {
+    return { id: useId() }
+  },
   data() {
     return {
       open: false,

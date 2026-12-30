@@ -1,0 +1,9 @@
+{
+    "type": "bug",
+    "message": "Makes switches accessible by keyboard and identifies each admin setting and single sign-on provider for screen readers",
+    "issue_origin": "github",
+    "issue_number": 7213,
+    "domain": "core",
+    "bullet_points": [],
+    "created_at": "2026-12-30"
+}

@@ -45,15 +45,19 @@
         </div>
         <div class="admin-settings__item">
           <div class="admin-settings__label">
-            <div class="admin-settings__name">
+            <label
+              for="admin-verify-import-signature"
+              class="admin-settings__name"
+            >
               {{ $t('settings.settingsVerifyImportSignature') }}
-            </div>
+            </label>
             <div class="admin-settings__description">
               {{ $t('settings.settingsVerifyImportSignatureDescription') }}
             </div>
           </div>
           <div class="admin-settings__control">
             <SwitchInput
+              id="admin-verify-import-signature"
               :value="settings.verify_import_signature"
               @input="updateSettings({ verify_import_signature: $event })"
               >{{ $t('settings.enabled') }}</SwitchInput
@@ -62,15 +66,19 @@
         </div>
         <div class="admin-settings__item">
           <div class="admin-settings__label">
-            <div class="admin-settings__name">
+            <label
+              for="admin-allow-reporting-abuse"
+              class="admin-settings__name"
+            >
               {{ $t('settings.settingAllowReportingAbuseName') }}
-            </div>
+            </label>
             <div class="admin-settings__description">
               {{ $t('settings.settingAllowReportingAbuseDescription') }}
             </div>
           </div>
           <div class="admin-settings__control">
             <SwitchInput
+              id="admin-allow-reporting-abuse"
               :value="settings.allow_reporting_abuse"
               @input="updateSettings({ allow_reporting_abuse: $event })"
               >{{ $t('settings.enabled') }}</SwitchInput
@@ -84,15 +92,19 @@
         </h2>
         <div class="admin-settings__item">
           <div class="admin-settings__label">
-            <div class="admin-settings__name">
+            <label
+              for="admin-allow-user-templates"
+              class="admin-settings__name"
+            >
               {{ $t('settings.settingAllowUserTemplatesName') }}
-            </div>
+            </label>
             <div class="admin-settings__description">
               {{ $t('settings.settingAllowUserTemplatesDescription') }}
             </div>
           </div>
           <div class="admin-settings__control">
             <SwitchInput
+              id="admin-allow-user-templates"
               :value="settings.allow_user_templates"
               @input="setAllowUserTemplates"
               >{{ $t('settings.enabled') }}</SwitchInput
@@ -109,9 +121,12 @@
         </div>
         <div class="admin-settings__item">
           <div class="admin-settings__label">
-            <div class="admin-settings__name">
+            <label
+              for="admin-user-templates-require-approval"
+              class="admin-settings__name"
+            >
               {{ $t('settings.settingUserTemplatesRequireApprovalName') }}
-            </div>
+            </label>
             <div class="admin-settings__description">
               {{
                 $t('settings.settingUserTemplatesRequireApprovalDescription')
@@ -120,6 +135,7 @@
           </div>
           <div class="admin-settings__control">
             <SwitchInput
+              id="admin-user-templates-require-approval"
               :value="settings.user_templates_require_approval"
               :disabled="!settings.allow_user_templates"
               @input="setUserTemplatesRequireApproval"
@@ -146,15 +162,16 @@
         </h2>
         <div class="admin-settings__item">
           <div class="admin-settings__label">
-            <div class="admin-settings__name">
+            <label for="admin-allow-new-signups" class="admin-settings__name">
               {{ $t('settings.settingAllowNewAccountsName') }}
-            </div>
+            </label>
             <div class="admin-settings__description">
               {{ $t('settings.settingAllowNewAccountsDescription') }}
             </div>
           </div>
           <div class="admin-settings__control">
             <SwitchInput
+              id="admin-allow-new-signups"
               :value="settings.allow_new_signups"
               @input="updateSettings({ allow_new_signups: $event })"
               >{{ $t('settings.enabled') }}</SwitchInput
@@ -163,11 +180,14 @@
         </div>
         <div v-if="!settings.allow_new_signups" class="admin-settings__item">
           <div class="admin-settings__label">
-            <div class="admin-settings__name">
+            <label
+              for="admin-allow-signups-via-workspace-invitations"
+              class="admin-settings__name"
+            >
               {{
                 $t('settings.settingAllowSignupsViaWorkspaceInvitationsName')
               }}
-            </div>
+            </label>
             <div class="admin-settings__description">
               {{
                 $t(
@@ -178,6 +198,7 @@
           </div>
           <div class="admin-settings__control">
             <SwitchInput
+              id="admin-allow-signups-via-workspace-invitations"
               :value="settings.allow_signups_via_workspace_invitations"
               @input="
                 updateSettings({
@@ -190,15 +211,19 @@
         </div>
         <div class="admin-settings__item">
           <div class="admin-settings__label">
-            <div class="admin-settings__name">
+            <label
+              for="admin-allow-reset-password"
+              class="admin-settings__name"
+            >
               {{ $t('settings.settingAllowResetPasswordName') }}
-            </div>
+            </label>
             <div class="admin-settings__description">
               {{ $t('settings.settingAllowResetPasswordDescription') }}
             </div>
           </div>
           <div class="admin-settings__control">
             <SwitchInput
+              id="admin-allow-reset-password"
               :value="settings.allow_reset_password"
               @input="updateSettings({ allow_reset_password: $event })"
             >
@@ -211,9 +236,12 @@
         </div>
         <div class="admin-settings__item">
           <div class="admin-settings__label">
-            <div class="admin-settings__name">
+            <label
+              for="admin-allow-global-workspace-creation"
+              class="admin-settings__name"
+            >
               {{ $t('settings.settingAllowNonStaffCreateWorkspaceOperation') }}
-            </div>
+            </label>
             <div class="admin-settings__description">
               {{
                 $t(
@@ -224,6 +252,7 @@
           </div>
           <div class="admin-settings__control">
             <SwitchInput
+              id="admin-allow-global-workspace-creation"
               :value="settings.allow_global_workspace_creation"
               @input="
                 updateSettings({ allow_global_workspace_creation: $event })
@@ -298,15 +327,19 @@
         </h2>
         <div class="admin-settings__item">
           <div class="admin-settings__label">
-            <div class="admin-settings__name">
+            <label
+              for="admin-track-workspace-usage"
+              class="admin-settings__name"
+            >
               {{ $t('settings.settingTrackWorkspaceUsage') }}
-            </div>
+            </label>
             <div class="admin-settings__description">
               {{ $t('settings.settingTrackWorkspaceUsageDescription') }}
             </div>
           </div>
           <div class="admin-settings__control">
             <SwitchInput
+              id="admin-track-workspace-usage"
               :value="settings.track_workspace_usage"
               @input="updateSettings({ track_workspace_usage: $event })"
               >{{ $t('settings.enabled') }}</SwitchInput

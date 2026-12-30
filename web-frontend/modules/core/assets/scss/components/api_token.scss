@@ -88,6 +88,7 @@
 
 .api-token__details {
   display: flex;
+  align-items: center;
   min-width: 0;
 }
 
@@ -99,9 +100,18 @@
 }
 
 .api-token__expand {
+  @extend %button-reset;
+  @extend %button-focus-inset;
+
   white-space: nowrap;
-  padding: 0 6px;
+  padding: 4px 6px;
+  line-height: 16px;
   user-select: none;
+  color: $palette-blue-800;
+
+  &:hover {
+    text-decoration: underline;
+  }
 }
 
 .api-token__permissions {

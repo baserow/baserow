@@ -156,6 +156,7 @@
           <FormGroup label="Switch Input" class="margin-bottom-3" required>
             <SwitchInput
               v-model="switchValue"
+              aria-label="Default switch"
               class="margin-bottom-2"
             ></SwitchInput>
             <SwitchInput v-model="switchValue" class="margin-bottom-2"
@@ -169,6 +170,7 @@
             >
             <SwitchInput
               v-model="switchValue"
+              aria-label="Small switch"
               class="margin-bottom-2"
               small
             ></SwitchInput>

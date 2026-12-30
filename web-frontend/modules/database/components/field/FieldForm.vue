@@ -173,7 +173,7 @@
                     ? $t('fieldForm.dbIndexDisabledTooltip')
                     : null
                 "
-                :value="!!canHaveDbIndex && values.db_index"
+                :value="Boolean(canHaveDbIndex && values.db_index)"
                 :small="true"
                 :disabled="!canHaveDbIndex"
                 class="inline-flex"

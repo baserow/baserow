@@ -2,7 +2,7 @@
   <div class="auth-provider-admin__item">
     <AuthProviderIcon :icon="getIcon()" />
     <div class="auth-provider-admin__item-name">
-      {{ getName() }}
+      <label :for="`auth-provider-${authProvider.id}`">{{ getName() }}</label>
     </div>
     <div class="auth-provider-admin__item-menu">
       <a
@@ -37,6 +37,7 @@
       />
     </div>
     <SwitchInput
+      :id="`auth-provider-${authProvider.id}`"
       class="auth-provider-admin__item-toggle"
       small
       :value="authProvider.enabled"

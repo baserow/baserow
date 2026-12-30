@@ -5,15 +5,19 @@
     </h2>
     <div class="admin-settings__item">
       <div class="admin-settings__label">
-        <div class="admin-settings__name">
+        <label
+          for="admin-show-baserow-help-request"
+          class="admin-settings__name"
+        >
           {{ $t('enterpriseSettings.showBaserowHelpMessage') }}
-        </div>
+        </label>
         <div class="admin-settings__description">
           {{ $t('enterpriseSettings.showBaserowHelpMessageDescription') }}
         </div>
       </div>
       <div class="admin-settings__control">
         <SwitchInput
+          id="admin-show-baserow-help-request"
           v-tooltip="
             !$hasFeature(ENTERPRISE_SETTINGS)
               ? $t('enterpriseSettings.deactivated')
