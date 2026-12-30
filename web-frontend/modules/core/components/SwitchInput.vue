@@ -1,15 +1,28 @@
 <template>
-  <div class="switch" :class="classNames" @click="click">
-    <div v-if="hasSlot" class="switch__label"><slot></slot></div>
-  </div>
+  <button
+    v-bind="$attrs"
+    type="button"
+    class="switch"
+    :class="classNames"
+    :role="indeterminate ? 'checkbox' : $attrs.role || 'switch'"
+    :aria-checked="indeterminate ? 'mixed' : currentValue"
+    :aria-disabled="disabled || $attrs['aria-disabled']"
+    :tabindex="disabled ? -1 : $attrs.tabindex"
+    @keydown.enter.stop
+    @keydown.space.stop
+    @click="click"
+  >
+    <span v-if="$slots.default" class="switch__label"><slot /></span>
+  </button>
 </template>
 
 <script>
 export default {
   name: 'SwitchInput',
+  inheritAttrs: false,
   props: {
     /**
-     * The model value of the textarea in Vue 3 style.
+     * The model value of the switch in Vue 3 style.
      */
     modelValue: {
       type: [Boolean, Number],
@@ -54,34 +67,29 @@ export default {
     currentValue() {
       return this.modelValue !== undefined ? this.modelValue : this.value
     },
-    hasSlot() {
-      const slot = this.$slots.default
-      return !!(slot && slot().length)
+    indeterminate() {
+      // Partial permissions use a number. Only a checkbox supports "mixed".
+      return typeof this.currentValue !== 'boolean'
     },
     classNames() {
       return {
         'switch--small': this.small,
         'switch--disabled': this.disabled,
         'switch--active': this.currentValue,
-        'switch--indeterminate':
-          this.currentValue !== true && this.currentValue !== false,
+        'switch--indeterminate': this.indeterminate,
         [`switch--color-${this.color}`]: true,
       }
     },
   },
   methods: {
-    click($event) {
-      this.toggle(this.currentValue)
-      this.$emit('click', $event)
-    },
-    toggle(value) {
-      if (this.disabled) {
-        return
+    click(event) {
+      if (!this.disabled) {
+        const value = !this.currentValue
+        this.$emit('update:modelValue', value)
+        this.$emit('input', value)
       }
-      // emitting the updated value Vue 3 style.
-      this.$emit('update:modelValue', !value)
-      // emitting the updated value Vue 2 style.
-      this.$emit('input', !value)
+      // Locked features still open an explanation via @click or a parent.
+      this.$emit('click', event)
     },
   },
 }

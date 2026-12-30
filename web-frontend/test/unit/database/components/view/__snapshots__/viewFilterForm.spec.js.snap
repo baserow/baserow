@@ -1211,17 +1211,20 @@ exports[`ViewFilterForm match snapshots > Full view filter component 1`] = `
     <div
       class="margin-left-auto"
     >
-      <div
+      <button
+        aria-checked="false"
         class="switch switch--small switch--color-green"
+        role="switch"
+        type="button"
       >
-        <div
+        <span
           class="switch__label"
         >
           
           viewFilterContext.disableAllFilters
           
-        </div>
-      </div>
+        </span>
+      </button>
     </div>
   </div>
   <teleport-stub
@@ -1731,17 +1734,20 @@ exports[`ViewFilterForm match snapshots > rating filter 1`] = `
     <div
       class="margin-left-auto"
     >
-      <div
+      <button
+        aria-checked="false"
         class="switch switch--small switch--color-green"
+        role="switch"
+        type="button"
       >
-        <div
+        <span
           class="switch__label"
         >
           
           viewFilterContext.disableAllFilters
           
-        </div>
-      </div>
+        </span>
+      </button>
     </div>
   </div>
   <teleport-stub

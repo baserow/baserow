@@ -799,7 +799,11 @@ test('removes only the selected link through its context menu', async () => {
     empty_behavior: 'apply_nothing',
   })
   await flushPromises()
-  await wrapper.find('.dashboard-widget-filter-target button').trigger('click')
+  await wrapper
+    .get(
+      '.dashboard-widget-filter-target button[aria-label="textFilterWidget.targetOptions"]'
+    )
+    .trigger('click')
   await flushPromises()
   expect(wrapper.find('.dashboard-widget-filters').exists()).toBe(false)
   await wrapper.find('.context__menu-item-link--delete').trigger('click')

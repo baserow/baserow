@@ -36,6 +36,35 @@ describe('AdminSettings', () => {
       .findAll('.admin-settings__item')
       .find((el) => el.find('.admin-settings__name').text() === name)
 
+  test('each Enabled switch is labelled by its own setting', async () => {
+    const wrapper = await mountSettings('allow_new_signups', false)
+    const switches = wrapper.findAll('button.switch')
+    expect(switches.length).toBeGreaterThan(1)
+    for (const toggle of switches) {
+      const row = toggle.element.closest('.admin-settings__item')
+      expect(toggle.element.labels[0]).toBe(
+        row.querySelector('.admin-settings__name')
+      )
+    }
+  })
+
+  test('clicking the setting name updates only that setting once', async () => {
+    testApp.mock.onPatch('/settings/update/').reply(200, {})
+    const wrapper = await mountSettings('allow_reporting_abuse', false)
+    const row = item(wrapper, 'settings.settingAllowReportingAbuseName')
+    const toggle = row.get('[role="switch"]')
+    expect(toggle.attributes('aria-checked')).toBe('false')
+
+    await row.get('label').trigger('click')
+    await flushPromises()
+
+    expect(testApp.mock.history.patch).toHaveLength(1)
+    expect(JSON.parse(testApp.mock.history.patch[0].data)).toStrictEqual({
+      allow_reporting_abuse: true,
+    })
+    expect(toggle.attributes('aria-checked')).toBe('true')
+  })
+
   describe.each([
     ['allow_user_templates', 'settings.settingAllowUserTemplatesName', 0],
     [
@@ -100,6 +129,8 @@ describe('AdminSettings', () => {
     await flushPromises()
 
     expect(toggle.classes()).toContain('switch--disabled')
+    expect(toggle.attributes('aria-disabled')).toBe('true')
+    expect(toggle.attributes('tabindex')).toBe('-1')
     expect(testApp.mock.history.patch).toHaveLength(0)
     expect(
       testApp.store.getters['settings/get'].user_templates_require_approval
