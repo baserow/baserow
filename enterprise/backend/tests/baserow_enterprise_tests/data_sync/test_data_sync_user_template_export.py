@@ -160,9 +160,7 @@ def test_installed_copy_asks_to_fill_in_the_connection_before_syncing(
 
     with (
         responses.RequestsMock() as requests_out,
-        patch(
-            "baserow.contrib.database.data_sync.postgresql_data_sync_type.psycopg"
-        ) as postgresql,
+        patch("baserow.core.postgresql.connection.psycopg") as postgresql,
     ):
         synced = DataSyncHandler().sync_data_sync_table(installer, data_sync_copy)
 
@@ -182,9 +180,7 @@ def test_installed_postgresql_copy_asks_to_fill_in_the_connection_for_properties
     )
 
     with (
-        patch(
-            "baserow.contrib.database.data_sync.postgresql_data_sync_type.psycopg"
-        ) as postgresql,
+        patch("baserow.core.postgresql.connection.psycopg") as postgresql,
         pytest.raises(SyncError, match="Fill in the connection settings"),
     ):
         data_sync_type_registry.get_by_model(data_sync_copy).get_properties(

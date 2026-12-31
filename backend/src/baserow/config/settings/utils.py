@@ -119,6 +119,22 @@ def set_setting_from_env_if_present(
         settings_module[setting_name] = value
 
 
+def getenv_with_fallback(name: str, fallback_name: str, default: str) -> str:
+    """
+    Reads the environment variable `name`, or `fallback_name` when `name` isn't
+    set, or else returns `default`. A variable set to an empty string counts as
+    not set, so an empty new name never hides a value kept under the old one.
+
+    :param name: The environment variable to read first.
+    :param fallback_name: The variable to read when `name` isn't set, usually its
+        old name.
+    :param default: The value when neither is set.
+    :return: The value of the first variable that is set, or `default`.
+    """
+
+    return os.getenv(name) or os.getenv(fallback_name) or default
+
+
 def str_to_bool(s: str) -> bool:
     return s.lower().strip() in ("y", "yes", "t", "true", "on", "1")
 
