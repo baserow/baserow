@@ -16,12 +16,15 @@ import secrets
 from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta
 from decimal import Decimal
-from typing import Any, Dict, List, Optional, Tuple
+from typing import TYPE_CHECKING, Any, Dict, List, Optional, Tuple
 from uuid import UUID
 
 import sqlglot
 from sqlglot import exp
 from sqlglot.errors import ParseError, TokenError
+
+if TYPE_CHECKING:
+    from baserow.core.postgresql.connection import PostgreSQLConnectionConfig
 
 # The name a parameter may have, as `:name` in the query.
 PARAMETER_NAME_PATTERN = re.compile(r"^[A-Za-z_][A-Za-z0-9_]{0,62}$")
@@ -395,3 +398,44 @@ def start_read_only(cursor):
     """
 
     cursor.execute("SET TRANSACTION READ ONLY")
+
+
+def has_order_by(query: str) -> bool:
+    """
+    :return: Whether the query orders its rows, so the same row keeps its place
+        from one page to the next.
+    :raises InvalidQuery: When it can't be parsed.
+    """
+
+    statement = _parse(query)
+    # A query written in parentheses orders its rows inside them.
+    while isinstance(statement, (exp.Paren, exp.Subquery)) and not statement.args.get(
+        "order"
+    ):
+        statement = statement.this
+    return statement.args.get("order") is not None
+
+
+def check_query(
+    config: "PostgreSQLConnectionConfig", query: str, statement_timeout: int
+) -> List[Dict[str, Any]]:
+    """
+    Checks a query against a database: it must be a single read-only query that
+    PostgreSQL can run. It runs in a read-only transaction without reading a row,
+    every value null.
+
+    :param config: The database to check it against.
+    :param query: The query, with `:name` values.
+    :param statement_timeout: The statement timeout in seconds.
+    :raises InvalidQuery: When it isn't a single read-only query.
+    :raises PostgreSQLQueryError: When PostgreSQL refuses it, with its message.
+    :raises PostgreSQLConnectionError: When the database can't be reached.
+    :return: The columns the query returns, see `describe`.
+    """
+
+    from baserow.core.postgresql.connection import postgresql_cursor
+
+    validated = validate_select(query)
+    with postgresql_cursor(config, statement_timeout=statement_timeout) as cursor:
+        start_read_only(cursor)
+        return describe(cursor, validated)

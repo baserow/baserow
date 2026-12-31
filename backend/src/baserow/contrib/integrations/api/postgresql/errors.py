@@ -3,3 +3,15 @@ ERROR_POSTGRESQL_CONNECTION_FAILED = (
     400,
     "{e}",
 )
+
+ERROR_POSTGRESQL_TABLE_NOT_FOUND = (
+    "ERROR_POSTGRESQL_TABLE_NOT_FOUND",
+    404,
+    "{e}",
+)
+
+ERROR_SERVICE_TARGET_DOES_NOT_EXIST = (
+    "ERROR_SERVICE_TARGET_DOES_NOT_EXIST",
+    404,
+    "The object running the query does not exist.",
+)

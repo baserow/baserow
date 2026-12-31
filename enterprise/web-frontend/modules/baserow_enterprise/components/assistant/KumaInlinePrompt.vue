@@ -2,7 +2,10 @@
   <div
     v-if="isAvailable"
     class="kuma-inline-prompt"
-    :class="{ 'kuma-inline-prompt--open': isCardShown }"
+    :class="{
+      'kuma-inline-prompt--open': isCardShown,
+      'kuma-inline-prompt--done': state === 'done',
+    }"
   >
     <template v-if="!isCardShown">
       <span
@@ -23,7 +26,12 @@
     <div v-if="state === 'done'" role="status" class="kuma-inline-prompt__done">
       <span class="kuma-inline-prompt__done-summary">
         <i class="iconoir-sparks kuma-inline-prompt__sparks"></i>
-        {{ summary }}
+        <span class="kuma-inline-prompt__done-text">
+          {{ summary }}
+          <span v-if="details" class="kuma-inline-prompt__done-details">
+            {{ details }}
+          </span>
+        </span>
       </span>
       <span class="kuma-inline-prompt__done-actions">
         <ButtonText v-if="changed" type="primary" size="small" @click="undo()">
@@ -56,29 +64,45 @@
       </div>
 
       <template v-if="state === 'open'">
-        <FormTextarea
-          ref="textarea"
-          v-model="prompt"
-          class="kuma-inline-prompt__textarea"
-          auto-expandable
-          :min-rows="2"
-          :max-rows="6"
-          :aria-label="placeholder"
-          :placeholder="placeholder"
-          @keydown.enter.exact.prevent="submit()"
-          @keydown.esc.prevent="closePrompt()"
-        />
-        <div v-if="suggestions.length" class="kuma-inline-prompt__suggestions">
-          <button
-            v-for="suggestion in suggestions"
-            :key="suggestion.key"
-            type="button"
-            class="kuma-inline-prompt__suggestion"
-            @click="useSuggestion(suggestion)"
+        <slot name="before-prompt" :prompt="prompt" :fill="fill" />
+        <template v-if="!promptHidden">
+          <label
+            v-if="promptLabel"
+            :for="textareaId"
+            class="kuma-inline-prompt__label"
           >
-            {{ suggestion.label }}
-          </button>
-        </div>
+            {{ promptLabel }}
+          </label>
+          <FormTextarea
+            :id="textareaId"
+            ref="textarea"
+            v-model="prompt"
+            class="kuma-inline-prompt__textarea"
+            :class="{ 'kuma-inline-prompt__textarea--framed': promptLabel }"
+            auto-expandable
+            :min-rows="2"
+            :max-rows="6"
+            :aria-label="placeholder"
+            :placeholder="placeholder"
+            @keydown.enter.exact.prevent="submit()"
+            @keydown.esc.prevent="closePrompt()"
+          />
+          <div
+            v-if="suggestions.length"
+            class="kuma-inline-prompt__suggestions"
+          >
+            <button
+              v-for="suggestion in suggestions"
+              :key="suggestion.key"
+              type="button"
+              class="kuma-inline-prompt__suggestion"
+              @click="useSuggestion(suggestion)"
+            >
+              {{ suggestion.label }}
+            </button>
+          </div>
+          <slot name="after-prompt" :prompt="prompt" />
+        </template>
         <div
           v-if="blockedMessage"
           class="kuma-inline-prompt__notice kuma-inline-prompt__notice--warning"
@@ -105,7 +129,7 @@
         </div>
       </template>
 
-      <div class="kuma-inline-prompt__footer">
+      <div v-if="!promptHidden" class="kuma-inline-prompt__footer">
         <span class="kuma-inline-prompt__hint">
           {{ hint }}
         </span>
@@ -127,7 +151,7 @@
 </template>
 
 <script setup>
-import { computed, nextTick, ref, watch } from 'vue'
+import { computed, nextTick, ref, useId, watch } from 'vue'
 import { useStore } from 'vuex'
 import AssistantService from '@baserow_enterprise/services/assistant'
 import { isAssistantAvailable } from '@baserow_enterprise/utils/assistant'
@@ -154,8 +178,35 @@ const props = defineProps({
   workingLabel: { type: String, required: true },
   /** `{ key, label, prompt }` filling the textarea with `prompt` when clicked. */
   suggestions: { type: Array, default: () => [] },
+  /**
+   * Labels the request, framing it as a field among the host's own, e.g. under
+   * a table chosen in `before-prompt`. Without it, the card is the field.
+   */
+  promptLabel: { type: String, default: '' },
+  /**
+   * Hides the request and the send button, e.g. until the user agrees: only
+   * what comes before the prompt is shown.
+   */
+  promptHidden: { type: Boolean, default: false },
   /** Why the request can't be sent yet. Disables the submit button. */
   blockedMessage: { type: String, default: '' },
+  /**
+   * Whether the request can be sent, besides having one, e.g. once the user
+   * agreed to what's shared. Disables the submit button without a message.
+   */
+  ready: { type: Boolean, default: true },
+  /**
+   * Applies the action's result in the page, when the action itself changes
+   * nothing, e.g. puts a generated query in the editor. Called with the
+   * result, it returns `{ changed, details }`: whether something changed,
+   * which `undoResult` can then revert, and a line shown after the summary.
+   */
+  applyResult: { type: Function, default: null },
+  /**
+   * Reverts what `applyResult` changed. Without it, undo reverts the latest action
+   * of the undo stack, e.g. what the action saved.
+   */
+  undoResult: { type: Function, default: null },
   /**
    * The assistant action run with the user's request, e.g.
    * `update_service_filters`. It resolves `{ changed, summary }`: whether Kuma
@@ -170,8 +221,11 @@ const props = defineProps({
   withDivider: { type: Boolean, default: false },
 })
 
-/** `active` is emitted with whether the card is shown, e.g. to freeze a form. */
-const emit = defineEmits(['active'])
+/**
+ * `active` is emitted with whether the card is shown, e.g. to freeze a form,
+ * and `done` with the action's response once it succeeded.
+ */
+const emit = defineEmits(['active', 'done'])
 
 const app = useNuxtApp()
 const store = useStore()
@@ -183,7 +237,9 @@ const prompt = ref('')
 const errorMessage = ref('')
 const summary = ref('')
 const changed = ref(false)
+const details = ref('')
 const textarea = ref(null)
+const textareaId = useId()
 
 const isAvailable = computed(() => {
   const workspace = store.getters['workspace/getSelected']
@@ -200,6 +256,7 @@ const canSubmit = computed(
   () =>
     state.value === 'open' &&
     prompt.value.trim() !== '' &&
+    props.ready &&
     !props.blockedMessage
 )
 
@@ -256,9 +313,14 @@ function dismiss() {
   }
 }
 
-function useSuggestion(suggestion) {
-  prompt.value = suggestion.prompt
+/** Puts `text` in the request, e.g. a suggestion, ready to be edited. */
+function fill(text) {
+  prompt.value = text
   focusTextarea()
+}
+
+function useSuggestion(suggestion) {
+  fill(suggestion.prompt)
 }
 
 async function submit() {
@@ -275,10 +337,15 @@ async function submit() {
       message,
       props.parameters
     )
+    const outcome = props.applyResult
+      ? await props.applyResult(result.result)
+      : null
     summary.value = result.summary
-    changed.value = result.changed
+    changed.value = outcome?.changed ?? result.changed
+    details.value = outcome?.details || ''
     prompt.value = ''
     state.value = 'done'
+    emit('done', result)
   } catch (error) {
     state.value = 'open'
     if (!error.handler) {
@@ -291,6 +358,10 @@ async function submit() {
 
 async function undo() {
   state.value = 'idle'
+  if (props.undoResult) {
+    await props.undoResult()
+    return
+  }
   await store.dispatch('undoRedo/undo', { showLoadingToast: true })
 }
 
