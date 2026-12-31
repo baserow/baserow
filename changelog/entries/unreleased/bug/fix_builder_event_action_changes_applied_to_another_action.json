@@ -1,0 +1,9 @@
+{
+    "type": "bug",
+    "message": "Fix changes to one element event action being saved on another action edited right after it.",
+    "issue_origin": "github",
+    "issue_number": null,
+    "domain": "builder",
+    "bullet_points": [],
+    "created_at": "2026-12-11"
+}

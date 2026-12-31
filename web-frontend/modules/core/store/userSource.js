@@ -3,12 +3,6 @@ import _ from 'lodash'
 
 const state = () => ({})
 
-const updateContext = {
-  updateTimeout: null,
-  promiseResolve: null,
-  lastUpdatedValues: null,
-}
-
 const mutations = {
   ADD_ITEM(state, { application, userSource, beforeId = null }) {
     if (beforeId === null) {
@@ -134,61 +128,6 @@ const actions = {
     }
   },
 
-  async debouncedUpdate(
-    { dispatch, getters },
-    { application, userSourceId, values }
-  ) {
-    const { $registry, $i18n, $client, $config } = this
-    const userSource = getters
-      .getUserSources(application)
-      .find(({ id }) => id === userSourceId)
-    const oldValues = {}
-    const newValues = {}
-    Object.keys(values).forEach((name) => {
-      if (Object.prototype.hasOwnProperty.call(userSource, name)) {
-        oldValues[name] = userSource[name]
-        newValues[name] = values[name]
-      }
-    })
-
-    await dispatch('forceUpdate', {
-      application,
-      userSource,
-      values: newValues,
-    })
-
-    return new Promise((resolve, reject) => {
-      const fire = async () => {
-        try {
-          await UserSourceService($client).update(userSource.id, values)
-          updateContext.lastUpdatedValues = values
-          resolve()
-        } catch (error) {
-          // Revert to old values on error
-          await dispatch('forceUpdate', {
-            application,
-            userSource,
-            values: updateContext.lastUpdatedValues,
-          })
-          reject(error)
-        }
-      }
-
-      if (updateContext.promiseResolve) {
-        updateContext.promiseResolve()
-        updateContext.promiseResolve = null
-      }
-
-      clearTimeout(updateContext.updateTimeout)
-
-      if (!updateContext.lastUpdatedValues) {
-        updateContext.lastUpdatedValues = oldValues
-      }
-
-      updateContext.updateTimeout = setTimeout(fire, 500)
-      updateContext.promiseResolve = resolve
-    })
-  },
   async delete({ dispatch, getters }, { application, userSourceId }) {
     const { $registry, $i18n, $client, $config } = this
     const userSourcesOfPage = getters.getUserSources(application)
