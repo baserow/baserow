@@ -25,6 +25,7 @@ dependencies = [
     "uvicorn[standard]==0.55.0",
     "websockets==16.0.0",
     "requests==2.34.2",
+    "sqlglot==30.38.0",
     "itsdangerous==2.2.0",
     "pillow==13.0.0",
     "drf-spectacular==0.30.0",

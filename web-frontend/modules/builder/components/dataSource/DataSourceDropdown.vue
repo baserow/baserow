@@ -4,31 +4,69 @@
       <slot name="chooseValueState"></slot>
     </p>
     <Dropdown
+      ref="dropdown"
       :value="modelValue"
-      show-footer
+      fixed-items
+      :show-footer="!hasSections"
       class="data-source-dropdown"
       @input="$emit('update:modelValue', $event)"
     >
-      <DropdownItem
-        v-for="dataSource in sharedDataSources"
-        :key="dataSource.id"
-        :name="getDataSourceLabel(dataSource)"
-        :value="dataSource.id"
-        icon="iconoir-multiple-pages-empty"
-        :icon-tooltip="$t('dataSourceDropdown.shared')"
-      >
-      </DropdownItem>
-      <template v-if="localDataSources">
+      <template v-if="hasSections">
+        <DropdownSection :title="$t('dataSourceDropdown.thisPage')">
+          <DropdownItem
+            v-for="dataSource in localDataSources"
+            :key="dataSource.id"
+            :name="getDataSourceLabel(dataSource)"
+            :value="dataSource.id"
+            :image="getDataSourceImage(dataSource)"
+          />
+          <!--
+            Adding belongs to this page's data sources. It isn't an item, so a
+            search doesn't hide it: the section shows while nothing is searched,
+            and during a search only when one of this page's data sources
+            matches, like the shared ones.
+          -->
+          <li
+            class="select__item select__item--no-options"
+            :class="{ visible: !searchQuery }"
+          >
+            <button
+              type="button"
+              class="select__item-link data-source-dropdown__add"
+              @click="openDataSourceModal"
+            >
+              <span class="select__item-name">
+                <i
+                  class="select__item-icon iconoir-plus"
+                  aria-hidden="true"
+                ></i>
+                {{ $t('dataSourceDropdown.addNew') }}
+              </span>
+            </button>
+          </li>
+        </DropdownSection>
+        <DropdownSection :title="$t('dataSourceDropdown.sharedDataSources')">
+          <DropdownItem
+            v-for="dataSource in sharedDataSources"
+            :key="dataSource.id"
+            :name="getDataSourceLabel(dataSource)"
+            :value="dataSource.id"
+            :image="getDataSourceImage(dataSource)"
+          />
+        </DropdownSection>
+      </template>
+      <template v-else>
         <DropdownItem
-          v-for="dataSource in localDataSources"
+          v-for="dataSource in [
+            ...(localDataSources || []),
+            ...sharedDataSources,
+          ]"
           :key="dataSource.id"
           :name="getDataSourceLabel(dataSource)"
           :value="dataSource.id"
-          icon="iconoir-empty-page"
-          :icon-tooltip="$t('dataSourceDropdown.pageOnly')"
-        >
-        </DropdownItem
-      ></template>
+          :image="getDataSourceImage(dataSource)"
+        />
+      </template>
       <template #emptyState>
         <slot name="emptyState">
           {{
@@ -88,12 +126,29 @@ export default {
     return {
       modalKey: 0,
       currentDataSourceId: null,
+      searchQuery: '',
     }
   },
   computed: {
     isOnSharedPage() {
       return this.localDataSources === null
     },
+    /**
+     * This page's data sources and the shared ones are listed in two sections
+     * when there are shared ones to list, like the integrations of the
+     * application and of the workspace. Adding then belongs to this page's.
+     */
+    hasSections() {
+      return !this.isOnSharedPage && this.sharedDataSources.length > 0
+    },
+  },
+  mounted() {
+    this.$watch(
+      () => this.$refs.dropdown?.localSearchQuery,
+      (query) => {
+        this.searchQuery = query || ''
+      }
+    )
   },
   methods: {
     /**
@@ -116,7 +171,27 @@ export default {
         : this.$t('integrationsCommon.singleRow')
       return `${dataSource.name} (${suffix})`
     },
+    /**
+     * The image a data source is shown with, as in the data source list: its
+     * integration's image, e.g. the PostgreSQL logo, or its own when it has no
+     * integration or it's optional. It tells data sources of different
+     * services apart.
+     * @param dataSource - The data source object.
+     * @returns {string|null} - The image, or null without one.
+     */
+    getDataSourceImage(dataSource) {
+      if (dataSource.type === null) {
+        return null
+      }
+      const serviceType = this.$registry.get('service', dataSource.type)
+      const integrationType = serviceType.integrationType
+      if (!integrationType || serviceType.integrationIsOptional) {
+        return serviceType.image || null
+      }
+      return integrationType.image || null
+    },
     async openDataSourceModal() {
+      this.$refs.dropdown?.hide()
       this.currentDataSourceId = null
       this.modalKey++
       await this.$nextTick()

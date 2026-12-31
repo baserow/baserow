@@ -1,0 +1,9 @@
+{
+    "type": "feature",
+    "message": "Add a PostgreSQL query data source to the application builder, which runs a read-only SELECT on a PostgreSQL integration and returns one row or a list of rows.",
+    "issue_origin": "github",
+    "issue_number": null,
+    "domain": "builder",
+    "bullet_points": [],
+    "created_at": "2026-12-07"
+}

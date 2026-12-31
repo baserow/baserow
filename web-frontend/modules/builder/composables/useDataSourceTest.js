@@ -47,7 +47,13 @@ export function useDataSourceTest({
     return sample.value?.data
   })
 
-  const test = async () => {
+  /**
+   * @param {Object} [options]
+   * @param {Object} [options.testValues] Values to test with in place of the
+   *   formulas their keys stand for, as the service type maps them. Used for
+   *   this test only.
+   */
+  const test = async ({ testValues = null } = {}) => {
     isLoading.value = true
     error.value = null
 
@@ -66,12 +72,18 @@ export function useDataSourceTest({
           page: page(),
           dataSourceId: dataSource().id,
           dispatchContext,
+          ...(testValues && Object.keys(testValues).length
+            ? { testValues }
+            : {}),
         }
       )
       error.value = serviceType.value.getTestError(testedDataSource)
     } catch (err) {
+      // Like a query the service refuses when the test saves the form.
+      const detail = err.response?.data?.detail
       error.value =
-        err.response?.data?.detail ||
+        err.handler?.getRequestBodyErrorDetail() ||
+        (typeof detail === 'string' && detail) ||
         $i18n.t('dataSourceTestForm.unexpectedError')
     } finally {
       isLoading.value = false

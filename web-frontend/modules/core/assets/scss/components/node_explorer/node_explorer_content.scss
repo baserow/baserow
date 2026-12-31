@@ -82,7 +82,8 @@
   .node-explorer-content--level-0 .node-explorer-content--level-1 & {
     cursor: pointer;
 
-    &:hover {
+    &:hover,
+    &.node-explorer-content__content--active {
       background-color: $palette-neutral-100;
     }
   }

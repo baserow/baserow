@@ -33,3 +33,29 @@ export const httpKeyValueRowsRules = (t) => ({
     value: {},
   }),
 })
+
+// Matches the backend's `PARAMETER_NAME_PATTERN`: what `:name` in a query can
+// be.
+const POSTGRESQL_PARAMETER_NAME = /^[A-Za-z_][A-Za-z0-9_]{0,62}$/
+
+/**
+ * The rules of the parameters of a PostgreSQL query, whose names are the
+ * `:name` the query uses.
+ *
+ * @param {Function} t translates the error messages.
+ */
+export const postgresqlParameterRowsRules = (t) => ({
+  $each: helpers.forEach({
+    key: {
+      required: helpers.withMessage(
+        t('coreHTTPRequestServiceForm.nameFieldRequired'),
+        required
+      ),
+      invalid: helpers.withMessage(
+        t('postgresqlQueryServiceForm.parameterNameInvalid'),
+        (name) => POSTGRESQL_PARAMETER_NAME.test(name)
+      ),
+    },
+    value: {},
+  }),
+})
