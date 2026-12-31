@@ -8,6 +8,10 @@ from loguru import logger
 from rest_framework import serializers
 
 from baserow.api.exceptions import RequestBodyValidationException
+from baserow.contrib.integrations.postgresql.adhoc_refinements import (
+    adhoc_refinements,
+    schema_refinement_properties,
+)
 from baserow.contrib.integrations.postgresql.constants import (
     POSTGRESQL_QUERY_DEFAULT_RESULT_LIMIT,
     POSTGRESQL_QUERY_MAX_DESCRIBED_TABLES,
@@ -32,6 +36,7 @@ from baserow.core.postgresql.connection import (
     postgresql_cursor,
 )
 from baserow.core.postgresql.query import (
+    POSITION_COLUMN,
     InvalidQuery,
     ValidatedQuery,
     check_parameters_bound,
@@ -489,14 +494,22 @@ class PostgreSQLQueryServiceType(ListServiceTypeMixin, ServiceType):
             column["name"]: {
                 **json_schema_for_oid(column.get("oid")),
                 "title": column["name"],
+                **(
+                    schema_refinement_properties(column, index)
+                    if service.returns_list
+                    else {}
+                ),
             }
-            for column in service.columns
+            for index, column in enumerate(service.columns)
             if allowed_fields is None or column["name"] in allowed_fields
         }
         if service.returns_list and not self._has_id_column(service):
             properties[self.position_id_property] = {
                 "type": "integer",
                 "title": self.position_id_property,
+                "filterable": False,
+                "sortable": False,
+                "searchable": False,
             }
 
         row_schema = {"type": "object", "properties": properties}
@@ -568,6 +581,8 @@ class PostgreSQLQueryServiceType(ListServiceTypeMixin, ServiceType):
                         service, validated, values, cursor, dispatch_context
                     )
                 rows = fetch_rows(cursor, validated, values, limit=1)
+                for row in rows:
+                    row.pop(POSITION_COLUMN)
         except InvalidQuery as e:
             raise ServiceImproperlyConfiguredDispatchException(str(e)) from e
         except PostgreSQLStatementTimeout as e:
@@ -621,6 +636,14 @@ class PostgreSQLQueryServiceType(ListServiceTypeMixin, ServiceType):
     ) -> Dict[str, Any]:
         has_id_column = self._has_id_column(service)
 
+        def with_row_id(row: Dict[str, Any]) -> Dict[str, Any]:
+            # Without an `id` column, a row is identified by its place among all
+            # the query's rows, which filtering and sorting don't change.
+            position = row.pop(POSITION_COLUMN)
+            if not has_id_column:
+                row[self.position_id_property] = position
+            return row
+
         if (
             dispatch_context.only_record_id is not None
             and dispatch_context.is_adhoc_refinable(service)
@@ -628,41 +651,48 @@ class PostgreSQLQueryServiceType(ListServiceTypeMixin, ServiceType):
             # One row the page already shows, found again by what identifies it.
             record_id = str(dispatch_context.only_record_id)
             if has_id_column:
-                rows = fetch_rows(
-                    cursor,
-                    validated,
-                    values,
-                    limit=1,
-                    where="baserow_query.id::text = %(record_id)s",
-                    where_values={"record_id": record_id},
-                )
+                where = "baserow_query.id::text = %(record_id)s"
             elif record_id.isascii() and record_id.isdigit():
-                position = int(record_id)
-                rows = [
-                    {**row, self.position_id_property: position}
-                    for row in fetch_rows(
-                        cursor, validated, values, limit=1, offset=position
-                    )
-                ]
+                where = f"baserow_query.{POSITION_COLUMN} = %(record_id)s::bigint"
             else:
-                rows = []
-            return {"results": rows, "has_next_page": False}
+                return {"results": [], "has_next_page": False}
+            rows = fetch_rows(
+                cursor,
+                validated,
+                values,
+                limit=1,
+                where=where,
+                where_values={"record_id": record_id},
+            )
+            return {
+                "results": [with_row_id(row) for row in rows],
+                "has_next_page": False,
+            }
 
         offset, count = dispatch_context.range(service)
         if count is None:
             count = self.get_default_result_limit(service)
         count = min(count, self.get_max_result_limit(service))
 
+        refinements = adhoc_refinements(
+            service, service.columns or [], dispatch_context
+        )
         # One row more than asked for says whether there's a next page, without
         # counting every row.
-        rows = fetch_rows(cursor, validated, values, limit=count + 1, offset=offset)
-        results = rows[:count]
-        if not has_id_column:
-            results = [
-                {**row, self.position_id_property: offset + index}
-                for index, row in enumerate(results)
-            ]
-        return {"results": results, "has_next_page": len(rows) > count}
+        rows = fetch_rows(
+            cursor,
+            validated,
+            values,
+            limit=count + 1,
+            offset=offset,
+            where=refinements.where,
+            where_values=refinements.values,
+            order_by=refinements.order_by,
+        )
+        return {
+            "results": [with_row_id(row) for row in rows[:count]],
+            "has_next_page": len(rows) > count,
+        }
 
     def dispatch_transform(self, data: Any) -> DispatchResult:
         return DispatchResult(data=data)

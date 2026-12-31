@@ -4,6 +4,7 @@ import {
 } from '@baserow/modules/core/serviceTypes'
 import { PostgreSQLIntegrationType } from '@baserow/modules/integrations/postgresql/integrationTypes'
 import PostgreSQLQueryServiceForm from '@baserow/modules/integrations/postgresql/components/services/PostgreSQLQueryServiceForm'
+import ServiceAdhocHeader from '@baserow/modules/integrations/core/components/ServiceAdhocHeader'
 import postgresqlImage from '@baserow/modules/integrations/postgresql/assets/images/postgresql.svg?url'
 import {
   POSTGRESQL_QUERY_MAX_RESULT_LIMIT,
@@ -96,6 +97,15 @@ export class PostgreSQLQueryServiceType extends DataSourceServiceTypeMixin(
     }
 
     return super.getErrorMessage({ service })
+  }
+
+  /**
+   * The filtering, sorting and searching a page visitor can do on a collection
+   * element. The backend describes each column as a Baserow field in its schema
+   * property's `metadata`, so the controls of a Baserow table are used.
+   */
+  get adhocHeaderComponent() {
+    return ServiceAdhocHeader
   }
 
   getDataSchema(service) {
