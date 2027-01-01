@@ -90,7 +90,7 @@ dependencies = [
     "typing_extensions>=4.14.1",
     "icalendar==6.3.2",
     "jira2markdown==0.5.3",
-    "atlassian-python-api==4.0.7",
+    "atlassian-python-api==5.0.10",
     "openpyxl==3.1.5",
     "zipstream-ng==1.9.0",
     "ijson==3.6.0",
