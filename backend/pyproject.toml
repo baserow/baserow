@@ -148,7 +148,7 @@ dev = [
     "backports.cached-property==1.0.2",
     "graphviz==0.21",
     "pytest-cov==7.0.0",
-    "django-stubs==5.2.8",
+    "django-stubs==6.1.4",
     "django-stubs-ext==6.0.5",
     "mypy==1.19.1",
     "mypy-extensions==1.1.0",
